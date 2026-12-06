@@ -37,13 +37,13 @@ jobs:
       - name: What a run that stops partway leaves
         run: |
           {
-            echo "This run publishes, in order: the codegen image, @hom3lab/node-kit-server, @hom3lab/node-kit-ui, then"
+            echo "This run publishes, in order: the codegen image, @hom3lab/tenant-kit-server, @hom3lab/tenant-kit-ui, then"
             echo "the tags $VERSION and go/$VERSION. One that stops partway keeps what it published and has no tags yet."
             echo "Re-run it on this commit (re-run failed jobs, or dispatch $VERSION again while main is at it): each"
             echo "artefact already this commit's is skipped, and one of another commit stops it with nothing written."
           } >>"$GITHUB_STEP_SUMMARY"
 
-  # Spec 6.12: every configuration `nodekit cross-product` lists, generated and run. A matrix holds 256 jobs, so
+  # Spec 6.12: every configuration `tenantkit cross-product` lists, generated and run. A matrix holds 256 jobs, so
   # the list is split in two; a count past 512 stops the plan rather than leaving a configuration unrun.
   cross-product-plan:
     needs: verify
@@ -63,7 +63,7 @@ jobs:
         env:
           GOTOOLCHAIN: local
         run: |
-          n="$(go -C go run ./cmd/nodekit cross-product count)"
+          n="$(go -C go run ./cmd/tenantkit cross-product count)"
           if [ "$n" -lt 257 ] || [ "$n" -gt 512 ]; then
             echo "::error::$n configurations: the two 256-job shards no longer fit; change the plan in release.yml"
             exit 1
@@ -121,7 +121,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          scripts/release.sh image "ghcr.io/davcs86/homelab-node-kit/codegen:${VERSION}"
+          scripts/release.sh image "ghcr.io/davcs86/homelab-tenant-kit/codegen:${VERSION}"
 
   npm:
     needs: image
@@ -148,14 +148,14 @@ jobs:
         run: |
           corepack enable
           pnpm install --frozen-lockfile
-          for p in node-kit-server node-kit-ui; do
+          for p in tenant-kit-server tenant-kit-ui; do
             (cd "packages/$p" && npm pkg set version="${VERSION#v}")
           done
           pnpm build
       - name: Publish each package unless this commit published it, with no stored token
         run: |
-          scripts/release.sh npm ui/packages/node-kit-server "$VERSION"
-          scripts/release.sh npm ui/packages/node-kit-ui "$VERSION"
+          scripts/release.sh npm ui/packages/tenant-kit-server "$VERSION"
+          scripts/release.sh npm ui/packages/tenant-kit-ui "$VERSION"
 
   tag:
     needs: npm
@@ -179,7 +179,7 @@ jobs:
     steps:
       - name: The Go module resolves through the public module proxy
         run: |
-          url="https://proxy.golang.org/github.com/davcs86/homelab-node-kit/go/@v/${VERSION}.info"
+          url="https://proxy.golang.org/github.com/davcs86/homelab-tenant-kit/go/@v/${VERSION}.info"
           for _ in $(seq 1 30); do
             if curl -fsS "$url"; then exit 0; fi
             sleep 10

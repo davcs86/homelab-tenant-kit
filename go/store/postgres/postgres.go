@@ -22,7 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/davcs86/homelab-node-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 // Pool timings. A connection is replaced after maxLifetime and closed after maxIdle unused; a caller whose context

@@ -22,7 +22,7 @@ import (
 )
 
 // Header marks a kit-owned file; it is the first line, or the second after a shebang or a front matter's opening ---.
-const Header = "nodekit: generated, do not edit"
+const Header = "tenantkit: generated, do not edit"
 
 // KitModule is the kit's Go module, which a tenant repository requires at its kit version.
 var KitModule = strings.TrimSuffix(reflect.TypeFor[Config]().PkgPath(), "/scaffold")
@@ -31,7 +31,7 @@ var KitModule = strings.TrimSuffix(reflect.TypeFor[Config]().PkgPath(), "/scaffo
 const goVersion = "1.27.4"
 
 // codegenRepository is the kit publisher's codegen image, tagged with the kit version.
-const codegenRepository = "ghcr.io/davcs86/homelab-node-kit/codegen"
+const codegenRepository = "ghcr.io/davcs86/homelab-tenant-kit/codegen"
 
 // The runtime bases of the generated images; every generated Dockerfile must use these.
 const (
@@ -63,11 +63,11 @@ const mcpPort = 8081
 // mcpBodyLimit is the route's body_limit; it must equal mcp.MaxBodyBytes, the listener's cap (a test holds it).
 const mcpBodyLimit = 1 << 20
 
-// SumFile records the hash of every kit-owned file as nodekit last wrote it.
-const SumFile = "nodekit.sum"
+// SumFile records the hash of every kit-owned file as tenantkit last wrote it.
+const SumFile = "tenantkit.sum"
 
 // ManifestFile is the tenant's manifest for the edge platform.
-const ManifestFile = "edge-tenant.yml"
+const ManifestFile = "platform-tenant.yml"
 
 // Owner says who changes a file after it is first written.
 type Owner int
@@ -88,10 +88,10 @@ type File struct {
 	Link  string
 }
 
-// Part is a unit of a tenant repository that nodekit.yaml's parts can select.
+// Part is a unit of a tenant repository that tenantkit.yaml's parts can select.
 type Part struct {
 	Files func(Config) ([]File, error)
-	// Manifest, when set, returns the edge-tenant.yml entries the part needs; check requires them.
+	// Manifest, when set, returns the platform-tenant.yml entries the part needs; check requires them.
 	Manifest func(Config) ([]byte, error)
 }
 
@@ -148,7 +148,7 @@ type data struct {
 	// HasMCP is set when parts holds mcp; MCPPort is the MCP listener and MCPBodyLimit its body cap.
 	HasMCP                bool
 	MCPPort, MCPBodyLimit int
-	// ExternalAccounts is nodekit.yaml's external_accounts, provision when unset.
+	// ExternalAccounts is tenantkit.yaml's external_accounts, provision when unset.
 	ExternalAccounts string
 	// Postgres is set when store is postgres; PostgresImage runs the database its tests and scripts need.
 	Postgres                                          bool

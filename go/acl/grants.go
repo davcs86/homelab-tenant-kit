@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/davcs86/homelab-node-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 // Grant gives a user a role on one resource, whatever the user's identity source.

@@ -1,11 +1,11 @@
 ---
 name: add-mcp-tool
-description: Expose an RPC of a node-kit tenant as an MCP tool, write the description the model reads, and test it through MCP. Use when a tenant with the mcp part needs a new tool, or an existing RPC should be callable by an MCP client.
+description: Expose an RPC of a tenant-kit tenant as an MCP tool, write the description the model reads, and test it through MCP. Use when a tenant with the mcp part needs a new tool, or an existing RPC should be callable by an MCP client.
 ---
 
 # Add an MCP tool
 
-A tenant with `mcp` in `nodekit.yaml`'s parts serves its MCP tools on `/mcp`, on the API's second listener
+A tenant with `mcp` in `tenantkit.yaml`'s parts serves its MCP tools on `/mcp`, on the API's second listener
 (`:8081`), the only listener the manifest routes. A tool is an RPC with one more option. A tool call runs the same
 service method through the same interceptor chain as a Connect call: authentication, validation and authorization
 happen once, in the chain. There is no tool handler to write, and never write one.
@@ -13,7 +13,7 @@ happen once, in the chain. There is no tool handler to write, and never write on
 ## Rules
 
 - Only a method whose access is a `permission` can be a tool; `public`, `service` and `authenticated` methods
-  cannot (`nodekit gen` fails).
+  cannot (`tenantkit gen` fails).
 - The caller is a person: their current roles, narrowed by the scopes of their token (`scopes:` in
   `api/acl/roles.yaml`). A scope is a coarse tier such as `items.read`; make sure one covers the tool's permission.
 - The kit's user-administration and token services are never tools and never reachable over MCP.
@@ -27,8 +27,8 @@ happen once, in the chain. There is no tool handler to write, and never write on
    ```proto
    // Finds the items whose title contains the text.
    rpc FindItems(FindItemsRequest) returns (FindItemsResponse) {
-     option (nodekit.auth.v1.access) = {permission: "item:read"};
-     option (nodekit.auth.v1.mcp_tool) = {description: "Find items by text in their title. Returns at most `limit` items, newest first."};
+     option (tenantkit.auth.v1.access) = {permission: "item:read"};
+     option (tenantkit.auth.v1.mcp_tool) = {description: "Find items by text in their title. Returns at most `limit` items, newest first."};
    }
 
    message FindItemsRequest {
@@ -44,7 +44,7 @@ happen once, in the chain. There is no tool handler to write, and never write on
    field's description in the tool's input schema. Bound every field with protovalidate rules; the schema states
    them, and the chain enforces them.
 
-2. **Generate and implement.** Run `go tool nodekit gen`. It writes `gen/<pkg>/v1/mcp_tools.gen.json`, which the
+2. **Generate and implement.** Run `go tool tenantkit gen`. It writes `gen/<pkg>/v1/mcp_tools.gen.json`, which the
    API embeds. Implement the method in `api/internal/service/` as for any RPC.
 
 3. **Give a scope the permission,** if none does, in `api/acl/roles.yaml`:
@@ -83,9 +83,9 @@ happen once, in the chain. There is no tool handler to write, and never write on
 ## Check
 
 ```sh
-go tool nodekit gen
+go tool tenantkit gen
 go test -race ./...
-go tool nodekit check
+go tool tenantkit check
 ```
 
 All pass, including your test through MCP and its refusal, and `gen/<pkg>/v1/mcp_tools.gen.json` lists the tool with

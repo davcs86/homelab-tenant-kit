@@ -17,8 +17,8 @@ import ([[if .HasMCP]]
 [[if or .HasLocal .HasSSO]]
 	"connectrpc.com/connect"[[end]]
 	"[[.KitModule]]/acl"
-	identityv1 "[[.KitModule]]/gen/nodekit/identity/v1"[[if or .HasLocal .HasSSO]]
-	"[[.KitModule]]/gen/nodekit/identity/v1/identityv1connect"[[end]]
+	identityv1 "[[.KitModule]]/gen/tenantkit/identity/v1"[[if or .HasLocal .HasSSO]]
+	"[[.KitModule]]/gen/tenantkit/identity/v1/identityv1connect"[[end]]
 	"[[.KitModule]]/identity"[[if or .HasLocal .HasMCP]]
 	"[[.KitModule]]/identity/local"[[end]][[if .HasSSO]]
 	"[[.KitModule]]/identity/sessionsvc"[[end]][[if .HasMCP]]
@@ -170,12 +170,12 @@ func TestFirstLoginCreatesUserWithRoleFromGroup(t *testing.T) {
 	}
 	var role string
 	for name, perms := range roles.Roles() {
-		if slices.Contains(perms, identityv1.PermNodekitUsersRead) {
+		if slices.Contains(perms, identityv1.PermTenantkitUsersRead) {
 			role = name
 		}
 	}
 	if role == "" {
-		t.Skip("roles.yaml gives no role nodekit_users:read")
+		t.Skip("roles.yaml gives no role tenantkit_users:read")
 	}
 	res, err := ssoSignIn(t, srv, "subject-1", "tester", "other-tenant-"+role, groupPrefix+role)
 	if err != nil {
@@ -402,7 +402,7 @@ func TestUnknownExternalAccountsIsRefused(t *testing.T) {
 		t.Fatalf("err %v, want one naming EXTERNAL_ACCOUNTS without the value", err)
 	}
 	if _, err := identity.ParseExternalAccounts("[[.ExternalAccounts]]"); err != nil {
-		t.Fatalf("nodekit.yaml's external_accounts: %v", err)
+		t.Fatalf("tenantkit.yaml's external_accounts: %v", err)
 	}
 }
 

@@ -8,11 +8,11 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/davcs86/homelab-node-kit/go/acl"
-	"github.com/davcs86/homelab-node-kit/go/migrate"
-	"github.com/davcs86/homelab-node-kit/go/migrate/kit"
-	"github.com/davcs86/homelab-node-kit/go/store"
-	"github.com/davcs86/homelab-node-kit/go/store/storetest"
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/migrate"
+	"github.com/davcs86/homelab-tenant-kit/go/migrate/kit"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/store/storetest"
 )
 
 // Drivers is the table of drivers every package calling Main runs its whole suite on, in order.
@@ -60,16 +60,16 @@ services:
 const AdminRolesYAML = `roles:
   reader: [report:read]
   editor: [report:read, report:write]
-  admin: [nodekit_users:read, nodekit_users:manage, report:read]
+  admin: [tenantkit_users:read, tenantkit_users:manage, report:read]
 scopes:
   reports.read: [report:read]
   reports.write: [report:read, report:write]
-  users.read: [nodekit_users:read]
-  users.manage: [nodekit_users:read, nodekit_users:manage]
+  users.read: [tenantkit_users:read]
+  users.manage: [tenantkit_users:read, tenantkit_users:manage]
   empty: []
 services:
   billing: [report:read]
-  internal: [nodekit_users:read, nodekit_users:manage]
+  internal: [tenantkit_users:read, tenantkit_users:manage]
 `
 
 // Roles parses yaml as acl/roles.yaml.

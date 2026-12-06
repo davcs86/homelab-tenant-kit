@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/davcs86/homelab-node-kit/go/principal"
-	"github.com/davcs86/homelab-node-kit/go/rpc"
-	"github.com/davcs86/homelab-node-kit/go/session"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
+	"github.com/davcs86/homelab-tenant-kit/go/session"
 )
 
 // PATVerifier authenticates personal access tokens sent as a bearer token (an rpc.Authenticator). The

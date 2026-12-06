@@ -13,8 +13,8 @@ import (
 
 	goldap "github.com/go-ldap/ldap/v3"
 
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/internal/ldaptest"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/ldaptest"
 )
 
 const (

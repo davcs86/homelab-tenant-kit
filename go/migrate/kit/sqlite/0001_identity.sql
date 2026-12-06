@@ -1,4 +1,4 @@
--- nodekit: kit-owned. Creates tables only; no migration ever inserts a user.
+-- tenantkit: kit-owned. Creates tables only; no migration ever inserts a user.
 CREATE TABLE users (
 	id         TEXT PRIMARY KEY,
 	username   TEXT NOT NULL UNIQUE COLLATE NOCASE,

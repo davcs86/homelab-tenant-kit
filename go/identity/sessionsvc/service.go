@@ -1,4 +1,4 @@
-// Package sessionsvc implements nodekit.identity.v1.SessionService: signing in with a password (local or the
+// Package sessionsvc implements tenantkit.identity.v1.SessionService: signing in with a password (local or the
 // directory's) or through the provider, signing out, the caller's own account and password. Every tenant's API serves it behind the chain.
 package sessionsvc
 
@@ -14,17 +14,17 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/davcs86/homelab-node-kit/go/acl"
-	identityv1 "github.com/davcs86/homelab-node-kit/go/gen/nodekit/identity/v1"
-	"github.com/davcs86/homelab-node-kit/go/gen/nodekit/identity/v1/identityv1connect"
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/identity/ldap"
-	"github.com/davcs86/homelab-node-kit/go/identity/local"
-	"github.com/davcs86/homelab-node-kit/go/principal"
-	"github.com/davcs86/homelab-node-kit/go/rpc"
-	"github.com/davcs86/homelab-node-kit/go/session"
-	"github.com/davcs86/homelab-node-kit/go/store"
-	"github.com/davcs86/homelab-node-kit/go/useradmin"
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
+	"github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1/identityv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/identity/ldap"
+	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
+	"github.com/davcs86/homelab-tenant-kit/go/session"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/useradmin"
 )
 
 // AUTH_MODE values. Local and both allow password sign-in (local passwords, the directory's, or both); oidc refuses it.

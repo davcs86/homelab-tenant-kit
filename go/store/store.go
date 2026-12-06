@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/davcs86/homelab-node-kit/go/health"
-	"github.com/davcs86/homelab-node-kit/go/store/sqlite"
+	"github.com/davcs86/homelab-tenant-kit/go/health"
+	"github.com/davcs86/homelab-tenant-kit/go/store/sqlite"
 )
 
 // DefaultMaxConns caps a PostgreSQL pool when Config.MaxConns is 0. MaxConnsLimit bounds Config.MaxConns: a small

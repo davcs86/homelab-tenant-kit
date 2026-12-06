@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/davcs86/homelab-node-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
 )
 
 // TLSConfig is mutual TLS between directly connected services. CAFile is read once:

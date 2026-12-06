@@ -1,4 +1,4 @@
-// Package adminsvc implements nodekit.identity.v1.AdminService and AccessTokenService over the operations in
+// Package adminsvc implements tenantkit.identity.v1.AdminService and AccessTokenService over the operations in
 // useradmin. Every tenant's API serves both behind the chain; only a session principal may call a mutation.
 package adminsvc
 
@@ -13,17 +13,17 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/davcs86/homelab-node-kit/go/acl"
-	identityv1 "github.com/davcs86/homelab-node-kit/go/gen/nodekit/identity/v1"
-	"github.com/davcs86/homelab-node-kit/go/gen/nodekit/identity/v1/identityv1connect"
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/identity/local"
-	"github.com/davcs86/homelab-node-kit/go/identity/sessionsvc"
-	"github.com/davcs86/homelab-node-kit/go/principal"
-	"github.com/davcs86/homelab-node-kit/go/rpc"
-	"github.com/davcs86/homelab-node-kit/go/session"
-	"github.com/davcs86/homelab-node-kit/go/store"
-	"github.com/davcs86/homelab-node-kit/go/useradmin"
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
+	"github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1/identityv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
+	"github.com/davcs86/homelab-tenant-kit/go/identity/sessionsvc"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
+	"github.com/davcs86/homelab-tenant-kit/go/session"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/useradmin"
 )
 
 // Service implements identityv1connect.AdminServiceHandler and identityv1connect.AccessTokenServiceHandler.

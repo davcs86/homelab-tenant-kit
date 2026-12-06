@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davcs86/homelab-node-kit/go/app"
+	"github.com/davcs86/homelab-tenant-kit/go/app"
 )
 
 func TestServeStopsWhenContextEnds(t *testing.T) {

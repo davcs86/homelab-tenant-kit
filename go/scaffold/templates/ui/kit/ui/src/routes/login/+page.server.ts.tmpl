@@ -1,6 +1,6 @@
 [[if .HasPassword -]]
 import { fail, isHttpError, redirect } from '@sveltejs/kit';
-import { auth, sessionCookie } from '@hom3lab/node-kit-server';
+import { auth, sessionCookie } from '@hom3lab/tenant-kit-server';
 import { appName } from '../../lib/app.js';
 [[- end]]
 import { server } from '../../lib/server/api.js';

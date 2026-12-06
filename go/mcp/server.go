@@ -11,12 +11,12 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/davcs86/homelab-node-kit/go/acl"
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/principal"
-	"github.com/davcs86/homelab-node-kit/go/rpc"
-	"github.com/davcs86/homelab-node-kit/go/session"
-	"github.com/davcs86/homelab-node-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
+	"github.com/davcs86/homelab-tenant-kit/go/session"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 // MaxBodyBytes caps a request to the MCP listener; the edge route's body_limit equals it.
@@ -25,7 +25,7 @@ const MaxBodyBytes = 1 << 20
 // NewServer serves tools over Streamable HTTP on /mcp, stateless and answering in JSON. A call is
 // passed to dispatch with the request's headers; its result is the RPC response as protojson.
 func NewServer(tools []Tool, dispatch Dispatcher) http.Handler {
-	s := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "nodekit"}, nil)
+	s := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "tenantkit"}, nil)
 	for _, t := range tools {
 		s.AddTool(&mcpsdk.Tool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema}, toolHandler(t.Method, dispatch))
 	}

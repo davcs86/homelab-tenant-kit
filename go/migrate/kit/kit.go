@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/davcs86/homelab-node-kit/go/migrate"
+	"github.com/davcs86/homelab-tenant-kit/go/migrate"
 )
 
 //go:embed sqlite/*.sql postgres/*.sql

@@ -18,19 +18,19 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	"github.com/davcs86/homelab-node-kit/go/acl"
-	"github.com/davcs86/homelab-node-kit/go/admincli"
-	identityv1 "github.com/davcs86/homelab-node-kit/go/gen/nodekit/identity/v1"
-	"github.com/davcs86/homelab-node-kit/go/gen/nodekit/identity/v1/identityv1connect"
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/identity/local"
-	"github.com/davcs86/homelab-node-kit/go/identity/sessionsvc"
-	"github.com/davcs86/homelab-node-kit/go/internal/kittest"
-	"github.com/davcs86/homelab-node-kit/go/principal"
-	"github.com/davcs86/homelab-node-kit/go/rpc"
-	"github.com/davcs86/homelab-node-kit/go/session"
-	"github.com/davcs86/homelab-node-kit/go/store"
-	"github.com/davcs86/homelab-node-kit/go/useradmin"
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/admincli"
+	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
+	"github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1/identityv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
+	"github.com/davcs86/homelab-tenant-kit/go/identity/sessionsvc"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
+	"github.com/davcs86/homelab-tenant-kit/go/session"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/useradmin"
 )
 
 const internalToken = "0123456789abcdef0123456789abcdef"
@@ -189,7 +189,7 @@ func ttl(d time.Duration) *durationpb.Duration { return durationpb.New(d) }
 type call struct {
 	name     string
 	mutation bool
-	manage   bool // needs nodekit_users:manage; else nodekit_users:read, or none for token methods
+	manage   bool // needs tenantkit_users:manage; else tenantkit_users:read, or none for token methods
 	token    bool // an AccessTokenService method
 	do       func(e *env, who caller, target string) error
 }
@@ -580,7 +580,7 @@ func TestListUsersAndRoles(t *testing.T) {
 		names = append(names, r.GetName())
 	}
 	if !slices.Equal(names, []string{"admin", "editor", "reader"}) ||
-		!slices.Equal(roles.Msg.GetRoles()[0].GetPermissions(), []string{"nodekit_users:manage", "nodekit_users:read", "report:read"}) {
+		!slices.Equal(roles.Msg.GetRoles()[0].GetPermissions(), []string{"report:read", "tenantkit_users:manage", "tenantkit_users:read"}) {
 		t.Fatalf("ListRoles = %v", roles.Msg)
 	}
 	_, err = e.admin.ListUsers(ctx, req(as, &identityv1.ListUsersRequest{Limit: 101}))

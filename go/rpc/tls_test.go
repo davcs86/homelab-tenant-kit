@@ -24,11 +24,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/davcs86/homelab-node-kit/go/internal/refsvc"
-	refv1 "github.com/davcs86/homelab-node-kit/go/internal/refsvc/gen/ref/v1"
-	"github.com/davcs86/homelab-node-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
-	"github.com/davcs86/homelab-node-kit/go/principal"
-	"github.com/davcs86/homelab-node-kit/go/rpc"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc"
+	refv1 "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 )
 
 const (

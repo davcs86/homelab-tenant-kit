@@ -1,6 +1,6 @@
 ---
 name: add-rpc
-description: Add a method to a node-kit tenant's contract - the RPC with its access rule and validation, its one implementation in the service, and a test through the kit's real interceptor chain. Use when a tenant needs a new API operation or a change to an existing one.
+description: Add a method to a tenant-kit tenant's contract - the RPC with its access rule and validation, its one implementation in the service, and a test through the kit's real interceptor chain. Use when a tenant needs a new API operation or a change to an existing one.
 ---
 
 # Add an RPC
@@ -8,11 +8,11 @@ description: Add a method to a node-kit tenant's contract - the RPC with its acc
 A tenant's API is its protobuf contract in `proto/<pkg>/v1/<pkg>.proto`. The kit's interceptor chain authenticates,
 validates and authorizes every call from that contract before the service method runs, so a method is written once
 and serves Connect, gRPC, gRPC-Web and, when marked, MCP alike. Files whose first line says
-`nodekit: generated, do not edit` belong to the kit; change only the files this skill names.
+`tenantkit: generated, do not edit` belong to the kit; change only the files this skill names.
 
 ## Rules
 
-- Every method sets exactly one access rule, `option (nodekit.auth.v1.access)`: `{permission: "<resource>:<action>"}`
+- Every method sets exactly one access rule, `option (tenantkit.auth.v1.access)`: `{permission: "<resource>:<action>"}`
   (lowercase, for example `report:read`), `{public: true}` (anyone, also anonymous), `{authenticated: true}` (any
   signed-in person, no permission) or `{service: true}` (the tenant's internal caller only). A method without one
   fails code generation.
@@ -30,7 +30,7 @@ and serves Connect, gRPC, gRPC-Web and, when marked, MCP alike. Files whose firs
    ```proto
    // Renames an item.
    rpc RenameItem(RenameItemRequest) returns (RenameItemResponse) {
-     option (nodekit.auth.v1.access) = {permission: "item:write"};
+     option (tenantkit.auth.v1.access) = {permission: "item:write"};
    }
 
    message RenameItemRequest {
@@ -43,11 +43,11 @@ and serves Connect, gRPC, gRPC-Web and, when marked, MCP alike. Files whose firs
    }
    ```
 
-   With `acl: {resource_grants: true}` in `nodekit.yaml`, mark the field that carries the resource's id with
-   `[(nodekit.auth.v1.resource) = {type: "item"}]` so a grant on that one item can allow the call, and give a list
+   With `acl: {resource_grants: true}` in `tenantkit.yaml`, mark the field that carries the resource's id with
+   `[(tenantkit.auth.v1.resource) = {type: "item"}]` so a grant on that one item can allow the call, and give a list
    method `resource_type: "item"` beside its permission; it then reads `rpc.VisibleFromContext(ctx)` to filter.
 
-2. **Generate.** Run `go tool nodekit gen`. It rewrites `gen/` (Go stubs, the access table, permission constants
+2. **Generate.** Run `go tool tenantkit gen`. It rewrites `gen/` (Go stubs, the access table, permission constants
    such as `apiv1.PermItemWrite`) and, with a UI, `ui/src/lib/gen/`. Commit both.
 
 3. **Grant the permission.** A new permission does nothing until a role holds it: add it in `api/acl/roles.yaml`
@@ -93,10 +93,10 @@ and serves Connect, gRPC, gRPC-Web and, when marked, MCP alike. Files whose firs
 ## Check
 
 ```sh
-go tool nodekit gen
+go tool tenantkit gen
 go vet ./...
 go test -race ./...
-go tool nodekit check
+go tool tenantkit check
 ```
 
-All pass, and `gen/` (and `ui/src/lib/gen/`) has no change left to commit after `go tool nodekit gen`.
+All pass, and `gen/` (and `ui/src/lib/gen/`) has no change left to commit after `go tool tenantkit gen`.

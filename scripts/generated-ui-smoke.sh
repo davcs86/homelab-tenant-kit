@@ -35,7 +35,7 @@ fi
 
 (cd "$KIT/ui" && pnpm install --frozen-lockfile && pnpm build)
 mkdir -p "$PACKS"
-for pkg in node-kit-server node-kit-ui; do
+for pkg in tenant-kit-server tenant-kit-ui; do
   (cd "$KIT/ui/packages/$pkg" && pnpm pack --pack-destination "$PACKS")
 done
 
@@ -68,9 +68,9 @@ case "$MODE" in
     ;;
 esac
 if [ -n "$LEGACY" ]; then
-  sed -e 's/, nodekit_users:read, nodekit_users:manage//' -e '/^# Scopes/,$d' "$roles" >"$roles.new"
+  sed -e 's/, tenantkit_users:read, tenantkit_users:manage//' -e '/^# Scopes/,$d' "$roles" >"$roles.new"
   mv "$roles.new" "$roles"
-  if grep -Eq '^[^#]*nodekit_users|^scopes:' "$roles"; then echo "--legacy-roles: could not strip $roles" >&2; exit 1; fi
+  if grep -Eq '^[^#]*tenantkit_users|^scopes:' "$roles"; then echo "--legacy-roles: could not strip $roles" >&2; exit 1; fi
 fi
 
 cd "$TENANT/ui"
@@ -95,21 +95,21 @@ tokens.spec.ts › a person creates an access token, sees it once, and revokes i
 EOF
 )"
   # Without local passwords there is no user to create, so that test does not exist.
-  if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/nodekit.yaml"; then
+  if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
     expected="$(grep -v 'creates, promotes' <<<"$expected")"
   fi
 fi
 # Without a role that lacks user administration, the tests that need one skip: single sign-on's, and, where no
 # local account can be the member, the admin test's.
 if [ "$MODE" = --without-member ]; then
-  if grep -Eq '^identity: *\[.*\bsso\b' "$TENANT/nodekit.yaml"; then
+  if grep -Eq '^identity: *\[.*\bsso\b' "$TENANT/tenantkit.yaml"; then
     expected="$(sort <<'EOF'
 sso.spec.ts › the provider signs a person in, with a session token the browser did not hold
 sso.spec.ts › a callback is spent at its first use: replaying it signs nobody in
 sso.spec.ts › a cross-origin POST starts no sign-in and no link, even with the session
 EOF
 )"
-    if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/nodekit.yaml"; then
+    if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
       expected="$(sort <<EOF
 $expected
 sso.spec.ts › a first sign-in under a local username creates nothing and asks to link
@@ -118,7 +118,7 @@ EOF
 )"
     fi
   fi
-  if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/nodekit.yaml"; then
+  if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
     expected="$(sort <<EOF
 $expected
 admin.spec.ts › without the permission there is no admin navigation and the pages answer 403

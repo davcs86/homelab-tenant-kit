@@ -147,13 +147,13 @@ pass "no user exists until [[if .HasLocal]]admin create[[else]]the first sign-in
 
 # signin signs $1 in with password $2 through SignIn and prints the answer.
 signin() {
-  printf '{"username":"%s","password":"%s","clientAddress":"127.0.0.1"}' "$1" "$2" | call nodekit.identity.v1.SessionService/SignIn
+  printf '{"username":"%s","password":"%s","clientAddress":"127.0.0.1"}' "$1" "$2" | call tenantkit.identity.v1.SessionService/SignIn
 }
 [[- end]]
 
 # The tenant's own roles.yaml decides the administrator's role: one that manages users, else any.
 roles="$(admin roles | grep -v '^{' | tail -n +2)" || fail "admin roles" "exit $?"
-ROLE="$(awk '$2 ~ /(^|,)nodekit_users:manage(,|$)/ { print $1; exit }' <<<"$roles")"
+ROLE="$(awk '$2 ~ /(^|,)tenantkit_users:manage(,|$)/ { print $1; exit }' <<<"$roles")"
 ROLE="${ROLE:-$(awk 'NR == 1 { print $1 }' <<<"$roles")}"
 [ -n "$ROLE" ] || fail "admin roles" "api/acl/roles.yaml declares no role"
 
@@ -171,7 +171,7 @@ grep -q "^${PERSON} .*${ROLE}" <<<"$list" || fail "admin list" "${PERSON} with r
 pass "admin create makes the first administrator"
 
 answer="$(printf '{"username":"%s","password":"%s","clientAddress":"127.0.0.1"}' "$PERSON" "$SECRET" |
-  call nodekit.identity.v1.SessionService/SignIn)" || fail "sign in" "exit $?"
+  call tenantkit.identity.v1.SessionService/SignIn)" || fail "sign in" "exit $?"
 session="$(sed -n 's/.*"sessionToken": *"\([^"]*\)".*/\1/p' <<<"$answer")"
 [ -n "$session" ] || fail "sign in" "no session token in the answer"
 pass "the administrator signs in"
@@ -190,14 +190,14 @@ pass "the first sign-in through the directory, holding the ${ROLE} group, makes 
 
 # As the UI server does once the provider has proved the person: holding [[.Name]]-admin makes an administrator.
 answer="$(printf '{"issuer":"%s","subject":"sub-%s","username":"%s","groups":["[[.Name]]-%s"]}' "$ISSUER" "$SUFFIX" "$PERSON" "$ROLE" |
-  call nodekit.identity.v1.SessionService/CreateOIDCSession)" || fail "sign in" "exit $?"
+  call tenantkit.identity.v1.SessionService/CreateOIDCSession)" || fail "sign in" "exit $?"
 session="$(sed -n 's/.*"sessionToken": *"\([^"]*\)".*/\1/p' <<<"$answer")"
 [ -n "$session" ] || fail "sign in" "no session token in the answer"
 list="$(users)" || fail "admin list" "exit $?"
 grep -q "^${PERSON} .*${ROLE}" <<<"$list" || fail "admin list" "${PERSON} with role ${ROLE} not listed"
 pass "the first sign-in through the provider, holding the ${ROLE} group, makes an administrator"
 answer="$(printf '{"issuer":"%s","subject":"sub-x%s","username":"x%s","groups":["other-%s"]}' "$ISSUER" "$SUFFIX" "$PERSON" "$ROLE" |
-  call nodekit.identity.v1.SessionService/CreateOIDCSession 2>&1)" && fail "sign in" "a person in no role group signed in"
+  call tenantkit.identity.v1.SessionService/CreateOIDCSession 2>&1)" && fail "sign in" "a person in no role group signed in"
 pass "a person in no role group of this tenant is refused"
 [[- end]]
 [[- if and .HasLDAP .HasLocal]]
@@ -209,7 +209,7 @@ pass "after local passwords, a person in the directory signs in through it"
 [[- if .HasLDAP]]
 status="$(printf '{"username":"%s","password":"%s-wrong","clientAddress":"127.0.0.2"}' "$DPERSON" "$secret" |
   curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" -H "Authorization: Bearer ${TOKEN}" \
-    --data-binary @- "http://127.0.0.1:${PORT}/nodekit.identity.v1.SessionService/SignIn")"
+    --data-binary @- "http://127.0.0.1:${PORT}/tenantkit.identity.v1.SessionService/SignIn")"
 [ "$status" = 401 ] || fail "sign in" "a wrong directory password got ${status}, want 401"
 pass "a wrong directory password is refused"
 [[- end]]
@@ -240,7 +240,7 @@ pass "the MCP listener's metadata asks for the groups scope"
 [[- end]]
 
 answer="$(echo '{"name":"smoke","scopes":["items.read"],"ttl":"3600s"}' |
-  call nodekit.identity.v1.AccessTokenService/CreateToken "$session")" || fail "create token" "exit $?"
+  call tenantkit.identity.v1.AccessTokenService/CreateToken "$session")" || fail "create token" "exit $?"
 access="$(sed -n 's/.*"token": *"\([^"]*\)".*/\1/p' <<<"$answer")"
 [ -n "$access" ] || fail "create token" "no token in the answer"
 call_tool='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_items","arguments":{}}}'

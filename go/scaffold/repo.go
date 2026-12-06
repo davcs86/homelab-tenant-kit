@@ -21,9 +21,9 @@ import (
 )
 
 // CodegenEnv set to "local" makes Gen run buf and its plugins from PATH instead of the codegen image.
-const CodegenEnv = "NODEKIT_CODEGEN"
+const CodegenEnv = "TENANTKIT_CODEGEN"
 
-// ErrNoConfig means no directory from the start upwards holds nodekit.yaml.
+// ErrNoConfig means no directory from the start upwards holds tenantkit.yaml.
 var ErrNoConfig = errors.New("scaffold: no " + ConfigFile + " here or in any parent directory")
 
 // NewOptions adjusts New.
@@ -33,7 +33,7 @@ type NewOptions struct {
 }
 
 // New generates a tenant repository in dir from config, then generates code and tidies go.mod.
-// It refuses to overwrite any file except a nodekit.yaml equal to config.
+// It refuses to overwrite any file except a tenantkit.yaml equal to config.
 func New(ctx context.Context, dir string, config []byte, opts NewOptions) error {
 	cfg, err := ParseConfig(config)
 	if err != nil {
@@ -70,7 +70,7 @@ func New(ctx context.Context, dir string, config []byte, opts NewOptions) error 
 
 func goMod(cfg Config, kitPath string) ([]byte, error) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "module %s\n\ngo %s\n\nrequire %s %s\n\ntool %s/cmd/nodekit\n", cfg.ModulePath(), goVersion, KitModule, cfg.Kit, KitModule)
+	fmt.Fprintf(&b, "module %s\n\ngo %s\n\nrequire %s %s\n\ntool %s/cmd/tenantkit\n", cfg.ModulePath(), goVersion, KitModule, cfg.Kit, KitModule)
 	if kitPath != "" {
 		abs, err := filepath.Abs(kitPath)
 		if err != nil {
@@ -128,7 +128,7 @@ func write(dir string, files []File, all bool) error {
 	return nil
 }
 
-// FindRoot returns the nearest directory from start upwards that holds nodekit.yaml.
+// FindRoot returns the nearest directory from start upwards that holds tenantkit.yaml.
 func FindRoot(start string) (string, error) {
 	dir, err := filepath.Abs(start)
 	if err != nil {
@@ -154,8 +154,8 @@ func readConfig(dir string) (Config, error) {
 	return ParseConfig(b)
 }
 
-// Check returns one line per kit-owned file that differs from what nodekit.yaml generates, per entry a
-// part needs that edge-tenant.yml lacks, and when go.mod or ui/package.json pins another kit version.
+// Check returns one line per kit-owned file that differs from what tenantkit.yaml generates, per entry a
+// part needs that platform-tenant.yml lacks, and when go.mod or ui/package.json pins another kit version.
 func Check(dir string) ([]string, error) {
 	cfg, err := readConfig(dir)
 	if err != nil {
@@ -237,7 +237,7 @@ func requiredKit(dir string) (string, error) {
 // UIPackageFile is the UI's package manifest; it pins the kit's npm packages at the kit version.
 const UIPackageFile = "ui/package.json"
 
-// uiPinProblems names each kit package ui/package.json does not pin at nodekit.yaml's kit version.
+// uiPinProblems names each kit package ui/package.json does not pin at tenantkit.yaml's kit version.
 func uiPinProblems(dir string, cfg Config) []string {
 	if !slices.Contains(cfg.Parts, "ui") {
 		return nil
@@ -297,7 +297,7 @@ func kitPins(dir string, cfg Config) ([]byte, error) {
 }
 
 // kitPackages are the kit's npm packages a UI pins at the kit version.
-var kitPackages = []string{"@hom3lab/node-kit-server", "@hom3lab/node-kit-ui"}
+var kitPackages = []string{"@hom3lab/tenant-kit-server", "@hom3lab/tenant-kit-ui"}
 
 // pinSpans returns the byte span of each kit package's version string under the top-level dependencies
 // and devDependencies of a valid package.json.
@@ -373,7 +373,7 @@ func skipValue(dec *json.Decoder) error {
 	}
 }
 
-// unedited refuses when a kit-owned file differs from the hash nodekit.sum recorded when it was written.
+// unedited refuses when a kit-owned file differs from the hash tenantkit.sum recorded when it was written.
 func unedited(dir string) error {
 	b, err := os.ReadFile(filepath.Join(dir, SumFile))
 	if err != nil {
@@ -403,7 +403,7 @@ func unedited(dir string) error {
 	return nil
 }
 
-// recorded returns the paths nodekit.sum lists.
+// recorded returns the paths tenantkit.sum lists.
 func recorded(dir string) ([]string, error) {
 	b, err := os.ReadFile(filepath.Join(dir, SumFile))
 	if err != nil {
@@ -418,8 +418,8 @@ func recorded(dir string) ([]string, error) {
 	return out, nil
 }
 
-// Add adds part to nodekit.yaml and writes its files. It changes nothing when a kit-owned file was edited.
-// It never edits edge-tenant.yml: it prints to out the entries the part needs that the manifest lacks.
+// Add adds part to tenantkit.yaml and writes its files. It changes nothing when a kit-owned file was edited.
+// It never edits platform-tenant.yml: it prints to out the entries the part needs that the manifest lacks.
 func Add(ctx context.Context, dir, part string, out io.Writer) error {
 	cfg, err := readConfig(dir)
 	if err != nil {
@@ -446,11 +446,11 @@ func Add(ctx context.Context, dir, part string, out io.Writer) error {
 	if err != nil || len(lacking) == 0 {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "Merge into %s; nodekit check fails until it holds these entries:\n%s", ManifestFile, snippet)
+	_, err = fmt.Fprintf(out, "Merge into %s; tenantkit check fails until it holds these entries:\n%s", ManifestFile, snippet)
 	return err
 }
 
-// Upgrade moves the repository to kit version: nodekit.yaml, go.mod, the kit packages ui/package.json pins
+// Upgrade moves the repository to kit version: tenantkit.yaml, go.mod, the kit packages ui/package.json pins
 // and every kit-owned file.
 // It changes nothing when a kit-owned file was edited.
 func Upgrade(ctx context.Context, dir, version string) error {
@@ -467,7 +467,7 @@ func Upgrade(ctx context.Context, dir, version string) error {
 	})
 }
 
-// update applies edit to nodekit.yaml and regenerates. Every check runs before the first write.
+// update applies edit to tenantkit.yaml and regenerates. Every check runs before the first write.
 func update(ctx context.Context, dir string, edit func(*yaml.Node) error) error {
 	if err := unedited(dir); err != nil {
 		return err
@@ -567,7 +567,7 @@ func genDirs(cfg Config) []string {
 }
 
 // Gen regenerates genDirs from proto/ with the kit's codegen image, or with buf from PATH when
-// NODEKIT_CODEGEN=local.
+// TENANTKIT_CODEGEN=local.
 func Gen(ctx context.Context, dir string) error {
 	cfg, err := readConfig(dir)
 	if err != nil {

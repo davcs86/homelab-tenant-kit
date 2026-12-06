@@ -23,12 +23,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/davcs86/homelab-node-kit/go/acl"
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/principal"
-	"github.com/davcs86/homelab-node-kit/go/rpc"
-	"github.com/davcs86/homelab-node-kit/go/store"
-	"github.com/davcs86/homelab-node-kit/go/useradmin"
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/useradmin"
 )
 
 // Limits of the OAuth resource server; webhooks-mcp runs with the same ones against Authelia.
@@ -155,7 +155,7 @@ func NewOAuthVerifier(cfg OAuthConfig) (*OAuthVerifier, error) {
 	}, nil
 }
 
-// loopbackHTTP is plain http to a loopback host as written: the same rule as @hom3lab/node-kit-server's, and
+// loopbackHTTP is plain http to a loopback host as written: the same rule as @hom3lab/tenant-kit-server's, and
 // testdata/issuers.json holds both to it.
 var loopbackHTTP = regexp.MustCompile(`^http://(localhost|127(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|\[::1\])(:[0-9]{1,5})?(/|$)`)
 

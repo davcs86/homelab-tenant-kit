@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davcs86/homelab-node-kit/go/health"
+	"github.com/davcs86/homelab-tenant-kit/go/health"
 )
 
 func get(h http.Handler, path string) *httptest.ResponseRecorder {

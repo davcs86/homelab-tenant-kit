@@ -7,7 +7,7 @@ import (
 )
 
 // TestIssuerRuleMatchesTheSharedFixture: MCP_OAUTH_ISSUER follows testdata/issuers.json, as OIDC_ISSUER does in
-// @hom3lab/node-kit-server, so the two rules agree on every entry.
+// @hom3lab/tenant-kit-server, so the two rules agree on every entry.
 func TestIssuerRuleMatchesTheSharedFixture(t *testing.T) {
 	b, err := os.ReadFile("../../testdata/issuers.json")
 	if err != nil {

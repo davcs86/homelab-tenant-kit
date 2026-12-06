@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// CrossProduct returns, in a fixed order, the nodekit.yaml of every distinct valid choice set this kit generates
+// CrossProduct returns, in a fixed order, the tenantkit.yaml of every distinct valid choice set this kit generates
 // (spec 6.12), leaving out the parts named in skipParts. external_accounts counts only with a directory source
 // (sso or ldap), the only sources it governs. The release gate generates one tenant per document, by index.
 func CrossProduct(skipParts []string) ([][]byte, error) {

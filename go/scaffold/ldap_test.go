@@ -69,7 +69,7 @@ func assertLDAPManifest(t *testing.T, files map[string][]byte, schemaDefines boo
 	if err := yaml.Unmarshal(files[ManifestFile], &m); err != nil {
 		t.Fatal(err)
 	}
-	notes := strings.Join(strings.Fields(string(files[".agents/nodekit.md"])), " ")
+	notes := strings.Join(strings.Fields(string(files[".agents/tenantkit.md"])), " ")
 	switch has := definesLDAP(m); {
 	case schemaDefines && !has:
 		t.Error("the platform schema defines ldap and the generated manifest does not ask for it: generate it")
@@ -115,7 +115,7 @@ func TestLDAPManifestAsksForTheDirectoryAndNothingElse(t *testing.T) {
 					t.Errorf("the manifest holds %q, which is the platform's", owned)
 				}
 			}
-			notes := strings.Join(strings.Fields(string(files[".agents/nodekit.md"])), " ")
+			notes := strings.Join(strings.Fields(string(files[".agents/tenantkit.md"])), " ")
 			if !strings.Contains(notes, platformProvides) || strings.Contains(notes, "by hand") && strings.Contains(notes, "LDAP_CA_FILE` as it") {
 				t.Errorf("the notes do not say the platform provides the five settings, or still ask to add them by hand")
 			}
@@ -210,7 +210,7 @@ func TestLDAPIsNoPlannedSource(t *testing.T) {
 }
 
 // TestUpgradeAddsLDAP: listing ldap in an existing tenant's identity and upgrading writes the directory's files, and
-// check then passes with the tenant's own edge-tenant.yml unchanged.
+// check then passes with the tenant's own platform-tenant.yml unchanged.
 func TestUpgradeAddsLDAP(t *testing.T) {
 	dir := newRepo(t, baseConfig)
 	manifest := snapshot(t, dir)[ManifestFile]
@@ -233,7 +233,7 @@ func TestUpgradeAddsLDAP(t *testing.T) {
 		t.Error("the entry point does not sign in through the directory")
 	}
 	if after[ManifestFile] != manifest {
-		t.Error("upgrade rewrote edge-tenant.yml")
+		t.Error("upgrade rewrote platform-tenant.yml")
 	}
 	// The manifest is the tenant's: check names the key the platform needs, and passes once it is there.
 	problems, err := Check(dir)

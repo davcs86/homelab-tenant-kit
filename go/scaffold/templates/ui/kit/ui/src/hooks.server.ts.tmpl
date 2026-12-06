@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
-import { originGuard, sessionHandle } from '@hom3lab/node-kit-server';
-import { readTheme } from '@hom3lab/node-kit-ui';
+import { originGuard, sessionHandle } from '@hom3lab/tenant-kit-server';
+import { readTheme } from '@hom3lab/tenant-kit-ui';
 import { server } from './lib/server/api.js';
 
 // Reachable without a session; every other path redirects an anonymous visitor to /login.

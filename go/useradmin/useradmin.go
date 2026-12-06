@@ -11,18 +11,18 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/davcs86/homelab-node-kit/go/acl"
-	identityv1 "github.com/davcs86/homelab-node-kit/go/gen/nodekit/identity/v1"
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/identity/local"
-	"github.com/davcs86/homelab-node-kit/go/session"
-	"github.com/davcs86/homelab-node-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
+	"github.com/davcs86/homelab-tenant-kit/go/session"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 var (
 	// ErrLastManager refuses a change that would leave no enabled user holding the users-manage permission.
 	ErrLastManager = errors.New("useradmin: refused (last manager): no other enabled user would hold " +
-		identityv1.PermNodekitUsersManage + "; give it to another user first")
+		identityv1.PermTenantkitUsersManage + "; give it to another user first")
 	// ErrDenied is the caller's refusal of a change before it reaches an operation here.
 	ErrDenied = errors.New("useradmin: denied")
 	// ErrLocalUsersOff refuses creating a local user or setting a local password while password sign-in is off.
@@ -341,7 +341,7 @@ func (a *Admin) RevokeToken(ctx context.Context, actor Actor, userID, id string)
 }
 
 // guardLock serialises every guarded change, so each counts managers after the last one committed.
-const guardLock = "nodekit.useradmin.managers"
+const guardLock = "tenantkit.useradmin.managers"
 
 // guarded runs change in one write transaction holding guardLock, and rolls it back with ErrLastManager when
 // it took the number of enabled managers from some to none.
@@ -392,7 +392,7 @@ func managers(ctx context.Context, tx *sql.Tx, directoryOnly bool) (int, error) 
 		JOIN role_permissions rp ON rp.role = r.role
 		JOIN users u ON u.id = r.user_id
 		WHERE rp.permission = $1 AND u.disabled = FALSE`,
-		identityv1.PermNodekitUsersManage, directoryOnly).Scan(&n)
+		identityv1.PermTenantkitUsersManage, directoryOnly).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("useradmin: count managers: %w", err)
 	}

@@ -5,7 +5,7 @@ import {
 	loadEnv,
 	type ApiClient[[if .HasSSO]],
 	type OidcFlow[[end]]
-} from '@hom3lab/node-kit-server';
+} from '@hom3lab/tenant-kit-server';
 import { appName[[if .HasSSO]], authModes, defaultAuthMode, type AuthMode[[end]] } from '../app.js';
 
 type Env = {

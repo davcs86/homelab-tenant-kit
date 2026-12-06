@@ -2,7 +2,7 @@ version: v2
 inputs:
   - directory: proto
     exclude_paths:
-      - proto/nodekit
+      - proto/tenantkit
 plugins:
   - local: protoc-gen-go
     out: .
@@ -10,7 +10,7 @@ plugins:
   - local: protoc-gen-connect-go
     out: .
     opt: module=[[.ModulePath]]
-  - local: protoc-gen-nodekit
+  - local: protoc-gen-tenantkit
     out: .
     opt: module=[[.ModulePath]]
 [[- if .HasUI]]

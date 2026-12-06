@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davcs86/homelab-node-kit/go/store"
-	"github.com/davcs86/homelab-node-kit/go/store/postgres"
-	"github.com/davcs86/homelab-node-kit/go/store/storetest"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/store/postgres"
+	"github.com/davcs86/homelab-tenant-kit/go/store/storetest"
 )
 
 func open(dsn string, maxConns int) error {
@@ -89,7 +89,7 @@ func TestRemoteHostsMustVerifyTheServer(t *testing.T) {
 		{creds + "127.0.0.1:1/db_x", false},
 		{creds + "[::1]:1/db_x?sslmode=disable", false},
 		{creds + "127.0.0.1:1,[::1]:1/db_x?sslmode=allow", false},
-		{"host=/nodekit-no-such-dir port=1 user=role-x password=secret-x dbname=db_x sslmode=disable", false},
+		{"host=/tenantkit-no-such-dir port=1 user=role-x password=secret-x dbname=db_x sslmode=disable", false},
 	} {
 		err := open(c.dsn, 0)
 		if err == nil {
@@ -258,7 +258,7 @@ func TestConnectFailuresKeepTheirClass(t *testing.T) {
 	})
 	const creds = "postgres://role-x:secret-x@"
 	for want, dsn := range map[string]string{
-		"does not resolve":      creds + "nodekit-no-such-host.invalid:5432/db_x?sslmode=verify-full&connect_timeout=3",
+		"does not resolve":      creds + "tenantkit-no-such-host.invalid:5432/db_x?sslmode=verify-full&connect_timeout=3",
 		"unreachable":           creds + "127.0.0.1:1/db_x?sslmode=disable",
 		"TLS":                   creds + refuseTLS + "/db_x?sslmode=require",
 		"certificate":           creds + badCert + "/db_x?sslmode=verify-full",
@@ -269,7 +269,7 @@ func TestConnectFailuresKeepTheirClass(t *testing.T) {
 			t.Errorf("%s: error %v, want one saying %q", dsn, err, want)
 			continue
 		}
-		for _, v := range []string{"role-x", "secret-x", "db_x", "nodekit-no-such-host", "127.0.0.1"} {
+		for _, v := range []string{"role-x", "secret-x", "db_x", "tenantkit-no-such-host", "127.0.0.1"} {
 			if strings.Contains(err.Error(), v) {
 				t.Errorf("%s: error %q holds %q", dsn, err, v)
 			}

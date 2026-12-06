@@ -1,6 +1,6 @@
 [[if .HasLocal -]]
 import { fail } from '@sveltejs/kit';
-import { toHttpError } from '@hom3lab/node-kit-server';
+import { toHttpError } from '@hom3lab/tenant-kit-server';
 [[end -]]
 [[if or .HasLocal .HasSSO -]]
 import { server } from '../../../lib/server/api.js';

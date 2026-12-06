@@ -1,4 +1,4 @@
--- nodekit: kit-owned. Creates tables only; no migration ever inserts a user.
+-- tenantkit: kit-owned. Creates tables only; no migration ever inserts a user.
 -- Text columns compare bytewise ("C", as SQLite's BINARY). A username holds no A to Z, so UNIQUE ignores ASCII case.
 CREATE TABLE users (
 	id         TEXT COLLATE "C" PRIMARY KEY,

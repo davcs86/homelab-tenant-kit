@@ -13,12 +13,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	identityv1 "github.com/davcs86/homelab-node-kit/go/gen/nodekit/identity/v1"
-	"github.com/davcs86/homelab-node-kit/go/gen/nodekit/identity/v1/identityv1connect"
-	"github.com/davcs86/homelab-node-kit/go/internal/kittest"
-	refv1 "github.com/davcs86/homelab-node-kit/go/internal/refsvc/gen/ref/v1"
-	"github.com/davcs86/homelab-node-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
-	"github.com/davcs86/homelab-node-kit/go/rpc"
+	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
+	"github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1/identityv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
+	refv1 "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 )
 
 const listProcedure = refv1connect.ReportServiceListReportsProcedure

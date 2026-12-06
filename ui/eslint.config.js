@@ -20,7 +20,7 @@ export default defineConfig(
 		}
 	},
 	{
-		files: ['packages/node-kit-ui/**'],
+		files: ['packages/tenant-kit-ui/**'],
 		languageOptions: { globals: { ...globals.browser, ...globals.node } },
 		// A library's hrefs arrive as props; the consuming app resolves them.
 		rules: { 'svelte/no-navigation-without-resolve': 'off' }

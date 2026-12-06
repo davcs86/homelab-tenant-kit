@@ -1,5 +1,5 @@
 {
-  "description": "Session tokens: 32 random bytes, base64url without padding, 43 characters. Read by go/session and @hom3lab/node-kit-server tests.",
+  "description": "Session tokens: 32 random bytes, base64url without padding, 43 characters. Read by go/session and @hom3lab/tenant-kit-server tests.",
   "valid": [
     "FlACRwdr6arkogCX5zWQdlkzi8raBNH9MiE5tfpOACA",
     "c_k3rq-KfqELEh0sZfkm1Uu9_Z14Q1WNnO8kWoFNCCo",

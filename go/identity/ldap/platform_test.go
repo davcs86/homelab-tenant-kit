@@ -14,8 +14,8 @@ import (
 
 	goldap "github.com/go-ldap/ldap/v3"
 
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/internal/ldaptest"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/ldaptest"
 )
 
 // readPairs reads NAME=value lines.
@@ -42,9 +42,9 @@ func readPairs(t *testing.T, path string) map[string]string {
 // TestPlatformDirectory runs the source against the platform's pinned directory image, which
 // scripts/ldap-integration-test.sh starts and fills: ana in ref and ref-editor, bob in ref, carol in ref-editor.
 func TestPlatformDirectory(t *testing.T) {
-	dir := os.Getenv("NODEKIT_TEST_LDAP")
+	dir := os.Getenv("TENANTKIT_TEST_LDAP")
 	if dir == "" {
-		t.Skip("NODEKIT_TEST_LDAP is unset: scripts/ldap-integration-test.sh runs this against the platform's directory")
+		t.Skip("TENANTKIT_TEST_LDAP is unset: scripts/ldap-integration-test.sh runs this against the platform's directory")
 	}
 	env := readPairs(t, filepath.Join(dir, "directory.env"))
 	people := readPairs(t, filepath.Join(dir, "people"))

@@ -56,7 +56,7 @@ func TestCrossProduct(t *testing.T) {
 			t.Errorf("covering configuration %s is not in the cross product", name)
 		}
 	}
-	t.Logf("the full cross product of nodekit.yaml choices is %d configurations", len(all))
+	t.Logf("the full cross product of tenantkit.yaml choices is %d configurations", len(all))
 }
 
 // The release gate generates one tenant per document, by index: the order must not change between two calls.

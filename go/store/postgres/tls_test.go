@@ -26,14 +26,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davcs86/homelab-node-kit/go/migrate"
-	"github.com/davcs86/homelab-node-kit/go/migrate/kit"
-	"github.com/davcs86/homelab-node-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/migrate"
+	"github.com/davcs86/homelab-tenant-kit/go/migrate/kit"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 // EnvTLS names the directory scripts/postgres-tls-certs.sh wrote for a PostgreSQL server with TLS on a
 // non-loopback address.
-const EnvTLS = "NODEKIT_TEST_POSTGRES_TLS"
+const EnvTLS = "TENANTKIT_TEST_POSTGRES_TLS"
 
 type tlsServer struct {
 	Server    string `json:"server"`
@@ -194,7 +194,7 @@ func TestTLSEndToEnd(t *testing.T) {
 		}
 		var b [8]byte
 		_, _ = rand.Read(b[:])
-		name := "nodekit_tls_" + hex.EncodeToString(b[:])
+		name := "tenantkit_tls_" + hex.EncodeToString(b[:])
 		if _, err := admin.Writer().ExecContext(ctx, `CREATE DATABASE "`+name+`"`); err != nil {
 			t.Fatal(err)
 		}

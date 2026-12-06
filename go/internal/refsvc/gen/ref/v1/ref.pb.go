@@ -8,7 +8,7 @@ package refv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/davcs86/homelab-node-kit/go/gen/nodekit/auth/v1"
+	_ "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/auth/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -530,7 +530,7 @@ var File_ref_v1_ref_proto protoreflect.FileDescriptor
 
 const file_ref_v1_ref_proto_rawDesc = "" +
 	"\n" +
-	"\x10ref/v1/ref.proto\x12\x06ref.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1dnodekit/auth/v1/options.proto\"B\n" +
+	"\x10ref/v1/ref.proto\x12\x06ref.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ftenantkit/auth/v1/options.proto\"B\n" +
 	"\x06Report\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -564,7 +564,7 @@ const file_ref_v1_ref_proto_rawDesc = "" +
 	"\freport:write\x12H\n" +
 	"\tGetStatus\x12\x18.ref.v1.GetStatusRequest\x1a\x19.ref.v1.GetStatusResponse\"\x06\x8a\xb5\x18\x02\x10\x01\x12Q\n" +
 	"\fPurgeReports\x12\x1b.ref.v1.PurgeReportsRequest\x1a\x1c.ref.v1.PurgeReportsResponse\"\x06\x8a\xb5\x18\x02\x18\x01\x12H\n" +
-	"\tGetCaller\x12\x18.ref.v1.GetCallerRequest\x1a\x19.ref.v1.GetCallerResponse\"\x06\x8a\xb5\x18\x02(\x01BIZGgithub.com/davcs86/homelab-node-kit/go/internal/refsvc/gen/ref/v1;refv1b\x06proto3"
+	"\tGetCaller\x12\x18.ref.v1.GetCallerRequest\x1a\x19.ref.v1.GetCallerResponse\"\x06\x8a\xb5\x18\x02(\x01BKZIgithub.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1;refv1b\x06proto3"
 
 var (
 	file_ref_v1_ref_proto_rawDescOnce sync.Once

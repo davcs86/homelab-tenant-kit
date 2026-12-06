@@ -92,7 +92,7 @@ person() { bash "$DIRECTORY_SH" person "$DIRECTORY" "$1" [[.Name]] ${2:+"[[.Name
 [[- end]]
 # The tenant's own roles.yaml decides the roles people get: one that manages users (else any), and one that does not.
 roles="$("$WORK/api" admin roles | grep -v '^{' | tail -n +2)"
-manages='(^|,)nodekit_users:manage(,|$)'
+manages='(^|,)tenantkit_users:manage(,|$)'
 E2E_MANAGER_ROLE="$(awk -v m="$manages" '$2 ~ m { print $1; exit }' <<<"$roles")"
 E2E_MEMBER_ROLE="$(awk -v m="$manages" '$2 !~ m { print $1; exit }' <<<"$roles")"
 E2E_PERSON_ROLE="${E2E_MANAGER_ROLE:-$E2E_MEMBER_ROLE}"

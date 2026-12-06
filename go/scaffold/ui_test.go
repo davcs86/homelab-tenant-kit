@@ -60,7 +60,7 @@ func TestUIPartGeneratesTheUI(t *testing.T) {
 		t.Error("buf.gen.yaml does not generate TypeScript for the UI")
 	}
 	pkg := tree[filepath.FromSlash(UIPackageFile)].data
-	for _, name := range []string{"@hom3lab/node-kit-server", "@hom3lab/node-kit-ui"} {
+	for _, name := range []string{"@hom3lab/tenant-kit-server", "@hom3lab/tenant-kit-ui"} {
 		if !strings.Contains(pkg, `"`+name+`": "0.0.0"`) {
 			t.Errorf("%s does not pin %s at the kit version 0.0.0", UIPackageFile, name)
 		}
@@ -204,14 +204,14 @@ func TestCheckCoversUIFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(pkg, bytes.Replace(b, []byte(`"@hom3lab/node-kit-ui": "0.0.0"`), []byte(`"@hom3lab/node-kit-ui": "^0.0.0"`), 1), 0o644); err != nil {
+	if err := os.WriteFile(pkg, bytes.Replace(b, []byte(`"@hom3lab/tenant-kit-ui": "0.0.0"`), []byte(`"@hom3lab/tenant-kit-ui": "^0.0.0"`), 1), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	problems, err := Check(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, "@hom3lab/node-kit-ui") }) {
+	if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, "@hom3lab/tenant-kit-ui") }) {
 		t.Fatalf("problems %v do not name the unpinned kit package", problems)
 	}
 }
@@ -225,7 +225,7 @@ func TestUpgradeMovesTheUIKitPackages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"@hom3lab/node-kit-server", "@hom3lab/node-kit-ui"} {
+	for _, name := range []string{"@hom3lab/tenant-kit-server", "@hom3lab/tenant-kit-ui"} {
 		if !bytes.Contains(b, []byte(`"`+name+`": "0.0.1"`)) {
 			t.Errorf("after upgrade, %s does not pin %s at 0.0.1:\n%s", UIPackageFile, name, b)
 		}
@@ -287,12 +287,12 @@ func runtimeBase(dockerfile []byte) string {
 // A package.json a tenant has reshaped: other keys first, two-space indent, and kit packages outside the pins.
 const reshapedPackage = `{
   "name": "reports-ui",
-  "pnpm": {"overrides": {"@hom3lab/node-kit-ui": "file:vendor/kit-ui.tgz"}},
-  "peerDependencies": { "@hom3lab/node-kit-server" : "^0.0.0" },
-  "dependencies": {"@hom3lab/node-kit-server":   "0.0.0", "zod": "4.0.0"},
+  "pnpm": {"overrides": {"@hom3lab/tenant-kit-ui": "file:vendor/kit-ui.tgz"}},
+  "peerDependencies": { "@hom3lab/tenant-kit-server" : "^0.0.0" },
+  "dependencies": {"@hom3lab/tenant-kit-server":   "0.0.0", "zod": "4.0.0"},
   "devDependencies": {
     "vite": "8.3.8",
-    "@hom3lab/node-kit-ui": "0.0.0"
+    "@hom3lab/tenant-kit-ui": "0.0.0"
   }
 }
 `
@@ -312,8 +312,8 @@ func TestUpgradeChangesOnlyTheKitPins(t *testing.T) {
 	if err := Upgrade(context.Background(), dir, "v0.0.1"); err != nil {
 		t.Fatal(err)
 	}
-	want := strings.Replace(reshapedPackage, `"@hom3lab/node-kit-server":   "0.0.0"`, `"@hom3lab/node-kit-server":   "0.0.1"`, 1)
-	want = strings.Replace(want, `"@hom3lab/node-kit-ui": "0.0.0"`, `"@hom3lab/node-kit-ui": "0.0.1"`, 1)
+	want := strings.Replace(reshapedPackage, `"@hom3lab/tenant-kit-server":   "0.0.0"`, `"@hom3lab/tenant-kit-server":   "0.0.1"`, 1)
+	want = strings.Replace(want, `"@hom3lab/tenant-kit-ui": "0.0.0"`, `"@hom3lab/tenant-kit-ui": "0.0.1"`, 1)
 	got, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatal(err)
@@ -325,9 +325,9 @@ func TestUpgradeChangesOnlyTheKitPins(t *testing.T) {
 
 func TestBadUIPackageStopsAddAndUpgrade(t *testing.T) {
 	missing := strings.Replace(reshapedPackage, `,
-    "@hom3lab/node-kit-ui": "0.0.0"`, "", 1)
+    "@hom3lab/tenant-kit-ui": "0.0.0"`, "", 1)
 	for name, text := range map[string]string{
-		"invalid JSON":    `{"devDependencies": {"@hom3lab/node-kit-ui": "0.0.0",}}`,
+		"invalid JSON":    `{"devDependencies": {"@hom3lab/tenant-kit-ui": "0.0.0",}}`,
 		"a pin is absent": missing,
 	} {
 		t.Run(name, func(t *testing.T) {

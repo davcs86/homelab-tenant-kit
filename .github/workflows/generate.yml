@@ -1,16 +1,16 @@
 name: generate
 
-# One generated tenant: built from a testdata configuration or from one of `nodekit cross-product`, then run through
+# One generated tenant: built from a testdata configuration or from one of `tenantkit cross-product`, then run through
 # the tenant's own CI steps and smoke test. Called by ci.yml (the covering set) and release.yml (the full product).
 on:
   workflow_call:
     inputs:
       config:
-        description: Path of a nodekit.yaml in this repository (testdata/configs/...)
+        description: Path of a tenantkit.yaml in this repository (testdata/configs/...)
         type: string
         default: ""
       index:
-        description: Index into `nodekit cross-product` (used instead of config when set)
+        description: Index into `tenantkit cross-product` (used instead of config when set)
         type: string
         default: ""
 
@@ -33,7 +33,7 @@ jobs:
     env:
       GOTOOLCHAIN: local
       # Test-only: trust auth, no password, on an ephemeral service reached on loopback, where plaintext is allowed.
-      NODEKIT_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+      TENANTKIT_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,24 +42,24 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
-      - name: The configuration (a testdata file, or one of nodekit cross-product)
+      - name: The configuration (a testdata file, or one of tenantkit cross-product)
         env:
           CONFIG_FILE: ${{ inputs.config }}
           CONFIG_INDEX: ${{ inputs.index }}
         run: |
           if [ -n "$CONFIG_INDEX" ]; then
-            go -C go run ./cmd/nodekit cross-product get "$CONFIG_INDEX" > "$RUNNER_TEMP/nodekit.yaml"
-            echo "CONFIG=$RUNNER_TEMP/nodekit.yaml" >> "$GITHUB_ENV"
+            go -C go run ./cmd/tenantkit cross-product get "$CONFIG_INDEX" > "$RUNNER_TEMP/tenantkit.yaml"
+            echo "CONFIG=$RUNNER_TEMP/tenantkit.yaml" >> "$GITHUB_ENV"
           else
             echo "CONFIG=$GITHUB_WORKSPACE/$CONFIG_FILE" >> "$GITHUB_ENV"
           fi
       - name: Build the codegen image at the tag the tenant runs
         run: |
           kit="$(sed -n 's/^kit: *//p' "$CONFIG")"
-          docker build -f codegen/Dockerfile -t "ghcr.io/davcs86/homelab-node-kit/codegen:${kit}" .
-          echo "CODEGEN_IMAGE=ghcr.io/davcs86/homelab-node-kit/codegen:${kit}" >> "$GITHUB_ENV"
-      - name: nodekit new
-        run: go -C go run ./cmd/nodekit new --config "$CONFIG" --kit-path "$GITHUB_WORKSPACE/go" "$RUNNER_TEMP/tenant"
+          docker build -f codegen/Dockerfile -t "ghcr.io/davcs86/homelab-tenant-kit/codegen:${kit}" .
+          echo "CODEGEN_IMAGE=ghcr.io/davcs86/homelab-tenant-kit/codegen:${kit}" >> "$GITHUB_ENV"
+      - name: tenantkit new
+        run: go -C go run ./cmd/tenantkit new --config "$CONFIG" --kit-path "$GITHUB_WORKSPACE/go" "$RUNNER_TEMP/tenant"
       - name: buf lint
         working-directory: ${{ runner.temp }}/tenant
         run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" "$CODEGEN_IMAGE" lint
@@ -68,7 +68,7 @@ jobs:
         run: |
           git init -q
           git add --all
-          go tool nodekit gen
+          go tool tenantkit gen
           git add --intent-to-add --all
           git diff --exit-code
       - name: gofmt
@@ -85,12 +85,12 @@ jobs:
       - name: go test
         working-directory: ${{ runner.temp }}/tenant
         run: go test -race ./...
-      - name: nodekit check
+      - name: tenantkit check
         working-directory: ${{ runner.temp }}/tenant
-        run: go tool nodekit check
+        run: go tool tenantkit check
       - name: Manifest contract test
         working-directory: ${{ runner.temp }}/tenant
-        run: scripts/edge-manifest-test.sh
+        run: scripts/platform-manifest-test.sh
       - name: shellcheck
         working-directory: ${{ runner.temp }}/tenant
         run: shellcheck scripts/*.sh

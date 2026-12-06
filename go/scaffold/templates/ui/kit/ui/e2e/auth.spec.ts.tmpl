@@ -105,7 +105,7 @@ test('a cross-origin POST to a form action is refused', async ({ request }) => {
 
 test('the server renders the theme cookie', async ({ request }) => {
 	for (const theme of ['light', 'dark']) {
-		const res = await request.get('/login', { headers: { cookie: `nodekit_theme=${theme}` } });
+		const res = await request.get('/login', { headers: { cookie: `tenantkit_theme=${theme}` } });
 		expect(await res.text()).toContain(`data-theme="${theme}"`);
 	}
 });

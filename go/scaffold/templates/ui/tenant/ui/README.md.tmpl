@@ -1,7 +1,7 @@
 # [[.Name]] UI
 
-SvelteKit app on `@hom3lab/node-kit-server` and `@hom3lab/node-kit-ui`. The kit's rules for it are in
-`../.agents/nodekit.md`.
+SvelteKit app on `@hom3lab/tenant-kit-server` and `@hom3lab/tenant-kit-ui`. The kit's rules for it are in
+`../.agents/tenantkit.md`.
 
 ## First run
 
@@ -24,9 +24,9 @@ From `ui/`, with Go, Node 24 and pnpm:
 
 ## Deployment notes
 
-- The edge runs the image as uid 10001 on a read-only root; the port is [[.UIPort]], as `edge-tenant.yml` routes it.
+- The edge runs the image as uid 10001 on a read-only root; the port is [[.UIPort]], as `platform-tenant.yml` routes it.
 - The image sets `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1`. That assumes exactly one trusted proxy in
   front, the edge's Caddy, which sends a single-entry `X-Forwarded-For`. Behind any other proxy chain the client
   address the API's sign-in limit counts by is wrong: set `XFF_DEPTH` in the `ui` service's env in
-  `edge-tenant.yml` to the number of proxies.
+  `platform-tenant.yml` to the number of proxies.
 - `ORIGIN`, `API_BASE_URL` and `INTERNAL_API_TOKEN` come from the manifest; the UI refuses to start without them.

@@ -2,7 +2,7 @@
 [[- if .HasPassword]]
 	import { applyAction, deserialize } from '$app/forms';
 [[- end]]
-	import { LoginScreen } from '@hom3lab/node-kit-ui';
+	import { LoginScreen } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 
 	[[if .HasSSO]]let { data } = $props();

@@ -13,7 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/davcs86/homelab-node-kit/go/rpc"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 )
 
 // Tool is one entry of a generated mcp_tools.gen.json.
