@@ -110,9 +110,12 @@ sso.spec.ts › a cross-origin POST starts no sign-in and no link, even with the
 EOF
 )"
     if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
+      # Under external_accounts existing that first sign-in is refused rather than asked to link.
+      first="asks to link"
+      ! grep -Eq '^external_accounts: *existing\b' "$TENANT/tenantkit.yaml" || first="is refused"
       expected="$(sort <<EOF
 $expected
-sso.spec.ts › a first sign-in under a local username creates nothing and asks to link
+sso.spec.ts › a first sign-in under a local username creates nothing and $first
 sso.spec.ts › linking asks the provider for a fresh sign-in and attaches it to the signed-in user
 EOF
 )"
