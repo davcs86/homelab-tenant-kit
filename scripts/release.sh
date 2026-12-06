@@ -79,8 +79,10 @@ case "${1:-}" in
     version="$2"
     [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "version $version is not vX.Y.Z or vX.Y.Z-<suffix>"
     [ "${GITHUB_REF:-}" = refs/heads/main ] || fail "a release runs on main, not ${GITHUB_REF:-an unknown ref}"
-    green="$(gh api "repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&status=success" --jq .total_count)"
-    [ "$green" != 0 ] || fail "no successful ci run on main for $sha"
+    for workflow in ci cross-product; do
+      green="$(gh api "repos/${repo}/actions/workflows/${workflow}.yml/runs?head_sha=${sha}&branch=main&event=push&status=success" --jq .total_count)"
+      [ "$green" != 0 ] || fail "no successful $workflow run on main for $sha"
+    done
     for tag in "$version" "go/$version"; do
       state="$(tag_state "$tag")"
       note "tag $tag: $state"

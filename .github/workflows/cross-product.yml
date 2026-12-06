@@ -1,0 +1,80 @@
+name: cross-product
+
+# Every commit pushed to main; release.sh verify refuses a commit without a green run. Capped at 12 jobs so pull
+# requests keep runners; one run at a time, and a newer push replaces a pending run, never the running one.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cross-product
+  cancel-in-progress: false
+
+jobs:
+  # Spec 6.12: every configuration `tenantkit cross-product` lists, generated and run. A matrix holds 256 jobs, so
+  # the list is split in two, run one after the other; a count past 512 stops the plan rather than leaving one unrun.
+  cross-product-plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      first: ${{ steps.plan.outputs.first }}
+      second: ${{ steps.plan.outputs.second }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - id: plan
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          n="$(go -C go run ./cmd/tenantkit cross-product count)"
+          if [ "$n" -lt 257 ] || [ "$n" -gt 512 ]; then
+            echo "::error::$n configurations: the two 256-job shards no longer fit; change the plan in cross-product.yml"
+            exit 1
+          fi
+          echo "first=$(seq 0 255 | jq -s -c .)" >> "$GITHUB_OUTPUT"
+          echo "second=$(seq 256 $((n - 1)) | jq -s -c .)" >> "$GITHUB_OUTPUT"
+          echo "The full cross product: $n configurations." >> "$GITHUB_STEP_SUMMARY"
+
+  cross-product-first:
+    needs: cross-product-plan
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        index: ${{ fromJSON(needs.cross-product-plan.outputs.first) }}
+    uses: ./.github/workflows/generate.yml
+    with:
+      index: ${{ matrix.index }}
+
+  cross-product-second:
+    needs: [cross-product-plan, cross-product-first]
+    if: ${{ !cancelled() && needs.cross-product-plan.result == 'success' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        index: ${{ fromJSON(needs.cross-product-plan.outputs.second) }}
+    uses: ./.github/workflows/generate.yml
+    with:
+      index: ${{ matrix.index }}
+
+  # The run's verdict release.sh verify reads: green only when the plan and both shards all succeeded.
+  cross-product:
+    needs: [cross-product-plan, cross-product-first, cross-product-second]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every configuration of the cross product passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            if [ "$r" != success ]; then echo "::error::cross-product results: $RESULTS"; exit 1; fi
+          done

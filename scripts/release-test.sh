@@ -16,6 +16,7 @@ echo "gh $*" >>"$CALLS"
 if [ -n "${FAKE_GH_FAIL:-}" ]; then echo "HTTP 500" >&2; exit 1; fi
 case "$*" in
   *matching-refs*) printf '%s\n' "${FAKE_TAG_AT:-}" ;;
+  *workflows/cross-product.yml*) printf '%s\n' "${FAKE_CROSS_GREEN:-1}" ;;
   *actions/workflows*) printf '%s\n' "${FAKE_GREEN:-1}" ;;
 esac
 EOF
@@ -71,6 +72,7 @@ expect "verify: a new version on main with green CI" 0 - verify v1.2.3
 expect "verify: a version that is not vX.Y.Z" 1 - verify 1.2.3
 GITHUB_REF=refs/heads/other expect "verify: not on main" 1 - verify v1.2.3
 FAKE_GREEN=0 expect "verify: no green CI for the commit" 1 - verify v1.2.3
+FAKE_CROSS_GREEN=0 expect "verify: green CI but no green cross product for the commit" 1 - verify v1.2.3
 FAKE_TAG_AT=$GITHUB_SHA expect "verify: tags of this commit (a resumed run)" 0 - verify v1.2.3
 FAKE_TAG_AT=$other expect "verify: a tag of another commit" 1 - verify v1.2.3
 
