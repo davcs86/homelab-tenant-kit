@@ -89,6 +89,10 @@ set -a
 set +a
 # person puts $1 in the directory, in the tenant's group and the group of role $2 if given, and prints its password.
 person() { bash "$DIRECTORY_SH" person "$DIRECTORY" "$1" [[.Name]] ${2:+"[[.Name]]-$2"}; }
+[[- if eq .ExternalAccounts "existing"]]
+# external_accounts existing admits only accounts made beforehand; the directory's subject is the entryUUID.
+create_external() { "$WORK/api" admin create-external "$1" --issuer ldap --subject "$(bash "$DIRECTORY_SH" uuid "$DIRECTORY" "$1")" >/dev/null; }
+[[- end]]
 [[- end]]
 # The tenant's own roles.yaml decides the roles people get: one that manages users (else any), and one that does not.
 roles="$("$WORK/api" admin roles | grep -v '^{' | tail -n +2)"
@@ -126,6 +130,9 @@ done
 E2E_DIRECTORY_USERNAME="e2e-$(random 4)"
 E2E_DIRECTORY_PASSWORD="$(person "$E2E_DIRECTORY_USERNAME" "${E2E_MEMBER_ROLE:-$E2E_PERSON_ROLE}")"
 export E2E_DIRECTORY_USERNAME E2E_DIRECTORY_PASSWORD
+[[- if eq .ExternalAccounts "existing"]]
+create_external "$E2E_DIRECTORY_USERNAME"
+[[- end]]
 [[- end]]
 [[- else if .HasLDAP]]
 # E2E_USERNAME becomes the only administrator at its first sign-in, through its group; the member holds the role without
@@ -133,6 +140,10 @@ export E2E_DIRECTORY_USERNAME E2E_DIRECTORY_PASSWORD
 E2E_PASSWORD="$(person "$E2E_USERNAME" "$E2E_PERSON_ROLE")"
 E2E_MEMBER_PASSWORD="$(person "$E2E_MEMBER_USERNAME" "$E2E_MEMBER_ROLE")"
 export E2E_USERNAME E2E_PASSWORD E2E_MEMBER_USERNAME E2E_MEMBER_PASSWORD
+[[- if eq .ExternalAccounts "existing"]]
+create_external "$E2E_USERNAME"
+create_external "$E2E_MEMBER_USERNAME"
+[[- end]]
 [[- else]]
 # E2E_USERNAME becomes the only administrator at its first sign-in, through its group; the member's role, if the
 # tenant has one without user administration, comes from its group too.
@@ -140,6 +151,18 @@ E2E_SUBJECT="sub-$(random 6)"
 E2E_MEMBER_SUBJECT="sub-$(random 6)"
 export E2E_USERNAME E2E_SUBJECT E2E_MEMBER_USERNAME E2E_MEMBER_SUBJECT
 "$WORK/api" admin create-external "$E2E_MEMBER_USERNAME" --issuer "$E2E_OIDC_ISSUER" --subject "$E2E_MEMBER_SUBJECT" >/dev/null
+[[- if eq .ExternalAccounts "existing"]]
+# external_accounts existing admits only accounts made beforehand.
+"$WORK/api" admin create-external "$E2E_USERNAME" --issuer "$E2E_OIDC_ISSUER" --subject "$E2E_SUBJECT" >/dev/null
+[[- end]]
+[[- end]]
+
+[[- if and .HasSSO (eq .ExternalAccounts "existing")]]
+# The one SSO person tests sign in as, made beforehand: external_accounts existing admits no one else.
+E2E_SSO_USERNAME="e2e-$(random 4)"
+E2E_SSO_SUBJECT="sub-$(random 6)"
+export E2E_SSO_USERNAME E2E_SSO_SUBJECT
+"$WORK/api" admin create-external "$E2E_SSO_USERNAME" --issuer "$E2E_OIDC_ISSUER" --subject "$E2E_SSO_SUBJECT" >/dev/null
 [[- end]]
 
 TOKEN="$(random 24)"
