@@ -26,7 +26,7 @@ for spec in "ana ref ref-editor" "bob ref" "carol ref-editor"; do
   echo "$uid=$(bash "$WORK/directory.sh" person "$WORK/directory" "$uid" $groups)" >>"$WORK/directory/people"
 done
 
-out="$(cd "$KIT/go" && NODEKIT_TEST_LDAP="$WORK/directory" go test -count=1 -v -run '^TestPlatformDirectory$' ./identity/ldap 2>&1)" ||
+out="$(cd "$KIT/go" && TENANTKIT_TEST_LDAP="$WORK/directory" go test -count=1 -v -run '^TestPlatformDirectory$' ./identity/ldap 2>&1)" ||
   { echo "$out"; exit 1; }
 echo "$out"
 if grep -q -e '--- SKIP' -e 'no tests to run' <<<"$out"; then echo "the directory test did not run" >&2; exit 1; fi

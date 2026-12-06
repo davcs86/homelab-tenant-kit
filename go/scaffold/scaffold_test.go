@@ -20,7 +20,7 @@ import (
 )
 
 // The scaffold tests generate real repositories: they need buf, protoc-gen-go, protoc-gen-connect-go
-// and protoc-gen-es on PATH (see README), and build protoc-gen-nodekit themselves.
+// and protoc-gen-es on PATH (see README), and build protoc-gen-tenantkit themselves.
 var kitPath string
 
 func TestMain(m *testing.M) {
@@ -37,15 +37,15 @@ func setup(m *testing.M) (int, error) {
 	if kitPath, err = filepath.Abs(".."); err != nil {
 		return 0, err
 	}
-	bin, err := os.MkdirTemp("", "nodekit-test-bin-")
+	bin, err := os.MkdirTemp("", "tenantkit-test-bin-")
 	if err != nil {
 		return 0, err
 	}
 	defer os.RemoveAll(bin)
-	build := exec.Command("go", "build", "-o", filepath.Join(bin, "protoc-gen-nodekit"), "./cmd/protoc-gen-nodekit")
+	build := exec.Command("go", "build", "-o", filepath.Join(bin, "protoc-gen-tenantkit"), "./cmd/protoc-gen-tenantkit")
 	build.Dir = kitPath
 	if out, err := build.CombinedOutput(); err != nil {
-		return 0, fmt.Errorf("build protoc-gen-nodekit: %v\n%s", err, out)
+		return 0, fmt.Errorf("build protoc-gen-tenantkit: %v\n%s", err, out)
 	}
 	os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	os.Setenv(CodegenEnv, "local")
@@ -138,7 +138,7 @@ func generatedRepos(t *testing.T) map[string]string {
 	t.Helper()
 	configs := coveringSet(t)
 	generatedOnce.Do(func() {
-		root, err := os.MkdirTemp("", "nodekit-covering-")
+		root, err := os.MkdirTemp("", "tenantkit-covering-")
 		if err != nil {
 			generatedErr = err
 			return
@@ -236,8 +236,8 @@ func TestGeneratedRepoBuildsAndTests(t *testing.T) {
 			run(t, dir, "go", "vet", "./...")
 			run(t, dir, "go", "build", "./...")
 			run(t, dir, "go", "test", "-count=1", "./...")
-			run(t, dir, "go", "tool", "nodekit", "check")
-			run(t, dir, "bash", "scripts/edge-manifest-test.sh")
+			run(t, dir, "go", "tool", "tenantkit", "check")
+			run(t, dir, "bash", "scripts/platform-manifest-test.sh")
 		})
 	}
 }
@@ -519,7 +519,7 @@ func TestCheckNamesMissingManifestEntry(t *testing.T) {
 var ownerRef = regexp.MustCompile(`\b(?:ghcr\.io|github\.com)/([A-Za-z0-9_.-]+)`)
 
 // TestNoOwnerLiteral: the kit's owner appears only in the kit's module path and its codegen image,
-// and every other owner in a generated tree is one nodekit.yaml supplied.
+// and every other owner in a generated tree is one tenantkit.yaml supplied.
 func TestNoOwnerLiteral(t *testing.T) {
 	kitOwner := strings.Split(KitModule, "/")[1]
 	err := fs.WalkDir(templates, "templates", func(p string, d fs.DirEntry, err error) error {
@@ -540,7 +540,7 @@ func TestNoOwnerLiteral(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd, err := filepath.Glob(filepath.Join("..", "cmd", "nodekit", "*.go"))
+	cmd, err := filepath.Glob(filepath.Join("..", "cmd", "tenantkit", "*.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,7 +589,7 @@ func TestNoOwnerLiteral(t *testing.T) {
 			}
 			for _, m := range ownerRef.FindAllStringSubmatch(text, -1) {
 				if !slices.Contains(allowed, m[1]) {
-					t.Errorf("%s: %s names owner %q, nodekit.yaml supplied %v", name, p, m[1], allowed)
+					t.Errorf("%s: %s names owner %q, tenantkit.yaml supplied %v", name, p, m[1], allowed)
 				}
 			}
 		}
@@ -770,7 +770,7 @@ func TestVendoredCopiesMatchKit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, src := range []string{"proto/nodekit/auth/v1/options.proto", "buf.lock"} {
+	for _, src := range []string{"proto/tenantkit/auth/v1/options.proto", "buf.lock"} {
 		want, err := os.ReadFile(filepath.Join(repo, src))
 		if err != nil {
 			t.Fatal(err)
@@ -882,9 +882,9 @@ func TestUpgradeOfAnOlderRoleSetPrintsANotice(t *testing.T) {
 	if problems, err := Check(dir); err != nil || len(problems) > 0 {
 		t.Fatalf("after upgrade: problems %v, err %v", problems, err)
 	}
-	for _, cmd := range [][]string{{"tool", "nodekit", "upgrade"}, {"tool", "nodekit", "check"}} {
+	for _, cmd := range [][]string{{"tool", "tenantkit", "upgrade"}, {"tool", "tenantkit", "check"}} {
 		out := run(t, dir, "go", cmd...)
-		for _, want := range []string{"notice: " + RolesFile, "nodekit_users:read, nodekit_users:manage]"} {
+		for _, want := range []string{"notice: " + RolesFile, "tenantkit_users:read, tenantkit_users:manage]"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("go %s printed no %q:\n%s", strings.Join(cmd, " "), want, out)
 			}

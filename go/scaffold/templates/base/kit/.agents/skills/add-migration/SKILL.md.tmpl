@@ -1,6 +1,6 @@
 ---
 name: add-migration
-description: Write a node-kit tenant's database migration - the next numbered SQL file in the dialect of nodekit.yaml's store (SQLite or PostgreSQL) - and prove it applies. Use when a tenant needs a new table, column or index, or any other change to its schema.
+description: Write a tenant-kit tenant's database migration - the next numbered SQL file in the dialect of tenantkit.yaml's store (SQLite or PostgreSQL) - and prove it applies. Use when a tenant needs a new table, column or index, or any other change to its schema.
 ---
 
 # Add a migration
@@ -15,7 +15,7 @@ each tenant file above the stored version, one transaction per file, then the ro
 - Name the file `NNNN_<what>.sql`, the next number after the highest one: `0002_item_notes.sql`. A gap or two files
   with one number are refused at start.
 - A merged migration is never edited, renamed or removed: databases have applied it. Fix it with a new one.
-- Write in the dialect of `store` in `nodekit.yaml`. Only that dialect runs; there is no second copy to keep.
+- Write in the dialect of `store` in `tenantkit.yaml`. Only that dialect runs; there is no second copy to keep.
 - Never insert a user, an assignment or anything that names a person. Roles come from `roles.yaml`; people are
   created on the running service.
 - Never alter a table the kit's stream creates (such as `users`, `sessions` or `roles`), or create one with the same
@@ -56,7 +56,7 @@ each tenant file above the stored version, one transaction per file, then the ro
 
 3. **Test** the queries through the service (the `add-rpc` skill): `newEnv` in
    `api/internal/service/service_test.go` opens a fresh database and runs every migration, so a broken file fails
-   there. With PostgreSQL, `go test` needs `NODEKIT_TEST_POSTGRES` naming a server whose role may create databases;
+   there. With PostgreSQL, `go test` needs `TENANTKIT_TEST_POSTGRES` naming a server whose role may create databases;
    without it the database tests skip, and under CI they fail.
 
 ## Check

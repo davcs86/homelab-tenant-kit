@@ -127,7 +127,7 @@ func ValidateManifest(manifest []byte) error {
 	return nil
 }
 
-// CheckManifest validates the repository's edge-tenant.yml and that it names the tenant of nodekit.yaml.
+// CheckManifest validates the repository's platform-tenant.yml and that it names the tenant of tenantkit.yaml.
 func CheckManifest(dir string) error {
 	cfg, err := readConfig(dir)
 	if err != nil {
@@ -159,7 +159,7 @@ func CheckManifest(dir string) error {
 	return nil
 }
 
-// partManifest returns the entries part needs in edge-tenant.yml, or nil when it needs none.
+// partManifest returns the entries part needs in platform-tenant.yml, or nil when it needs none.
 func partManifest(cfg Config, part string) ([]byte, error) {
 	partsMu.RLock()
 	p, ok := parts[part]
@@ -170,7 +170,7 @@ func partManifest(cfg Config, part string) ([]byte, error) {
 	return p.Manifest(cfg)
 }
 
-// manifestProblems names each entry a configured part needs that edge-tenant.yml lacks.
+// manifestProblems names each entry a configured part needs that platform-tenant.yml lacks.
 func manifestProblems(dir string, cfg Config) ([]string, error) {
 	b, err := os.ReadFile(filepath.Join(dir, ManifestFile))
 	if err != nil {
@@ -193,7 +193,7 @@ func manifestProblems(dir string, cfg Config) ([]string, error) {
 	return problems, nil
 }
 
-// partProblems returns the entries part needs that edge-tenant.yml lacks, and the part's whole snippet.
+// partProblems returns the entries part needs that platform-tenant.yml lacks, and the part's whole snippet.
 func partProblems(dir string, cfg Config, part string) ([]string, []byte, error) {
 	b, err := os.ReadFile(filepath.Join(dir, ManifestFile))
 	if err != nil {

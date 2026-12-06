@@ -19,14 +19,14 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/davcs86/homelab-node-kit/go/admincli"
-	"github.com/davcs86/homelab-node-kit/go/app"
+	"github.com/davcs86/homelab-tenant-kit/go/admincli"
+	"github.com/davcs86/homelab-tenant-kit/go/app"
 )
 
 // skillNames are the skills spec 6.11 ships with the kit.
 var skillNames = []string{
 	"setup-tenant", "add-rpc", "add-role-or-permission", "add-migration", "add-mcp-tool",
-	"add-screen", "add-part", "configure-identity", "edge-manifest", "release",
+	"add-screen", "add-part", "configure-identity", "platform-manifest", "release",
 }
 
 // skills returns each skill's SKILL.md by name; skills/ holds exactly the skills of spec 6.11.
@@ -132,8 +132,8 @@ var fenceLanguages = []string{"sh", "go", "proto", "sql", "ts", "svelte", "yaml"
 // proseSpans are inline spans whose first word reads as a program but which are not commands a skill asks to run.
 var proseSpans = []string{
 	"buf breaking", "corepack enable", // what the generated CI runs, named
-	"edge-tenant.yml passes the edge platform's schema", "kit-owned files match nodekit.yaml", "internal error", // output
-	"option (nodekit.auth.v1.access)", "option (nodekit.auth.v1.mcp_tool)", // proto
+	"platform-tenant.yml passes the edge platform's schema", "kit-owned files match tenantkit.yaml", "internal error", // output
+	"option (tenantkit.auth.v1.access)", "option (tenantkit.auth.v1.mcp_tool)", // proto
 }
 
 // provesWork reports whether a sh-block command checks something: a part that is not cd or git.
@@ -202,9 +202,9 @@ func skillCommands(text string) (block, inline, problems []string) {
 	return block, inline, problems
 }
 
-// commandResolver knows what a generated repository and the real nodekit and admin CLIs accept.
+// commandResolver knows what a generated repository and the real tenantkit and admin CLIs accept.
 type commandResolver struct {
-	nodekit     map[string]cli  // subcommand: its arguments
+	tenantkit   map[string]cli  // subcommand: its arguments
 	admin       map[string]cli  // verb: its arguments
 	apiCommands []string        // the generated API's subcommands
 	tools       []string        // go.mod's tool names
@@ -270,13 +270,13 @@ func (c cli) check(name string, args []string) error {
 
 func newCommandResolver(t *testing.T) commandResolver {
 	t.Helper()
-	r := commandResolver{nodekit: map[string]cli{}, admin: map[string]cli{}, paths: map[string]bool{}, pnpmScripts: map[string]bool{},
+	r := commandResolver{tenantkit: map[string]cli{}, admin: map[string]cli{}, paths: map[string]bool{}, pnpmScripts: map[string]bool{},
 		scripts: map[string]string{}}
-	bin := filepath.Join(t.TempDir(), "nodekit")
-	build := exec.Command("go", "build", "-o", bin, "./cmd/nodekit")
+	bin := filepath.Join(t.TempDir(), "tenantkit")
+	build := exec.Command("go", "build", "-o", bin, "./cmd/tenantkit")
 	build.Dir = kitPath
 	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build nodekit: %v\n%s", err, out)
+		t.Fatalf("build tenantkit: %v\n%s", err, out)
 	}
 	usage, _ := exec.Command(bin).CombinedOutput()
 	for _, line := range strings.Split(string(usage), "\n") {
@@ -285,8 +285,8 @@ func newCommandResolver(t *testing.T) commandResolver {
 			continue
 		}
 		out, _ := exec.Command(bin, f[0], "-h").CombinedOutput()
-		if !strings.Contains(string(out), "Usage of nodekit "+f[0]+":") {
-			t.Fatalf("nodekit %s -h does not print its flags:\n%s", f[0], out)
+		if !strings.Contains(string(out), "Usage of tenantkit "+f[0]+":") {
+			t.Fatalf("tenantkit %s -h does not print its flags:\n%s", f[0], out)
 		}
 		name, c := usageSyntax(line, 1)
 		// The flags are the ones the subcommand's flag set defines, as -h prints them.
@@ -294,10 +294,10 @@ func newCommandResolver(t *testing.T) commandResolver {
 		for _, m := range flagName.FindAllStringSubmatch(string(out), -1) {
 			c.flags = append(c.flags, m[1])
 		}
-		r.nodekit[name] = c
+		r.tenantkit[name] = c
 	}
-	if len(r.nodekit) == 0 {
-		t.Fatalf("nodekit printed no subcommands:\n%s", usage)
+	if len(r.tenantkit) == 0 {
+		t.Fatalf("tenantkit printed no subcommands:\n%s", usage)
 	}
 	var stderr bytes.Buffer
 	_ = admincli.Run(context.Background(), admincli.Env{Stderr: &stderr}, nil)
@@ -396,8 +396,8 @@ func (r commandResolver) resolve(cmd string, inline bool) (bool, error) {
 
 func (r commandResolver) program(w []string) (bool, error) {
 	switch {
-	case w[0] == "nodekit":
-		return true, r.nodekitArgs(w[1:])
+	case w[0] == "tenantkit":
+		return true, r.tenantkitArgs(w[1:])
 	case w[0] == "go":
 		return true, r.goArgs(w[1:])
 	case w[0] == "gofmt":
@@ -425,7 +425,7 @@ func (r commandResolver) program(w []string) (bool, error) {
 	case scriptPath.MatchString(w[0]):
 		return true, r.scriptArgs(w)
 	case w[0] == "git":
-		// Committing is part of the work; git is the one tool outside nodekit and the generated repository.
+		// Committing is part of the work; git is the one tool outside tenantkit and the generated repository.
 		if len(w) < 2 || !slices.Contains([]string{"add", "commit", "push", "switch"}, w[1]) {
 			return true, fmt.Errorf("git: subcommand %v is not one a skill may cite", w[1:])
 		}
@@ -464,20 +464,20 @@ func (r commandResolver) scriptArgs(w []string) error {
 
 func placeholder(w string) bool { return strings.HasPrefix(w, "<") || strings.HasPrefix(w, "[") }
 
-func (r commandResolver) nodekitArgs(w []string) error {
+func (r commandResolver) tenantkitArgs(w []string) error {
 	if len(w) == 0 {
 		return nil // the program named alone
 	}
-	c, ok := r.nodekit[w[0]]
+	c, ok := r.tenantkit[w[0]]
 	if !ok {
-		return fmt.Errorf("nodekit has no subcommand %q", w[0])
+		return fmt.Errorf("tenantkit has no subcommand %q", w[0])
 	}
 	for _, a := range w[1:] {
 		if w[0] == "add" && !placeholder(a) && (!slices.Contains(AvailableParts(), a) || slices.Contains(testParts, a)) {
-			return fmt.Errorf("nodekit add: %q is not a part this kit generates", a)
+			return fmt.Errorf("tenantkit add: %q is not a part this kit generates", a)
 		}
 	}
-	return c.check("nodekit "+w[0], w[1:])
+	return c.check("tenantkit "+w[0], w[1:])
 }
 
 func (r commandResolver) goArgs(w []string) error {
@@ -495,8 +495,8 @@ func (r commandResolver) goArgs(w []string) error {
 		if len(w) < 2 || !slices.Contains(r.tools, w[1]) {
 			return fmt.Errorf("go tool: %v is not a tool in the generated go.mod (%v)", w[1:], r.tools)
 		}
-		if w[1] == "nodekit" {
-			return r.nodekitArgs(w[2:])
+		if w[1] == "tenantkit" {
+			return r.tenantkitArgs(w[2:])
 		}
 	case "run", "get":
 		if len(args) == 0 {
@@ -504,8 +504,8 @@ func (r commandResolver) goArgs(w []string) error {
 		}
 		module, _, _ := strings.Cut(args[0], "@")
 		switch {
-		case w[0] == "run" && module == KitModule+"/cmd/nodekit":
-			return r.nodekitArgs(w[slices.Index(w, args[0])+1:])
+		case w[0] == "run" && module == KitModule+"/cmd/tenantkit":
+			return r.tenantkitArgs(w[slices.Index(w, args[0])+1:])
 		case w[0] == "get" && module == KitModule:
 		case w[0] == "run" && strings.Contains(r.ci, "go run "+args[0]):
 		default:
@@ -556,7 +556,7 @@ func (r commandResolver) adminArgs(w []string) error {
 	return c.check("admin "+verb, w[len(strings.Fields(verb)):])
 }
 
-// Every command a skill cites exists in nodekit or in a repository generated from the covering set.
+// Every command a skill cites exists in tenantkit or in a repository generated from the covering set.
 func TestEverySkillCommandResolves(t *testing.T) {
 	r := newCommandResolver(t)
 	for name, text := range skills(t) {
@@ -596,13 +596,13 @@ func TestNoOwnerOrHostInSkills(t *testing.T) {
 	}
 }
 
-// vendored is a kit skill as nodekit writes it into a tenant: the header goes inside the front matter, which must
+// vendored is a kit skill as tenantkit writes it into a tenant: the header goes inside the front matter, which must
 // stay the file's first line for an agent to read it.
 func vendored(skill string) string {
 	return strings.Replace(skill, "---\n", "---\n# "+Header+"\n", 1)
 }
 
-// nodekit new vendors every kit skill into .agents/skills/ as a kit-owned file, links .claude/skills to it, and
+// tenantkit new vendors every kit skill into .agents/skills/ as a kit-owned file, links .claude/skills to it, and
 // check treats a vendored skill like any other kit-owned file.
 func TestNewVendorsTheKitSkills(t *testing.T) {
 	dir := newRepo(t, baseConfig)
@@ -622,9 +622,9 @@ func TestNewVendorsTheKitSkills(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(dir, link, "release", "SKILL.md")); err != nil || !strings.HasPrefix(string(b), "---\n") {
 		t.Errorf("the release skill does not read through %s with its front matter first: %v", link, err)
 	}
-	notes := tree[filepath.Join(".agents", "nodekit.md")].data
+	notes := tree[filepath.Join(".agents", "tenantkit.md")].data
 	if !strings.Contains(notes, "`.agents/skills/`") {
-		t.Error(".agents/nodekit.md does not say where the skills are")
+		t.Error(".agents/tenantkit.md does not say where the skills are")
 	}
 	edited := filepath.Join(".agents", "skills", "add-rpc", "SKILL.md")
 	appendTo(t, filepath.Join(dir, edited), "An edit.\n")
@@ -648,7 +648,7 @@ func TestUpgradeReplacesTheVendoredSkills(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(dir, ".agents", "skills", "add-part")); err != nil {
 		t.Fatal(err)
 	}
-	// nodekit.sum as the older kit wrote it: the old release skill, and no add-part.
+	// tenantkit.sum as the older kit wrote it: the old release skill, and no add-part.
 	sum := filepath.Join(dir, SumFile)
 	b, err := os.ReadFile(sum)
 	if err != nil {

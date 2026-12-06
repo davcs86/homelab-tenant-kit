@@ -1,31 +1,31 @@
-# homelab-node-kit
+# homelab-tenant-kit
 
 Shared libraries and tooling for the small Go services that run on the homelab edge.
 
 | Path | What it is |
 |---|---|
-| `proto/nodekit/auth/v1/options.proto` | Options every RPC carries: `access` (a permission, `public`, `service`, or `authenticated` for any signed-in user; `resource_type` marks a list method), `mcp_tool`, and the `resource` field option |
-| `go/` | The Go module `github.com/davcs86/homelab-node-kit/go` |
-| `go/cmd/protoc-gen-nodekit/` | Protobuf plugin that writes `permissions.gen.go` (which embeds the tool list as `MCPTools`), `permissions.gen.ts` and `mcp_tools.gen.json` per package; a tool's input schema states the protovalidate bounds, sizes, choices and oneof exclusivity it can; with `emit=ts`, only `permissions.gen.ts` |
+| `proto/tenantkit/auth/v1/options.proto` | Options every RPC carries: `access` (a permission, `public`, `service`, or `authenticated` for any signed-in user; `resource_type` marks a list method), `mcp_tool`, and the `resource` field option |
+| `go/` | The Go module `github.com/davcs86/homelab-tenant-kit/go` |
+| `go/cmd/protoc-gen-tenantkit/` | Protobuf plugin that writes `permissions.gen.go` (which embeds the tool list as `MCPTools`), `permissions.gen.ts` and `mcp_tools.gen.json` per package; a tool's input schema states the protovalidate bounds, sizes, choices and oneof exclusivity it can; with `emit=ts`, only `permissions.gen.ts` |
 | `go/rpc/` | The Connect interceptor chain: every call is authenticated, validated and authorized against the generated access table, and logged as one JSON line; `TLSConfig` sets up mutual TLS 1.3 on a standard `http.Server` and `http.Client` (key pair re-read when a file's modification time or size changes, a pair outside its validity never replacing the last good one; CAFile is read once: rotating the CA needs a restart), and its `PeerAuthenticator` makes a peer whose one DNS SAN in `AllowedPeers` (lowercase DNS names, checked at start) matches a service principal of that name, never the internal one; `service_auth: mtls` is refused until the home-VM kind exists |
 | `go/principal/`, `go/acl/` | The caller type; `roles.yaml` (roles, scopes, service permissions) and its generated role migration, assignments, per-resource grants, and the `Authorizer` the chain asks, read from the database on every call |
 | `go/identity/`, `go/session/` | Identity sources (`identity/local/`: argon2id passwords) and user lookup by `(issuer, subject)`; sessions and personal access tokens stored as SHA-256 hashes; the session authenticator accepts a session only beside the internal token (`rpc.InternalTokenAuthenticator`, the one source of the internal service principal) |
-| `go/identity/sessionsvc/` | `nodekit.identity.v1.SessionService`, which every tenant's API serves: `SignIn` and `SignOut` for the internal caller (the UI server), `WhoAmI` and `ChangePassword` for any signed-in user; failed sign-ins are limited per client address and per username |
-| `go/identity/adminsvc/` | `nodekit.identity.v1.AdminService` (users and roles, behind `nodekit_users:read` and `nodekit_users:manage`) and `AccessTokenService` (a signed-in user's own tokens); mutations need a session, never a service or an access token, and write one audit line each |
-| `go/useradmin/` | The user-administration operations the admin CLI and `AdminService` share; a disable or role revocation that would leave no enabled user holding `nodekit_users:manage` is refused |
+| `go/identity/sessionsvc/` | `tenantkit.identity.v1.SessionService`, which every tenant's API serves: `SignIn` and `SignOut` for the internal caller (the UI server), `WhoAmI` and `ChangePassword` for any signed-in user; failed sign-ins are limited per client address and per username |
+| `go/identity/adminsvc/` | `tenantkit.identity.v1.AdminService` (users and roles, behind `tenantkit_users:read` and `tenantkit_users:manage`) and `AccessTokenService` (a signed-in user's own tokens); mutations need a session, never a service or an access token, and write one audit line each |
+| `go/useradmin/` | The user-administration operations the admin CLI and `AdminService` share; a disable or role revocation that would leave no enabled user holding `tenantkit_users:manage` is refused |
 | `go/admincli/` | The `admin` verbs: `create`, `list`, `disable`, `enable`, `reset-password`, `assign`, `revoke`, `grant`, `ungrant`, `token create`, `create-external` and `link` (a user whose roles come from an external issuer's groups); passwords on stdin only |
 | `go/mcp/` | MCP: the RPCs marked `mcp_tool` served over Streamable HTTP (official Go SDK), each call dispatched in process as a Connect call through a chain whose rules hold the tool methods only; the listener's guard (401, 403, 503) with personal access tokens (`PATVerifier`) or OAuth access tokens (`OAuthVerifier`: RS256 `at+jwt`, exact issuer and audience, a required scope, JWKS from the issuer's discovery document, roles from `groups` or userinfo, protected-resource metadata) |
 | `go/store/`, `go/migrate/` | The database: SQLite as one writer and a read-only pool (`store/sqlite/`), or PostgreSQL as one small pool that works through PgBouncer's transaction mode (`store/postgres/`, imported by a service that uses it; for a host that is not a loopback address or a Unix socket it accepts only `sslmode=verify-full`, and `verify-ca` with a CA file, and refuses `disable`, `allow`, `prefer` and `require`, so every remote server must prove who it is; use `verify-full` with `sslrootcert` naming the CA file and connect by a name in the server's certificate, since an IP address needs `verify-ca` or a certificate listing it; `verify-ca` checks no name, so without a CA file it would trust any publicly issued certificate and is refused; pgx treats `require` with a CA file as `verify-ca`, which is accepted; a CA file found through `PGSSLROOTCERT` or at `~/.postgresql/root.crt` counts as `sslrootcert`; `sslrootcert=system` means `verify-full` against the system's trust store, only for a server whose certificate a public CA issued; rotating the CA means a new file and a restart of each service); `store/storetest/` gives a test a new database of either. The runner applies numbered SQL files from independent streams, each with its own version row; `migrate/kit/` is the kit's own stream, in both dialects, run before the tenant's |
 | `go/app/`, `go/config/`, `go/health/` | Entry point (`serve`, `admin`, `migrate`; a server with a `TLSConfig` is served over TLS), environment loading, `/healthz` |
 | `go/internal/refsvc/` | Reference service the kit's own tests run against, served in memory; its generated code is committed under `gen/` |
 | `codegen/Dockerfile` | The codegen image: buf and every plugin, pinned once (`protoc-gen-es` by `codegen/package-lock.json`) |
-| `go/cmd/nodekit/`, `go/scaffold/` | The scaffolder: `nodekit new`, `add`, `check`, `upgrade`, `gen`; templates under `go/scaffold/templates/`, the edge manifest schema vendored under `go/scaffold/edgeschema/` |
-| `ui/packages/node-kit-server/` | `@hom3lab/node-kit-server`, the SvelteKit server side of a tenant UI: environment, origin check, session cookie, the typed Connect client, sign-in and health routes; its generated code is committed under `src/gen/` |
-| `testdata/configs/` | The covering set of `nodekit.yaml` files that CI generates tenants from |
-| `testdata/session-tokens.json` | Valid and invalid session tokens; `go/session` and `node-kit-server` are both tested against it |
+| `go/cmd/tenantkit/`, `go/scaffold/` | The scaffolder: `tenantkit new`, `add`, `check`, `upgrade`, `gen`; templates under `go/scaffold/templates/`, the edge manifest schema vendored under `go/scaffold/edgeschema/` |
+| `ui/packages/tenant-kit-server/` | `@hom3lab/tenant-kit-server`, the SvelteKit server side of a tenant UI: environment, origin check, session cookie, the typed Connect client, sign-in and health routes; its generated code is committed under `src/gen/` |
+| `testdata/configs/` | The covering set of `tenantkit.yaml` files that CI generates tenants from |
+| `testdata/session-tokens.json` | Valid and invalid session tokens; `go/session` and `tenant-kit-server` are both tested against it |
 | `scripts/generated-ui-smoke.sh` | Kit CI only: builds and tests a throwaway generated copy's UI against this checkout's packed UI packages (it rewrites that copy's `ui/package.json`); `--legacy-roles` first strips user administration and scopes from its `roles.yaml` and requires those tests to skip; refuses a git work tree, as `scripts/generated-ui-smoke-test.sh` checks |
-| `skills/` | The agent skills of spec 6.11: `setup-tenant`, `add-rpc`, `add-role-or-permission`, `add-migration`, `add-mcp-tool`, `add-screen`, `add-part`, `configure-identity`, `edge-manifest`, `release`; each says when to use it, the commands to run and the check that proves the work. `nodekit` vendors them into a tenant's `.agents/skills/` as kit-owned files (`.claude/skills` links there), from copies under `go/scaffold/templates/base/kit/.agents/skills/` that a test holds equal; `go/scaffold/skills_test.go` resolves every command one cites against `nodekit` and the covering set's generated repositories |
-| `.github/workflows/release.yml`, `scripts/release.sh` | Run by hand with a version on `main` after green CI: pushes the codegen image, publishes both npm packages by trusted publishing, then tags `vX.Y.Z` and `go/vX.Y.Z`. Resumable on its commit: each step skips an artefact this commit already published and refuses one of another commit (`scripts/release-test.sh` checks those decisions against fakes). It refuses until every configuration of the full cross product of `nodekit.yaml` choices (`nodekit cross-product count`, 416 today) has been generated and passed `.github/workflows/generate.yml`, the job `ci.yml` also runs per covering configuration; two 256-job shards, so a count outside 257–512 stops the plan |
+| `skills/` | The agent skills of spec 6.11: `setup-tenant`, `add-rpc`, `add-role-or-permission`, `add-migration`, `add-mcp-tool`, `add-screen`, `add-part`, `configure-identity`, `platform-manifest`, `release`; each says when to use it, the commands to run and the check that proves the work. `tenantkit` vendors them into a tenant's `.agents/skills/` as kit-owned files (`.claude/skills` links there), from copies under `go/scaffold/templates/base/kit/.agents/skills/` that a test holds equal; `go/scaffold/skills_test.go` resolves every command one cites against `tenantkit` and the covering set's generated repositories |
+| `.github/workflows/release.yml`, `scripts/release.sh` | Run by hand with a version on `main` after green CI: pushes the codegen image, publishes both npm packages by trusted publishing, then tags `vX.Y.Z` and `go/vX.Y.Z`. Resumable on its commit: each step skips an artefact this commit already published and refuses one of another commit (`scripts/release-test.sh` checks those decisions against fakes). It refuses until every configuration of the full cross product of `tenantkit.yaml` choices (`tenantkit cross-product count`, 416 today) has been generated and passed `.github/workflows/generate.yml`, the job `ci.yml` also runs per covering configuration; two 256-job shards, so a count outside 257–512 stops the plan |
 
 A method without an `access` option fails code generation.
 
@@ -39,7 +39,7 @@ go test -race ./...
 ```
 
 The kit's suites run once per driver (`internal/kittest`). The PostgreSQL pass needs a server whose role may create
-databases, named by `NODEKIT_TEST_POSTGRES` (a connection string); unset, it is skipped and says so, and under CI
+databases, named by `TENANTKIT_TEST_POSTGRES` (a connection string); unset, it is skipped and says so, and under CI
 (`CI` set) it fails instead.
 
 The scaffold tests generate and test real tenant repositories: they need `buf`, `protoc-gen-go`,
@@ -57,19 +57,19 @@ pnpm check && pnpm lint && pnpm test && pnpm build
 ## Generating a tenant
 
 ```sh
-go -C go run ./cmd/nodekit new --config ../testdata/configs/api-local.yaml --kit-path "$PWD/go" /tmp/reports
+go -C go run ./cmd/tenantkit new --config ../testdata/configs/api-local.yaml --kit-path "$PWD/go" /tmp/reports
 ```
 
-`nodekit.yaml` names the tenant's `repository` (for example `github.com/<owner>/<name>`, also its Go module path
+`tenantkit.yaml` names the tenant's `repository` (for example `github.com/<owner>/<name>`, also its Go module path
 unless `module` is given) and `image.registry` (for example `ghcr.io/<owner>`; the API image is
-`<registry>/<name>-api`, the UI image `<registry>/<name>-ui`). `--kit-path` points the tenant's `go.mod` at this checkout until the kit is released. `nodekit new` ends by running
-`nodekit gen`, which uses the codegen image `ghcr.io/davcs86/homelab-node-kit/codegen:<kit>`; set
-`NODEKIT_CODEGEN=local` to use `buf` and the plugins on `PATH` instead. Inside a tenant the scaffolder runs as
-`go tool nodekit`, pinned by the tenant's `go.mod`. Files whose first line (second after a shebang or a front matter's opening `---`, as in
-a vendored skill) is `nodekit: generated, do not edit` belong to the kit; `nodekit.sum` records them, and `add` and `upgrade` refuse to
-run when one was edited. Every other file, including `edge-tenant.yml` and `AGENTS.md`, is written once and never touched again; the kit's
-rules for agents live in the kit-owned `.agents/nodekit.md`, and its skills in the kit-owned `.agents/skills/`. `add` prints the manifest entries a new part needs, and
-`check` fails until `edge-tenant.yml` holds the entries of every configured part. A generated API serves
+`<registry>/<name>-api`, the UI image `<registry>/<name>-ui`). `--kit-path` points the tenant's `go.mod` at this checkout until the kit is released. `tenantkit new` ends by running
+`tenantkit gen`, which uses the codegen image `ghcr.io/davcs86/homelab-tenant-kit/codegen:<kit>`; set
+`TENANTKIT_CODEGEN=local` to use `buf` and the plugins on `PATH` instead. Inside a tenant the scaffolder runs as
+`go tool tenantkit`, pinned by the tenant's `go.mod`. Files whose first line (second after a shebang or a front matter's opening `---`, as in
+a vendored skill) is `tenantkit: generated, do not edit` belong to the kit; `tenantkit.sum` records them, and `add` and `upgrade` refuse to
+run when one was edited. Every other file, including `platform-tenant.yml` and `AGENTS.md`, is written once and never touched again; the kit's
+rules for agents live in the kit-owned `.agents/tenantkit.md`, and its skills in the kit-owned `.agents/skills/`. `add` prints the manifest entries a new part needs, and
+`check` fails until `platform-tenant.yml` holds the entries of every configured part. A generated API serves
 the kit's `SessionService`, `AdminService` and `AccessTokenService` beside its own service, through the same chain; `AUTH_MODE` decides whether password
 sign-in is open.
 
@@ -77,12 +77,12 @@ sign-in is open.
 platform's LDAP directory). One run-time setting, `AUTH_MODE`, chooses among them, with the owner's apps' values:
 `local` (password sign-in: local passwords, the directory's, or the local password first and then the directory's),
 `oidc` and, with both kinds, `both` (the default with both; otherwise the one kind's mode). With `sso`, the UI server is the relying party
-(`@hom3lab/node-kit-server`'s `createOidcFlow`, routes `/auth/login`, `/auth/callback` and `/auth/link`) and hands the
+(`@hom3lab/tenant-kit-server`'s `createOidcFlow`, routes `/auth/login`, `/auth/callback` and `/auth/link`) and hands the
 person it proved to the API's service-only `CreateOIDCSession`; the login page shows the password form, the SSO button
 or both. `identity: [sso]` alone generates no password form, password change, user creation or password reset; the
 admin CLI still disables users and links identities. Roles come from the provider's groups `<tenant>-<role>`, re-read
 at every sign-in through it; a change reaches every session of that person at their next sign-in, and nothing syncs
-in the background. With a directory source (`sso`), `nodekit check` refuses a role in `api/acl/roles.yaml` that the
+in the background. With a directory source (`sso`), `tenantkit check` refuses a role in `api/acl/roles.yaml` that the
 platform would refuse as a group name: it must match the tenant-name pattern and be at most 32 characters.
 
 With `ldap`, the API proves a password by binding to the directory as the person (`go/identity/ldap`), after finding
@@ -123,19 +123,19 @@ scripts also start through its `scripts/directory.sh`.
   `roles` makes the platform create one directory group `<tenant>-<role>` per role, and `groups: true` on an `oidc`
   client releases the `groups` claim to that client (a web client in its ID token and userinfo, an MCP client in its
   access token only). The vendored schema (`go/scaffold/edgeschema/`, `SOURCE` names the commit) decides whether a
-  generated manifest carries them: since `bf8e5f1` an SSO tenant's `edge-tenant.yml` lists every role of its role set and
+  generated manifest carries them: since `bf8e5f1` an SSO tenant's `platform-tenant.yml` lists every role of its role set and
   asks for `groups` on its web and MCP clients. Generated against a schema without them, it carries neither and its
-  `.agents/nodekit.md` says what to add by hand. `nodekit check` prints a notice, without failing, when the schema
-  supports the keys and the tenant's own `edge-tenant.yml` lacks them.
+  `.agents/tenantkit.md` says what to add by hand. `tenantkit check` prints a notice, without failing, when the schema
+  supports the keys and the tenant's own `platform-tenant.yml` lacks them.
 - The access group: the platform's provider admits a person to a tenant's clients only when they are in the group
   named after the tenant. The kit does nothing about it; without a role group as well, the kit refuses the person.
 - The directory account (`ldap`, homelab-edge `09ce0ce`, the vendored schema's commit): an LDAP tenant's
-  `edge-tenant.yml` sets the top-level `ldap: true` and nothing else for the directory. The platform then gives the
+  `platform-tenant.yml` sets the top-level `ldap: true` and nothing else for the directory. The platform then gives the
   service keyed `api` its read-only account and sets `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD`
   and `LDAP_CA_FILE` itself (the CA at `/etc/ssl/ldap-ca.pem`); it refuses a manifest that sets one of them or mounts
-  that file, and so do `nodekit check` and the manifest test. `nodekit check` fails until the tenant's manifest holds
+  that file, and so do `tenantkit check` and the manifest test. `tenantkit check` fails until the tenant's manifest holds
   `ldap: true`. The platform's owner adds the tenant's directory link in the platform's registry.
-- What the platform refuses, `nodekit` refuses first where the tenant's own files show it (`go/scaffold/edgerules.go`,
+- What the platform refuses, `tenantkit` refuses first where the tenant's own files show it (`go/scaffold/edgerules.go`,
   read from the platform's model at the vendored commit; a test fails when another schema is vendored without
   re-reading it): a tenant named after the platform's core (`edge`, `headscale`, `caddy`, `gatus`, `ntfy`, `lldap`,
   `authelia`, `default`) or a word YAML does not read as a string (`null`, `true`, `false`, `yes`, `no`, `on`, `off`);
@@ -144,15 +144,15 @@ scripts also start through its `scripts/directory.sh`.
   atom. Only the platform can check what depends on its instance: another tenant's names and those derived from
   them (OIDC client ids, probe names, secret keys, volumes, the directory account, groups), hostnames, host ports,
   subnets, rate-limit zones, the registry entry and its links, image pins, secret values, and how long a pattern
-  takes to match. For patterns `nodekit` applies only the platform's early shape rules; the platform's guarantee is
+  takes to match. For patterns `tenantkit` applies only the platform's early shape rules; the platform's guarantee is
   its one-second limit on each match, which only it applies.
 - The `groups` scope for MCP: an MCP client must ask for `groups`; the API's protected-resource metadata and its
   challenge list it beside the tenant's scope, and a token without it is refused.
 
-With `ui` in `parts` (`nodekit new`, or `nodekit add ui` later), the tenant gets a SvelteKit app in `ui/` on
-`@hom3lab/node-kit-server` and `@hom3lab/node-kit-ui`, pinned in `ui/package.json` at the kit version (`check`
+With `ui` in `parts` (`tenantkit new`, or `tenantkit add ui` later), the tenant gets a SvelteKit app in `ui/` on
+`@hom3lab/tenant-kit-server` and `@hom3lab/tenant-kit-ui`, pinned in `ui/package.json` at the kit version (`check`
 holds them there, `upgrade` moves them): sign-in, sign-out, account and home pages, user administration (`/admin/users`, `/admin/roles`, shown to holders
-of `nodekit_users:read`) and the person's access tokens (`/account/tokens`), `/healthz` and `/healthz/api`,
+of `tenantkit_users:read`) and the person's access tokens (`/account/tokens`), `/healthz` and `/healthz/api`,
 its end-to-end and visual-test setup (`scripts/ui-e2e.sh`), an image (`ui/Dockerfile`, `scripts/ui-smoke.sh`),
 TypeScript for the tenant's contracts in `ui/src/lib/gen/`, and the manifest's `ui` image, route and service. The
 UI is the only routed service; the API stays unpublished. `ui/pnpm-lock.yaml` is the tenant's, written by its first
@@ -176,7 +176,7 @@ present claim, even an empty one, decides. Web sign-in follows the same
 rule: with no `groups` from the ID token or userinfo the UI server refuses (reason `no_groups`) without asking
 the API.
 
-`external_accounts` in `nodekit.yaml` (`provision`, the default, or `existing`) becomes the API's
+`external_accounts` in `tenantkit.yaml` (`provision`, the default, or `existing`) becomes the API's
 `EXTERNAL_ACCOUNTS` default and governs every external identity source (SSO sign-in and OAuth on MCP), through one
 decision (`useradmin.Admin.Admit`). The issuer's groups map to roles only when named `<tenant>-<role>` for a role in
 `api/acl/roles.yaml`; every other group is ignored. With `provision`, a person the issuer vouches for whose
@@ -210,14 +210,14 @@ users only, and the admin CLI refuses `create` and `reset-password`, naming why.
 Through the codegen image, from the repository root:
 
 ```sh
-docker build -f codegen/Dockerfile -t nodekit-codegen .
-run() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" nodekit-codegen "$@"; }
+docker build -f codegen/Dockerfile -t tenantkit-codegen .
+run() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" tenantkit-codegen "$@"; }
 run lint
-rm -rf go/gen go/internal/refsvc/gen ui/packages/node-kit-server/src/gen && run generate
+rm -rf go/gen go/internal/refsvc/gen ui/packages/tenant-kit-server/src/gen && run generate
 ```
 
 Without Docker, install buf and the plugins at the versions in `codegen/Dockerfile`, put them,
-`go install ./cmd/protoc-gen-nodekit` (from `go/`) and `codegen/node_modules/.bin` (after
+`go install ./cmd/protoc-gen-tenantkit` (from `go/`) and `codegen/node_modules/.bin` (after
 `npm ci --prefix codegen`, Node 24) on `PATH`, and run `buf lint` and `buf generate`.
 
 Generated code is committed; CI regenerates it and fails on any difference.

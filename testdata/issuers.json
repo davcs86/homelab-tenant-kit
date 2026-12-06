@@ -1,5 +1,5 @@
 {
-  "description": "Issuer URLs and whether the kit accepts them: https, or plain http only on a loopback host written as localhost, 127.x.y.z or [::1]. Decided on the string as written; where URL parsers would normalise (case, short or octal IPv4, mapped or long IPv6, a trailing dot) the stricter verdict holds. Read by go/mcp (MCP_OAUTH_ISSUER) and @hom3lab/node-kit-server (OIDC_ISSUER) tests.",
+  "description": "Issuer URLs and whether the kit accepts them: https, or plain http only on a loopback host written as localhost, 127.x.y.z or [::1]. Decided on the string as written; where URL parsers would normalise (case, short or octal IPv4, mapped or long IPv6, a trailing dot) the stricter verdict holds. Read by go/mcp (MCP_OAUTH_ISSUER) and @hom3lab/tenant-kit-server (OIDC_ISSUER) tests.",
   "accepted": [
     "https://sso.example.test",
     "https://sso.example.test/realm",

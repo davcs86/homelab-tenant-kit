@@ -1,4 +1,4 @@
-// Package scaffold generates and maintains a tenant repository from its nodekit.yaml.
+// Package scaffold generates and maintains a tenant repository from its tenantkit.yaml.
 package scaffold
 
 import (
@@ -14,9 +14,9 @@ import (
 )
 
 // ConfigFile is the answers file at the root of a tenant repository.
-const ConfigFile = "nodekit.yaml"
+const ConfigFile = "tenantkit.yaml"
 
-// Config is a parsed and validated nodekit.yaml.
+// Config is a parsed and validated tenantkit.yaml.
 type Config struct {
 	Kit         string   `yaml:"kit"`
 	Name        string   `yaml:"name"`
@@ -79,7 +79,7 @@ const maxTenantLength = 32
 
 const notAvailable = "is not available in this kit version"
 
-// ParseConfig decodes nodekit.yaml and refuses unknown keys and any choice this kit version cannot generate.
+// ParseConfig decodes tenantkit.yaml and refuses unknown keys and any choice this kit version cannot generate.
 func ParseConfig(data []byte) (Config, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -166,7 +166,7 @@ func AvailableParts() []string {
 	return slices.Sorted(maps.Keys(parts))
 }
 
-// hasSource reports whether nodekit.yaml lists the identity source.
+// hasSource reports whether tenantkit.yaml lists the identity source.
 func (c Config) hasSource(source string) bool { return slices.Contains(c.Identity, source) }
 
 // hasDirectorySource reports whether a source takes roles from directory groups.

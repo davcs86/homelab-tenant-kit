@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/davcs86/homelab-node-kit/go/acl"
-	"github.com/davcs86/homelab-node-kit/go/principal"
-	"github.com/davcs86/homelab-node-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 // Tokens creates and resolves personal access tokens: bound to a user, limited to scopes, expiring.

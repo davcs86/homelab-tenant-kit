@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/davcs86/homelab-node-kit/go/internal/refsvc/gen/ref/v1"
+	v1 "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1"
 	http "net/http"
 	strings "strings"
 )

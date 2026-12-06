@@ -10,10 +10,10 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/davcs86/homelab-node-kit/go/internal/kittest"
-	"github.com/davcs86/homelab-node-kit/go/migrate"
-	"github.com/davcs86/homelab-node-kit/go/store"
-	"github.com/davcs86/homelab-node-kit/go/store/storetest"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
+	"github.com/davcs86/homelab-tenant-kit/go/migrate"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/store/storetest"
 )
 
 // openDB opens a new database of the pass's driver; the test migrations below are valid in both dialects.
@@ -214,7 +214,7 @@ func TestUpToDateStreamTakesNoMigrationLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback() })
-	if err := db.LockTx(ctx, tx, "nodekit.migrate"); err != nil {
+	if err := db.LockTx(ctx, tx, "tenantkit.migrate"); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)

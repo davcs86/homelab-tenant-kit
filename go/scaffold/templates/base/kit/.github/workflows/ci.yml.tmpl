@@ -40,7 +40,7 @@ jobs:
             "$CODEGEN_IMAGE" breaking --against /base
       - name: Generated code is fresh
         run: |
-          go tool nodekit gen
+          go tool tenantkit gen
           git add --intent-to-add --all
           git diff --exit-code
 
@@ -59,7 +59,7 @@ jobs:
           --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     env:
       # Test-only: trust auth, no password, on an ephemeral service reached on loopback, where plaintext is allowed.
-      NODEKIT_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+      TENANTKIT_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
 [[- end]]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,10 +80,10 @@ jobs:
           GOTOOLCHAIN: local
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - run: go test -race ./...
-      - name: Kit-owned files match nodekit.yaml
-        run: go tool nodekit check
+      - name: Kit-owned files match tenantkit.yaml
+        run: go tool tenantkit check
       - name: Manifest contract test
-        run: scripts/edge-manifest-test.sh
+        run: scripts/platform-manifest-test.sh
 
 [[- if .HasUI]]
 

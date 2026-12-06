@@ -1,13 +1,13 @@
 ---
 name: configure-identity
-description: Choose and configure how people sign in to a node-kit tenant - local passwords, single sign-on through the edge platform's OpenID provider, the platform's LDAP directory, or several - including AUTH_MODE, role groups, external_accounts, linking a local account, and what the platform must provide. Use when a tenant adds or changes sso or ldap, AUTH_MODE, roles for directory users or who may get an account.
+description: Choose and configure how people sign in to a tenant-kit tenant - local passwords, single sign-on through the edge platform's OpenID provider, the platform's LDAP directory, or several - including AUTH_MODE, role groups, external_accounts, linking a local account, and what the platform must provide. Use when a tenant adds or changes sso or ldap, AUTH_MODE, roles for directory users or who may get an account.
 ---
 
 # Configure identity
 
-A tenant's `nodekit.yaml` lists its identity sources in `identity`: `local` (passwords the API keeps), `sso` (the
+A tenant's `tenantkit.yaml` lists its identity sources in `identity`: `local` (passwords the API keeps), `sso` (the
 edge platform's OpenID provider) and `ldap` (passwords the platform's LDAP directory keeps). The list decides what is compiled in; the run-time setting `AUTH_MODE` chooses among
-it. Files whose first line says `nodekit: generated, do not edit` belong to the kit; change only the files this skill
+it. Files whose first line says `tenantkit: generated, do not edit` belong to the kit; change only the files this skill
 names.
 
 ## Choose the sources
@@ -23,16 +23,16 @@ names.
 `AUTH_MODE` `local` means password sign-in, whichever password sources are compiled in; with `ldap` and `sso` the
 modes are those of `[local, sso]`.
 
-To add `sso` to an existing tenant: add it to `identity` in `nodekit.yaml`, run `go tool nodekit upgrade`, then merge
-the manifest entries `go tool nodekit check` names into `edge-tenant.yml` (it is yours and never rewritten). With both
+To add `sso` to an existing tenant: add it to `identity` in `tenantkit.yaml`, run `go tool tenantkit upgrade`, then merge
+the manifest entries `go tool tenantkit check` names into `platform-tenant.yml` (it is yours and never rewritten). With both
 sources, the manifest declares the setting `auth_mode` and passes it to both services as `AUTH_MODE`.
 
 ## Steps
 
 1. Choose the sources (the table above) and, with `sso` or `ldap`, who gets an account (`external_accounts`, below),
-   and write them in `nodekit.yaml`. Ask the owner when they have not said which.
-2. Run `go tool nodekit upgrade`: it rewrites the kit-owned files for the new sources.
-3. Run `go tool nodekit check` and merge the manifest entries it names into `edge-tenant.yml` (the `edge-manifest`
+   and write them in `tenantkit.yaml`. Ask the owner when they have not said which.
+2. Run `go tool tenantkit upgrade`: it rewrites the kit-owned files for the new sources.
+3. Run `go tool tenantkit check` and merge the manifest entries it names into `platform-tenant.yml` (the `platform-manifest`
    skill): the `auth_mode` setting with both kinds, `ldap: true`, `roles:` and `groups: true`.
 4. With `sso` or `ldap`, make every role a valid group name (Roles come from groups, below).
 5. Tell the platform's owner what only they can do: put people in the groups `<name>` and `<name>-<role>`, and with
@@ -70,10 +70,10 @@ With `[local, ldap]` the local password is tried first. A directory person whose
 nothing until an operator links them: `<tenant>-api admin link <username> --issuer ldap --subject <entryUUID>` (the
 directory's issuer is `ldap`, the subject the person's `entryUUID`).
 
-`edge-tenant.yml` sets the top-level `ldap: true` and nothing else for the directory: the platform gives the service
+`platform-tenant.yml` sets the top-level `ldap: true` and nothing else for the directory: the platform gives the service
 keyed `api` its account and sets the five `LDAP_*` settings itself (the CA at `/etc/ssl/ldap-ca.pem`), and refuses a
-manifest that sets one or mounts that file. After adding `ldap` to an existing tenant, `go tool nodekit check` fails
-until `ldap: true` is merged into `edge-tenant.yml`. The platform's owner adds the tenant's directory link in the
+manifest that sets one or mounts that file. After adding `ldap` to an existing tenant, `go tool tenantkit check` fails
+until `ldap: true` is merged into `platform-tenant.yml`. The platform's owner adds the tenant's directory link in the
 platform's registry.
 
 ## Roles come from groups
@@ -82,11 +82,11 @@ With `sso` or `ldap`, a person's roles are the provider's groups named `<tenant>
 every other group is ignored. So:
 
 1. Every role must be a valid group name: `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, at most 32 characters (no `_` or `.`).
-   `go tool nodekit check` fails and names the role otherwise. Rename it in `roles.yaml` (and in the contracts'
+   `go tool tenantkit check` fails and names the role otherwise. Rename it in `roles.yaml` (and in the contracts'
    permissions only if they named it).
-2. `edge-tenant.yml` lists every role under `roles` and, with `sso`, sets `groups: true` on each `oidc` client; the
-   platform then creates the groups and releases the `groups` claim. `nodekit check` prints a notice naming a missing one. If the
-   tenant's `.agents/nodekit.md` says the vendored schema lacks the keys, add them by hand once the platform has them.
+2. `platform-tenant.yml` lists every role under `roles` and, with `sso`, sets `groups: true` on each `oidc` client; the
+   platform then creates the groups and releases the `groups` claim. `tenantkit check` prints a notice naming a missing one. If the
+   tenant's `.agents/tenantkit.md` says the vendored schema lacks the keys, add them by hand once the platform has them.
 3. An operator puts people in the groups in the platform's directory, and also in the group named after the tenant:
    the provider admits nobody to the tenant without it, and with `ldap` the kit counts no role group without it.
 
@@ -100,7 +100,7 @@ provider must release the claim (`groups: true` on the client). Disabling a user
 
 ## Who gets an account
 
-`external_accounts` in `nodekit.yaml` (`provision`, the default, or `existing`) governs every external source, web
+`external_accounts` in `tenantkit.yaml` (`provision`, the default, or `existing`) governs every external source, web
 sign-in and MCP alike:
 
 - `provision`: a person with no account gets one at first sign-in only if they hold at least one role group;
@@ -120,7 +120,7 @@ groups only.
 ## Lock-out
 
 The guard that refuses leaving nobody able to manage users counts a directory user as a manager when the groups of
-their last sign-in gave a role with `nodekit_users:manage`. A sign-in is never refused for it: a manager who loses the
+their last sign-in gave a role with `tenantkit_users:manage`. A sign-in is never refused for it: a manager who loses the
 group stops counting at their next sign-in. Where nobody signs in with a local password (no `local` source, or
 `AUTH_MODE=oidc`), a local user's assigned roles count for nothing, and `admin create` and `admin reset-password` are
 refused. Recover by putting someone in the managing role's group, or with `admin enable` for a disabled manager.
@@ -136,7 +136,7 @@ A person with no account gets 403 telling them to sign in once through the web a
 ## Check
 
 ```sh
-go tool nodekit check
+go tool tenantkit check
 go test ./...
 cd ui && pnpm check && pnpm test:e2e
 ```

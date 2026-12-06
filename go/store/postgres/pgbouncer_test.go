@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davcs86/homelab-node-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 // EnvPgBouncer names a JSON file {"admin": URL, "pooled": URL} for PgBouncer in front of the TLS server: its admin
 // console, and a database through it. EnvPgBouncerXacts, when set, is the least it must have served so far.
 const (
-	EnvPgBouncer      = "NODEKIT_TEST_PGBOUNCER"
-	EnvPgBouncerXacts = "NODEKIT_TEST_PGBOUNCER_XACTS"
+	EnvPgBouncer      = "TENANTKIT_TEST_PGBOUNCER"
+	EnvPgBouncerXacts = "TENANTKIT_TEST_PGBOUNCER_XACTS"
 )
 
 // wantPgBouncer is the platform's PgBouncer settings (roles/db_host; default_pool_size is db_pgbouncer_pool_size).

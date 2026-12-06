@@ -1,4 +1,4 @@
-module github.com/davcs86/homelab-node-kit/go
+module github.com/davcs86/homelab-tenant-kit/go
 
 go 1.27.4
 

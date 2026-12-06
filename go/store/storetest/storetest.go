@@ -12,12 +12,12 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
 
-	"github.com/davcs86/homelab-node-kit/go/store"
-	_ "github.com/davcs86/homelab-node-kit/go/store/postgres" // registers store's postgres driver
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	_ "github.com/davcs86/homelab-tenant-kit/go/store/postgres" // registers store's postgres driver
 )
 
 // EnvPostgres names the server PostgreSQL tests run on: a connection string whose role may create databases.
-const EnvPostgres = "NODEKIT_TEST_POSTGRES"
+const EnvPostgres = "TENANTKIT_TEST_POSTGRES"
 
 // PostgresServer returns EnvPostgres's value; when it is unset, missing says so. PostgreSQL tests then skip,
 // except under CI (CI set to anything), where they fail: required is true.
@@ -73,7 +73,7 @@ func postgresDatabase(t testing.TB) string {
 	}
 	var b [8]byte
 	_, _ = rand.Read(b[:])
-	name := "nodekit_test_" + hex.EncodeToString(b[:])
+	name := "tenantkit_test_" + hex.EncodeToString(b[:])
 	admin := func(stmt string) {
 		t.Helper()
 		db, err := sql.Open("pgx", server)

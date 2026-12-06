@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/mcp"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/mcp"
 )
 
 var (
@@ -46,8 +46,8 @@ func TestMCPPartServesASecondListener(t *testing.T) {
 	if err := CheckManifest(dir); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(tree[filepath.Join(".agents", "nodekit.md")].data, "add-mcp-tool") {
-		t.Error(".agents/nodekit.md does not point at the add-mcp-tool skill")
+	if !strings.Contains(tree[filepath.Join(".agents", "tenantkit.md")].data, "add-mcp-tool") {
+		t.Error(".agents/tenantkit.md does not point at the add-mcp-tool skill")
 	}
 }
 
@@ -62,7 +62,7 @@ func TestWithoutMCPThereIsNoMCPListener(t *testing.T) {
 		t.Error("the manifest routes MCP without the mcp part")
 	}
 	// The sample tool is declared either way, so adding mcp later changes no tenant file.
-	if !strings.Contains(tree[filepath.Join("proto", "reports", "v1", "reports.proto")].data, "nodekit.auth.v1.mcp_tool") {
+	if !strings.Contains(tree[filepath.Join("proto", "reports", "v1", "reports.proto")].data, "tenantkit.auth.v1.mcp_tool") {
 		t.Error("the sample contract marks no MCP tool")
 	}
 }
@@ -113,7 +113,7 @@ func TestMCPBodyLimitIsTheListenersCap(t *testing.T) {
 	}
 }
 
-// TestExternalAccountsReachTheService: nodekit.yaml's choice is the service's default, provision when unset.
+// TestExternalAccountsReachTheService: tenantkit.yaml's choice is the service's default, provision when unset.
 func TestExternalAccountsReachTheService(t *testing.T) {
 	if !slices.Equal(ExternalAccountChoices, []string{string(identity.ProvisionAccounts), string(identity.ExistingAccounts)}) {
 		t.Fatalf("choices %v differ from the identity package's", ExternalAccountChoices)

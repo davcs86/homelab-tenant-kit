@@ -1,4 +1,4 @@
--- nodekit: kit-owned. Gives access tokens an id and a creation time; created_at is NULL for older tokens.
+-- tenantkit: kit-owned. Gives access tokens an id and a creation time; created_at is NULL for older tokens.
 CREATE TABLE access_tokens_next (
 	id         TEXT PRIMARY KEY,
 	token_hash TEXT NOT NULL UNIQUE,

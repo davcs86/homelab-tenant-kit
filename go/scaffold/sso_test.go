@@ -89,7 +89,7 @@ func assertRoleGroups(t *testing.T, files map[string][]byte, keys bool) {
 	if len(m.OIDC) != 2 {
 		t.Fatalf("oidc clients %v, want a web and an mcp client", m.OIDC)
 	}
-	notes := strings.Join(strings.Fields(string(files[".agents/nodekit.md"])), " ")
+	notes := strings.Join(strings.Fields(string(files[".agents/tenantkit.md"])), " ")
 	for _, p := range []string{"MCP never creates an account there", "signs in once through the web app first",
 		"gets an account on first MCP use", "until then MCP answers 403 naming that remedy"} {
 		if !strings.Contains(notes, p) {
@@ -218,7 +218,7 @@ func roleGroupNotices(dir string) []string {
 	return out
 }
 
-// TestCheckNoticesMissingRoleGroupKeys: an SSO tenant whose edge-tenant.yml (its own, never rewritten) lacks keys
+// TestCheckNoticesMissingRoleGroupKeys: an SSO tenant whose platform-tenant.yml (its own, never rewritten) lacks keys
 // the vendored schema supports is told which, without failing check; under a schema without them, nothing is said.
 func TestCheckNoticesMissingRoleGroupKeys(t *testing.T) {
 	config := ssoConfigs["local and sso"]

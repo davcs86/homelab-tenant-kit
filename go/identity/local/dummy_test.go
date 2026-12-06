@@ -3,7 +3,7 @@ package local
 import (
 	"testing"
 
-	"github.com/davcs86/homelab-node-kit/go/internal/kittest"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
 )
 
 func TestDummyHashIsBuiltWithTheSource(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/davcs86/homelab-node-kit/go/principal"
-	"github.com/davcs86/homelab-node-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 // ErrUnknownRole is returned when a role is not in the roles table.

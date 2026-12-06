@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davcs86/homelab-node-kit/go/migrate"
-	"github.com/davcs86/homelab-node-kit/go/store"
-	"github.com/davcs86/homelab-node-kit/go/store/storetest"
+	"github.com/davcs86/homelab-tenant-kit/go/migrate"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/store/storetest"
 )
 
 // schema is a database's kit tables: per table, its columns ("name type null|not null[ default v]"), keys and

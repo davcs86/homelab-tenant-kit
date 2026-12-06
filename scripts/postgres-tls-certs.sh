@@ -13,15 +13,15 @@ mkdir -p "$DIR"
 cd "$DIR"
 if [[ "$IN_CERT" =~ ^[0-9.]+$ ]]; then san="IP:${IN_CERT}"; else san="DNS:${IN_CERT}"; fi
 
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=nodekit test CA" \
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=tenantkit test CA" \
   -keyout ca-key.pem -out ca.pem 2>/dev/null
-openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=nodekit test server" \
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=tenantkit test server" \
   -keyout server-key.pem -out server.csr 2>/dev/null
 printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\n' "$san" >server.ext
 openssl x509 -req -in server.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 2 -extfile server.ext \
   -out server.pem 2>/dev/null
 # A pooler in front of the server gets its own certificate, for the same host, from the same CA.
-openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=nodekit test pooler" \
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=tenantkit test pooler" \
   -keyout pooler-key.pem -out pooler.csr 2>/dev/null
 openssl x509 -req -in pooler.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 2 -extfile server.ext \
   -out pooler.pem 2>/dev/null

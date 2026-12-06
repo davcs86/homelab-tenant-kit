@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/davcs86/homelab-node-kit/go/acl"
-	"github.com/davcs86/homelab-node-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
 )
 
 // TestPATBoundToUserAndScopes: a token acts as its user, with that user's grants, within its scopes.

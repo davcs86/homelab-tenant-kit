@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { PermNodekitUsersRead } from '@hom3lab/node-kit-server';
+import { PermTenantkitUsersRead } from '@hom3lab/tenant-kit-server';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals }) => {
@@ -8,6 +8,6 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	return {
 		user: { username: user.username, roles: user.roles },
 		// Presentation only: the API refuses the admin pages' calls without the permission.
-		canReadUsers: user.permissions.includes(PermNodekitUsersRead)
+		canReadUsers: user.permissions.includes(PermTenantkitUsersRead)
 	};
 };

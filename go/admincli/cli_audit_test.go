@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davcs86/homelab-node-kit/go/identity"
-	"github.com/davcs86/homelab-node-kit/go/internal/kittest"
-	"github.com/davcs86/homelab-node-kit/go/useradmin"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
+	"github.com/davcs86/homelab-tenant-kit/go/useradmin"
 )
 
 // The CLI's mutations write one audit line each to stderr, naming the host operator and ids only.

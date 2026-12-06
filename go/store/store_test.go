@@ -13,8 +13,8 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
 
-	"github.com/davcs86/homelab-node-kit/go/store"
-	"github.com/davcs86/homelab-node-kit/go/store/storetest"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/store/storetest"
 )
 
 func open(t *testing.T, cfg store.Config) *store.DB {
@@ -234,10 +234,10 @@ func TestPostgresErrorsNeverHoldTheConnectionString(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrongDB := *u
-	wrongDB.Path = "/nodekit_no_such_database_7f3a"
-	unreachable := "postgres://someone:hunter2-secret@127.0.0.1:1/nodekit_db_9c1e?sslmode=disable&connect_timeout=2"
+	wrongDB.Path = "/tenantkit_no_such_database_7f3a"
+	unreachable := "postgres://someone:hunter2-secret@127.0.0.1:1/tenantkit_db_9c1e?sslmode=disable&connect_timeout=2"
 	for name, dsn := range map[string]string{
-		"unparsable":  "postgres://someone:hunter2-secret@[::1/nodekit_db_9c1e",
+		"unparsable":  "postgres://someone:hunter2-secret@[::1/tenantkit_db_9c1e",
 		"unreachable": unreachable,
 		"refused":     wrongDB.String(),
 	} {
@@ -245,7 +245,7 @@ func TestPostgresErrorsNeverHoldTheConnectionString(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%s: opened", name)
 		}
-		for _, part := range []string{"hunter2-secret", "someone", "nodekit_db_9c1e", "nodekit_no_such_database_7f3a", "127.0.0.1", u.Host} {
+		for _, part := range []string{"hunter2-secret", "someone", "tenantkit_db_9c1e", "tenantkit_no_such_database_7f3a", "127.0.0.1", u.Host} {
 			if strings.Contains(err.Error(), part) {
 				t.Errorf("%s: error %q holds %q", name, err, part)
 			}

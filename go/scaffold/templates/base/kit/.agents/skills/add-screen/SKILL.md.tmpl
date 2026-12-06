@@ -1,13 +1,13 @@
 ---
 name: add-screen
-description: Add a page to a node-kit tenant's generated UI (ui/), from route and load function to the generated client call, design-system components and its end-to-end test. Use when a tenant needs a new screen, list, form or detail page.
+description: Add a page to a tenant-kit tenant's generated UI (ui/), from route and load function to the generated client call, design-system components and its end-to-end test. Use when a tenant needs a new screen, list, form or detail page.
 ---
 
 # Add a screen to the UI
 
-The UI in `ui/` is a SvelteKit app. Everything server-side comes from `@hom3lab/node-kit-server`, everything visual
-from `@hom3lab/node-kit-ui`. A screen is a route that loads data on the server through the generated client and
-renders it with the design system. Files whose first line says `nodekit: generated, do not edit` belong to the kit;
+The UI in `ui/` is a SvelteKit app. Everything server-side comes from `@hom3lab/tenant-kit-server`, everything visual
+from `@hom3lab/tenant-kit-ui`. A screen is a route that loads data on the server through the generated client and
+renders it with the design system. Files whose first line says `tenantkit: generated, do not edit` belong to the kit;
 change only the files this skill names.
 
 ## Where things go
@@ -17,7 +17,7 @@ change only the files this skill names.
 | Pages for signed-in people, inside the app shell | `ui/src/routes/(app)/<screen>/` | you |
 | Main navigation entries | `ui/src/lib/nav.ts` | you |
 | The API client and environment | `ui/src/lib/server/api.ts` (`server()`) | kit |
-| TypeScript for your contracts | `ui/src/lib/gen/<pkg>/v1/<pkg>_pb.ts`, from `go tool nodekit gen` | generated |
+| TypeScript for your contracts | `ui/src/lib/gen/<pkg>/v1/<pkg>_pb.ts`, from `go tool tenantkit gen` | generated |
 | End-to-end tests | `ui/e2e/<screen>.spec.ts`; `ui/e2e/env.ts` has the run's accounts and `signIn` | you (env.ts: kit) |
 | Visual tests | `ui/e2e/visual/<screen>.visual.spec.ts` | you |
 
@@ -28,13 +28,13 @@ and the `(app)` layout gives each page `data.user` (`username`, `roles`) and `da
 ## Steps
 
 1. **Contract first.** If the screen needs a method the API lacks, add it to `proto/<pkg>/v1/` with its access
-   rule, implement it in `api/internal/service/`, then run `go tool nodekit gen`; it regenerates Go and
+   rule, implement it in `api/internal/service/`, then run `go tool tenantkit gen`; it regenerates Go and
    `ui/src/lib/gen/`.
 
 2. **Load on the server.** `ui/src/routes/(app)/items/+page.server.ts`:
 
    ```ts
-   import { toHttpError } from '@hom3lab/node-kit-server';
+   import { toHttpError } from '@hom3lab/tenant-kit-server';
    import { ReportsService } from '../../../lib/gen/reports/v1/reports_pb.js';
    import { server } from '../../../lib/server/api.js';
    import type { PageServerLoad } from './$types';
@@ -58,7 +58,7 @@ and the `(app)` layout gives each page `data.user` (`username`, `roles`) and `da
 
    ```svelte
    <script lang="ts">
-   	import { PageHeader, Table } from '@hom3lab/node-kit-ui';
+   	import { PageHeader, Table } from '@hom3lab/tenant-kit-ui';
 
    	let { data } = $props();
    </script>

@@ -18,8 +18,8 @@ import (
 	"[[.KitModule]]/admincli"
 	"[[.KitModule]]/app"
 	"[[.KitModule]]/config"
-	identityv1 "[[.KitModule]]/gen/nodekit/identity/v1"
-	"[[.KitModule]]/gen/nodekit/identity/v1/identityv1connect"
+	identityv1 "[[.KitModule]]/gen/tenantkit/identity/v1"
+	"[[.KitModule]]/gen/tenantkit/identity/v1/identityv1connect"
 	"[[.KitModule]]/health"
 	"[[.KitModule]]/identity"
 	"[[.KitModule]]/identity/adminsvc"[[if .HasLDAP]]
@@ -63,7 +63,7 @@ const (
 )
 [[- end]]
 
-// identitySources are the sources compiled in, from nodekit.yaml.
+// identitySources are the sources compiled in, from tenantkit.yaml.
 var identitySources = []string{[[range $i, $s := .Identity]][[if $i]], [[end]]"[[$s]]"[[end]]}
 
 // authModes are the AUTH_MODE values the compiled-in sources allow: local (passwords[[if .HasLDAP]], the directory's[[end]]), oidc (single sign-on), both.
@@ -81,7 +81,7 @@ type settings struct {
 	DataDir  string `env:"DATA_DIR" default:"/data"`
 	AuthMode string `env:"AUTH_MODE" default:"[[.DefaultAuthMode]]"`
 [[- end]]
-	// ExternalAccounts is nodekit.yaml's external_accounts: provision or existing.
+	// ExternalAccounts is tenantkit.yaml's external_accounts: provision or existing.
 	ExternalAccounts string `env:"EXTERNAL_ACCOUNTS" default:"[[.ExternalAccounts]]"`
 [[- if .HasSSO]]
 	// OIDCIssuer is the provider whose sign-ins the UI server proves; needed unless AUTH_MODE is local.

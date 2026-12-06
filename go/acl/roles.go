@@ -154,7 +154,7 @@ func (rs RoleSet) Migration(dialect string) string {
 		}
 	}
 	var b strings.Builder
-	b.WriteString("-- nodekit: generated from acl/roles.yaml, do not edit\n")
+	b.WriteString("-- tenantkit: generated from acl/roles.yaml, do not edit\n")
 	fmt.Fprintf(&b, "INSERT INTO roles (name) VALUES\n\t%s\nON CONFLICT DO NOTHING;\n", strings.Join(roleRows, ",\n\t"))
 	fmt.Fprintf(&b, "DELETE FROM roles WHERE name NOT IN (%s);\n", strings.Join(quoteAll(names), ", "))
 	if len(permRows) == 0 {

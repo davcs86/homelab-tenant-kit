@@ -63,14 +63,14 @@ func TestPostgresTenantConnectsThroughItsSecrets(t *testing.T) {
 	if strings.Contains(main, "DATA_DIR") {
 		t.Error("main.go reads DATA_DIR")
 	}
-	notes := strings.Join(strings.Fields(read(t, dir, ".agents/nodekit.md")), " ")
+	notes := strings.Join(strings.Fields(read(t, dir, ".agents/tenantkit.md")), " ")
 	for _, want := range []string{
 		"the platform owner creates this service's database and role on the server by hand",
 		"sslmode=verify-full&sslrootcert=" + databaseCAPath,
 		"refuses `disable`, `allow`, `prefer` and `require`",
 	} {
 		if !strings.Contains(notes, want) {
-			t.Errorf(".agents/nodekit.md lacks %q", want)
+			t.Errorf(".agents/tenantkit.md lacks %q", want)
 		}
 	}
 	for _, sqliteOnly := range []string{"STRICT", "?, ?"} {
@@ -178,7 +178,7 @@ func TestPgBouncerIsPinnedOnce(t *testing.T) {
 		t.Errorf("the Dockerfile does not install exactly pgbouncer=%s", version)
 	}
 	ci := read(t, root, ".github/workflows/ci.yml")
-	if strings.Contains(ci, "pgbouncer=") || strings.Contains(ci, "install pgbouncer") || !strings.Contains(ci, "docker build -q -t nodekit-pgbouncer ../testdata/pgbouncer") {
+	if strings.Contains(ci, "pgbouncer=") || strings.Contains(ci, "install pgbouncer") || !strings.Contains(ci, "docker build -q -t tenantkit-pgbouncer ../testdata/pgbouncer") {
 		t.Error("ci.yml must run PgBouncer only from testdata/pgbouncer")
 	}
 }

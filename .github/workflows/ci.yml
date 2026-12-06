@@ -17,9 +17,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Build the codegen image
-        run: docker build -f codegen/Dockerfile -t nodekit-codegen .
+        run: docker build -f codegen/Dockerfile -t tenantkit-codegen .
       - name: buf lint
-        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" nodekit-codegen lint
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" tenantkit-codegen lint
       - name: buf breaking against the base branch
         if: github.event_name == 'pull_request'
         env:
@@ -32,11 +32,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/base"
           git archive "origin/$BASE_REF" | tar -x -C "$RUNNER_TEMP/base"
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -v "$RUNNER_TEMP/base:/base:ro" \
-            nodekit-codegen breaking --against /base
+            tenantkit-codegen breaking --against /base
       - name: Generated code is fresh
         run: |
-          rm -rf go/gen go/internal/refsvc/gen ui/packages/node-kit-server/src/gen
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" nodekit-codegen generate
+          rm -rf go/gen go/internal/refsvc/gen ui/packages/tenant-kit-server/src/gen
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" tenantkit-codegen generate
           git add --intent-to-add --all
           git diff --exit-code
 
@@ -54,7 +54,7 @@ jobs:
           --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     env:
       # Test-only: trust auth, no password, on an ephemeral service reached on loopback, where plaintext is allowed.
-      NODEKIT_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+      TENANTKIT_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
     defaults:
       run:
         working-directory: go
@@ -88,19 +88,19 @@ jobs:
           dir="$RUNNER_TEMP/postgres-tls"
           address="$(ip -4 -o route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
           bridge="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')"
-          ../scripts/postgres-tls-certs.sh "$dir" "$address" "$bridge" "$address:55433" nodekit
+          ../scripts/postgres-tls-certs.sh "$dir" "$address" "$bridge" "$address:55433" tenantkit
           sudo chown 70:70 "$dir/server-key.pem"
           DATABASE_SECRET="$(cat "$dir/password")"
           echo "::add-mask::${DATABASE_SECRET}"
-          docker run -d --name postgres-tls -p 55433:5432 -e POSTGRES_USER=nodekit -e "POSTGRES_PASSWORD=${DATABASE_SECRET}" \
+          docker run -d --name postgres-tls -p 55433:5432 -e POSTGRES_USER=tenantkit -e "POSTGRES_PASSWORD=${DATABASE_SECRET}" \
             -e "POSTGRES_INITDB_ARGS=--locale-provider=icu --icu-locale=tr-TR" \
             -v "$dir/server.pem:/tls/server.pem:ro" -v "$dir/server-key.pem:/tls/server-key.pem:ro" \
             postgres:18.6-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5 \
             -c ssl=on -c ssl_cert_file=/tls/server.pem -c ssl_key_file=/tls/server-key.pem -c max_connections=100 >/dev/null
-          ready() { docker exec postgres-tls pg_isready -q -h 127.0.0.1 -U nodekit; }
+          ready() { docker exec postgres-tls pg_isready -q -h 127.0.0.1 -U tenantkit; }
           for _ in $(seq 1 60); do ready && break; sleep 1; done
           ready
-          echo "NODEKIT_TEST_POSTGRES_TLS=$dir" >> "$GITHUB_ENV"
+          echo "TENANTKIT_TEST_POSTGRES_TLS=$dir" >> "$GITHUB_ENV"
       - name: PgBouncer 1.26 (the platform's package and settings) in front of that server, TLS on both sides
         # Mirrors roles/db_host's pgbouncer.ini; the wildcard database, admin user and server TLS are the test's own.
         run: |
@@ -112,7 +112,7 @@ jobs:
           cp "$tls/ca.pem" "$tls/pooler.pem" "$tls/pooler-key.pem" "$pooler/"
           secret="$(cat "$tls/password")"
           echo "::add-mask::${secret}"
-          printf '"nodekit" "%s"\n' "$secret" >"$pooler/userlist.txt"
+          printf '"tenantkit" "%s"\n' "$secret" >"$pooler/userlist.txt"
           cat >"$pooler/pgbouncer.ini" <<EOF
           [databases]
           * = host=${address} port=55433
@@ -123,7 +123,7 @@ jobs:
           unix_socket_dir =
           auth_type = scram-sha-256
           auth_file = /etc/pgbouncer/ci/userlist.txt
-          admin_users = nodekit
+          admin_users = tenantkit
           pool_mode = transaction
           max_client_conn = 200
           default_pool_size = 20
@@ -140,25 +140,25 @@ jobs:
           sudo chown 70:70 "$pooler/pooler-key.pem" "$pooler/userlist.txt"
           sudo chmod 600 "$pooler/pooler-key.pem" "$pooler/userlist.txt"
           chmod 644 "$pooler/ca.pem" "$pooler/pooler.pem" "$pooler/pgbouncer.ini"
-          docker build -q -t nodekit-pgbouncer ../testdata/pgbouncer >/dev/null
-          docker run -d --name pgbouncer -p 56433:6432 -v "$pooler:/etc/pgbouncer/ci:ro" nodekit-pgbouncer >/dev/null
+          docker build -q -t tenantkit-pgbouncer ../testdata/pgbouncer >/dev/null
+          docker run -d --name pgbouncer -p 56433:6432 -v "$pooler:/etc/pgbouncer/ci:ro" tenantkit-pgbouncer >/dev/null
           for _ in $(seq 1 30); do (exec 3<>"/dev/tcp/${address}/56433") 2>/dev/null && break; sleep 1; done
           (exec 3<>"/dev/tcp/${address}/56433")
           test "$(docker inspect --format '{{.State.Running}}' pgbouncer)" = true
           q="sslmode=verify-full&sslrootcert=${tls}/ca.pem"
-          printf '{"admin": "postgres://nodekit:%s@%s:56433/pgbouncer?%s", "pooled": "postgres://nodekit:%s@%s:56433/postgres?%s"}\n' \
+          printf '{"admin": "postgres://tenantkit:%s@%s:56433/pgbouncer?%s", "pooled": "postgres://tenantkit:%s@%s:56433/postgres?%s"}\n' \
             "$secret" "$address" "$q" "$secret" "$address" "$q" >"$pooler/pgbouncer.json"
           cp "$tls"/ca.pem "$tls"/ca-key.pem "$RUNNER_TEMP/postgres-tls-pooled/"
           jq --arg s "${address}:56433" '.server = $s' "$tls/tls.json" >"$RUNNER_TEMP/postgres-tls-pooled/tls.json"
-          echo "NODEKIT_TEST_PGBOUNCER=$pooler/pgbouncer.json" >> "$GITHUB_ENV"
+          echo "TENANTKIT_TEST_PGBOUNCER=$pooler/pgbouncer.json" >> "$GITHUB_ENV"
       - run: go test -race ./...
       - name: The kit's suite and the TLS cases again, through PgBouncer; then PgBouncer must have served them
         # scaffold is left out: its generated tenants' database tests run against PostgreSQL directly, not the pooler.
         run: |
-          pooled="$(jq -r .pooled "$NODEKIT_TEST_PGBOUNCER")"
-          NODEKIT_TEST_POSTGRES="$pooled" NODEKIT_TEST_POSTGRES_TLS="$RUNNER_TEMP/postgres-tls-pooled" \
+          pooled="$(jq -r .pooled "$TENANTKIT_TEST_PGBOUNCER")"
+          TENANTKIT_TEST_POSTGRES="$pooled" TENANTKIT_TEST_POSTGRES_TLS="$RUNNER_TEMP/postgres-tls-pooled" \
             go test -race -count=1 $(go list ./... | grep -v /scaffold)
-          NODEKIT_TEST_PGBOUNCER_XACTS=1000 go test -count=1 -v -run TestPgBouncerIsInThePath ./store/postgres
+          TENANTKIT_TEST_PGBOUNCER_XACTS=1000 go test -count=1 -v -run TestPgBouncerIsInThePath ./store/postgres
       - name: On failure, the PostgreSQL TLS server's and PgBouncer's logs
         if: failure()
         run: |
@@ -192,7 +192,7 @@ jobs:
           node-version: 24.22.3
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @hom3lab/node-kit-ui exec playwright install --with-deps chromium
+      - run: pnpm --filter @hom3lab/tenant-kit-ui exec playwright install --with-deps chromium
       - run: pnpm check
       - run: pnpm lint
       - run: pnpm test

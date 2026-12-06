@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davcs86/homelab-node-kit/go/config"
+	"github.com/davcs86/homelab-tenant-kit/go/config"
 )
 
 type spec struct {

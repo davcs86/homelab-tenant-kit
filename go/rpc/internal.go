@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/davcs86/homelab-node-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
 )
 
 // SessionHeader carries a user's session token from the tenant's UI server.
