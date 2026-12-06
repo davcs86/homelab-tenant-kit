@@ -149,6 +149,15 @@ pass "no user exists until [[if .HasLocal]]admin create[[else]]the first sign-in
 signin() {
   printf '{"username":"%s","password":"%s","clientAddress":"127.0.0.1"}' "$1" "$2" | call tenantkit.identity.v1.SessionService/SignIn
 }
+[[- if eq .ExternalAccounts "existing"]]
+
+# create_external makes user $1 for the directory person $1 before their first sign-in, as external_accounts existing needs.
+create_external() {
+  local subject
+  subject="$(directory uuid "$1")" || fail "directory" "no entryUUID for $1"
+  admin create-external "$1" --issuer ldap --subject "$subject" >/dev/null || fail "admin create-external" "exit $?"
+}
+[[- end]]
 [[- end]]
 
 # The tenant's own roles.yaml decides the administrator's role: one that manages users, else any.
@@ -180,6 +189,9 @@ pass "the administrator signs in"
 # Holding [[.Name]] and [[.Name]]-${ROLE} in the directory, the first sign-in makes an administrator.
 DPERSON="$PERSON"
 secret="$(directory person "$DPERSON" [[.Name]] "[[.Name]]-${ROLE}")" || fail "directory" "could not add ${DPERSON}"
+[[- if eq .ExternalAccounts "existing"]]
+create_external "$DPERSON"
+[[- end]]
 answer="$(signin "$PERSON" "$secret")" || fail "sign in" "exit $?"
 session="$(sed -n 's/.*"sessionToken": *"\([^"]*\)".*/\1/p' <<<"$answer")"
 [ -n "$session" ] || fail "sign in" "no session token in the answer"
@@ -189,6 +201,9 @@ pass "the first sign-in through the directory, holding the ${ROLE} group, makes 
 [[- else]]
 
 # As the UI server does once the provider has proved the person: holding [[.Name]]-admin makes an administrator.
+[[- if eq .ExternalAccounts "existing"]]
+admin create-external "$PERSON" --issuer "$ISSUER" --subject "sub-${SUFFIX}" >/dev/null || fail "admin create-external" "exit $?"
+[[- end]]
 answer="$(printf '{"issuer":"%s","subject":"sub-%s","username":"%s","groups":["[[.Name]]-%s"]}' "$ISSUER" "$SUFFIX" "$PERSON" "$ROLE" |
   call tenantkit.identity.v1.SessionService/CreateOIDCSession)" || fail "sign in" "exit $?"
 session="$(sed -n 's/.*"sessionToken": *"\([^"]*\)".*/\1/p' <<<"$answer")"
@@ -199,10 +214,18 @@ pass "the first sign-in through the provider, holding the ${ROLE} group, makes a
 answer="$(printf '{"issuer":"%s","subject":"sub-x%s","username":"x%s","groups":["other-%s"]}' "$ISSUER" "$SUFFIX" "$PERSON" "$ROLE" |
   call tenantkit.identity.v1.SessionService/CreateOIDCSession 2>&1)" && fail "sign in" "a person in no role group signed in"
 pass "a person in no role group of this tenant is refused"
+[[- if eq .ExternalAccounts "existing"]]
+answer="$(printf '{"issuer":"%s","subject":"sub-u%s","username":"u%s","groups":["[[.Name]]-%s"]}' "$ISSUER" "$SUFFIX" "$PERSON" "$ROLE" |
+  call tenantkit.identity.v1.SessionService/CreateOIDCSession 2>&1)" && fail "sign in" "a person nobody created signed in"
+pass "with external_accounts existing, a person nobody created is refused"
+[[- end]]
 [[- end]]
 [[- if and .HasLDAP .HasLocal]]
 DPERSON="d${PERSON}"
 secret="$(directory person "$DPERSON" [[.Name]] "[[.Name]]-${ROLE}")" || fail "directory" "could not add ${DPERSON}"
+[[- if eq .ExternalAccounts "existing"]]
+create_external "$DPERSON"
+[[- end]]
 signin "$DPERSON" "$secret" >/dev/null || fail "sign in" "a directory person was refused"
 pass "after local passwords, a person in the directory signs in through it"
 [[- end]]
@@ -212,6 +235,11 @@ status="$(printf '{"username":"%s","password":"%s-wrong","clientAddress":"127.0.
     --data-binary @- "http://127.0.0.1:${PORT}/tenantkit.identity.v1.SessionService/SignIn")"
 [ "$status" = 401 ] || fail "sign in" "a wrong directory password got ${status}, want 401"
 pass "a wrong directory password is refused"
+[[- if eq .ExternalAccounts "existing"]]
+usecret="$(directory person "u${PERSON}" [[.Name]] "[[.Name]]-${ROLE}")" || fail "directory" "could not add u${PERSON}"
+signin "u${PERSON}" "$usecret" >/dev/null 2>&1 && fail "sign in" "a directory person nobody created signed in"
+pass "with external_accounts existing, a directory person nobody created is refused"
+[[- end]]
 [[- end]]
 
 echo '{}' | call "[[.Pkg]].v1.[[.Service]]/ListItems" "$session" >/dev/null || fail "guarded method" "exit $?"

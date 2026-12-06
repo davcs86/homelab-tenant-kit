@@ -7,6 +7,7 @@ set -euo pipefail
 HELP='usage:
   directory.sh start <dir> <tenant> [<docker run option> ...]  writes <dir>/directory.env (LDAP_*, DIRECTORY_CONTAINER)
   directory.sh person <dir> <uid> [<group> ...]                prints the new password of the person it adds
+  directory.sh uuid <dir> <uid>                                 prints the entryUUID of the person, their subject at ldap
   directory.sh stop <dir>
 Without options the LDAPS port is published on 127.0.0.1; options (ports to publish, a network) replace that, and a
 container sharing the directory'"'"'s network reaches it as ldaps://localhost:6360.'
@@ -21,7 +22,7 @@ random() { head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 name() { case "$1" in "" | *[!a-z0-9_-]*) die "name ${1@Q} must be [a-z0-9_-]+" ;; esac; }
 
 CMD="${1:-}"
-DIR="${2:?usage: directory.sh start|person|stop <dir> ...}"
+DIR="${2:?usage: directory.sh start|person|uuid|stop <dir> ...}"
 
 # call POSTs stdin to the directory's HTTP API from inside its container; its port is never published. The token goes
 # in by environment, never on a command line.
@@ -136,6 +137,14 @@ case "$CMD" in
     CONTAINER="$(cat "$DIR/container")"
     new_person "${3:?usage: directory.sh person <dir> <uid> [<group> ...]}" "${@:4}"
     ;;
+  uuid)
+    CONTAINER="$(cat "$DIR/container")"
+    uid="${3:?usage: directory.sh uuid <dir> <uid>}"
+    name "$uid"
+    uuid="$(gql 'query($u: String!){user(userId: $u){uuid}}' "{\"u\":\"$uid\"}" | sed -n 's/.*"uuid":"\([^"]*\)".*/\1/p')"
+    [ -n "$uuid" ] || die "no uuid for $uid"
+    printf '%s\n' "$uuid"
+    ;;
   stop) [ ! -f "$DIR/container" ] || docker rm -f "$(cat "$DIR/container")" >/dev/null 2>&1 || true ;;
-  *) die "usage: directory.sh start|person|stop <dir> ..." ;;
+  *) die "usage: directory.sh start|person|uuid|stop <dir> ..." ;;
 esac
