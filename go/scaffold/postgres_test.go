@@ -113,7 +113,7 @@ func TestCheckRequiresTheDatabaseSecret(t *testing.T) {
 // TestPostgresImageHasOneSource: render.go holds the pinned image and its initdb arguments; the kit's CI and every
 // generated file use those values and spell no other PostgreSQL image.
 func TestPostgresImageHasOneSource(t *testing.T) {
-	// The generated-tenant job lives in generate.yml, which ci.yml and release.yml call.
+	// The generated-tenant job lives in generate.yml, which ci.yml and cross-product.yml call.
 	ci := read(t, filepath.Join(kitPath, ".."), ".github/workflows/ci.yml") + read(t, filepath.Join(kitPath, ".."), ".github/workflows/generate.yml")
 	images := regexp.MustCompile(`(?m)^\s*image: (postgres:\S+)$`).FindAllStringSubmatch(ci, -1)
 	args := regexp.MustCompile(`POSTGRES_INITDB_ARGS(?:: |=)([^"\n]+)`).FindAllStringSubmatch(ci, -1)

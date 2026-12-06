@@ -1,7 +1,7 @@
 name: generate
 
 # One generated tenant: built from a testdata configuration or from one of `tenantkit cross-product`, then run through
-# the tenant's own CI steps and smoke test. Called by ci.yml (the covering set) and release.yml (the full product).
+# the tenant's own CI steps and smoke test. Called by ci.yml (the covering set) and cross-product.yml (the full product).
 on:
   workflow_call:
     inputs:
