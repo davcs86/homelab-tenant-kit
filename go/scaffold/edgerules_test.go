@@ -13,18 +13,18 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// TestEdgeRulesWereConfirmedAtTheVendoredCommit: the names and rules copied from the edge's model (edgerules.go) hold
-// for one edge commit; vendoring another schema fails here until they are read again there and the commit moved.
-func TestEdgeRulesWereConfirmedAtTheVendoredCommit(t *testing.T) {
+// TestEdgeRulesWereConfirmedAtTheVendoredRelease: the names and rules copied from the edge's model (edgerules.go) hold
+// for one platform release; vendoring another schema fails here until they are read again there and the release moved.
+func TestEdgeRulesWereConfirmedAtTheVendoredRelease(t *testing.T) {
 	source, err := os.ReadFile(filepath.Join("edgeschema", "SOURCE"))
-	if err != nil || !strings.Contains(string(source), "at commit "+edgeRulesCommit+".") {
-		t.Fatalf("edgeschema/SOURCE does not record commit %s (%v): re-read scripts/tenant_model.py and "+
-			"roles/stack/templates/compose.yml.j2 at the new commit, update edgerules.go, then edgeRulesCommit", edgeRulesCommit, err)
+	if err != nil || !strings.Contains(string(source), "at release "+edgeRulesRelease+" ") {
+		t.Fatalf("edgeschema/SOURCE does not record release %s (%v): re-read scripts/tenant_model.py and "+
+			"roles/stack/templates/compose.yml.j2 at the new release, update edgerules.go, then edgeRulesRelease", edgeRulesRelease, err)
 	}
 	// The file itself, not only what SOURCE says of it.
 	if sum := sha256.Sum256(vendoredSchemaJSON); hex.EncodeToString(sum[:]) != edgeSchemaSHA256 {
 		t.Fatalf("the vendored schema's SHA-256 is %x, not the one confirmed at %s: re-read the edge's model, then update "+
-			"edgeSchemaSHA256 and edgeRulesCommit", sum, edgeRulesCommit)
+			"edgeSchemaSHA256 and edgeRulesRelease", sum, edgeRulesRelease)
 	}
 }
 

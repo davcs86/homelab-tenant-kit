@@ -1,0 +1,23 @@
+name: platform-drift
+
+# Red while the newest homelab-platform release changes a file go/scaffold/edgerules.go mirrors, or the vendored schema,
+# since the release go/scaffold/edgeschema/SOURCE records: a person re-reads them and re-vendors in one pull request.
+on:
+  schedule:
+    - cron: "17 18 * * 2" # weekly, Tuesdays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The kit mirrors the newest platform release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/platform-drift.sh
