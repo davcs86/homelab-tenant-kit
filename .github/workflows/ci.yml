@@ -212,6 +212,8 @@ jobs:
         run: scripts/generated-ui-smoke-test.sh
       - name: The release script's decisions, against fake gh, docker and npm
         run: scripts/release-test.sh
+      - name: The platform-drift script's decisions, against a fake gh
+        run: scripts/platform-drift-test.sh
 
   # Generates a tenant from each covering configuration and runs that tenant's own CI steps and smoke test.
   generate:

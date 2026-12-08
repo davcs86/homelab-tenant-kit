@@ -132,11 +132,11 @@ func TestSSOManifestFollowsTheVendoredSchema(t *testing.T) {
 }
 
 // TestVendoredSchemaDefinesRoleGroups pins, apart from schemaHasRoleGroups, what the copy recorded in
-// edgeschema/SOURCE (edgeRulesCommit) holds, so a change of shape cannot make detector and test agree on "none".
+// edgeschema/SOURCE (edgeRulesRelease) holds, so a change of shape cannot make detector and test agree on "none".
 func TestVendoredSchemaDefinesRoleGroups(t *testing.T) {
 	source, err := os.ReadFile(filepath.Join("edgeschema", "SOURCE"))
-	if err != nil || !strings.Contains(string(source), "at commit "+edgeRulesCommit+".") {
-		t.Fatalf("edgeschema/SOURCE records another commit (%v): check the new copy and update this pin", err)
+	if err != nil || !strings.Contains(string(source), "at release "+edgeRulesRelease+" ") {
+		t.Fatalf("edgeschema/SOURCE records another release (%v): check the new copy and update this pin", err)
 	}
 	var s struct {
 		Properties map[string]json.RawMessage `json:"properties"`
