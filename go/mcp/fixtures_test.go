@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -31,6 +32,7 @@ import (
 	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
 	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
 	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc"
+	compatRef "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/compat/ref/v1"
 	refv1 "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
 	"github.com/davcs86/homelab-tenant-kit/go/rpc"
@@ -305,6 +307,8 @@ type envOptions struct {
 	// accounts is the external-accounts setting; empty is the default, provision.
 	accounts   identity.ExternalAccounts
 	advertised []string
+	// compat serves refsvc's compat sample tool alone, on the compat wire.
+	compat bool
 }
 
 func newEnv(t *testing.T, opts envOptions) *env {
@@ -334,6 +338,10 @@ func newEnv(t *testing.T, opts envOptions) *env {
 	t.Cleanup(e.internal.Close)
 
 	tools, err := LoadTools(refv1.MCPTools)
+	if opts.compat {
+		tools, err = LoadTools(compatRef.MCPTools)
+		tools = slices.DeleteFunc(tools, func(t Tool) bool { return t.Name != "list_sample_events" })
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +349,7 @@ func newEnv(t *testing.T, opts envOptions) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	guard := Guard{Log: log, Health: health.Handler(e.db.Check())}
+	guard := Guard{Log: log, Health: health.Handler(e.db.Check()), Compat: opts.compat}
 	if opts.oauth {
 		e.issuer = newIssuer(t, e.clock)
 		e.oauth, err = NewOAuthVerifier(OAuthConfig{
@@ -364,7 +372,11 @@ func newEnv(t *testing.T, opts envOptions) *env {
 	}
 	mcpChain := rpc.NewHandler(methods, guard.Authenticators, authz, rpc.WithLogger(log))
 	e.connect = mount(e.svc, admin, mcpChain)
-	server, err := NewServer(tools, ConnectDispatcher(e.connect))
+	var serverOpts []ServerOption
+	if opts.compat {
+		serverOpts = append(serverOpts, WithCompat(Compat{ServerName: "hooks-mcp"}))
+	}
+	server, err := NewServer(tools, ConnectDispatcher(e.connect), serverOpts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,6 +389,7 @@ func newEnv(t *testing.T, opts envOptions) *env {
 func mount(svc *refsvc.Server, admin *adminsvc.Service, chain connect.Option) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(refv1connect.NewReportServiceHandler(svc, chain))
+	mux.Handle(refv1connect.NewSampleServiceHandler(refsvc.Sample{}, chain))
 	mux.Handle(identityv1connect.NewAdminServiceHandler(admin, chain))
 	mux.Handle(identityv1connect.NewAccessTokenServiceHandler(admin, chain))
 	return mux

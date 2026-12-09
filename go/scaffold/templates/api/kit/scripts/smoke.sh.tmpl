@@ -315,7 +315,7 @@ pass "the MCP listener refuses a request without a token"
 pass "the MCP listener refuses the internal token"
 status="$(curl -sS -o "$MCP_OUT" -w '%{http_code}' "http://127.0.0.1:${MCP_PORT}/healthz")"
 [ "$status" = 200 ] || fail "mcp" "/healthz on ${MCP_PORT} answered ${status}, want 200"
-printf '{"status":"ok"}\n' | cmp -s - "$MCP_OUT" || fail "mcp" "/healthz on ${MCP_PORT} answered $(cat "$MCP_OUT")"
+printf '{"status":"ok"}[[if ne .MCP.Wire "compat"]]\n[[end]]' | cmp -s - "$MCP_OUT" || fail "mcp" "/healthz on ${MCP_PORT} answered $(cat "$MCP_OUT")"
 pass "the MCP listener answers /healthz without a token"
 status="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:${PORT}/mcp")"
 [ "$status" = 404 ] || fail "mcp" "the internal listener answered /mcp with ${status}"
@@ -338,7 +338,7 @@ fi
 pass "an access token calls the list_items tool"
 unknown='{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_items","arguments":{"smokeUnknown":1}}}'
 [ "$(mcp "$access" "$unknown")" = 200 ] || fail "mcp" "tools/call with an unknown argument was not answered with 200"
-if ! grep -q '"isError": *true' "$MCP_OUT" || ! grep -q 'invalid_argument: unknown argument \\"smokeUnknown\\"' "$MCP_OUT"; then
+if ! grep -q '"isError": *true' "$MCP_OUT" || ! grep -q '[[if eq .MCP.Wire "compat"]]Error executing tool list_items: INVALID_ARGUMENT[[else]]invalid_argument[[end]]: unknown argument \\"smokeUnknown\\"' "$MCP_OUT"; then
   fail "mcp" "an unknown argument was not refused: $(cat "$MCP_OUT")"
 fi
 pass "the list_items tool refuses an unknown argument"

@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "auth": "ok",
+    "headers": {
+      "accept": "application/json, text/event-stream",
+      "content-type": "application/json",
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": "resources/templates/list"
+    },
+    "body": "{\"jsonrpc\": \"2.0\", \"id\": 23, \"method\": \"resources/templates/list\", \"params\": {\"_meta\": {\"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\", \"io.modelcontextprotocol/clientCapabilities\": {}, \"io.modelcontextprotocol/clientInfo\": {\"name\": \"golden\", \"version\": \"1\"}}}}"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":23,\"result\":{\"cacheScope\":\"private\",\"resourceTemplates\":[],\"resultType\":\"complete\",\"ttlMs\":0,\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"hooks-mcp\",\"version\":\"\"}}}}"
+  }
+}

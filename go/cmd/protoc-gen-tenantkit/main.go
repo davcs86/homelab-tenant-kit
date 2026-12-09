@@ -182,14 +182,14 @@ func newTool(m *protogen.Method, name string, compat bool) (tool, error) {
 	t := tool{Name: name, Description: toolDescription(m)}
 	var err error
 	if !compat {
-		t.InputSchema, err = inputSchema(m.Input, connectInput)
+		t.InputSchema, err = inputSchema(m.Input)
 		return t, err
 	}
-	if t.InputSchema, err = inputSchema(m.Input, compatInput); err != nil {
+	if t.InputSchema, err = pySchema(m.Input, true); err != nil {
 		return t, err
 	}
 	t.InputSchema["title"] = name + "Arguments"
-	if t.OutputSchema, err = outputSchema(m.Output); err != nil {
+	if t.OutputSchema, err = pySchema(m.Output, false); err != nil {
 		return t, err
 	}
 	t.Fields = resultFields(m.Output)

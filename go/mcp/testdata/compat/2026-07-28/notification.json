@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "auth": "ok",
+    "headers": {
+      "accept": "application/json, text/event-stream",
+      "content-type": "application/json",
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": "notifications/initialized"
+    },
+    "body": "{\"jsonrpc\": \"2.0\", \"method\": \"notifications/initialized\", \"params\": {\"_meta\": {\"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\", \"io.modelcontextprotocol/clientCapabilities\": {}, \"io.modelcontextprotocol/clientInfo\": {\"name\": \"golden\", \"version\": \"1\"}}}}"
+  },
+  "response": {
+    "status": 202,
+    "headers": {},
+    "body": ""
+  }
+}

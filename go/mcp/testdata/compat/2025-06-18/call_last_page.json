@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "auth": "ok",
+    "headers": {
+      "accept": "application/json, text/event-stream",
+      "content-type": "application/json",
+      "mcp-protocol-version": "2025-06-18"
+    },
+    "body": "{\"jsonrpc\": \"2.0\", \"id\": 4, \"method\": \"tools/call\", \"params\": {\"name\": \"list_sample_events\", \"arguments\": {\"id\": \"s1\", \"after_seq\": 2}}}"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{\"content\":[{\"text\":\"{\\n  \\\"events\\\": [\\n    {\\n      \\\"seq\\\": 9007199254740993,\\n      \\\"payload\\\": [\\n        0.30000000000000004,\\n        1e+21,\\n        123456.789,\\n        5e-324,\\n        1.7976931348623157e+308,\\n        \\\"\ud83d\ude00\\\"\\n      ],\\n      \\\"source_ip\\\": null\\n    }\\n  ],\\n  \\\"next_after_seq\\\": 9007199254740993,\\n  \\\"truncated\\\": false\\n}\",\"type\":\"text\"}],\"isError\":false,\"structuredContent\":{\"events\":[{\"seq\":9007199254740993,\"payload\":[0.30000000000000004,1e+21,123456.789,5e-324,1.7976931348623157e+308,\"\ud83d\ude00\"],\"source_ip\":null}],\"next_after_seq\":9007199254740993,\"truncated\":false}}}"
+  }
+}

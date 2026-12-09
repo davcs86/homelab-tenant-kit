@@ -1,0 +1,204 @@
+[
+  {
+    "name": "list_reports",
+    "description": "List the reports the caller may see, newest first.",
+    "method": "/ref.v1.ReportService/ListReports",
+    "input_schema": {
+      "properties": {
+        "limit": {
+          "description": "Maximum number of reports to return.",
+          "title": "Limit",
+          "type": "integer"
+        },
+        "title_contains": {
+          "default": "",
+          "description": "Only reports whose title contains this text.",
+          "title": "Title Contains",
+          "type": "string"
+        }
+      },
+      "required": [
+        "limit"
+      ],
+      "title": "list_reportsArguments",
+      "type": "object"
+    },
+    "output_schema": {
+      "$defs": {
+        "Report": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "body": {
+              "title": "Body",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "body"
+          ],
+          "title": "Report",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "reports": {
+          "items": {
+            "$ref": "#/$defs/Report"
+          },
+          "title": "Reports",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reports"
+      ],
+      "title": "ListReportsResponse",
+      "type": "object"
+    },
+    "fields": [
+      {
+        "field": "ref.v1.ListReportsResponse.reports",
+        "presence": "ALWAYS"
+      },
+      {
+        "field": "ref.v1.Report.id",
+        "presence": "ALWAYS"
+      },
+      {
+        "field": "ref.v1.Report.title",
+        "presence": "ALWAYS"
+      },
+      {
+        "field": "ref.v1.Report.body",
+        "presence": "ALWAYS"
+      }
+    ]
+  },
+  {
+    "name": "list_sample_events",
+    "description": "List a sample's events after a sequence number.",
+    "method": "/ref.v1.SampleService/ListSampleEvents",
+    "input_schema": {
+      "properties": {
+        "id": {
+          "description": "The sample's id.",
+          "title": "Id",
+          "type": "string"
+        },
+        "after_seq": {
+          "default": 0,
+          "description": "Only events whose sequence number is greater.",
+          "title": "After Seq",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "list_sample_eventsArguments",
+      "type": "object"
+    },
+    "output_schema": {
+      "$defs": {
+        "SampleEvent": {
+          "properties": {
+            "seq": {
+              "title": "Seq",
+              "type": "integer"
+            },
+            "payload": {
+              "title": "Payload"
+            },
+            "payload_truncated": {
+              "title": "Payload Truncated",
+              "type": "boolean"
+            },
+            "source_ip": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Ip"
+            }
+          },
+          "required": [
+            "seq",
+            "source_ip"
+          ],
+          "title": "SampleEvent",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/SampleEvent"
+          },
+          "title": "Events",
+          "type": "array"
+        },
+        "next_after_seq": {
+          "title": "Next After Seq",
+          "type": "integer"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "events",
+        "next_after_seq",
+        "truncated"
+      ],
+      "title": "ListSampleEventsResponse",
+      "type": "object"
+    },
+    "fields": [
+      {
+        "field": "ref.v1.ListSampleEventsResponse.events",
+        "presence": "ALWAYS"
+      },
+      {
+        "field": "ref.v1.ListSampleEventsResponse.next_after_seq",
+        "presence": "ALWAYS",
+        "int64": true
+      },
+      {
+        "field": "ref.v1.ListSampleEventsResponse.truncated",
+        "presence": "ALWAYS"
+      },
+      {
+        "field": "ref.v1.SampleEvent.seq",
+        "presence": "ALWAYS",
+        "int64": true
+      },
+      {
+        "field": "ref.v1.SampleEvent.payload",
+        "presence": "OMIT_UNSET",
+        "raw_json": true
+      },
+      {
+        "field": "ref.v1.SampleEvent.payload_truncated",
+        "presence": "OMIT_UNSET"
+      },
+      {
+        "field": "ref.v1.SampleEvent.source_ip",
+        "presence": "NULL_UNSET"
+      }
+    ]
+  }
+]

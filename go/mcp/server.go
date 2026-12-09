@@ -31,7 +31,14 @@ const MaxBodyBytes = 1 << 20
 
 // NewServer serves tools over Streamable HTTP on /mcp, stateless and answering in JSON. A call its tool's input schema
 // accepts goes to dispatch with the request's headers; a schema that does not compile is an error.
-func NewServer(tools []Tool, dispatch Dispatcher) (http.Handler, error) {
+func NewServer(tools []Tool, dispatch Dispatcher, opts ...ServerOption) (http.Handler, error) {
+	var o serverOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+	if o.compat != nil {
+		return newCompatServer(tools, dispatch, *o.compat)
+	}
 	schemas, err := compileSchemas(tools)
 	if err != nil {
 		return nil, err
@@ -157,6 +164,8 @@ type Guard struct {
 	// Health, when set, serves GET /healthz without credentials.
 	Health http.Handler
 	Log    *slog.Logger
+	// Compat answers refusals and /healthz in the compat wire's bytes (WithCompat).
+	Compat bool
 }
 
 // Handler returns next behind the guard; every path but /mcp, the metadata and /healthz answers 404.
@@ -166,7 +175,9 @@ func (g Guard) Handler(next http.Handler) http.Handler {
 	if g.OAuth != nil {
 		mux.Handle("GET "+metadataPrefix+resourcePath, g.OAuth.MetadataHandler())
 	}
-	if g.Health != nil {
+	if g.Health != nil && g.Compat {
+		mux.Handle("GET /healthz", noTrailingNewline(g.Health))
+	} else if g.Health != nil {
 		mux.Handle("GET /healthz", g.Health)
 	}
 	return mux
@@ -210,17 +221,20 @@ func (g Guard) check(next http.Handler) http.Handler {
 			}
 			g.Log.InfoContext(r.Context(), "mcp: request refused", attrs...)
 		}
+		answer := func(status int, msg, challenge string) { refuse(w, status, msg, challenge, g.Compat) }
 		switch {
 		case errors.Is(err, ErrIssuerUnavailable), errors.Is(err, ErrUnavailable):
-			refuse(w, http.StatusServiceUnavailable, "issuer unavailable", "")
+			answer(http.StatusServiceUnavailable, "issuer unavailable", "")
+		case errors.Is(err, ErrInsufficientScope) && g.Compat:
+			answer(http.StatusForbidden, "insufficient_scope", g.scopeChallenge())
 		case errors.Is(err, ErrInsufficientScope):
-			refuse(w, http.StatusForbidden, "insufficient scope", g.scopeChallenge())
+			answer(http.StatusForbidden, "insufficient scope", g.scopeChallenge())
 		case errors.Is(err, ErrNoAccount):
-			refuse(w, http.StatusForbidden, noAccount, "")
-		case reason == "missing":
-			refuse(w, http.StatusUnauthorized, "unauthorized", g.challenge())
+			answer(http.StatusForbidden, noAccount, "")
+		case reason == "missing", g.Compat && !bearerShaped(r.Header):
+			answer(http.StatusUnauthorized, "unauthorized", g.challenge())
 		default:
-			refuse(w, http.StatusUnauthorized, "unauthorized", g.challenge(`error="invalid_token"`))
+			answer(http.StatusUnauthorized, "unauthorized", g.challenge(`error="invalid_token"`))
 		}
 	})
 }
@@ -276,13 +290,39 @@ func (g Guard) challenge(params ...string) string {
 const noAccount = "no usable account for this identity: sign in once through the web app (holding a role group), " +
 	"or ask an operator to create or link one"
 
-func refuse(w http.ResponseWriter, status int, msg, challenge string) {
+// refuse answers {"error": msg}; compat, as Starlette's JSONResponse, without the trailing newline.
+func refuse(w http.ResponseWriter, status int, msg, challenge string, compat bool) {
 	if challenge != "" {
 		w.Header().Set("WWW-Authenticate", challenge)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_, _ = w.Write([]byte(`{"error":` + strconv.Quote(msg) + `}` + "\n"))
+	body := `{"error":` + strconv.Quote(msg) + `}`
+	if !compat {
+		body += "\n"
+	}
+	_, _ = w.Write([]byte(body))
+}
+
+// bearerShaped reports whether h holds one Authorization header that webhooks-mcp checks as a token: "Bearer " and
+// ASCII without whitespace (Python's \S+). Only such a token's refusal says error="invalid_token" on the compat wire.
+func bearerShaped(h http.Header) bool {
+	v := h.Values("Authorization")
+	if len(v) != 1 {
+		return false
+	}
+	token, ok := strings.CutPrefix(v[0], "Bearer ")
+	return ok && token != "" && !strings.ContainsFunc(token, func(r rune) bool { return r >= 0x80 || strings.ContainsRune(" \t\n\r\f\v", r) })
+}
+
+// noTrailingNewline serves h's answer without its final newline, as the compat wire's /healthz.
+func noTrailingNewline(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := &recorder{header: w.Header(), code: http.StatusOK}
+		h.ServeHTTP(rec, r)
+		w.WriteHeader(rec.code)
+		_, _ = w.Write(bytes.TrimSuffix(rec.body.Bytes(), []byte("\n")))
+	})
 }
 
 // Settings are the MCP listener's environment, for config.Load.

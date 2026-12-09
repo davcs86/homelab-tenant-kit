@@ -284,6 +284,22 @@ func TestWireAndServerNameRefused(t *testing.T) {
 
 // TestCompatReachesBufGen: mcp.wire compat passes mcp_wire=compat to protoc-gen-tenantkit, whose tool list then carries
 // the compat schemas; connect, the default, renders buf.gen.yaml as before.
+// TestCompatReachesMainGo: only mcp.wire compat serves the compat wire, named by server_name, and its refusal and
+// /healthz bytes.
+func TestCompatReachesMainGo(t *testing.T) {
+	main := string(rendered(t, mcpConfig+"mcp: {wire: compat, server_name: reports-mcp}\n")[filepath.Join("api", "cmd", "reports-api", "main.go")])
+	for _, want := range []string{"guard.Compat = true\n", `mcp.NewServer(tools, mcp.ConnectDispatcher(mux), mcp.WithCompat(mcp.Compat{ServerName: "reports-mcp"}))`} {
+		if !strings.Contains(main, want) {
+			t.Errorf("main.go lacks %q", want)
+		}
+	}
+	for _, cfg := range []string{mcpConfig, mcpConfig + "mcp: {wire: connect}\n"} {
+		if b := rendered(t, cfg)[filepath.Join("api", "cmd", "reports-api", "main.go")]; bytes.Contains(b, []byte("Compat")) {
+			t.Errorf("%q: main.go serves the compat wire", cfg)
+		}
+	}
+}
+
 func TestCompatReachesBufGen(t *testing.T) {
 	const opt = "opt: [module=github.com/example/reports, mcp_wire=compat]\n"
 	tree := snapshot(t, newRepo(t, mcpConfig+"mcp: {wire: compat, server_name: reports-mcp}\n"))
