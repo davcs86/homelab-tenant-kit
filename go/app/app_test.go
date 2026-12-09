@@ -327,6 +327,24 @@ func TestListenerErrorStopsServe(t *testing.T) {
 	}
 }
 
+func TestListenerReturningNilEarlyStopsServe(t *testing.T) {
+	spec := app.Spec{Args: []string{"serve"}, Stdout: io.Discard, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+		return app.Runtime{Servers: []*http.Server{{Addr: "127.0.0.1:0", ReadHeaderTimeout: time.Second}},
+			Listeners: []app.Listener{{Name: "smtp", Port: freePort(t),
+				Serve: func(context.Context, net.Listener) error { return nil }}}}, nil
+	}}
+	done := make(chan error, 1)
+	go func() { done <- app.Run(context.Background(), spec) }()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "smtp") || !strings.Contains(err.Error(), "before shutdown") {
+			t.Fatalf("err %v, want an error naming the listener that stopped before shutdown", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a serve func that returned nil early left serve running with its port dead")
+	}
+}
+
 func TestListenerLogLineNamesIt(t *testing.T) {
 	var buf bytes.Buffer
 	ctx, cancel := context.WithCancel(context.Background())

@@ -29,6 +29,7 @@ const readHeaderTimeout = 10 * time.Second
 
 // Listener is a tenant's own listener on Port, on all interfaces. Exactly one of Handler and Serve is set: Handler is
 // served over HTTP; Serve is given the socket and a context that ends at shutdown, when the socket is also closed.
+// Serve returning before shutdown, nil included, stops the process.
 type Listener struct {
 	Name    string
 	Port    int
@@ -133,7 +134,7 @@ func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *s
 		log.Info("listening", slog.String("addr", ln.Addr().String()), slog.String("listener", name))
 	}
 
-	// Serve funcs run under fctx, which shutdown cancels; until then a return with an error stops serve.
+	// Serve funcs run under fctx, which shutdown cancels; until then any return stops serve, a nil one included.
 	fctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	sh := &shutdownState{servers: servers, cancel: cancel, running: map[string]net.Listener{}}
@@ -168,6 +169,8 @@ func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *s
 			switch {
 			case fctx.Err() == nil && err != nil:
 				failed <- fmt.Errorf("listener %s: %w", l.Name, err)
+			case fctx.Err() == nil:
+				failed <- fmt.Errorf("listener %s returned before shutdown", l.Name)
 			case err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, net.ErrClosed):
 				sh.fail(fmt.Errorf("listener %s: %w", l.Name, err))
 			}
