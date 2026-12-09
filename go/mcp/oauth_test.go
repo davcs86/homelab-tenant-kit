@@ -888,3 +888,139 @@ func TestAbsentGroupsAreLoggedApart(t *testing.T) {
 		}
 	}
 }
+
+// wantIssuerUnavailable: the issuer's failure is answered 503 with no challenge, as no verdict on the token.
+func wantIssuerUnavailable(t *testing.T, r callResult) {
+	t.Helper()
+	if r.status != http.StatusServiceUnavailable || challengeOf(r) != "" {
+		t.Fatalf("status %d, challenge %q; want 503 without a challenge", r.status, challengeOf(r))
+	}
+}
+
+// wantFetches checks the issuer's discovery and key-set request counts.
+func wantFetches(t *testing.T, e *env, discovery, jwks int) {
+	t.Helper()
+	if d, k := e.issuer.count(discoveryPath), e.issuer.count("/jwks"); d != discovery || k != jwks {
+		t.Fatalf("%d discovery and %d key-set requests, want %d and %d", d, k, discovery, jwks)
+	}
+}
+
+// TestRetryAfterFailureIsRateLimited is webhooks-mcp's test_retry_after_failure_is_rate_limited: a failed fetch
+// holds the next attempt off for 60 s, during which a call is unavailable without asking the issuer, even once the
+// issuer is back.
+func TestRetryAfterFailureIsRateLimited(t *testing.T) {
+	e := oauthEnv(t)
+	e.issuer.setDown(true)
+	wantIssuerUnavailable(t, e.listReports(t, e.issuer.token(subject, nil)))
+	e.issuer.setDown(false)
+	wantIssuerUnavailable(t, e.listReports(t, e.issuer.token(subject, nil)))
+	wantFetches(t, e, 1, 0)
+	e.clock.Advance(refetchMin + time.Second)
+	reportIDs(t, e.listReports(t, e.issuer.token(subject, nil)))
+	wantFetches(t, e, 2, 1)
+}
+
+// TestFailedFetchKeepsASetWithinMaxAge is webhooks-mcp's test_failed_fetch_keeps_a_set_within_max_age: a failed
+// refetch leaves the held set in use, so an unknown kid is the token's fault (401, not 503) and a held kid serves.
+func TestFailedFetchKeepsASetWithinMaxAge(t *testing.T) {
+	e := oauthEnv(t)
+	reportIDs(t, e.listReports(t, e.issuer.token(subject, nil)))
+	e.clock.Advance(refetchMin + time.Second)
+	e.issuer.setDown(true)
+	wantUnauthorized(t, e.listReports(t, e.issuer.token(subject, func(h, _ map[string]any) { h["kid"] = "k2" })))
+	wantFetches(t, e, 2, 1) // the refetch was attempted, and failed
+	reportIDs(t, e.listReports(t, e.issuer.token(subject, nil)))
+}
+
+// TestExpiredSetWithRefetchFailing503 is webhooks-mcp's test_expired_set_with_refetch_failing_raises, for both of its
+// failures: the issuer down, and the issuer answering after the 5 s fetch timeout (held, in real time). A held kid
+// of a set past its hour is unavailable after exactly one new discovery request. TestIssuerDownWithStaleKeys503
+// has the down answer; this adds the request count and the timeout.
+func TestExpiredSetWithRefetchFailing503(t *testing.T) {
+	for _, fail := range []string{"down", "timeout"} {
+		t.Run(fail, func(t *testing.T) {
+			e := oauthEnv(t)
+			reportIDs(t, e.listReports(t, e.issuer.token(subject, nil)))
+			e.clock.Advance(keysMaxAge + time.Second)
+			if fail == "down" {
+				e.issuer.setDown(true)
+			} else {
+				defer e.issuer.hold(discoveryPath)()
+			}
+			wantIssuerUnavailable(t, e.listReports(t, e.issuer.token(subject, nil)))
+			wantFetches(t, e, 2, 1)
+		})
+	}
+}
+
+// TestExpiredSetWithRefetchRateLimited503 is webhooks-mcp's test_expired_set_with_refetch_rate_limited_raises: a
+// refetch that failed a second before the set's hour ended holds off the next one, so once the set expires a held
+// kid is unavailable without asking the issuer, though it is back.
+func TestExpiredSetWithRefetchRateLimited503(t *testing.T) {
+	e := oauthEnv(t)
+	reportIDs(t, e.listReports(t, e.issuer.token(subject, nil)))
+	e.clock.Advance(keysMaxAge - time.Second)
+	e.issuer.setDown(true)
+	// The attempt fails; the set is still within its hour.
+	wantUnauthorized(t, e.listReports(t, e.issuer.token(subject, func(h, _ map[string]any) { h["kid"] = "k2" })))
+	e.issuer.setDown(false)
+	e.clock.Advance(2 * time.Second) // the set has expired; the last attempt was 2 s ago
+	wantIssuerUnavailable(t, e.listReports(t, e.issuer.token(subject, nil)))
+	wantFetches(t, e, 2, 1) // no attempt within the limit
+}
+
+// TestBackwardClockStepNeverExtendsTheSet is webhooks-mcp's test_backward_clock_step_never_extends_the_set: after
+// the clock steps back two hours the held set is not fresh, and the refetch is not held off by the attempt now in the
+// future: it is made, and with the issuer down a held kid is unavailable.
+func TestBackwardClockStepNeverExtendsTheSet(t *testing.T) {
+	e := oauthEnv(t)
+	reportIDs(t, e.listReports(t, e.issuer.token(subject, nil)))
+	e.clock.Advance(-2 * keysMaxAge)
+	e.issuer.setDown(true)
+	wantIssuerUnavailable(t, e.listReports(t, e.issuer.token(subject, nil)))
+	wantFetches(t, e, 2, 1)
+}
+
+// TestCancelledFetchIsNotAFailedFetch is webhooks-mcp's test_cancelled_fetch_is_not_a_failed_fetch: a caller whose
+// context ends mid-fetch returns at once, but the fetch is not failed by it and nothing is logged: the fetch finishes
+// and the next caller, within 60 s, is served from it without another request.
+func TestCancelledFetchIsNotAFailedFetch(t *testing.T) {
+	e := oauthEnv(t)
+	var logs syncBuffer
+	log := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	v, err := NewOAuthVerifier(OAuthConfig{
+		Issuer: e.issuer.URL(), Resource: resource, RequiredScope: tenant, GroupPrefix: tenant + "-",
+		Roles: e.roles, DB: e.db, Client: e.issuer.srv.Client(), Log: log,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.now = e.clock.Now
+	h := http.Header{"Authorization": {"Bearer " + e.issuer.token(subject, nil)}}
+	release := e.issuer.hold(discoveryPath)
+	defer release()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := v.Authenticate(ctx, h)
+		done <- err
+	}()
+	e.issuer.waitFor(t, discoveryPath, 1)
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrIssuerUnavailable) {
+			t.Fatalf("cancelled caller: %v, want ErrIssuerUnavailable", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cancelled caller waited for the fetch")
+	}
+	release()
+	if _, _, err := v.Authenticate(context.Background(), h); err != nil {
+		t.Fatalf("the next caller within 60 s: %v", err)
+	}
+	wantFetches(t, e, 1, 1)
+	if l := logs.String(); l != "" {
+		t.Fatalf("logged %q", l)
+	}
+}
