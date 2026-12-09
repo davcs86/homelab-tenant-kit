@@ -186,3 +186,56 @@ func TestServeChecksTheKitsSettingsBeforeTenantCode(t *testing.T) {
 		})
 	}
 }
+
+// realImporter replaces the tenant-owned stub with an importer written for one source: its Identify refuses any
+// other, as the importer.Source contract asks, so the kit's synthetic legacy file is unknown to it.
+var realImporter = `// Package legacy imports from the one database it was written for.
+package legacy
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"` + KitModule + `/importer"
+)
+
+type source struct{}
+
+func New() importer.Source { return source{} }
+
+func (source) Identify(context.Context, *sql.DB) (importer.SourceID, error) {
+	return importer.SourceID{}, errors.New("legacy: not the database this importer was written for")
+}
+
+func (source) PreFlight(context.Context, *sql.DB) ([]importer.Problem, error) { return nil, nil }
+
+func (source) Import(context.Context, *sql.Tx, *sql.DB) error { return nil }
+
+func (source) Check(context.Context, *sql.Tx, *sql.DB) (importer.Counts, []importer.Problem, error) {
+	return importer.Counts{}, nil, nil
+}
+`
+
+// TestGeneratedImportTestAcceptsARealImporter: the kit-owned import test passes with the stub, which refuses with
+// no_importer, and still passes once the tenant replaces api/internal/legacy/import.go with a real importer, whose
+// Identify refuses the test's synthetic file with source_unknown.
+func TestGeneratedImportTestAcceptsARealImporter(t *testing.T) {
+	const test = "TestImportFromAnUnknownSourceRefuses"
+	for name, config := range map[string]string{"api": baseConfig, "api-mcp": mcpConfig} {
+		t.Run(name, func(t *testing.T) {
+			dir := newRepo(t, config)
+			for _, which := range []string{"stub", "real"} {
+				if which == "real" {
+					if err := os.WriteFile(filepath.Join(dir, "api", "internal", "legacy", "import.go"), []byte(realImporter), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				out := run(t, dir, "go", "test", "-count=1", "-v", "-run", "^"+test+"$", "./api/cmd/reports-api")
+				if !strings.Contains(out, "--- PASS: "+test+" ") {
+					t.Errorf("%s importer: %s did not pass:\n%s", which, test, out)
+				}
+			}
+		})
+	}
+}
