@@ -184,8 +184,9 @@ With `mcp` in `parts`, the API serves a second listener on `ports.mcp` (8081 by 
 unauthenticated `/healthz` (the store check) only, and the manifest routes it (`routes.mcp`, `kind: mcp`, a 1 MiB body
 limit equal to the listener's cap); the internal listener, `ports.api` (8080), stays unrouted. Arguments are checked
 against each tool's input schema before dispatch. `mcp.max_connections` caps the requests in flight (a plain-text 503
-above it), `mcp.advertised_scopes` (with `sso`) lists more scopes in the metadata and challenge without requiring
-them, and `mcp.wire: compat` with `server_name` serves the MCP Python SDK 2.3.0's wire, pinned by goldens under
+above it; under `wire: compat` also the open connections, as uvicorn's `limit_concurrency` counts them),
+`mcp.advertised_scopes` (with `sso`) lists more scopes in the metadata and challenge without requiring them, and
+`mcp.wire: compat` with `server_name` serves the MCP Python SDK 2.3.0's wire, pinned by goldens under
 `go/mcp/testdata/compat/`. Its tools are
 the contract's methods marked `mcp_tool` (the sample `ListItems` is one), each a call through the same chain to the
 same service method. Without `sso` among the identity sources the listener accepts personal access tokens only;

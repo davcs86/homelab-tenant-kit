@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"slices"
 	"strconv"
@@ -198,14 +199,50 @@ func Cap(h http.Handler, limit int) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer inFlight.Add(-1)
 		if inFlight.Add(1) > int64(limit) {
-			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w.Header().Set("Connection", "close")
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(capBody))
+			unavailable(w)
 			return
 		}
 		h.ServeHTTP(w, r)
 	})
+}
+
+// ConnectionCap makes srv also answer Cap's 503 to a request arriving while srv holds limit open connections, the
+// request's own included: uvicorn's limit_concurrency refuses when len(connections) >= limit or len(tasks) >= limit
+// (uvicorn/protocols/http/h11_impl.py), and srv.Handler, built with Cap, counts the tasks. It sets srv.ConnState and
+// wraps srv.Handler, so it runs before srv serves; limit 0 means no cap. The compat wire uses it.
+func ConnectionCap(srv *http.Server, limit int) {
+	if limit <= 0 {
+		return
+	}
+	var open atomic.Int64
+	state := srv.ConnState
+	srv.ConnState = func(c net.Conn, s http.ConnState) {
+		switch s {
+		case http.StateNew:
+			open.Add(1)
+		case http.StateHijacked, http.StateClosed:
+			open.Add(-1)
+		}
+		if state != nil {
+			state(c, s)
+		}
+	}
+	next := srv.Handler
+	srv.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if open.Load() >= int64(limit) {
+			unavailable(w)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// unavailable writes the cap's 503, as uvicorn's service_unavailable does.
+func unavailable(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Connection", "close")
+	w.WriteHeader(http.StatusServiceUnavailable)
+	_, _ = w.Write([]byte(capBody))
 }
 
 func (g Guard) check(next http.Handler) http.Handler {

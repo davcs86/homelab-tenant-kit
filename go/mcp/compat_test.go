@@ -25,6 +25,7 @@ type golden struct {
 	Request struct {
 		Method, Path, Auth, Body string
 		Headers                  map[string]string
+		HeldConnections          int `json:"held_connections"` // idle connections open while it is sent
 	}
 	Response struct {
 		Status  int
@@ -35,6 +36,9 @@ type golden struct {
 
 // goldenHeaders are the response headers record.py keeps.
 var goldenHeaders = []string{"Content-Type", "WWW-Authenticate", "Connection", "Cache-Control", "Vary"}
+
+// recordMaxConnections is record.py's MAX_CONNECTIONS, server.py's limit_concurrency.
+const recordMaxConnections = 8
 
 // goldenIssuer is server.py's issuer, which the metadata names; the test's stub issuer stands in for it.
 const goldenIssuer = "https://issuer.ref.example"
@@ -48,16 +52,10 @@ var kitText = map[string]string{
 func TestCompatReproducesGoldens(t *testing.T) {
 	e := newEnv(t, envOptions{oauth: true, advertised: []string{"openid", "profile"}, compat: true})
 	var down *env
-	entered, release := make(chan struct{}), make(chan struct{})
-	capped := httptest.NewServer(Cap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/hold" {
-			holder(entered, release).ServeHTTP(w, r)
-			return
-		}
-		e.mcp.Config.Handler.ServeHTTP(w, r)
-	}), 1))
+	capped := httptest.NewUnstartedServer(Cap(e.mcp.Config.Handler, recordMaxConnections))
+	ConnectionCap(capped.Config, recordMaxConnections)
+	capped.Start()
 	t.Cleanup(capped.Close)
-	t.Cleanup(func() { close(release) })
 
 	groups, err := os.ReadDir("testdata/compat")
 	if err != nil || len(groups) != 6 {
@@ -83,7 +81,7 @@ func TestCompatReproducesGoldens(t *testing.T) {
 				switch {
 				case name == "connection_cap":
 					target = capped.URL
-					hold(t, capped.URL, 1, entered)
+					idle(t, capped.URL, gold.Request.HeldConnections)
 				case gold.Request.Auth == "down":
 					if down == nil {
 						down = newEnv(t, envOptions{oauth: true, advertised: []string{"openid", "profile"}, compat: true})

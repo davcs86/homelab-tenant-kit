@@ -258,7 +258,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			servers = append(servers, &http.Server{
 				Addr: mcpListenAddr, Handler: m, ReadHeaderTimeout: readHeaderTimeout,
 				ReadTimeout: mcpReadTimeout, WriteTimeout: mcpWriteTimeout, IdleTimeout: mcpIdleTimeout,
-			})[[end]]
+			})[[if eq .MCP.Wire "compat"]]
+			// As uvicorn's limit_concurrency, the compat wire's cap also counts open connections, each request's own.
+			mcp.ConnectionCap(servers[len(servers)-1], mcpMaxConnections)[[end]][[end]]
 			tenant, err := listeners.List(svc, app.Deps{DB: db, Log: log, Getenv: getenv, Checks: append([]health.Check{db.Check()}, checks...)})
 			if err != nil {
 				return app.Runtime{}, err

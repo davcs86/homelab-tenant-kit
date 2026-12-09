@@ -83,10 +83,10 @@ class Recorder:
             "body": raw.decode(),
         }
 
-    def record(self, group: str, case: str, method: str, path: str, headers: dict[str, str], body: str, kind: str):
+    def record(self, group: str, case: str, method: str, path: str, headers: dict[str, str], body: str, kind: str, **kw):
         response = self.send(method, path, headers, body, kind)
         golden = {
-            "request": {"method": method, "path": path, "auth": kind, "headers": headers, "body": body},
+            "request": {"method": method, "path": path, "auth": kind, "headers": headers, "body": body, **kw},
             "response": response,
         }
         (self.out / group).mkdir(parents=True, exist_ok=True)
@@ -139,7 +139,7 @@ def record_all(r: Recorder) -> None:
     held = [socket.create_connection(("127.0.0.1", r.port)) for _ in range(MAX_CONNECTIONS - 1)]
     time.sleep(0.5)
     try:
-        r.record("http", "connection_cap", "POST", "/mcp", headers, body, "ok")
+        r.record("http", "connection_cap", "POST", "/mcp", headers, body, "ok", held_connections=len(held))
     finally:
         for s in held:
             s.close()

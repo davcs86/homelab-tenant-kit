@@ -7,7 +7,8 @@
       "accept": "application/json, text/event-stream",
       "content-type": "application/json"
     },
-    "body": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"initialize\", \"params\": {\"protocolVersion\": \"2025-11-25\", \"capabilities\": {}, \"clientInfo\": {\"name\": \"golden\", \"version\": \"1\"}}}"
+    "body": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"initialize\", \"params\": {\"protocolVersion\": \"2025-11-25\", \"capabilities\": {}, \"clientInfo\": {\"name\": \"golden\", \"version\": \"1\"}}}",
+    "held_connections": 7
   },
   "response": {
     "status": 503,
