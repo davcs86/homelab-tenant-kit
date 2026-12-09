@@ -100,6 +100,21 @@ absent:
   the store's on the API's `/healthz`; a listener answers its own health from `Deps.Checks` with `health.Evaluate`.
 - `api/internal/legacy/import.go`: the one-time import (the `add-migration` skill).
 
+## The smoke test's contract
+
+`scripts/smoke.sh` is the kit's, but what it calls of your contract is yours: `scripts/smoke-contract.sh`, written
+with the generated sample's values, and by `tenantkit upgrade` only when it is absent. When your proto replaces the
+sample service, set its variables to your own:
+
+- `SMOKE_GUARDED_METHOD` and `SMOKE_GUARDED_BODY`: a method the smoke's signed-in person may call
+  (`<pkg>.v1.<Service>/<Method>`) and its JSON request. That person holds the role that manages users, or else the
+  first role.
+- With `mcp`: `SMOKE_MCP_SCOPE`, a scope in `api/acl/roles.yaml` for that person's access token, and `SMOKE_MCP_TOOL`
+  and `SMOKE_MCP_TOOL_ARGS`, a tool the token may call and arguments it succeeds with: a JSON object on one line. The
+  smoke adds the argument `smokeUnknown` to them and expects the tool to refuse it.
+
+`scripts/smoke.sh <image>` stops before it starts a container when the file is missing or a variable is empty.
+
 ## Check
 
 ```sh

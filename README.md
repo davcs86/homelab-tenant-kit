@@ -86,10 +86,11 @@ leaves the SQLite backup entry out of the manifest (refused with `store: postgre
 `api/internal/tasks/tasks.go` (background tasks and health checks joining `/healthz`) and
 `api/internal/legacy/import.go` (the one-time import from `IMPORT_FROM`, with `<name>-api migrate --import-status`,
 `--import-check` and `--import`), are written once with a default that does nothing, by `new` and, when absent, by
-`upgrade`. In `api/acl/roles.yaml`, `retired_roles` lists roles to delete with their rows; dropping a role that still
+`upgrade`; so is `scripts/smoke-contract.sh`, the method, scope and MCP tool `scripts/smoke.sh` calls, the sample's
+until the tenant names its own. In `api/acl/roles.yaml`, `retired_roles` lists roles to delete with their rows; dropping a role that still
 has rows without it stops the start. `scripts/upgrade-from-test.sh <git-ref> <config>` (CI's `upgrade-from` job, from
 `v1.0.0`) generates a tenant at the ref, upgrades it with this checkout and requires its tenant-owned files unchanged
-but for those three, and the tenant green.
+but for those four, and the tenant green.
 
 `identity` lists the sources compiled in: `local` (passwords), `sso` (the platform's OpenID provider) and `ldap` (the
 platform's LDAP directory). One run-time setting, `AUTH_MODE`, chooses among them, with the owner's apps' values:

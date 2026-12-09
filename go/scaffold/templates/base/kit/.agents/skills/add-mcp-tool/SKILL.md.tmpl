@@ -160,4 +160,6 @@ go tool tenantkit check
 
 All pass, including your test through MCP and its refusal, and `gen/<pkg>/v1/mcp_tools.gen.json` lists the tool with
 its description. `scripts/smoke.sh <image>` then calls a tool, sends it an unknown argument and reads `/healthz`
-through the image, on the configured port and wire.
+through the image, on the configured port and wire. The tool, its arguments and the token's scope are yours, in
+`scripts/smoke-contract.sh` (the sample's `list_items` until you change them); when you remove the sample, name a tool
+of your own there, as the `setup-tenant` skill describes.
