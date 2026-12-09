@@ -7,16 +7,47 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
+	"strconv"
+	"sync"
 	"syscall"
 	"time"
+
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 // shutdownTimeout stays under the 10 s a container runtime waits before it kills the process.
 const shutdownTimeout = 8 * time.Second
+
+// readHeaderTimeout bounds a request's headers on a tenant listener's HTTP server, as on the kit's.
+const readHeaderTimeout = 10 * time.Second
+
+// Listener is a tenant's own listener on Port, on all interfaces. Exactly one of Handler and Serve is set: Handler is
+// served over HTTP; Serve is given the socket and a context that ends at shutdown, when the socket is also closed.
+type Listener struct {
+	Name    string
+	Port    int
+	Handler http.Handler
+	Serve   func(ctx context.Context, ln net.Listener) error
+}
+
+// Runtime is what Start builds: the kit's servers and the tenant's listeners, started and stopped together.
+type Runtime struct {
+	Servers   []*http.Server
+	Listeners []Listener
+}
+
+// Deps are what the kit hands a tenant's listeners.
+type Deps struct {
+	DB     *store.DB
+	Log    *slog.Logger
+	Getenv func(string) string
+}
 
 // Spec is what a service plugs into Run.
 type Spec struct {
@@ -25,7 +56,9 @@ type Spec struct {
 	// Stdout receives the JSON logs; nil means os.Stdout.
 	Stdout io.Writer
 	// Serve builds the servers to run; Run starts them, over TLS when TLSConfig is set, and shuts them down.
-	Serve   func(ctx context.Context, log *slog.Logger) ([]*http.Server, error)
+	Serve func(ctx context.Context, log *slog.Logger) ([]*http.Server, error)
+	// Start is Serve with the tenant's listeners too; set at most one of Serve and Start.
+	Start   func(ctx context.Context, log *slog.Logger) (Runtime, error)
 	Admin   func(ctx context.Context, args []string) error
 	Migrate func(ctx context.Context) error
 }
@@ -41,13 +74,21 @@ func Run(ctx context.Context, spec Spec) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if spec.Serve != nil && spec.Start != nil {
+		return errors.New("app: Spec sets both Serve and Start; set one")
+	}
 	if len(spec.Args) == 0 {
 		return errors.New("usage: serve | admin <verb> | migrate")
 	}
 	var err error
 	switch cmd := spec.Args[0]; {
+	case cmd == "serve" && spec.Start != nil:
+		err = serve(ctx, log, spec.Start)
 	case cmd == "serve" && spec.Serve != nil:
-		err = serve(ctx, log, spec.Serve)
+		err = serve(ctx, log, func(ctx context.Context, log *slog.Logger) (Runtime, error) {
+			servers, err := spec.Serve(ctx, log)
+			return Runtime{Servers: servers}, err
+		})
 	case cmd == "admin" && spec.Admin != nil:
 		err = spec.Admin(ctx, spec.Args[1:])
 	case cmd == "migrate" && spec.Migrate != nil:
@@ -64,19 +105,45 @@ func Run(ctx context.Context, spec Spec) error {
 	return nil
 }
 
-func serve(ctx context.Context, log *slog.Logger, build func(context.Context, *slog.Logger) ([]*http.Server, error)) error {
-	servers, err := build(ctx, log)
+func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *slog.Logger) (Runtime, error)) error {
+	rt, err := start(ctx, log)
 	if err != nil {
 		return err
 	}
-	failed := make(chan error, len(servers))
+	if err := checkListeners(rt.Listeners); err != nil {
+		return err
+	}
+	servers := slices.Clone(rt.Servers)
+	var funcs []Listener
+	names := map[*http.Server]string{}
+	for _, l := range rt.Listeners {
+		if l.Handler == nil {
+			funcs = append(funcs, l)
+			continue
+		}
+		s := &http.Server{Addr: ":" + strconv.Itoa(l.Port), Handler: l.Handler, ReadHeaderTimeout: readHeaderTimeout}
+		servers = append(servers, s)
+		names[s] = l.Name
+	}
+	listening := func(ln net.Listener, name string) {
+		if name == "" {
+			log.Info("listening", slog.String("addr", ln.Addr().String()))
+			return
+		}
+		log.Info("listening", slog.String("addr", ln.Addr().String()), slog.String("listener", name))
+	}
+
+	// Serve funcs run under fctx, which shutdown cancels; until then a return with an error stops serve.
+	fctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	sh := &shutdownState{servers: servers, cancel: cancel, running: map[string]net.Listener{}}
+	failed := make(chan error, len(servers)+len(funcs))
 	for _, s := range servers {
 		ln, err := net.Listen("tcp", s.Addr)
 		if err != nil {
-			shutdown(servers)
-			return fmt.Errorf("listen on %s: %w", s.Addr, err)
+			return errors.Join(fmt.Errorf("listen on %s: %w", s.Addr, err), sh.shutdown())
 		}
-		log.Info("listening", slog.String("addr", ln.Addr().String()))
+		listening(ln, names[s])
 		go func() {
 			serve := s.Serve
 			if s.TLSConfig != nil {
@@ -87,21 +154,117 @@ func serve(ctx context.Context, log *slog.Logger, build func(context.Context, *s
 			}
 		}()
 	}
+	for _, l := range funcs {
+		addr := ":" + strconv.Itoa(l.Port)
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			return errors.Join(fmt.Errorf("listen on %s for listener %s: %w", addr, l.Name, err), sh.shutdown())
+		}
+		listening(ln, l.Name)
+		sh.start(l.Name, ln)
+		go func() {
+			err := l.Serve(fctx, ln)
+			_ = ln.Close()
+			switch {
+			case fctx.Err() == nil && err != nil:
+				failed <- fmt.Errorf("listener %s: %w", l.Name, err)
+			case err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, net.ErrClosed):
+				sh.fail(fmt.Errorf("listener %s: %w", l.Name, err))
+			}
+			sh.stop(l.Name)
+		}()
+	}
 	select {
 	case <-ctx.Done():
 	case err = <-failed:
 	}
-	return errors.Join(err, shutdown(servers))
+	return errors.Join(err, sh.shutdown())
 }
 
-func shutdown(servers []*http.Server) error {
+// checkListeners refuses a tenant listener without a name, with a name used twice, or without exactly one of
+// Handler and Serve.
+func checkListeners(ls []Listener) error {
+	var errs []error
+	seen := map[string]bool{}
+	for _, l := range ls {
+		switch {
+		case l.Name == "":
+			errs = append(errs, fmt.Errorf("a listener on port %d has no name", l.Port))
+		case seen[l.Name]:
+			errs = append(errs, fmt.Errorf("listener %s is returned twice", l.Name))
+		case (l.Handler == nil) == (l.Serve == nil):
+			errs = append(errs, fmt.Errorf("listener %s must set exactly one of Handler and Serve", l.Name))
+		}
+		seen[l.Name] = true
+	}
+	return errors.Join(errs...)
+}
+
+// shutdownState stops the servers and serve funcs that serve started, within one shutdownTimeout.
+type shutdownState struct {
+	servers []*http.Server
+	cancel  context.CancelFunc
+
+	mu      sync.Mutex
+	running map[string]net.Listener // serve funcs that have not returned
+	errs    []error                 // their errors once shutdown began
+	stopped chan struct{}           // closed when running empties during shutdown
+}
+
+func (s *shutdownState) start(name string, ln net.Listener) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.running[name] = ln
+}
+
+func (s *shutdownState) stop(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.running, name)
+	if len(s.running) == 0 && s.stopped != nil {
+		close(s.stopped)
+		s.stopped = nil
+	}
+}
+
+func (s *shutdownState) fail(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.errs = append(s.errs, err)
+}
+
+func (s *shutdownState) shutdown() error {
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
+	s.cancel()
+	s.mu.Lock()
+	stopped := make(chan struct{})
+	if len(s.running) == 0 {
+		close(stopped)
+	} else {
+		s.stopped = stopped
+	}
+	for _, ln := range s.running {
+		_ = ln.Close()
+	}
+	s.mu.Unlock()
+
 	var errs []error
-	for _, s := range servers {
-		if err := s.Shutdown(ctx); err != nil {
+	for _, srv := range s.servers {
+		if err := srv.Shutdown(ctx); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	return errors.Join(errs...)
+	select {
+	case <-stopped:
+	case <-ctx.Done():
+		s.mu.Lock()
+		for _, name := range slices.Sorted(maps.Keys(s.running)) {
+			errs = append(errs, fmt.Errorf("listener %s did not stop within %s", name, shutdownTimeout))
+		}
+		s.mu.Unlock()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return errors.Join(append(errs, s.errs...)...)
 }

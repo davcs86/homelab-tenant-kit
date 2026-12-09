@@ -5,11 +5,13 @@ import ([[if .HasMCP]]
 	"bytes"[[end]]
 	"context"[[if .HasMCP]]
 	"encoding/json"[[end]]
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"[[if .HasMCP]]
@@ -17,6 +19,7 @@ import ([[if .HasMCP]]
 [[if or .HasLocal .HasSSO]]
 	"connectrpc.com/connect"[[end]]
 	"[[.KitModule]]/acl"
+	"[[.KitModule]]/app"
 	identityv1 "[[.KitModule]]/gen/tenantkit/identity/v1"[[if or .HasLocal .HasSSO]]
 	"[[.KitModule]]/gen/tenantkit/identity/v1/identityv1connect"[[end]]
 	"[[.KitModule]]/identity"[[if or .HasLocal .HasMCP]]
@@ -31,6 +34,7 @@ import ([[if .HasMCP]]
 	"go.yaml.in/yaml/v3"
 
 	aclfiles "[[.ModulePath]]/api/acl"
+	"[[.ModulePath]]/api/internal/listeners"
 	"[[.ModulePath]]/api/internal/service"
 	"[[.ModulePath]]/api/internal/store/migrations"
 	apiv1 "[[.ModulePath]]/gen/[[.Pkg]]/v1"
@@ -91,6 +95,63 @@ func TestHealthz(t *testing.T) {
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status %d", res.StatusCode)
+	}
+}
+
+// tenantListenersFor lists what serve would get from listeners.List, with settings from the environment.
+func tenantListenersFor(t *testing.T) []app.Listener {
+	t.Helper()
+	db, _ := openDB(t)
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	got, err := listeners.List(service.New(db, log), app.Deps{DB: db, Log: log, Getenv: os.Getenv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// TestListenersMatchTenantkitYAML: serve refuses to start unless listeners.List returns tenantkit.yaml's listeners.
+func TestListenersMatchTenantkitYAML(t *testing.T) {
+	if err := checkListeners(tenantListenersFor(t)); err != nil {
+		t.Fatal(err)
+	}
+}
+[[- if not .TenantListeners]]
+
+// TestNoListenerByDefault: with no listeners in tenantkit.yaml, serve starts the kit's servers and nothing else.
+func TestNoListenerByDefault(t *testing.T) {
+	if got := tenantListenersFor(t); len(got) != 0 || len(tenantListeners) != 0 {
+		t.Fatalf("listeners.List returns %d listeners and tenantkit.yaml lists %v; want none", len(got), tenantListeners)
+	}
+}
+[[- end]]
+
+// TestListenersThatDifferFromTenantkitYAMLAreRefused: start-up names each missing, extra, repeated or re-ported one.
+func TestListenersThatDifferFromTenantkitYAMLAreRefused(t *testing.T) {
+	var listed []app.Listener
+	for _, name := range slices.Sorted(maps.Keys(tenantListeners)) {
+		listed = append(listed, app.Listener{Name: name, Port: tenantListeners[name], Handler: http.NotFoundHandler()})
+	}
+	refused := func(got []app.Listener, names ...string) {
+		t.Helper()
+		err := checkListeners(got)
+		if err == nil {
+			t.Fatalf("%v accepted", got)
+		}
+		for _, n := range names {
+			if !strings.Contains(err.Error(), n) {
+				t.Errorf("err %v does not name %s", err, n)
+			}
+		}
+	}
+	extra := app.Listener{Name: "not-in-tenantkit-yaml", Port: 65000, Handler: http.NotFoundHandler()}
+	refused(append(slices.Clone(listed), extra), "listener not-in-tenantkit-yaml", "65000")
+	refused(append(slices.Clone(listed), extra, extra), "returns it twice")
+	for i, l := range listed {
+		refused(slices.Delete(slices.Clone(listed), i, i+1), "listener "+l.Name, "does not return it")
+		moved := slices.Clone(listed)
+		moved[i].Port++
+		refused(moved, "listener "+l.Name, fmt.Sprintf("port %d", l.Port+1), fmt.Sprintf("port %d", l.Port))
 	}
 }
 

@@ -3,8 +3,8 @@
 package main
 
 import (
-	"context"[[if or .Postgres .HasSSO]]
-	"errors"[[end]]
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -33,6 +33,7 @@ import (
 	_ "[[.KitModule]]/store/postgres" // registers the postgres driver[[end]]
 
 	aclfiles "[[.ModulePath]]/api/acl"
+	"[[.ModulePath]]/api/internal/listeners"
 	"[[.ModulePath]]/api/internal/service"
 	"[[.ModulePath]]/api/internal/store/migrations"
 	apiv1 "[[.ModulePath]]/gen/[[.Pkg]]/v1"
@@ -62,6 +63,10 @@ const (
 	mcpIdleTimeout  = 120 * time.Second
 )
 [[- end]]
+
+// tenantListeners are tenantkit.yaml's listeners, name to port; serve refuses to start unless listeners.List returns
+// exactly these.
+var tenantListeners = map[string]int{[[range $i, $l := .TenantListeners]][[if $i]], [[end]]"[[$l.Name]]": [[$l.Port]][[end]]}
 
 // identitySources are the sources compiled in, from tenantkit.yaml.
 var identitySources = []string{[[range $i, $s := .Identity]][[if $i]], [[end]]"[[$s]]"[[end]]}
@@ -143,21 +148,21 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	return app.Run(ctx, app.Spec{
 		Args:   args,
 		Stdout: stdout,
-		Serve: func(ctx context.Context, log *slog.Logger) ([]*http.Server, error) {
+		Start: func(ctx context.Context, log *slog.Logger) (app.Runtime, error) {
 			var s serveSettings
 			if err := config.Load(getenv, &s); err != nil {
-				return nil, err
+				return app.Runtime{}, err
 			}
 [[- if .HasMCP]]
 			var ms mcp.Settings
 			if err := config.Load(getenv, &ms); err != nil {
-				return nil, err
+				return app.Runtime{}, err
 			}
 [[- end]]
 [[- if and .HasSSO .HasMCP]]
 			// A user is found by (issuer, subject): two issuers would make web users strangers on MCP.
 			if cfg.OIDCIssuer != "" && ms.OAuthIssuer != "" && cfg.OIDCIssuer != ms.OAuthIssuer {
-				return nil, errors.New("config: OIDC_ISSUER and MCP_OAUTH_ISSUER must name the same issuer")
+				return app.Runtime{}, errors.New("config: OIDC_ISSUER and MCP_OAUTH_ISSUER must name the same issuer")
 			}
 [[- end]]
 [[- if or .HasSSO .HasLDAP]]
@@ -168,11 +173,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if cfg.AuthMode != sessionsvc.AuthModeOIDC {
 				var ls ldap.Settings
 				if err := config.Load(getenv, &ls); err != nil {
-					return nil, err
+					return app.Runtime{}, err
 				}
 				directory, err := ldap.New(ls, "[[.Name]]")
 				if err != nil {
-					return nil, err
+					return app.Runtime{}, err
 				}
 				signIn = append(signIn, sessionsvc.WithLDAP(sessionsvc.LDAP{Source: directory, GroupPrefix: groupPrefix, Accounts: accounts}))
 			}
@@ -180,29 +185,36 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 [[- if .HasSSO]]
 			if cfg.AuthMode != sessionsvc.AuthModeLocal {
 				if cfg.OIDCIssuer == "" {
-					return nil, errors.New("config: OIDC_ISSUER is required unless AUTH_MODE is local")
+					return app.Runtime{}, errors.New("config: OIDC_ISSUER is required unless AUTH_MODE is local")
 				}
 				signIn = append(signIn, sessionsvc.WithOIDC(sessionsvc.OIDC{Issuer: cfg.OIDCIssuer, GroupPrefix: groupPrefix, Accounts: accounts}))
 			}
 [[- end]]
 			if err := open(ctx); err != nil {
-				return nil, err
+				return app.Runtime{}, err
 			}
 			svc := service.New(db, log)
 			h, err := newHandler(db, roles, svc, s.InternalAPIToken, cfg.AuthMode, log[[if or .HasSSO .HasLDAP]], signIn...[[end]])
 			if err != nil {
-				return nil, err
+				return app.Runtime{}, err
 			}
 			servers := []*http.Server{{Addr: listenAddr, Handler: h, ReadHeaderTimeout: readHeaderTimeout}}[[if .HasMCP]]
 			m, err := newMCPHandler(db, roles, svc, ms, accounts, log)
 			if err != nil {
-				return nil, err
+				return app.Runtime{}, err
 			}
 			servers = append(servers, &http.Server{
 				Addr: mcpListenAddr, Handler: m, ReadHeaderTimeout: readHeaderTimeout,
 				ReadTimeout: mcpReadTimeout, WriteTimeout: mcpWriteTimeout, IdleTimeout: mcpIdleTimeout,
 			})[[end]]
-			return servers, nil
+			tenant, err := listeners.List(svc, app.Deps{DB: db, Log: log, Getenv: getenv})
+			if err != nil {
+				return app.Runtime{}, err
+			}
+			if err := checkListeners(tenant); err != nil {
+				return app.Runtime{}, err
+			}
+			return app.Runtime{Servers: servers, Listeners: tenant}, nil
 		},
 		Admin: func(ctx context.Context, args []string) error {
 			if err := open(ctx); err != nil {
@@ -213,6 +225,34 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		},
 		Migrate: open,
 	})
+}
+
+// checkListeners refuses listeners that differ from tenantListeners, naming each missing, extra, repeated or
+// re-ported one.
+func checkListeners(got []app.Listener) error {
+	var errs []error
+	seen := map[string]bool{}
+	for _, l := range got {
+		want, listed := tenantListeners[l.Name]
+		switch {
+		case seen[l.Name]:
+			errs = append(errs, fmt.Errorf("listener %s: listeners.List returns it twice", l.Name))
+		case !listed:
+			errs = append(errs, fmt.Errorf("listener %s: listeners.List returns it on port %d, tenantkit.yaml does not list it", l.Name, l.Port))
+		case l.Port != want:
+			errs = append(errs, fmt.Errorf("listener %s: listeners.List returns port %d, tenantkit.yaml lists port %d", l.Name, l.Port, want))
+		}
+		seen[l.Name] = true
+	}
+	for _, name := range slices.Sorted(maps.Keys(tenantListeners)) {
+		if !seen[name] {
+			errs = append(errs, fmt.Errorf("listener %s: tenantkit.yaml lists it on port %d, listeners.List does not return it", name, tenantListeners[name]))
+		}
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("listeners differ from tenantkit.yaml: %w", errors.Join(errs...))
+	}
+	return nil
 }
 
 // newHandler serves the tenant's RPCs and the kit's session, admin and access-token services behind one

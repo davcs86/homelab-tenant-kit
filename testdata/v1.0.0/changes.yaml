@@ -1,3 +1,32 @@
 # Differences from the v1.0.0 render that the regeneration test allows; each names its reason (spec 6 head, or a
 # behavioural test).
-[]
+- path: api/internal/listeners/listeners.go
+  change: added
+  reason: "Task 3: TestNoListenerByDefault (the tenant-owned no-op: listeners.List returns none)"
+- path: api/cmd/reports-api/main.go
+  change: modified
+  reason: "Task 3: TestNoListenerByDefault, TestListenersThatDifferFromTenantkitYAMLAreRefused and the unchanged smoke (serve adds no listener)"
+- path: api/cmd/field-notes-api/main.go
+  change: modified
+  reason: "Task 3: TestNoListenerByDefault, TestListenersThatDifferFromTenantkitYAMLAreRefused and the unchanged smoke (serve adds no listener)"
+- path: api/cmd/hooks-api/main.go
+  change: modified
+  reason: "Task 3: TestNoListenerByDefault, TestListenersThatDifferFromTenantkitYAMLAreRefused and the unchanged smoke (serve adds no listener)"
+- path: api/cmd/ledger-api/main.go
+  change: modified
+  reason: "Task 3: TestNoListenerByDefault, TestListenersThatDifferFromTenantkitYAMLAreRefused and the unchanged smoke (serve adds no listener)"
+- path: api/cmd/reports-api/main_test.go
+  change: modified
+  reason: "Task 3: gains TestListenersMatchTenantkitYAML, TestNoListenerByDefault and TestListenersThatDifferFromTenantkitYAMLAreRefused"
+- path: api/cmd/field-notes-api/main_test.go
+  change: modified
+  reason: "Task 3: gains TestListenersMatchTenantkitYAML, TestNoListenerByDefault and TestListenersThatDifferFromTenantkitYAMLAreRefused"
+- path: api/cmd/hooks-api/main_test.go
+  change: modified
+  reason: "Task 3: gains TestListenersMatchTenantkitYAML, TestNoListenerByDefault and TestListenersThatDifferFromTenantkitYAMLAreRefused"
+- path: api/cmd/ledger-api/main_test.go
+  change: modified
+  reason: "Task 3: gains TestListenersMatchTenantkitYAML, TestNoListenerByDefault and TestListenersThatDifferFromTenantkitYAMLAreRefused"
+- path: tenantkit.sum
+  change: modified
+  reason: "Task 3: records the digests of the main.go and main_test.go above"

@@ -35,6 +35,8 @@ type Config struct {
 	Exposure         string `yaml:"exposure"`
 	// Ports are the listeners' ports; zero means the default (APIPort, MCPPort, UIPort).
 	Ports Ports `yaml:"ports"`
+	// Listeners are the tenant's own listeners, name to port, which api/internal/listeners must return.
+	Listeners map[string]int `yaml:"listeners"`
 }
 
 // Ports sets the API's internal listener, the MCP listener and the UI's port.
@@ -159,6 +161,7 @@ func (c Config) validate() error {
 		errs = append(errs, fmt.Errorf("unknown exposure %q; use one of %v", c.Exposure, exposures))
 	}
 	errs = append(errs, c.portProblems()...)
+	errs = append(errs, c.listenerProblems()...)
 	return errors.Join(errs...)
 }
 
@@ -242,6 +245,37 @@ func (c Config) portProblems() []error {
 			errs = append(errs, fmt.Errorf("ports.%s and ports.%s are both %d", other, p.key, p.port))
 		}
 		used[p.port] = p.key
+	}
+	return errs
+}
+
+// listenerProblems refuses a listener name the role pattern refuses, and a listener port that portProblems would
+// refuse: out of range, or equal to another listener's or to a port in ports.
+func (c Config) listenerProblems() []error {
+	var errs []error
+	used := map[int]string{c.APIPort(): "ports.api"}
+	for _, p := range []struct {
+		part string
+		port int
+	}{{"mcp", c.MCPPort()}, {"ui", c.UIPort()}} {
+		if slices.Contains(c.Parts, p.part) {
+			used[p.port] = "ports." + p.part
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(c.Listeners)) {
+		port := c.Listeners[name]
+		if !tenantName.MatchString(name) || len(name) > maxTenantLength {
+			errs = append(errs, fmt.Errorf("listeners: name %q must match %s and be at most %d characters", name, tenantName, maxTenantLength))
+		}
+		if port < 1024 || port > 65535 {
+			errs = append(errs, fmt.Errorf("listeners.%s %d must be between 1024 and 65535", name, port))
+			continue
+		}
+		if other, ok := used[port]; ok {
+			errs = append(errs, fmt.Errorf("%s and listeners.%s are both %d", other, name, port))
+			continue
+		}
+		used[port] = "listeners." + name
 	}
 	return errs
 }
