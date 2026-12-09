@@ -331,6 +331,12 @@ if ! grep -q '"result"' "$MCP_OUT" || grep -q '"isError": *true' "$MCP_OUT"; the
   fail "mcp" "list_items failed: $(cat "$MCP_OUT")"
 fi
 pass "an access token calls the list_items tool"
+unknown='{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_items","arguments":{"smokeUnknown":1}}}'
+[ "$(mcp "$access" "$unknown")" = 200 ] || fail "mcp" "tools/call with an unknown argument was not answered with 200"
+if ! grep -q '"isError": *true' "$MCP_OUT" || ! grep -q 'invalid_argument: unknown argument \\"smokeUnknown\\"' "$MCP_OUT"; then
+  fail "mcp" "an unknown argument was not refused: $(cat "$MCP_OUT")"
+fi
+pass "the list_items tool refuses an unknown argument"
 [[- end]]
 
 docker restart "$NAME" >/dev/null

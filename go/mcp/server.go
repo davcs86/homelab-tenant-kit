@@ -1,8 +1,11 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -10,7 +13,10 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"connectrpc.com/connect"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
@@ -23,12 +29,16 @@ import (
 // MaxBodyBytes caps a request to the MCP listener; the edge route's body_limit equals it.
 const MaxBodyBytes = 1 << 20
 
-// NewServer serves tools over Streamable HTTP on /mcp, stateless and answering in JSON. A call is
-// passed to dispatch with the request's headers; its result is the RPC response as protojson.
-func NewServer(tools []Tool, dispatch Dispatcher) http.Handler {
+// NewServer serves tools over Streamable HTTP on /mcp, stateless and answering in JSON. A call its tool's input schema
+// accepts goes to dispatch with the request's headers; a schema that does not compile is an error.
+func NewServer(tools []Tool, dispatch Dispatcher) (http.Handler, error) {
+	schemas, err := compileSchemas(tools)
+	if err != nil {
+		return nil, err
+	}
 	s := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "tenantkit"}, nil)
-	for _, t := range tools {
-		s.AddTool(&mcpsdk.Tool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema}, toolHandler(t.Method, dispatch))
+	for i, t := range tools {
+		s.AddTool(&mcpsdk.Tool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema}, toolHandler(t.Method, schemas[i], dispatch))
 	}
 	mux := http.NewServeMux()
 	mux.Handle(resourcePath, mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server { return s }, &mcpsdk.StreamableHTTPOptions{
@@ -36,21 +46,106 @@ func NewServer(tools []Tool, dispatch Dispatcher) http.Handler {
 		JSONResponse:        true,
 		MaxRequestBodyBytes: MaxBodyBytes,
 	}))
-	return mux
+	return mux, nil
 }
 
-func toolHandler(method string, dispatch Dispatcher) mcpsdk.ToolHandler {
+func toolHandler(method string, schema *jsonschema.Schema, dispatch Dispatcher) mcpsdk.ToolHandler {
 	return func(ctx context.Context, req *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
 		var h http.Header
 		if req.Extra != nil {
 			h = req.Extra.Header
 		}
-		out, err := dispatch.Dispatch(ctx, method, h, req.Params.Arguments)
+		err := checkArguments(schema, req.Params.Arguments)
+		var out json.RawMessage
+		if err == nil {
+			out, err = dispatch.Dispatch(ctx, method, h, req.Params.Arguments)
+		}
 		if err != nil {
 			return &mcpsdk.CallToolResult{IsError: true, Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: toolError(err)}}}, nil
 		}
 		return &mcpsdk.CallToolResult{Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: string(out)}}}, nil
 	}
+}
+
+// compileSchemas compiles each tool's input schema, in the draft protoc-gen-tenantkit writes.
+func compileSchemas(tools []Tool) ([]*jsonschema.Schema, error) {
+	c := jsonschema.NewCompiler()
+	c.DefaultDraft(jsonschema.Draft2020)
+	out := make([]*jsonschema.Schema, len(tools))
+	for i, t := range tools {
+		url := "urn:tenantkit:tool:" + strconv.Itoa(i)
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(t.InputSchema))
+		if err == nil {
+			err = c.AddResource(url, doc)
+		}
+		if err == nil {
+			out[i], err = c.Compile(url)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("mcp: tool %q: input schema: %w", t.Name, err)
+		}
+	}
+	return out, nil
+}
+
+// checkArguments returns an invalid_argument error naming one argument schema refuses, chosen deterministically, or
+// nil. Numbers stay json.Number, so int64 bounds hold exactly; absent arguments are {}, as the dispatcher reads them.
+func checkArguments(schema *jsonschema.Schema, args json.RawMessage) error {
+	if t := bytes.TrimSpace(args); len(t) == 0 || bytes.Equal(t, []byte("null")) {
+		args = json.RawMessage("{}")
+	}
+	v, err := jsonschema.UnmarshalJSON(bytes.NewReader(args))
+	if err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("arguments: not JSON"))
+	}
+	var verr *jsonschema.ValidationError
+	if err := schema.Validate(v); !errors.As(err, &verr) {
+		return err
+	}
+	msgs := refusals(verr, nil)
+	slices.Sort(msgs)
+	return connect.NewError(connect.CodeInvalidArgument, errors.New(msgs[0]))
+}
+
+// refusals appends the kit's text for each leaf of e; it names arguments and keywords, never a value.
+func refusals(e *jsonschema.ValidationError, msgs []string) []string {
+	switch e.ErrorKind.(type) {
+	case *kind.Schema, *kind.Group, *kind.AllOf, *kind.Reference:
+		if len(e.Causes) > 0 {
+			for _, c := range e.Causes {
+				msgs = refusals(c, msgs)
+			}
+			return msgs
+		}
+	}
+	at := func(name ...string) string {
+		return strconv.Quote(strings.Join(slices.Concat(e.InstanceLocation, name), "."))
+	}
+	subject := "arguments"
+	if len(e.InstanceLocation) > 0 {
+		subject = "argument " + at()
+	}
+	switch k := e.ErrorKind.(type) {
+	case *kind.AdditionalProperties:
+		for _, p := range k.Properties {
+			msgs = append(msgs, "unknown argument "+at(p))
+		}
+	case *kind.Required:
+		for _, p := range k.Missing {
+			msgs = append(msgs, "missing argument "+at(p))
+		}
+	case *kind.Type:
+		msgs = append(msgs, subject+": want "+strings.Join(k.Want, " or ")+", got "+k.Got)
+	case *kind.Not:
+		msgs = append(msgs, subject+": fails the input schema's not")
+	default:
+		msg := subject + ": fails the input schema"
+		if k != nil && len(k.KeywordPath()) > 0 {
+			msg += "'s " + k.KeywordPath()[0]
+		}
+		msgs = append(msgs, msg)
+	}
+	return msgs
 }
 
 // Guard admits a request to /mcp only when one of its authenticators vouches for the bearer token,

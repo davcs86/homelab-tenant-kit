@@ -364,7 +364,11 @@ func newEnv(t *testing.T, opts envOptions) *env {
 	}
 	mcpChain := rpc.NewHandler(methods, guard.Authenticators, authz, rpc.WithLogger(log))
 	e.connect = mount(e.svc, admin, mcpChain)
-	e.mcp = httptest.NewServer(guard.Handler(NewServer(tools, ConnectDispatcher(e.connect))))
+	server, err := NewServer(tools, ConnectDispatcher(e.connect))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.mcp = httptest.NewServer(guard.Handler(server))
 	t.Cleanup(e.mcp.Close)
 	return e
 }

@@ -158,7 +158,8 @@ func TestMCPHealthzWired(t *testing.T) {
 		}
 		for path, wants := range map[string][]string{
 			"api/cmd/reports-api/main.go": {c.limit, "guard.Health = health.Handler(db.Check())\n",
-				"return mcp.Cap(guard.Handler(mcp.NewServer(tools, mcp.ConnectDispatcher(mux))), mcpMaxConnections), nil\n"},
+				"server, err := mcp.NewServer(tools, mcp.ConnectDispatcher(mux))\n\tif err != nil {\n\t\treturn nil, err\n\t}\n" +
+					"\treturn mcp.Cap(guard.Handler(server), mcpMaxConnections), nil\n"},
 			"scripts/smoke.sh": {`"http://127.0.0.1:${MCP_PORT}/healthz"`},
 		} {
 			for _, want := range wants {
