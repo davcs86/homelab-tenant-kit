@@ -11,10 +11,10 @@ import (
 
 // edgeRulesRelease is the homelab-platform release at which everything in this file was read from scripts/tenant_model.py
 // and roles/stack/templates/compose.yml.j2; edgeschema/SOURCE must record the same one (a test holds them equal).
-const edgeRulesRelease = "v0.2.7"
+const edgeRulesRelease = "v0.3.0"
 
 // edgeSchemaSHA256 is the SHA-256 of edgeschema/tenant-manifest.schema.json as vendored at edgeRulesRelease.
-const edgeSchemaSHA256 = "fa77762f86ea4144a8450da81ca9998d00c4f15667650bddb8b2ef78b2b3e620"
+const edgeSchemaSHA256 = "43aa1bfe5fdc23c3efd6d17c3443327a43bf52cf9ed2a49c7bd54369df454dd1"
 
 // edgeReservedNames are the names _check_names refuses a tenant: the core's Compose project, its services and its
 // networks (compose.yml.j2; default is the one Compose adds), each with what holds it.

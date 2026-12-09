@@ -147,7 +147,7 @@ scripts also start through its `scripts/directory.sh`.
   supports the keys and the tenant's own `platform-tenant.yml` lacks them.
 - The access group: the platform's provider admits a person to a tenant's clients only when they are in the group
   named after the tenant. The kit does nothing about it; without a role group as well, the kit refuses the person.
-- The directory account (`ldap`, since homelab-edge `09ce0ce`; the kit vendors platform release `v0.2.7`): an LDAP tenant's
+- The directory account (`ldap`, since homelab-edge `09ce0ce`; the kit vendors platform release `v0.3.0`): an LDAP tenant's
   `platform-tenant.yml` sets the top-level `ldap: true` and nothing else for the directory. The platform then gives the
   service keyed `api` its read-only account and sets `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD`
   and `LDAP_CA_FILE` itself (the CA at `/etc/ssl/ldap-ca.pem`); it refuses a manifest that sets one of them or mounts

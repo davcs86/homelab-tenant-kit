@@ -160,3 +160,35 @@ func TestCheckRefusesWhatTheEdgeOwnsForLDAP(t *testing.T) {
 		t.Errorf("an unbounded pattern: err %v", err)
 	}
 }
+
+// withVolumes gives the generated SQLite tenant's api service the volumes written in flow style.
+func withVolumes(t *testing.T, volumes string) []byte {
+	t.Helper()
+	manifest := string(rendered(t, baseConfig)[ManifestFile])
+	changed := strings.Replace(manifest, "    volumes: {data: /data}\n", "    volumes: "+volumes+"\n", 1)
+	if changed == manifest {
+		t.Fatal("the manifest has no api volumes line to replace")
+	}
+	return []byte(changed)
+}
+
+// TestReadOnlyVolumeValidates: since platform v0.3.0 a service volume may be {path, read_only: true}, mounted :ro.
+func TestReadOnlyVolumeValidates(t *testing.T) {
+	if err := ValidateManifest(withVolumes(t, "{data: /data, legacy: {path: /legacy, read_only: true}}")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestReadOnlyFalseRefused: read_only is const true (a writable volume is the bare path), and the object takes no
+// other key; the same volume with read_only: true is accepted, so each refusal is the one named.
+func TestReadOnlyFalseRefused(t *testing.T) {
+	if err := ValidateManifest(withVolumes(t, "{data: /data, legacy: {path: /legacy, read_only: true}}")); err != nil {
+		t.Fatalf("the read-only volume itself: %v", err)
+	}
+	for _, legacy := range []string{"{path: /legacy, read_only: false}", "{path: /legacy}",
+		"{path: /legacy, read_only: true, mode: ro}", "{path: legacy, read_only: true}"} {
+		if err := ValidateManifest(withVolumes(t, "{data: /data, legacy: "+legacy+"}")); err == nil {
+			t.Errorf("legacy: %s passed", legacy)
+		}
+	}
+}
