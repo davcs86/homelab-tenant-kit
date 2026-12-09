@@ -104,7 +104,7 @@ services:
     mem_limit: 128m
     healthcheck: {http: {port: [[.UIPort]], path: /healthz, runtime: node}}
 [[- end]]
-[[- if not .Postgres]]
+[[- if and (not .Postgres) .BacksUp]]
 backup:
   - {volume: data, sqlite: [[.Name]].db, uid: 10001}
 [[- end]]

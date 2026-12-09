@@ -695,6 +695,7 @@ func TestRefusesUnknownChoice(t *testing.T) {
 		{"repository: github.com/example/reports", "repository: https://github.com/example/reports", `repository "https://github.com/example/reports"`},
 		{"repository: github.com/example/reports", "repository: github.com/example/reports\nmodule: \"bad path\"", `module "bad path"`},
 		{"exposure: private\n", "exposure: private\ncolour: blue\n", "colour"},
+		{"store: sqlite", "store: postgres\nbackup: false", "backup: false needs store sqlite"},
 	}
 	for _, c := range cases {
 		cfg := strings.Replace(baseConfig, c.from, c.to, 1)
@@ -1129,4 +1130,80 @@ func TestCIPushesNothingOnPullRequests(t *testing.T) {
 			t.Errorf("%s: no step pushes", name)
 		}
 	}
+}
+
+// backup: false drops the manifest's backup entry from the snippet and the skeleton (spec 2026-12-09 G9).
+func TestBackupFalseOmitsBackup(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-mcp-local-nobackup.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := ParseConfig(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Backup == nil || *cfg.Backup {
+		t.Fatal("api-mcp-local-nobackup.yaml does not set backup: false")
+	}
+	got := backupPlaces(t, cfg)
+	for where, text := range got {
+		if strings.Contains(text, "backup:") {
+			t.Errorf("%s still declares backup", where)
+		}
+		if !strings.Contains(text, "volumes: {data: /data}") {
+			t.Errorf("%s lost the data volume", where)
+		}
+	}
+}
+
+// Unset or true, backup keeps the v1.0.0 entry, and every file renders the same bytes.
+func TestBackupDefaultUnchanged(t *testing.T) {
+	want := "backup:\n  - {volume: data, sqlite: reports.db, uid: 10001}\n"
+	unset, err := ParseConfig([]byte(baseConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := ParseConfig([]byte(baseConfig + "backup: true\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for where, text := range backupPlaces(t, unset) {
+		if !strings.Contains(text, want) {
+			t.Errorf("%s lacks %q", where, want)
+		}
+	}
+	a, err := Render(unset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Render(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a) != len(b) {
+		t.Fatalf("backup: true renders %d files, unset %d", len(b), len(a))
+	}
+	for i := range a {
+		if a[i].Path != b[i].Path || !bytes.Equal(a[i].Data, b[i].Data) {
+			t.Errorf("%s differs between backup unset and backup: true", a[i].Path)
+		}
+	}
+}
+
+// backupPlaces renders the API manifest snippet and the platform-tenant.yml skeleton.
+func backupPlaces(t *testing.T, cfg Config) map[string]string {
+	t.Helper()
+	snippet, err := parts["api"].Manifest(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(files, func(f File) bool { return f.Path == ManifestFile })
+	if i < 0 {
+		t.Fatal(ManifestFile + " is not generated")
+	}
+	return map[string]string{"api manifest snippet": string(snippet), "platform-tenant.yml": string(files[i].Data)}
 }
