@@ -687,6 +687,10 @@ func TestRefusesUnknownChoice(t *testing.T) {
 		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example:1.0}", `image.registry "ghcr.io/example:1.0"`},
 		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example@sha256:00}", `image.registry "ghcr.io/example@sha256:00"`},
 		{"image: {registry: ghcr.io/example}\n", "", "image.registry is required"},
+		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example, repositories: {web: ghcr.io/example/web}}", `unknown image.repositories key "web"`},
+		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example, repositories: {ui: ghcr.io/example/web}}", "image.repositories.ui is set but parts has no ui"},
+		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example, repositories: {api: ghcr.io/example/api:1.0}}", `image.repositories.api "ghcr.io/example/api:1.0"`},
+		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example, repositories: {api: ghcr.io/example/api@sha256:00}}", `image.repositories.api "ghcr.io/example/api@sha256:00"`},
 		{"repository: github.com/example/reports\n", "", "repository is required"},
 		{"repository: github.com/example/reports", "repository: https://github.com/example/reports", `repository "https://github.com/example/reports"`},
 		{"repository: github.com/example/reports", "repository: github.com/example/reports\nmodule: \"bad path\"", `module "bad path"`},
@@ -887,6 +891,54 @@ func TestUpgradeOfAnOlderRoleSetPrintsANotice(t *testing.T) {
 		for _, want := range []string{"notice: " + RolesFile, "tenantkit_users:read, tenantkit_users:manage]"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("go %s printed no %q:\n%s", strings.Join(cmd, " "), want, out)
+			}
+		}
+	}
+}
+
+// image.repositories replaces <registry>/<name>-<key> in every place the repository is written (spec 2026-12-09 G7).
+func TestRepositoryOverrideReachesManifestAndCI(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-ui-local-repos.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := ParseConfig(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, ui := cfg.Image.Repositories["api"], cfg.Image.Repositories["ui"]
+	if api == "" || ui == "" {
+		t.Fatalf("api-ui-local-repos.yaml overrides api %q and ui %q, want both", api, ui)
+	}
+	files, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range files {
+		got[f.Path] = string(f.Data)
+	}
+	for _, part := range []string{"api", "ui"} {
+		snippet, err := parts[part].Manifest(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[part+" manifest snippet"] = string(snippet)
+	}
+	for where, wants := range map[string][]string{
+		"api manifest snippet":     {"api: {repository: " + api + "}"},
+		"ui manifest snippet":      {"ui: {repository: " + ui + "}"},
+		"platform-tenant.yml":      {"api: {repository: " + api + "}", "ui: {repository: " + ui + "}"},
+		".github/workflows/ci.yml": {`ref="` + api + `:${GITHUB_SHA}"`, `ref="` + ui + `:${GITHUB_SHA}"`},
+	} {
+		for _, want := range wants {
+			if !strings.Contains(got[where], want) {
+				t.Errorf("%s lacks %q", where, want)
+			}
+		}
+		for _, derived := range []string{cfg.Image.Registry + "/" + cfg.Name + "-api", cfg.Image.Registry + "/" + cfg.Name + "-ui"} {
+			if strings.Contains(got[where], derived) {
+				t.Errorf("%s still names the derived repository %s", where, derived)
 			}
 		}
 	}

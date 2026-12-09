@@ -174,7 +174,7 @@ func newData(cfg Config) data {
 		Pkg:          strings.ReplaceAll(cfg.Name, "-", "_"),
 		GoPkg:        strings.ReplaceAll(cfg.Name, "-", "") + "v1",
 		Service:      pascal + "Service",
-		ImageRepo:    cfg.Image.Registry + "/" + cfg.Name + "-api",
+		ImageRepo:    cfg.ImageRepository("api"),
 		CodegenImage: CodegenImage(cfg.Kit),
 		KitModule:    KitModule,
 		Header:       Header,
@@ -192,7 +192,7 @@ func newData(cfg Config) data {
 		Roles:           generatedRoles(),
 
 		HasUI:             slices.Contains(cfg.Parts, "ui"),
-		UIImageRepo:       cfg.Image.Registry + "/" + cfg.Name + "-ui",
+		UIImageRepo:       cfg.ImageRepository("ui"),
 		KitPackageVersion: npmVersion(cfg.Kit),
 		APIRuntimeImage:   apiRuntimeImage,
 		UIRuntimeImage:    uiRuntimeImage,
