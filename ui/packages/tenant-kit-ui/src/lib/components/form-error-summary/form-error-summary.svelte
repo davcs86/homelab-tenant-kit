@@ -28,7 +28,10 @@
 		role="alert"
 		tabindex="-1"
 		aria-labelledby={titleId}
-		class={cn('rounded-lg border border-destructive bg-background p-4 text-sm', className)}
+		class={cn(
+			'rounded-(--radius-control) border-[1.5px] border-destructive bg-background px-3 py-2.5 text-(length:--font-size-secondary-sm)',
+			className
+		)}
 	>
 		<h2 id={titleId} class="font-heading text-destructive">{title}</h2>
 		<ul class="mt-2 list-disc pl-5">

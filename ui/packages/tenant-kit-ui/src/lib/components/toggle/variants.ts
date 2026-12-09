@@ -1,0 +1,3 @@
+/** The 44 px chip of a Toggle and a ToggleGroup item; pressed is the accent fill, a primary border and 600. */
+export const toggleClass =
+	"inline-flex min-h-(--target-min) shrink-0 items-center justify-center gap-1.5 rounded-(--radius-input) border border-border bg-card px-3.5 text-(length:--font-size-secondary) font-medium whitespace-nowrap text-card-foreground disabled:pointer-events-none disabled:opacity-50 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:font-(--control-weight) data-[state=on]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";

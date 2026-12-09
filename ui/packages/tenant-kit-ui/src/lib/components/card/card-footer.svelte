@@ -13,7 +13,7 @@
 <div
 	bind:this={ref}
 	data-slot="card-footer"
-	class={cn('flex items-center gap-2 px-6', className)}
+	class={cn('flex items-center gap-2 px-3.5', className)}
 	{...restProps}
 >
 	{@render children?.()}

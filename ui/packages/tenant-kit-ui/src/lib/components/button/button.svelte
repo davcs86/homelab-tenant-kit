@@ -3,23 +3,31 @@
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 	import { cn, type WithElementRef } from '../../utils.js';
 
+	// The design system's buttons (COMPONENTS §1). v1.1's `default` (the default), `secondary`, `link` and `sm` are
+	// kept and drawn within the design system: `secondary` is the outline look, `link` an inline text link, and `sm`
+	// narrower at the same 48 px height. A busy button keeps its label, with `aria-busy` and `disabled`.
 	export const buttonVariants = tv({
-		base: "inline-flex h-(--control-height) shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent px-4 text-sm font-medium whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+		base: "inline-flex shrink-0 items-center justify-center gap-2 rounded-(--radius-control) border border-transparent px-4 text-(length:--font-size-control) font-(--control-weight) whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 		variants: {
 			variant: {
-				default: 'bg-primary text-primary-foreground hover:bg-primary/85',
-				secondary: 'bg-secondary text-secondary-foreground hover:bg-accent',
-				outline: 'border-input bg-background text-foreground hover:bg-accent',
-				ghost: 'text-foreground hover:bg-accent hover:text-accent-foreground',
-				destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/85',
-				link: 'text-foreground underline-offset-4 hover:underline'
+				default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+				secondary: 'border-border bg-card text-foreground hover:bg-accent',
+				outline: 'border-border bg-card text-foreground hover:bg-accent',
+				ghost: 'text-primary hover:underline',
+				destructive: 'border-[1.5px] border-destructive bg-card text-destructive hover:bg-accent',
+				link: 'text-primary-ink underline-offset-4 hover:underline',
+				toast: 'px-3 text-toast-link hover:underline'
 			},
 			size: {
-				default: '',
-				sm: 'px-3',
-				icon: 'w-(--control-height) px-0'
+				default: 'min-h-(--control-height)',
+				sm: 'min-h-(--control-height) px-3',
+				lg: 'min-h-(--control-height-lg) rounded-(--radius-button-lg) px-5 text-(length:--font-size-input)',
+				xl: 'min-h-(--control-height-xl) px-5',
+				icon: 'size-(--control-height) px-0'
 			}
 		},
+		// A toast's action is 44 px, inside the toast.
+		compoundVariants: [{ variant: 'toast', class: 'min-h-(--target-min)' }],
 		defaultVariants: { variant: 'default', size: 'default' }
 	});
 
