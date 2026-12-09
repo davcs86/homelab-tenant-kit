@@ -1,0 +1,65 @@
+/**
+ * The palette: the only tokens a tenant overrides, each with a light and a dark value (tokens.css holds the kit's
+ * default). Every pair the package's contrast test names must still pass with a tenant's values.
+ */
+export const PALETTE_TOKENS = [
+	'--background',
+	'--foreground',
+	'--card',
+	'--card-foreground',
+	'--popover',
+	'--popover-foreground',
+	'--primary',
+	'--primary-foreground',
+	'--secondary',
+	'--secondary-foreground',
+	'--muted',
+	'--muted-foreground',
+	'--accent',
+	'--accent-foreground',
+	'--destructive',
+	'--destructive-foreground',
+	'--border',
+	'--input',
+	'--ring',
+	'--overlay',
+	'--primary-ink',
+	'--toast-link'
+] as const;
+
+/** The kit's fixed tokens: sizes, radii, type, shadows and fonts. A tenant never overrides them. */
+export const FIXED_TOKENS = [
+	'--radius',
+	'--radius-xs',
+	'--radius-input',
+	'--radius-compact',
+	'--radius-control',
+	'--radius-card-item',
+	'--radius-card-summary',
+	'--radius-card-section',
+	'--radius-button-lg',
+	'--radius-sheet',
+	'--radius-pill',
+	'--space-unit',
+	'--target-min',
+	'--control-height',
+	'--control-height-lg',
+	'--control-height-xl',
+	'--font-body',
+	'--font-code',
+	'--font-size-title',
+	'--font-size-section',
+	'--font-size-body',
+	'--font-size-control',
+	'--font-size-input',
+	'--font-size-secondary',
+	'--font-size-secondary-sm',
+	'--font-size-meta',
+	'--font-size-meta-sm',
+	'--line-height-body',
+	'--heading-weight',
+	'--control-weight',
+	'--shadow-menu',
+	'--shadow-sheet',
+	'--bp-wide'
+] as const;

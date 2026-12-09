@@ -25,7 +25,7 @@ describe('Button', () => {
 		const screen = await renderInMain(ButtonsHarness, { onclick });
 		const primary = screen.getByRole('button', { name: 'Primary' });
 		expect(getComputedStyle(primary.element()).backgroundColor).toBe(token('--primary'));
-		expect(getComputedStyle(primary.element()).height).toBe('44px');
+		expect(getComputedStyle(primary.element()).height).toBe('48px');
 		await primary.click();
 		expect(onclick).toHaveBeenCalledOnce();
 		const destructive = screen.getByRole('button', { name: 'Delete' }).element();

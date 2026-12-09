@@ -1,3 +1,14 @@
 # Differences from the v1.1.0 render that the regeneration test allows; each names its reason (spec 6.6, or a
-# behavioural test). Empty at v1.1.0: every configuration renders the bytes it rendered at the tag.
-[]
+# behavioural test). It was empty at the v1.1.0 tag, so every entry is a v1.2 change.
+- path: ui/src/hooks.server.ts
+  change: modified
+  reason: "Phase 4 Task 2: §6 head: the kit screens are rebuilt on the design system (6.6): the theme handle puts THEME_RESOLVE_SCRIPT first in <head> in the transformPageChunk that fills %theme%, so data-resolved is set before first paint (theme.spec.ts: the first response carries the theme script before any stylesheet; with JavaScript, the page is light or dark before DOMContentLoaded for light, dark and auto on a light and a dark device; without JavaScript, auto on a dark device shows the dark tokens from the media block; kit-ui theme.browser.test.ts); data-theme is rendered from the cookie as before (auth.spec.ts: the server renders the theme cookie)"
+- path: ui/src/routes/layout.css
+  change: modified
+  reason: "Phase 4 Task 2: §6 head: the kit screens are rebuilt on the design system (6.6): comment only, a new tenant's stylesheet says to override the palette tokens and no other (tenant-owned, so upgrade leaves a tenant's file alone; the palette is PALETTE_TOKENS, held by kit-ui palette.node.test.ts; theme.spec.ts runs on this file's imports)"
+- path: ui/e2e/theme.spec.ts
+  change: added
+  reason: "Phase 4 Task 2: §6 head: the kit screens are rebuilt on the design system (6.6): the kit-owned end-to-end test of theme resolution before first paint, with and without JavaScript (theme.spec.ts itself; TestUIPartGeneratesTheUI requires it in every UI configuration)"
+- path: tenantkit.sum
+  change: modified
+  reason: "Phase 4 Task 2: §6 head: the kit screens are rebuilt on the design system (6.6): records the digests of ui/src/hooks.server.ts and ui/e2e/theme.spec.ts above (theme.spec.ts)"

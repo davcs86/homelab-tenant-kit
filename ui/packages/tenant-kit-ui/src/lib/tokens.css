@@ -1,4 +1,5 @@
-/* Tenants override these custom properties, never component classes. */
+/* Tenants override the palette (PALETTE_TOKENS in palette.ts) in both themes, never the fixed tokens or component
+   classes. */
 :root {
 	color-scheme: light;
 	--background: oklch(1 0 0);
@@ -21,19 +22,53 @@
 	--input: oklch(0.65 0 0);
 	--ring: oklch(0.45 0 0);
 	--overlay: oklch(0 0 0 / 50%);
+	/* Text on --accent and other soft surfaces; links and pressed states that are not a fill. */
+	--primary-ink: oklch(0.205 0 0);
+	/* The toast's action, on its inverted surface (--foreground): the other theme's --primary. */
+	--toast-link: oklch(0.922 0 0);
 
-	--radius: 0.625rem;
+	/* Fixed tokens: the design system's sizes, radii, type and shadows. Tenants override the palette only. */
+	--radius: 0.75rem;
+	--radius-xs: 0.25rem;
+	--radius-input: 0.5rem;
+	--radius-compact: 0.625rem;
+	--radius-control: 0.75rem;
+	--radius-card-item: 0.75rem;
+	--radius-card-summary: 0.875rem;
+	--radius-card-section: 1rem;
+	--radius-button-lg: 0.875rem;
+	--radius-sheet: 1.25rem;
+	--radius-pill: 99px;
 	--space-unit: 0.25rem;
-	--control-height: 2.75rem;
+	--target-min: 2.75rem;
+	--control-height: 3rem;
+	--control-height-lg: 3.5rem;
+	--control-height-xl: 3.25rem;
 
 	--font-body: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, sans-serif;
 	--font-code: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
-	--font-size-body: 1rem;
+	--font-size-title: 1.875rem;
+	--font-size-section: 1.125rem;
+	--font-size-body: 0.9375rem;
+	--font-size-control: 0.9375rem;
+	--font-size-input: 1rem;
+	--font-size-secondary: 0.875rem;
+	--font-size-secondary-sm: 0.84375rem;
+	--font-size-meta: 0.78125rem;
+	--font-size-meta-sm: 0.75rem;
 	--line-height-body: 1.5;
 	--heading-weight: 600;
+	--control-weight: 600;
+
+	--shadow-menu: 0 8px 24px oklch(0 0 0 / 25%);
+	--shadow-sheet: 0 -8px 32px oklch(0 0 0 / 20%);
+	/* The wide layout's breakpoint (1280 px, Tailwind's xl); media queries cannot read it, scripts can. */
+	--bp-wide: 80rem;
 }
 
-/* Keep the two dark blocks identical; the media block serves "auto" and a missing attribute. */
+/* Dark values: keep the three blocks identical. The first serves a dark choice (the server renders data-theme from
+   the cookie, so it needs no JavaScript); the second, the theme script's resolution of auto before first paint; the
+   media block, auto with JavaScript off. */
 :root[data-theme='dark'] {
 	color-scheme: dark;
 	--background: oklch(0.145 0 0);
@@ -56,6 +91,34 @@
 	--input: oklch(0.5 0 0);
 	--ring: oklch(0.708 0 0);
 	--overlay: oklch(0 0 0 / 70%);
+	--primary-ink: oklch(0.985 0 0);
+	--toast-link: oklch(0.205 0 0);
+}
+
+:root[data-resolved='dark'] {
+	color-scheme: dark;
+	--background: oklch(0.145 0 0);
+	--foreground: oklch(0.985 0 0);
+	--card: oklch(0.205 0 0);
+	--card-foreground: oklch(0.985 0 0);
+	--popover: oklch(0.205 0 0);
+	--popover-foreground: oklch(0.985 0 0);
+	--primary: oklch(0.922 0 0);
+	--primary-foreground: oklch(0.205 0 0);
+	--secondary: oklch(0.269 0 0);
+	--secondary-foreground: oklch(0.985 0 0);
+	--muted: oklch(0.269 0 0);
+	--muted-foreground: oklch(0.708 0 0);
+	--accent: oklch(0.269 0 0);
+	--accent-foreground: oklch(0.985 0 0);
+	--destructive: oklch(0.704 0.191 22.216);
+	--destructive-foreground: oklch(0.145 0 0);
+	--border: oklch(0.3 0 0);
+	--input: oklch(0.5 0 0);
+	--ring: oklch(0.708 0 0);
+	--overlay: oklch(0 0 0 / 70%);
+	--primary-ink: oklch(0.985 0 0);
+	--toast-link: oklch(0.205 0 0);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -81,5 +144,7 @@
 		--input: oklch(0.5 0 0);
 		--ring: oklch(0.708 0 0);
 		--overlay: oklch(0 0 0 / 70%);
+		--primary-ink: oklch(0.985 0 0);
+		--toast-link: oklch(0.205 0 0);
 	}
 }

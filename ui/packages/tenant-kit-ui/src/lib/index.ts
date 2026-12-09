@@ -1,4 +1,5 @@
 export * from './theme.js';
+export * from './palette.js';
 export { cn } from './utils.js';
 export * as Alert from './components/alert/index.js';
 export * from './components/app-shell/index.js';

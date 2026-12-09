@@ -3,7 +3,8 @@
 The design system of a tenant-kit tenant UI: design tokens, a light and a dark theme, base components and the
 user-management screens. Svelte 5 components on bits-ui, Tailwind CSS 4 and lucide icons, following
 shadcn-svelte's conventions. Presentational only: components take data as props and report what the user did
-through callbacks; nothing here calls an API, fetches data or stores anything except the theme cookie.
+through callbacks; nothing here calls an API, fetches data or stores anything except the theme (a cookie, mirrored
+in `localStorage`).
 
 Peer dependencies: `svelte` 5 and `@sveltejs/kit` 3. The consuming app needs Tailwind CSS 4 with its Vite plugin.
 
@@ -33,37 +34,47 @@ the package's own components, so Tailwind generates their classes from inside `n
 
 `@hom3lab/tenant-kit-ui/tokens.css` alone holds the custom properties, for a stylesheet that does not use Tailwind.
 
-The default fonts are Geist and Geist Mono, falling back to the system fonts. Load them (for example with
-`@fontsource-variable/geist`) or set `--font-body` and `--font-code`.
+`tailwind.css` also loads the fonts, Geist and Geist Mono, from the package's own `@fontsource-variable`
+dependencies; the app's bundler serves the font files.
 
 ## Tokens
 
-A tenant restyles the kit by overriding tokens after the import, never by targeting component classes:
+The palette is the only per-tenant input. A tenant restyles the kit by overriding palette tokens after the import,
+light and dark, never the fixed tokens or component classes:
 
 ```css
 :root {
 	--primary: oklch(0.53 0.17 38);
-	--radius: 0.75rem;
+	--primary-ink: oklch(0.42 0.12 38);
 }
 :root[data-theme='dark'] {
 	--primary: oklch(0.78 0.13 55);
+	--primary-ink: oklch(0.84 0.11 55);
+}
+:root[data-resolved='dark'] {
+	--primary: oklch(0.78 0.13 55);
+	--primary-ink: oklch(0.84 0.11 55);
 }
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
 		--primary: oklch(0.78 0.13 55);
+		--primary-ink: oklch(0.84 0.11 55);
 	}
 }
 ```
 
-A dark override goes in both dark blocks: the first serves an explicit `dark` choice, the second `auto`. Keep each
-text and background pair at WCAG AA contrast (4.5:1); the package's defaults are checked by its tests.
+A dark override goes in all three dark blocks: the first serves an explicit `dark` choice, the second `auto` once the
+theme script has resolved it, the third `auto` without JavaScript. Keep each text and background pair at WCAG AA
+contrast (4.5:1; 3:1 for a control's border and the focus ring); the package's tests check its default palette.
+`PALETTE_TOKENS` and `FIXED_TOKENS` list the two kinds.
 
-| Token                                       | Role                                                                             |
+| Palette token                               | Role                                                                             |
 | ------------------------------------------- | -------------------------------------------------------------------------------- |
 | `--background`, `--foreground`              | The page and its text                                                            |
 | `--card`, `--card-foreground`               | Cards                                                                            |
 | `--popover`, `--popover-foreground`         | Dialogs, menus, toasts                                                           |
-| `--primary`, `--primary-foreground`         | The main action and its text                                                     |
+| `--primary`, `--primary-foreground`         | The main action and its text; `--primary` is also text on the page and on cards  |
+| `--primary-ink`                             | Text on `--accent` and on the page: soft-surface links and pressed states        |
 | `--secondary`, `--secondary-foreground`     | Secondary buttons and badges                                                     |
 | `--muted`, `--muted-foreground`             | Quiet surfaces; hints, descriptions and table headers                            |
 | `--accent`, `--accent-foreground`           | Hover and highlighted menu items                                                 |
@@ -71,18 +82,35 @@ text and background pair at WCAG AA contrast (4.5:1); the package's defaults are
 | `--border`                                  | Borders and dividers                                                             |
 | `--input`                                   | Form control borders (3:1 against the background)                                |
 | `--ring`                                    | The focus outline every control shows (3:1 against background, card and popover) |
-| `--overlay`                                 | The backdrop behind a dialog                                                     |
-| `--radius`                                  | `rounded-sm` to `rounded-xl` derive from it                                      |
-| `--space-unit`                              | Tailwind's spacing step (`p-4` is four units)                                    |
-| `--control-height`                          | Buttons and inputs (44 px, the minimum target size)                              |
-| `--font-body`, `--font-code`                | Body and monospace font stacks                                                   |
-| `--font-size-body`, `--line-height-body`    | Body text                                                                        |
-| `--heading-weight`                          | Headings (`font-heading`)                                                        |
+| `--overlay`                                 | The backdrop behind a dialog or sheet                                            |
+| `--toast-link`                              | A toast's action, on the toast's inverted surface (`--foreground`)               |
+
+| Fixed token                                                             | Value                                                                        |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `--radius`                                                              | 12 px; `rounded-sm` to `rounded-xl` derive from it                           |
+| `--radius-xs`, `--radius-input`, `--radius-compact`, `--radius-control` | 4, 8, 10, 12 px                                                              |
+| `--radius-card-item`, `--radius-card-summary`, `--radius-card-section`  | 12, 14, 16 px: cards in dense lists, summary and row cards, form and section |
+| `--radius-button-lg`, `--radius-sheet`, `--radius-pill`                 | 14, 20, 99 px                                                                |
+| `--space-unit`                                                          | Tailwind's spacing step (`p-4` is four units)                                |
+| `--target-min`                                                          | 44 px, the minimum target size                                               |
+| `--control-height`, `--control-height-lg`, `--control-height-xl`        | 48 px; 56 for a sheet's actions; 52 for a standalone page's primary action   |
+| `--font-body`, `--font-code`                                            | Geist and Geist Mono, then the system fonts                                  |
+| `--font-size-title`, `--font-size-section`                              | 30 and 18 px, at `--heading-weight` (600)                                    |
+| `--font-size-body`, `--line-height-body`                                | 15 px at 1.5                                                                 |
+| `--font-size-control`, `--control-weight`                               | 15 px at 600                                                                 |
+| `--font-size-input`                                                     | 16 px                                                                        |
+| `--font-size-secondary`, `--font-size-secondary-sm`                     | 14 and 13.5 px                                                               |
+| `--font-size-meta`, `--font-size-meta-sm`                               | 12.5 and 12 px, the text floor                                               |
+| `--shadow-menu`, `--shadow-sheet`                                       | Menus and toasts; sheets                                                     |
+| `--bp-wide`                                                             | 1280 px, the wide layout (Tailwind's `xl:`)                                  |
 
 ## Theme
 
 The theme is `light`, `dark` or `auto` (follows `prefers-color-scheme`), stored in the `tenantkit_theme` cookie and
-applied as `data-theme` on `<html>`. The server renders it, so the page never flashes the wrong theme:
+applied as `data-theme` on `<html>`. The server renders it, and puts `THEME_RESOLVE_SCRIPT` first in `<head>`: that
+script sets `data-resolved` to `light` or `dark` before first paint, follows the device's scheme live, and follows a
+choice made in another tab. Without JavaScript, the tokens' `prefers-color-scheme` block serves `auto`. Tailwind's
+`dark:` variant follows `data-theme` and `data-resolved` (there is no `.dark` class); prefer tokens to it.
 
 ```html
 <!-- src/app.html -->
@@ -91,24 +119,31 @@ applied as `data-theme` on `<html>`. The server renders it, so the page never fl
 
 ```ts
 // src/hooks.server.ts
-import { readTheme } from '@hom3lab/tenant-kit-ui';
+import { readTheme, THEME_RESOLVE_SCRIPT } from '@hom3lab/tenant-kit-ui';
 import type { Handle } from '@sveltejs/kit';
 
 export const handle: Handle = ({ event, resolve }) => {
 	const theme = readTheme(event.request.headers.get('cookie') ?? '');
-	return resolve(event, { transformPageChunk: ({ html }) => html.replace('%theme%', theme) });
+	return resolve(event, {
+		transformPageChunk: ({ html }) =>
+			html
+				.replace('%theme%', theme)
+				.replace('<head>', `<head><script>${THEME_RESOLVE_SCRIPT}</script>`)
+	});
 };
 ```
 
-| Export                       | What it does                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------ |
-| `THEMES`, `Theme`            | `['light', 'dark', 'auto']` and its type                                       |
-| `THEME_COOKIE`               | `tenantkit_theme`                                                              |
-| `readTheme(cookieHeader)`    | The theme in a `Cookie` header or `document.cookie`; anything else is `auto`   |
-| `parseTheme(value)`          | The theme a value names; anything else is `auto`                               |
-| `setTheme(theme)`            | In the browser: stores the cookie (one year, `Secure` on https) and applies it |
-| `getTheme()`                 | In the browser: the stored choice                                              |
-| `themeCookie(theme, secure)` | The cookie string `setTheme` writes                                            |
+| Export                       | What it does                                                                                       |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| `THEMES`, `Theme`            | `['light', 'dark', 'auto']` and its type                                                           |
+| `THEME_COOKIE`               | `tenantkit_theme`                                                                                  |
+| `readTheme(cookieHeader)`    | The theme in a `Cookie` header or `document.cookie`; anything else is `auto`                       |
+| `parseTheme(value)`          | The theme a value names; anything else is `auto`                                                   |
+| `setTheme(theme)`            | In the browser: stores the cookie (one year, `Secure` on https) and `localStorage`, and applies it |
+| `getTheme()`                 | In the browser: the stored choice                                                                  |
+| `themeCookie(theme, secure)` | The cookie string `setTheme` writes                                                                |
+| `resolvedTheme()`            | In the browser: `light` or `dark`, the theme the page shows                                        |
+| `THEME_RESOLVE_SCRIPT`       | The inline script that sets `data-resolved` before first paint                                     |
 
 ## Components
 
