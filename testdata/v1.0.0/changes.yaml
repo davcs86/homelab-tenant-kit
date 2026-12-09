@@ -2,7 +2,7 @@
 # behavioural test).
 - path: api/internal/listeners/listeners.go
   change: added
-  reason: "Task 3: TestNoListenerByDefault (the tenant-owned no-op: listeners.List returns none)"
+  reason: "Task 3: TestNoListenerByDefault (the tenant-owned no-op: listeners.List returns none); Task 16: api-mcp-sso-compat gets its listener's NotFound handler (TestListenersReachEXPOSEAndMain)"
 - path: api/internal/tasks/tasks.go
   change: added
   reason: "Task 4: TestHealthzBodyUnchanged and the unchanged smoke (the tenant-owned no-op: tasks.List returns no task and no check)"
@@ -11,7 +11,7 @@
   reason: "Task 6: TestNoImportWithoutImportFrom and TestImportFromWithStubRefusesNoImporter (the tenant-owned stub: legacy.New returns importer.NoSource, which refuses with no_importer; serve runs it only with IMPORT_FROM)"
 - path: api/cmd/reports-api/main.go
   change: modified
-  reason: "Task 3: TestNoListenerByDefault, TestListenersThatDifferFromTenantkitYAMLAreRefused and the unchanged smoke (serve adds no listener); Task 4: TestHealthzBodyUnchanged and the unchanged smoke (serve adds no task and /healthz answers the v1.0.0 bytes); Task 5: §6 head: the import guard runs on every start (TestServeRefusesLegacyData, TestServeRefusesWhileTheImportLockIsHeld, TestImportStatusNeedsOnlyDataDir; on postgres TestImportIsRefusedOnPostgres); Task 6: TestNoImportWithoutImportFrom (without IMPORT_FROM, serve, admin and migrate start as v1.0.0 did), TestImportFromWithStubRefusesNoImporter and the smoke's refused import (sqlite); Task 7: §6 head: the MCP listener answers GET /healthz (configurations with mcp: TestHealthzNeedsNoCredential, TestOnlyMCPMetadataAndHealthzAreServed and TestMCPHealthzWired; without mcp.max_connections, TestNoCapByDefault: mcp.Cap(h, 0) is h); Task 9: §6 head: MCP arguments are validated (configurations with mcp: TestUnknownArgumentRefusedBeforeDispatch, TestQuotedIntegerRefused, TestInt64BoundsHold and TestValidArgumentsDispatch; newMCPHandler returns the error of mcp.NewServer, TestUncompilableSchemaRefusedAtStart and TestMCPHealthzWired)"
+  reason: "Task 3: TestNoListenerByDefault, TestListenersThatDifferFromTenantkitYAMLAreRefused and the unchanged smoke (serve adds no listener); Task 4: TestHealthzBodyUnchanged and the unchanged smoke (serve adds no task and /healthz answers the v1.0.0 bytes); Task 5: §6 head: the import guard runs on every start (TestServeRefusesLegacyData, TestServeRefusesWhileTheImportLockIsHeld, TestImportStatusNeedsOnlyDataDir; on postgres TestImportIsRefusedOnPostgres); Task 6: TestNoImportWithoutImportFrom (without IMPORT_FROM, serve, admin and migrate start as v1.0.0 did), TestImportFromWithStubRefusesNoImporter and the smoke's refused import (sqlite); Task 7: §6 head: the MCP listener answers GET /healthz (configurations with mcp: TestHealthzNeedsNoCredential, TestOnlyMCPMetadataAndHealthzAreServed and TestMCPHealthzWired; without mcp.max_connections, TestNoCapByDefault: mcp.Cap(h, 0) is h); Task 9: §6 head: MCP arguments are validated (configurations with mcp: TestUnknownArgumentRefusedBeforeDispatch, TestQuotedIntegerRefused, TestInt64BoundsHold and TestValidArgumentsDispatch; newMCPHandler returns the error of mcp.NewServer, TestUncompilableSchemaRefusedAtStart and TestMCPHealthzWired); Task 16: api-mcp-sso-compat, rendered at v1.0.0 without its v1.1 keys: ports.mcp (TestPortsReachEveryWiring), its listener (TestListenersReachEXPOSEAndMain), mcp.max_connections (TestMCPHealthzWired), mcp.advertised_scopes (TestAdvertisedScopesWired) and mcp.wire compat (TestCompatReachesMainGo)"
 - path: api/cmd/field-notes-api/main.go
   change: modified
   reason: "Task 3: TestNoListenerByDefault, TestListenersThatDifferFromTenantkitYAMLAreRefused and the unchanged smoke (serve adds no listener); Task 4: TestHealthzBodyUnchanged and the unchanged smoke (serve adds no task and /healthz answers the v1.0.0 bytes); Task 5: §6 head: the import guard runs on every start (TestServeRefusesLegacyData, TestServeRefusesWhileTheImportLockIsHeld, TestImportStatusNeedsOnlyDataDir; on postgres TestImportIsRefusedOnPostgres); Task 6: TestNoImportWithoutImportFrom (without IMPORT_FROM, serve, admin and migrate start as v1.0.0 did), TestImportFromWithStubRefusesNoImporter and the smoke's refused import (sqlite)"
@@ -23,7 +23,7 @@
   reason: "Task 3: TestNoListenerByDefault, TestListenersThatDifferFromTenantkitYAMLAreRefused and the unchanged smoke (serve adds no listener); Task 4: TestHealthzBodyUnchanged and the unchanged smoke (serve adds no task and /healthz answers the v1.0.0 bytes); Task 5: §6 head: the import guard runs on every start (TestServeRefusesLegacyData, TestServeRefusesWhileTheImportLockIsHeld, TestImportStatusNeedsOnlyDataDir; on postgres TestImportIsRefusedOnPostgres); Task 6: TestNoImportWithoutImportFrom (without IMPORT_FROM, serve, admin and migrate start as v1.0.0 did), TestImportFromWithStubRefusesNoImporter and the smoke's refused import (sqlite); Task 7: §6 head: the MCP listener answers GET /healthz (configurations with mcp: TestHealthzNeedsNoCredential, TestOnlyMCPMetadataAndHealthzAreServed and TestMCPHealthzWired; without mcp.max_connections, TestNoCapByDefault: mcp.Cap(h, 0) is h); Task 9: §6 head: MCP arguments are validated (configurations with mcp: TestUnknownArgumentRefusedBeforeDispatch, TestQuotedIntegerRefused, TestInt64BoundsHold and TestValidArgumentsDispatch; newMCPHandler returns the error of mcp.NewServer, TestUncompilableSchemaRefusedAtStart and TestMCPHealthzWired)"
 - path: api/cmd/reports-api/main_test.go
   change: modified
-  reason: "Task 3: gains TestListenersMatchTenantkitYAML, TestNoListenerByDefault and TestListenersThatDifferFromTenantkitYAMLAreRefused; Task 4: gains TestHealthzBodyUnchanged and TestHealthzJoinsTenantChecks; Task 5: gains TestServeRefusesLegacyData, TestServeRefusesWhileTheImportLockIsHeld and TestImportStatusNeedsOnlyDataDir (sqlite) or TestImportIsRefusedOnPostgres (postgres); Task 6: gains TestNoImportWithoutImportFrom and TestImportFromWithStubRefusesNoImporter (sqlite); Task 15: gains TestServeRefusesWhenAHeldRoleIsRenamed"
+  reason: "Task 3: gains TestListenersMatchTenantkitYAML, TestNoListenerByDefault and TestListenersThatDifferFromTenantkitYAMLAreRefused; Task 4: gains TestHealthzBodyUnchanged and TestHealthzJoinsTenantChecks; Task 5: gains TestServeRefusesLegacyData, TestServeRefusesWhileTheImportLockIsHeld and TestImportStatusNeedsOnlyDataDir (sqlite) or TestImportIsRefusedOnPostgres (postgres); Task 6: gains TestNoImportWithoutImportFrom and TestImportFromWithStubRefusesNoImporter (sqlite); Task 15: gains TestServeRefusesWhenAHeldRoleIsRenamed; Task 16: api-mcp-sso-compat's listener replaces TestNoListenerByDefault with TestListenersMatchTenantkitYAML's listener (TestListenersReachEXPOSEAndMain)"
 - path: api/cmd/field-notes-api/main_test.go
   change: modified
   reason: "Task 3: gains TestListenersMatchTenantkitYAML, TestNoListenerByDefault and TestListenersThatDifferFromTenantkitYAMLAreRefused; Task 4: gains TestHealthzBodyUnchanged and TestHealthzJoinsTenantChecks; Task 5: gains TestServeRefusesLegacyData, TestServeRefusesWhileTheImportLockIsHeld and TestImportStatusNeedsOnlyDataDir (sqlite) or TestImportIsRefusedOnPostgres (postgres); Task 6: gains TestNoImportWithoutImportFrom and TestImportFromWithStubRefusesNoImporter (sqlite); Task 15: gains TestServeRefusesWhenAHeldRoleIsRenamed"
@@ -38,16 +38,36 @@
   reason: "Task 15: §6 head: G11 refuses where v1.0.0 silently deleted (Run calls acl.RoleSet.CheckDeletions in the role transaction, before Migration: TestServeRefusesWhenAHeldRoleIsRenamed; in the kit, per driver, TestRenamedRoleWithGrantsRefuses, TestRenamedRoleWithAssignmentsRefuses, TestRenamedRoleWithDirectoryRolesRefuses, TestRetiredRoleIsDeletedWithItsRows, TestUnheldRoleIsDeletedSilently, TestRetiredRoleMayNotStayInRoles and TestRefusalNamesNoUser)"
 - path: scripts/smoke.sh
   change: modified
-  reason: "§6 head: the import guard runs on every start; gains smoke: a legacy file under the kit's name refuses start; Task 6: TestNoImportWithoutImportFrom (the v1.0.0 checks run unchanged without IMPORT_FROM); gains smoke: an import the stub cannot do refuses with no_importer and serves only /healthz; Task 7: §6 head: the MCP listener answers GET /healthz (configurations with mcp); gains smoke: curl /healthz on ${MCP_PORT} gives 200 and {\"status\":\"ok\"} without a token; Task 9: §6 head: MCP arguments are validated (configurations with mcp: TestUnknownArgumentRefusedBeforeDispatch, TestQuotedIntegerRefused, TestInt64BoundsHold and TestValidArgumentsDispatch); gains smoke: a tools/call of list_items with the unknown argument smokeUnknown gives isError and invalid_argument: unknown argument"
+  reason: "§6 head: the import guard runs on every start; gains smoke: a legacy file under the kit's name refuses start; Task 6: TestNoImportWithoutImportFrom (the v1.0.0 checks run unchanged without IMPORT_FROM); gains smoke: an import the stub cannot do refuses with no_importer and serves only /healthz; Task 7: §6 head: the MCP listener answers GET /healthz (configurations with mcp); gains smoke: curl /healthz on ${MCP_PORT} gives 200 and {\"status\":\"ok\"} without a token; Task 9: §6 head: MCP arguments are validated (configurations with mcp: TestUnknownArgumentRefusedBeforeDispatch, TestQuotedIntegerRefused, TestInt64BoundsHold and TestValidArgumentsDispatch); gains smoke: a tools/call of list_items with the unknown argument smokeUnknown gives isError and invalid_argument: unknown argument; Task 16: api-mcp-sso-compat's ports.mcp (TestPortsReachEveryWiring), its listener's line (TestListenersReachEXPOSEAndMain) and the compat /healthz and refusal bytes (TestCompatReproducesGoldens)"
 - path: proto/tenantkit/auth/v1/options.proto
   change: modified
   reason: "Task 10: the vendored copy of the kit's options (TestVendoredCopiesMatchKit) gains the Presence enum and the presence and raw_json field options, declarations only: without mcp.wire compat, protoc-gen-tenantkit writes v1.0.0's bytes (TestConnectOutputUnchanged) and buf.gen.yaml is unchanged (TestCompatReachesBufGen)"
 - path: .github/workflows/ci.yml
   change: modified
-  reason: "Task 13: §6 head: CI also moves :main (TestCIMovesMainAfterEveryShaPush, TestCIMainNotMovedWhenNoLongerHead and TestCIPushesNothingOnPullRequests: on a push to main, after every :<sha> push and only while the commit is main's head)"
+  reason: "Task 13: §6 head: CI also moves :main (TestCIMovesMainAfterEveryShaPush, TestCIMainNotMovedWhenNoLongerHead and TestCIPushesNothingOnPullRequests: on a push to main, after every :<sha> push and only while the commit is main's head); Task 16: api-mcp-sso-compat's image.repositories.api is the repository pushed (TestRepositoryOverrideReachesManifestAndCI)"
 - path: .agents/skills/release/SKILL.md
   change: modified
   reason: "Task 13: §6 head: CI also moves :main; the vendored release skill says so (TestNewVendorsTheKitSkills)"
 - path: tenantkit.sum
   change: modified
-  reason: "Task 3, Task 4, Task 5, Task 6, Task 7, Task 9: records the digests of the main.go, main_test.go and scripts/smoke.sh above; Task 10: records the digest of proto/tenantkit/auth/v1/options.proto; Task 13: records the digests of .github/workflows/ci.yml and .agents/skills/release/SKILL.md; Task 15: records the digests of api/internal/store/migrations/migrations.go and main_test.go"
+  reason: "Task 3, Task 4, Task 5, Task 6, Task 7, Task 9: records the digests of the main.go, main_test.go and scripts/smoke.sh above; Task 10: records the digest of proto/tenantkit/auth/v1/options.proto; Task 13: records the digests of .github/workflows/ci.yml and .agents/skills/release/SKILL.md; Task 15: records the digests of api/internal/store/migrations/migrations.go and main_test.go; Task 16: records api-mcp-sso-compat's kit-owned files above"
+- path: .agents/skills/add-mcp-tool/SKILL.md
+  configs: [api-mcp-sso-compat]
+  change: modified
+  reason: "Task 2: ports.mcp 9100 is the MCP listener the vendored skill names (TestNewVendorsTheKitSkills holds the default render equal to the kit's skill)"
+- path: .agents/tenantkit.md
+  configs: [api-mcp-sso-compat]
+  change: modified
+  reason: "Task 2: ports.mcp 9100 is the MCP listener tenantkit.md names (TestPortsReachEveryWiring holds every wiring to ports)"
+- path: api/Dockerfile
+  configs: [api-mcp-sso-compat]
+  change: modified
+  reason: "Task 2 and Task 3: EXPOSE lists ports.mcp 9100 and the ingest listener's 9101 (TestPortsReachEveryWiring, TestListenersReachEXPOSEAndMain)"
+- path: buf.gen.yaml
+  configs: [api-mcp-sso-compat]
+  change: modified
+  reason: "Task 10: mcp.wire compat passes mcp_wire=compat to protoc-gen-tenantkit (TestCompatReachesBufGen)"
+- path: platform-tenant.yml
+  configs: [api-mcp-sso-compat]
+  change: modified
+  reason: "Task 2: the MCP route's port is ports.mcp (TestPortsReachEveryWiring); Task 12: the api image is image.repositories.api (TestRepositoryOverrideReachesManifestAndCI); Task 14: backup: false drops the backup entry (TestBackupFalseOmitsBackup)"

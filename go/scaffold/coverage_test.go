@@ -1,0 +1,141 @@
+package scaffold
+
+import (
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// v100Keys are the tenantkit.yaml keys kit v1.0.0 accepted (its Config); v1.0.0 is released, so this never grows.
+var v100Keys = []string{"kit", "name", "repository", "module", "image.registry", "parts", "store", "identity",
+	"acl.resource_grants", "service_auth", "external_accounts", "exposure"}
+
+// v11Coverage pairs each key added since v1.0.0 with its non-default values (nil: any non-zero value) and the part
+// combinations a covering configuration must set it with: plan Task 16's table, its mcp.* row one per key (OQ-22).
+var v11Coverage = []v11Key{
+	{"ports.api", nil, [][]string{{"api"}, {"api", "ui", "mcp"}}},
+	{"ports.mcp", nil, [][]string{{"api", "mcp"}, {"api", "ui", "mcp"}}},
+	{"ports.ui", nil, [][]string{{"api", "ui", "mcp"}}},
+	{"listeners", nil, [][]string{{"api"}, {"api", "mcp"}}},
+	{"mcp.max_connections", nil, [][]string{{"api", "mcp"}}},
+	{"mcp.advertised_scopes", nil, [][]string{{"api", "mcp"}}},
+	{"mcp.wire", slices.DeleteFunc(slices.Clone(mcpWires), func(w string) bool { return w == "connect" }), [][]string{{"api", "mcp"}}},
+	{"mcp.server_name", nil, [][]string{{"api", "mcp"}}},
+	{"image.repositories", []string{"api", "ui"}, [][]string{{"api", "ui"}, {"api", "mcp"}}},
+	{"backup", []string{"false"}, [][]string{{"api", "mcp"}}},
+}
+
+type v11Key struct {
+	key    string
+	values []string
+	parts  [][]string
+}
+
+// configKeys lists tenantkit.yaml's keys from Config's yaml tags, a nested struct's as <key>.<subkey>.
+func configKeys(t reflect.Type, prefix string) []string {
+	var out []string
+	for f := range t.Fields() {
+		key := prefix + strings.Split(f.Tag.Get("yaml"), ",")[0]
+		if f.Type.Kind() == reflect.Struct {
+			out = append(out, configKeys(f.Type, key+".")...)
+			continue
+		}
+		out = append(out, key)
+	}
+	return out
+}
+
+// keyValues returns the values cfg sets for key: a map's keys, a pointer's or a string's value, "set" for any other
+// non-zero value, nothing for a zero one.
+func keyValues(cfg Config, key string) []string {
+	v := reflect.ValueOf(cfg)
+	for name := range strings.SplitSeq(key, ".") {
+		i := slices.IndexFunc(slices.Collect(v.Type().Fields()), func(f reflect.StructField) bool {
+			return strings.Split(f.Tag.Get("yaml"), ",")[0] == name
+		})
+		v = v.Field(i)
+	}
+	switch {
+	case v.IsZero():
+		return nil
+	case v.Kind() == reflect.Map:
+		var keys []string
+		for _, k := range v.MapKeys() {
+			keys = append(keys, k.String())
+		}
+		return slices.Sorted(slices.Values(keys))
+	case v.Kind() == reflect.Pointer:
+		return []string{fmt.Sprint(v.Elem().Interface())}
+	case v.Kind() == reflect.String:
+		return []string{v.String()}
+	}
+	return []string{"set"}
+}
+
+// Every v1.1 option is covered (spec 2026-12-09 G10): each non-default value of each key added since v1.0.0 is set
+// by a covering configuration, with each part combination Task 16's table pairs it with. A key Config gains is
+// either a v1.0.0 key or must join v11Coverage, so no new key escapes the audit.
+func TestEveryV11OptionIsCovered(t *testing.T) {
+	keys := configKeys(reflect.TypeFor[Config](), "")
+	for _, k := range keys {
+		inV11 := slices.ContainsFunc(v11Coverage, func(c v11Key) bool { return c.key == k })
+		if slices.Contains(v100Keys, k) == inV11 {
+			t.Errorf("tenantkit.yaml key %s must be in exactly one of v100Keys and v11Coverage", k)
+		}
+	}
+	for _, k := range v100Keys {
+		if !slices.Contains(keys, k) {
+			t.Errorf("v100Keys lists %s, which Config no longer has", k)
+		}
+	}
+	configs := map[string]Config{}
+	for name, b := range coveringSet(t) {
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		configs[name] = cfg
+	}
+	for _, c := range v11Coverage {
+		if !slices.Contains(keys, c.key) {
+			t.Errorf("v11Coverage lists %s, which Config does not have", c.key)
+			continue
+		}
+		nonDefault := func(cfg Config) []string {
+			got := keyValues(cfg, c.key)
+			if c.values == nil {
+				return got
+			}
+			return slices.DeleteFunc(got, func(v string) bool { return !slices.Contains(c.values, v) })
+		}
+		seen := map[string]bool{}
+		for _, cfg := range configs {
+			for _, v := range nonDefault(cfg) {
+				seen[v] = true
+			}
+		}
+		if len(seen) == 0 {
+			t.Errorf("no covering configuration sets %s", c.key)
+		}
+		for _, v := range c.values {
+			if !seen[v] {
+				t.Errorf("no covering configuration sets %s to %s", c.key, v)
+			}
+		}
+		for _, parts := range c.parts {
+			if !slices.ContainsFunc(slices.Collect(maps.Values(configs)), func(cfg Config) bool {
+				return sameParts(cfg.Parts, parts) && len(nonDefault(cfg)) > 0
+			}) {
+				t.Errorf("no covering configuration with parts %v sets %s", parts, c.key)
+			}
+		}
+	}
+}
+
+// sameParts reports whether a and b hold the same parts in any order.
+func sameParts(a, b []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
+}

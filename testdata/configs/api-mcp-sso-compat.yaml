@@ -1,0 +1,14 @@
+kit: v0.0.0
+name: reports
+repository: github.com/example/reports
+image: {registry: ghcr.io/example, repositories: {api: ghcr.io/example/reports}}
+parts: [api, mcp]
+store: sqlite
+identity: [sso]
+acl: {resource_grants: false}
+service_auth: token
+exposure: public
+ports: {mcp: 9100}
+listeners: {ingest: 9101}
+mcp: {wire: compat, server_name: reports, max_connections: 200, advertised_scopes: [openid, profile]}
+backup: false
