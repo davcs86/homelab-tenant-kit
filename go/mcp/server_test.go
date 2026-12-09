@@ -106,7 +106,8 @@ func TestToolsListServesTheGeneratedSchema(t *testing.T) {
 	if err := json.Unmarshal(r.rawResult, &list); err != nil {
 		t.Fatalf("tools/list: %v (%+v)", err, r)
 	}
-	if len(list.Tools) != 1 || list.Tools[0].Name != "list_reports" || list.Tools[0].Description == "" {
+	// list_sample_events is refsvc's compat sample.
+	if len(list.Tools) != 2 || list.Tools[0].Name != "list_reports" || list.Tools[0].Description == "" || list.Tools[1].Name != "list_sample_events" {
 		t.Fatalf("tools %+v", list.Tools)
 	}
 	if req, _ := list.Tools[0].InputSchema["required"].([]any); !slices.Contains(req, any("limit")) {
@@ -403,7 +404,7 @@ func TestNoCapByDefault(t *testing.T) {
 
 func TestLoadToolsAndMethods(t *testing.T) {
 	tools, err := LoadTools(refv1.MCPTools)
-	if err != nil || len(tools) != 1 || tools[0].Method != listProcedure {
+	if err != nil || len(tools) != 2 || tools[0].Method != listProcedure || tools[1].Method != refv1connect.SampleServiceListSampleEventsProcedure {
 		t.Fatalf("tools %+v, err %v", tools, err)
 	}
 	if _, err := LoadTools(refv1.MCPTools, refv1.MCPTools); err == nil || !strings.Contains(err.Error(), "list_reports") {
@@ -413,8 +414,27 @@ func TestLoadToolsAndMethods(t *testing.T) {
 		t.Fatal("a method without the mcp_tool option was accepted")
 	}
 	m, err := Methods(refv1.Methods, tools)
-	if err != nil || len(m) != 1 || m[listProcedure].Permission != refv1.PermReportRead {
+	if err != nil || len(m) != 2 || m[listProcedure].Permission != refv1.PermReportRead {
 		t.Fatalf("methods %v, err %v", m, err)
+	}
+}
+
+// TestLoadToolsReadsCompatFields: a list generated under mcp_wire=compat loads with its output schema and field info.
+func TestLoadToolsReadsCompatFields(t *testing.T) {
+	list := `[{"name":"get","description":"Get.","method":"/x.v1.S/Get","input_schema":{"type":"object"},
+		"output_schema":{"type":"object","title":"GetResponse"},
+		"fields":[{"field":"x.v1.GetResponse.seq","presence":"ALWAYS","int64":true},
+			{"field":"x.v1.GetResponse.payload","presence":"OMIT_UNSET","raw_json":true}]}]`
+	tools, err := LoadTools([]byte(list))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []FieldInfo{
+		{Field: "x.v1.GetResponse.seq", Presence: "ALWAYS", Int64: true},
+		{Field: "x.v1.GetResponse.payload", Presence: "OMIT_UNSET", RawJSON: true},
+	}
+	if string(tools[0].OutputSchema) != `{"type":"object","title":"GetResponse"}` || !slices.Equal(tools[0].Fields, want) {
+		t.Fatalf("tool %+v", tools[0])
 	}
 }
 

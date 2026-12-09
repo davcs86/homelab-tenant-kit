@@ -23,6 +23,188 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ListSampleEventsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The sample's id.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Only events whose sequence number is greater.
+	AfterSeq      int64 `protobuf:"varint,2,opt,name=after_seq,json=afterSeq,proto3" json:"after_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSampleEventsRequest) Reset() {
+	*x = ListSampleEventsRequest{}
+	mi := &file_ref_v1_ref_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSampleEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSampleEventsRequest) ProtoMessage() {}
+
+func (x *ListSampleEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ref_v1_ref_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSampleEventsRequest.ProtoReflect.Descriptor instead.
+func (*ListSampleEventsRequest) Descriptor() ([]byte, []int) {
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ListSampleEventsRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ListSampleEventsRequest) GetAfterSeq() int64 {
+	if x != nil {
+		return x.AfterSeq
+	}
+	return 0
+}
+
+type ListSampleEventsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Events        []*SampleEvent         `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	NextAfterSeq  int64                  `protobuf:"varint,2,opt,name=next_after_seq,json=nextAfterSeq,proto3" json:"next_after_seq,omitempty"`
+	Truncated     bool                   `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSampleEventsResponse) Reset() {
+	*x = ListSampleEventsResponse{}
+	mi := &file_ref_v1_ref_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSampleEventsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSampleEventsResponse) ProtoMessage() {}
+
+func (x *ListSampleEventsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ref_v1_ref_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSampleEventsResponse.ProtoReflect.Descriptor instead.
+func (*ListSampleEventsResponse) Descriptor() ([]byte, []int) {
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListSampleEventsResponse) GetEvents() []*SampleEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+func (x *ListSampleEventsResponse) GetNextAfterSeq() int64 {
+	if x != nil {
+		return x.NextAfterSeq
+	}
+	return 0
+}
+
+func (x *ListSampleEventsResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+type SampleEvent struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Seq              int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	Payload          string                 `protobuf:"bytes,2,opt,name=payload,proto3" json:"payload,omitempty"`
+	PayloadTruncated bool                   `protobuf:"varint,3,opt,name=payload_truncated,json=payloadTruncated,proto3" json:"payload_truncated,omitempty"`
+	SourceIp         string                 `protobuf:"bytes,4,opt,name=source_ip,json=sourceIp,proto3" json:"source_ip,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SampleEvent) Reset() {
+	*x = SampleEvent{}
+	mi := &file_ref_v1_ref_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SampleEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SampleEvent) ProtoMessage() {}
+
+func (x *SampleEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_ref_v1_ref_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SampleEvent.ProtoReflect.Descriptor instead.
+func (*SampleEvent) Descriptor() ([]byte, []int) {
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SampleEvent) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *SampleEvent) GetPayload() string {
+	if x != nil {
+		return x.Payload
+	}
+	return ""
+}
+
+func (x *SampleEvent) GetPayloadTruncated() bool {
+	if x != nil {
+		return x.PayloadTruncated
+	}
+	return false
+}
+
+func (x *SampleEvent) GetSourceIp() string {
+	if x != nil {
+		return x.SourceIp
+	}
+	return ""
+}
+
 type Report struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -34,7 +216,7 @@ type Report struct {
 
 func (x *Report) Reset() {
 	*x = Report{}
-	mi := &file_ref_v1_ref_proto_msgTypes[0]
+	mi := &file_ref_v1_ref_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -46,7 +228,7 @@ func (x *Report) String() string {
 func (*Report) ProtoMessage() {}
 
 func (x *Report) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[0]
+	mi := &file_ref_v1_ref_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -59,7 +241,7 @@ func (x *Report) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Report.ProtoReflect.Descriptor instead.
 func (*Report) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{0}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Report) GetId() string {
@@ -95,7 +277,7 @@ type ListReportsRequest struct {
 
 func (x *ListReportsRequest) Reset() {
 	*x = ListReportsRequest{}
-	mi := &file_ref_v1_ref_proto_msgTypes[1]
+	mi := &file_ref_v1_ref_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -107,7 +289,7 @@ func (x *ListReportsRequest) String() string {
 func (*ListReportsRequest) ProtoMessage() {}
 
 func (x *ListReportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[1]
+	mi := &file_ref_v1_ref_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -120,7 +302,7 @@ func (x *ListReportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReportsRequest.ProtoReflect.Descriptor instead.
 func (*ListReportsRequest) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{1}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListReportsRequest) GetLimit() int32 {
@@ -146,7 +328,7 @@ type ListReportsResponse struct {
 
 func (x *ListReportsResponse) Reset() {
 	*x = ListReportsResponse{}
-	mi := &file_ref_v1_ref_proto_msgTypes[2]
+	mi := &file_ref_v1_ref_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -158,7 +340,7 @@ func (x *ListReportsResponse) String() string {
 func (*ListReportsResponse) ProtoMessage() {}
 
 func (x *ListReportsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[2]
+	mi := &file_ref_v1_ref_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -171,7 +353,7 @@ func (x *ListReportsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReportsResponse.ProtoReflect.Descriptor instead.
 func (*ListReportsResponse) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{2}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListReportsResponse) GetReports() []*Report {
@@ -191,7 +373,7 @@ type UpdateReportRequest struct {
 
 func (x *UpdateReportRequest) Reset() {
 	*x = UpdateReportRequest{}
-	mi := &file_ref_v1_ref_proto_msgTypes[3]
+	mi := &file_ref_v1_ref_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -203,7 +385,7 @@ func (x *UpdateReportRequest) String() string {
 func (*UpdateReportRequest) ProtoMessage() {}
 
 func (x *UpdateReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[3]
+	mi := &file_ref_v1_ref_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -216,7 +398,7 @@ func (x *UpdateReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateReportRequest.ProtoReflect.Descriptor instead.
 func (*UpdateReportRequest) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{3}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateReportRequest) GetReportId() string {
@@ -242,7 +424,7 @@ type UpdateReportResponse struct {
 
 func (x *UpdateReportResponse) Reset() {
 	*x = UpdateReportResponse{}
-	mi := &file_ref_v1_ref_proto_msgTypes[4]
+	mi := &file_ref_v1_ref_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -254,7 +436,7 @@ func (x *UpdateReportResponse) String() string {
 func (*UpdateReportResponse) ProtoMessage() {}
 
 func (x *UpdateReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[4]
+	mi := &file_ref_v1_ref_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -267,7 +449,7 @@ func (x *UpdateReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateReportResponse.ProtoReflect.Descriptor instead.
 func (*UpdateReportResponse) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{4}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *UpdateReportResponse) GetReport() *Report {
@@ -285,7 +467,7 @@ type GetStatusRequest struct {
 
 func (x *GetStatusRequest) Reset() {
 	*x = GetStatusRequest{}
-	mi := &file_ref_v1_ref_proto_msgTypes[5]
+	mi := &file_ref_v1_ref_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -297,7 +479,7 @@ func (x *GetStatusRequest) String() string {
 func (*GetStatusRequest) ProtoMessage() {}
 
 func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[5]
+	mi := &file_ref_v1_ref_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -310,7 +492,7 @@ func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetStatusRequest) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{5}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{8}
 }
 
 type GetStatusResponse struct {
@@ -322,7 +504,7 @@ type GetStatusResponse struct {
 
 func (x *GetStatusResponse) Reset() {
 	*x = GetStatusResponse{}
-	mi := &file_ref_v1_ref_proto_msgTypes[6]
+	mi := &file_ref_v1_ref_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -334,7 +516,7 @@ func (x *GetStatusResponse) String() string {
 func (*GetStatusResponse) ProtoMessage() {}
 
 func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[6]
+	mi := &file_ref_v1_ref_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -347,7 +529,7 @@ func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetStatusResponse) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{6}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetStatusResponse) GetOk() bool {
@@ -367,7 +549,7 @@ type PurgeReportsRequest struct {
 
 func (x *PurgeReportsRequest) Reset() {
 	*x = PurgeReportsRequest{}
-	mi := &file_ref_v1_ref_proto_msgTypes[7]
+	mi := &file_ref_v1_ref_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -379,7 +561,7 @@ func (x *PurgeReportsRequest) String() string {
 func (*PurgeReportsRequest) ProtoMessage() {}
 
 func (x *PurgeReportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[7]
+	mi := &file_ref_v1_ref_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -392,7 +574,7 @@ func (x *PurgeReportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeReportsRequest.ProtoReflect.Descriptor instead.
 func (*PurgeReportsRequest) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{7}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PurgeReportsRequest) GetOlderThanDays() int32 {
@@ -411,7 +593,7 @@ type PurgeReportsResponse struct {
 
 func (x *PurgeReportsResponse) Reset() {
 	*x = PurgeReportsResponse{}
-	mi := &file_ref_v1_ref_proto_msgTypes[8]
+	mi := &file_ref_v1_ref_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +605,7 @@ func (x *PurgeReportsResponse) String() string {
 func (*PurgeReportsResponse) ProtoMessage() {}
 
 func (x *PurgeReportsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[8]
+	mi := &file_ref_v1_ref_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -436,7 +618,7 @@ func (x *PurgeReportsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeReportsResponse.ProtoReflect.Descriptor instead.
 func (*PurgeReportsResponse) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{8}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PurgeReportsResponse) GetPurged() int32 {
@@ -454,7 +636,7 @@ type GetCallerRequest struct {
 
 func (x *GetCallerRequest) Reset() {
 	*x = GetCallerRequest{}
-	mi := &file_ref_v1_ref_proto_msgTypes[9]
+	mi := &file_ref_v1_ref_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -466,7 +648,7 @@ func (x *GetCallerRequest) String() string {
 func (*GetCallerRequest) ProtoMessage() {}
 
 func (x *GetCallerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[9]
+	mi := &file_ref_v1_ref_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -479,7 +661,7 @@ func (x *GetCallerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCallerRequest.ProtoReflect.Descriptor instead.
 func (*GetCallerRequest) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{9}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{12}
 }
 
 type GetCallerResponse struct {
@@ -491,7 +673,7 @@ type GetCallerResponse struct {
 
 func (x *GetCallerResponse) Reset() {
 	*x = GetCallerResponse{}
-	mi := &file_ref_v1_ref_proto_msgTypes[10]
+	mi := &file_ref_v1_ref_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +685,7 @@ func (x *GetCallerResponse) String() string {
 func (*GetCallerResponse) ProtoMessage() {}
 
 func (x *GetCallerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ref_v1_ref_proto_msgTypes[10]
+	mi := &file_ref_v1_ref_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +698,7 @@ func (x *GetCallerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCallerResponse.ProtoReflect.Descriptor instead.
 func (*GetCallerResponse) Descriptor() ([]byte, []int) {
-	return file_ref_v1_ref_proto_rawDescGZIP(), []int{10}
+	return file_ref_v1_ref_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetCallerResponse) GetUsername() string {
@@ -530,7 +712,19 @@ var File_ref_v1_ref_proto protoreflect.FileDescriptor
 
 const file_ref_v1_ref_proto_rawDesc = "" +
 	"\n" +
-	"\x10ref/v1/ref.proto\x12\x06ref.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ftenantkit/auth/v1/options.proto\"B\n" +
+	"\x10ref/v1/ref.proto\x12\x06ref.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ftenantkit/auth/v1/options.proto\"N\n" +
+	"\x17ListSampleEventsRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x02id\x12\x1b\n" +
+	"\tafter_seq\x18\x02 \x01(\x03R\bafterSeq\"\x9d\x01\n" +
+	"\x18ListSampleEventsResponse\x121\n" +
+	"\x06events\x18\x01 \x03(\v2\x13.ref.v1.SampleEventB\x04\x90\xb5\x18\x01R\x06events\x12*\n" +
+	"\x0enext_after_seq\x18\x02 \x01(\x03B\x04\x90\xb5\x18\x01R\fnextAfterSeq\x12\"\n" +
+	"\ttruncated\x18\x03 \x01(\bB\x04\x90\xb5\x18\x01R\ttruncated\"\x99\x01\n" +
+	"\vSampleEvent\x12\x10\n" +
+	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\"\n" +
+	"\apayload\x18\x02 \x01(\tB\b\x90\xb5\x18\x02\x98\xb5\x18\x01R\apayload\x121\n" +
+	"\x11payload_truncated\x18\x03 \x01(\bB\x04\x90\xb5\x18\x02R\x10payloadTruncated\x12!\n" +
+	"\tsource_ip\x18\x04 \x01(\tB\x04\x90\xb5\x18\x03R\bsourceIp\"B\n" +
 	"\x06Report\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -564,7 +758,11 @@ const file_ref_v1_ref_proto_rawDesc = "" +
 	"\freport:write\x12H\n" +
 	"\tGetStatus\x12\x18.ref.v1.GetStatusRequest\x1a\x19.ref.v1.GetStatusResponse\"\x06\x8a\xb5\x18\x02\x10\x01\x12Q\n" +
 	"\fPurgeReports\x12\x1b.ref.v1.PurgeReportsRequest\x1a\x1c.ref.v1.PurgeReportsResponse\"\x06\x8a\xb5\x18\x02\x18\x01\x12H\n" +
-	"\tGetCaller\x12\x18.ref.v1.GetCallerRequest\x1a\x19.ref.v1.GetCallerResponse\"\x06\x8a\xb5\x18\x02(\x01BKZIgithub.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1;refv1b\x06proto3"
+	"\tGetCaller\x12\x18.ref.v1.GetCallerRequest\x1a\x19.ref.v1.GetCallerResponse\"\x06\x8a\xb5\x18\x02(\x012\xaf\x01\n" +
+	"\rSampleService\x12\x9d\x01\n" +
+	"\x10ListSampleEvents\x12\x1f.ref.v1.ListSampleEventsRequest\x1a .ref.v1.ListSampleEventsResponse\"F\x8a\xb5\x18\r\n" +
+	"\vreport:read\x92\xb5\x181\n" +
+	"/List a sample's events after a sequence number.BKZIgithub.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1;refv1b\x06proto3"
 
 var (
 	file_ref_v1_ref_proto_rawDescOnce sync.Once
@@ -578,38 +776,44 @@ func file_ref_v1_ref_proto_rawDescGZIP() []byte {
 	return file_ref_v1_ref_proto_rawDescData
 }
 
-var file_ref_v1_ref_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_ref_v1_ref_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_ref_v1_ref_proto_goTypes = []any{
-	(*Report)(nil),               // 0: ref.v1.Report
-	(*ListReportsRequest)(nil),   // 1: ref.v1.ListReportsRequest
-	(*ListReportsResponse)(nil),  // 2: ref.v1.ListReportsResponse
-	(*UpdateReportRequest)(nil),  // 3: ref.v1.UpdateReportRequest
-	(*UpdateReportResponse)(nil), // 4: ref.v1.UpdateReportResponse
-	(*GetStatusRequest)(nil),     // 5: ref.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),    // 6: ref.v1.GetStatusResponse
-	(*PurgeReportsRequest)(nil),  // 7: ref.v1.PurgeReportsRequest
-	(*PurgeReportsResponse)(nil), // 8: ref.v1.PurgeReportsResponse
-	(*GetCallerRequest)(nil),     // 9: ref.v1.GetCallerRequest
-	(*GetCallerResponse)(nil),    // 10: ref.v1.GetCallerResponse
+	(*ListSampleEventsRequest)(nil),  // 0: ref.v1.ListSampleEventsRequest
+	(*ListSampleEventsResponse)(nil), // 1: ref.v1.ListSampleEventsResponse
+	(*SampleEvent)(nil),              // 2: ref.v1.SampleEvent
+	(*Report)(nil),                   // 3: ref.v1.Report
+	(*ListReportsRequest)(nil),       // 4: ref.v1.ListReportsRequest
+	(*ListReportsResponse)(nil),      // 5: ref.v1.ListReportsResponse
+	(*UpdateReportRequest)(nil),      // 6: ref.v1.UpdateReportRequest
+	(*UpdateReportResponse)(nil),     // 7: ref.v1.UpdateReportResponse
+	(*GetStatusRequest)(nil),         // 8: ref.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),        // 9: ref.v1.GetStatusResponse
+	(*PurgeReportsRequest)(nil),      // 10: ref.v1.PurgeReportsRequest
+	(*PurgeReportsResponse)(nil),     // 11: ref.v1.PurgeReportsResponse
+	(*GetCallerRequest)(nil),         // 12: ref.v1.GetCallerRequest
+	(*GetCallerResponse)(nil),        // 13: ref.v1.GetCallerResponse
 }
 var file_ref_v1_ref_proto_depIdxs = []int32{
-	0,  // 0: ref.v1.ListReportsResponse.reports:type_name -> ref.v1.Report
-	0,  // 1: ref.v1.UpdateReportResponse.report:type_name -> ref.v1.Report
-	1,  // 2: ref.v1.ReportService.ListReports:input_type -> ref.v1.ListReportsRequest
-	3,  // 3: ref.v1.ReportService.UpdateReport:input_type -> ref.v1.UpdateReportRequest
-	5,  // 4: ref.v1.ReportService.GetStatus:input_type -> ref.v1.GetStatusRequest
-	7,  // 5: ref.v1.ReportService.PurgeReports:input_type -> ref.v1.PurgeReportsRequest
-	9,  // 6: ref.v1.ReportService.GetCaller:input_type -> ref.v1.GetCallerRequest
-	2,  // 7: ref.v1.ReportService.ListReports:output_type -> ref.v1.ListReportsResponse
-	4,  // 8: ref.v1.ReportService.UpdateReport:output_type -> ref.v1.UpdateReportResponse
-	6,  // 9: ref.v1.ReportService.GetStatus:output_type -> ref.v1.GetStatusResponse
-	8,  // 10: ref.v1.ReportService.PurgeReports:output_type -> ref.v1.PurgeReportsResponse
-	10, // 11: ref.v1.ReportService.GetCaller:output_type -> ref.v1.GetCallerResponse
-	7,  // [7:12] is the sub-list for method output_type
-	2,  // [2:7] is the sub-list for method input_type
-	2,  // [2:2] is the sub-list for extension type_name
-	2,  // [2:2] is the sub-list for extension extendee
-	0,  // [0:2] is the sub-list for field type_name
+	2,  // 0: ref.v1.ListSampleEventsResponse.events:type_name -> ref.v1.SampleEvent
+	3,  // 1: ref.v1.ListReportsResponse.reports:type_name -> ref.v1.Report
+	3,  // 2: ref.v1.UpdateReportResponse.report:type_name -> ref.v1.Report
+	4,  // 3: ref.v1.ReportService.ListReports:input_type -> ref.v1.ListReportsRequest
+	6,  // 4: ref.v1.ReportService.UpdateReport:input_type -> ref.v1.UpdateReportRequest
+	8,  // 5: ref.v1.ReportService.GetStatus:input_type -> ref.v1.GetStatusRequest
+	10, // 6: ref.v1.ReportService.PurgeReports:input_type -> ref.v1.PurgeReportsRequest
+	12, // 7: ref.v1.ReportService.GetCaller:input_type -> ref.v1.GetCallerRequest
+	0,  // 8: ref.v1.SampleService.ListSampleEvents:input_type -> ref.v1.ListSampleEventsRequest
+	5,  // 9: ref.v1.ReportService.ListReports:output_type -> ref.v1.ListReportsResponse
+	7,  // 10: ref.v1.ReportService.UpdateReport:output_type -> ref.v1.UpdateReportResponse
+	9,  // 11: ref.v1.ReportService.GetStatus:output_type -> ref.v1.GetStatusResponse
+	11, // 12: ref.v1.ReportService.PurgeReports:output_type -> ref.v1.PurgeReportsResponse
+	13, // 13: ref.v1.ReportService.GetCaller:output_type -> ref.v1.GetCallerResponse
+	1,  // 14: ref.v1.SampleService.ListSampleEvents:output_type -> ref.v1.ListSampleEventsResponse
+	9,  // [9:15] is the sub-list for method output_type
+	3,  // [3:9] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_ref_v1_ref_proto_init() }
@@ -623,9 +827,9 @@ func file_ref_v1_ref_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ref_v1_ref_proto_rawDesc), len(file_ref_v1_ref_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   14,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_ref_v1_ref_proto_goTypes,
 		DependencyIndexes: file_ref_v1_ref_proto_depIdxs,

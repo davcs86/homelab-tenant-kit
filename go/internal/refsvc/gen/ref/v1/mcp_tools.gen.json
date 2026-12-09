@@ -22,5 +22,30 @@
       ],
       "type": "object"
     }
+  },
+  {
+    "name": "list_sample_events",
+    "description": "List a sample's events after a sequence number.",
+    "method": "/ref.v1.SampleService/ListSampleEvents",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "afterSeq": {
+          "description": "Only events whose sequence number is greater.",
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "id": {
+          "description": "The sample's id.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
   }
 ]

@@ -54,19 +54,23 @@ func respond(in []byte) *pluginpb.CodeGeneratorResponse {
 	if err := proto.Unmarshal(in, req); err != nil {
 		return fail(err)
 	}
-	var tsOnly bool
+	var tsOnly, compat bool
 	opts := protogen.Options{ParamFunc: func(name, value string) error {
-		if name == "emit" && value == "ts" {
+		switch {
+		case name == "emit" && value == "ts":
 			tsOnly = true
-			return nil
+		case name == "mcp_wire" && value == "compat":
+			compat = true
+		default:
+			return fmt.Errorf("unknown parameter %s=%s; the plugin's own parameters are emit=ts and mcp_wire=compat", name, value)
 		}
-		return fmt.Errorf("unknown parameter %s=%s; the plugin's own parameter is emit=ts", name, value)
+		return nil
 	}}
 	gen, err := opts.New(req)
 	if err != nil {
 		return fail(err)
 	}
-	if err := generate(gen, tsOnly); err != nil {
+	if err := generate(gen, tsOnly, compat); err != nil {
 		gen.Error(err)
 	}
 	return gen.Response()
@@ -78,10 +82,20 @@ type methodRule struct {
 }
 
 type tool struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Method      string         `json:"method"`
-	InputSchema map[string]any `json:"input_schema"`
+	Name         string         `json:"name"`
+	Description  string         `json:"description"`
+	Method       string         `json:"method"`
+	InputSchema  map[string]any `json:"input_schema"`
+	OutputSchema map[string]any `json:"output_schema,omitempty"`
+	Fields       []fieldInfo    `json:"fields,omitempty"`
+}
+
+// fieldInfo is mcp.FieldInfo.
+type fieldInfo struct {
+	Field    string `json:"field"`
+	Presence string `json:"presence"`
+	RawJSON  bool   `json:"raw_json,omitempty"`
+	Int64    bool   `json:"int64,omitempty"`
 }
 
 type goPackage struct {
@@ -93,10 +107,14 @@ type goPackage struct {
 	tools      []tool
 }
 
-// generate writes every file per package, or with tsOnly only permissions.gen.ts.
-func generate(gen *protogen.Plugin, tsOnly bool) error {
+// generate writes every file per package, or with tsOnly only permissions.gen.ts; compat adds the compat wire's
+// schemas and field info to each tool.
+func generate(gen *protogen.Plugin, tsOnly, compat bool) error {
 	gen.SupportedFeatures = uint64(pluginpb.CodeGeneratorResponse_FEATURE_PROTO3_OPTIONAL)
 	if err := checkResourcePlacement(gen.Files); err != nil {
+		return err
+	}
+	if err := checkResultOptions(gen.Files); err != nil {
 		return err
 	}
 	var pkgs []*goPackage
@@ -110,7 +128,7 @@ func generate(gen *protogen.Plugin, tsOnly bool) error {
 			pkgs = append(pkgs, &goPackage{dir: dir, name: f.GoPackageName, importPath: f.GoImportPath, perms: map[string]string{}})
 			i = len(pkgs) - 1
 		}
-		if err := pkgs[i].add(f); err != nil {
+		if err := pkgs[i].add(f, compat); err != nil {
 			return err
 		}
 	}
@@ -126,7 +144,7 @@ func generate(gen *protogen.Plugin, tsOnly bool) error {
 	return nil
 }
 
-func (p *goPackage) add(f *protogen.File) error {
+func (p *goPackage) add(f *protogen.File, compat bool) error {
 	for _, svc := range f.Services {
 		for _, m := range svc.Methods {
 			a, err := methodAccess(m)
@@ -145,18 +163,37 @@ func (p *goPackage) add(f *protogen.File) error {
 			if !a.MCPTool {
 				continue
 			}
-			schema, err := inputSchema(m.Input)
+			name := snakeCase(string(m.Desc.Name()))
+			t, err := newTool(m, name, compat)
 			if err != nil {
 				return fmt.Errorf("%s: %w", m.Desc.FullName(), err)
 			}
-			name := snakeCase(string(m.Desc.Name()))
 			if slices.ContainsFunc(p.tools, func(t tool) bool { return t.Name == name }) {
 				return fmt.Errorf("%s: another method in this package already has MCP tool name %q", m.Desc.FullName(), name)
 			}
-			p.tools = append(p.tools, tool{Name: name, Description: toolDescription(m), Method: procedure, InputSchema: schema})
+			t.Method = procedure
+			p.tools = append(p.tools, t)
 		}
 	}
 	return nil
+}
+
+func newTool(m *protogen.Method, name string, compat bool) (tool, error) {
+	t := tool{Name: name, Description: toolDescription(m)}
+	var err error
+	if !compat {
+		t.InputSchema, err = inputSchema(m.Input, connectInput)
+		return t, err
+	}
+	if t.InputSchema, err = inputSchema(m.Input, compatInput); err != nil {
+		return t, err
+	}
+	t.InputSchema["title"] = name + "Arguments"
+	if t.OutputSchema, err = outputSchema(m.Output); err != nil {
+		return t, err
+	}
+	t.Fields = resultFields(m.Output)
+	return t, nil
 }
 
 func (p *goPackage) constNames() []string {

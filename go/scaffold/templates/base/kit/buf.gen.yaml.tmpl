@@ -12,7 +12,11 @@ plugins:
     opt: module=[[.ModulePath]]
   - local: protoc-gen-tenantkit
     out: .
+[[- if eq .MCP.Wire "compat"]]
+    opt: [module=[[.ModulePath]], mcp_wire=compat]
+[[- else]]
     opt: module=[[.ModulePath]]
+[[- end]]
 [[- if .HasUI]]
   - local: protoc-gen-es
     out: ui/src/lib/gen

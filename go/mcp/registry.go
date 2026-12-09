@@ -16,12 +16,24 @@ import (
 	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 )
 
-// Tool is one entry of a generated mcp_tools.gen.json.
+// Tool is one entry of a generated mcp_tools.gen.json. OutputSchema and Fields are generated under mcp_wire=compat only.
 type Tool struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	Method      string          `json:"method"`
-	InputSchema json.RawMessage `json:"input_schema"`
+	Name         string          `json:"name"`
+	Description  string          `json:"description"`
+	Method       string          `json:"method"`
+	InputSchema  json.RawMessage `json:"input_schema"`
+	OutputSchema json.RawMessage `json:"output_schema,omitempty"`
+	Fields       []FieldInfo     `json:"fields,omitempty"`
+}
+
+// FieldInfo is how the compat wire writes one field a tool's result reaches, named by its proto full name.
+type FieldInfo struct {
+	Field string `json:"field"`
+	// Presence is ALWAYS, OMIT_UNSET or NULL_UNSET (tenantkit.auth.v1.presence; unset is ALWAYS).
+	Presence string `json:"presence"`
+	RawJSON  bool   `json:"raw_json,omitempty"`
+	// Int64 is set for a 64-bit integer field, or a map of them, which protojson writes as strings.
+	Int64 bool `json:"int64,omitempty"`
 }
 
 // LoadTools reads generated tool lists, one per protobuf package, and refuses a name used twice.

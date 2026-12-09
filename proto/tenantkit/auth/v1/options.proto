@@ -40,6 +40,21 @@ extend google.protobuf.MethodOptions {
   McpTool mcp_tool = 50002;
 }
 
+// How the compat MCP wire writes a result field (mcp.wire: compat); only on fields an MCP tool's result reaches.
+enum Presence {
+  // Not set: as ALWAYS.
+  PRESENCE_UNSPECIFIED = 0;
+  // Written even when unset, as its zero value.
+  PRESENCE_ALWAYS = 1;
+  // Left out when unset.
+  PRESENCE_OMIT_UNSET = 2;
+  // Written as null when unset.
+  PRESENCE_NULL_UNSET = 3;
+}
+
 extend google.protobuf.FieldOptions {
   Resource resource = 50001;
+  Presence presence = 50002;
+  // A string field holding stored JSON, which the compat MCP wire writes as JSON, not as a string.
+  bool raw_json = 50003;
 }

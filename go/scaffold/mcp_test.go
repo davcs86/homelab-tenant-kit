@@ -260,3 +260,44 @@ func TestAdvertisedScopesWired(t *testing.T) {
 		}
 	}
 }
+
+// TestWireAndServerNameRefused: mcp.wire is connect or compat, server_name goes with compat only, and both need mcp.
+func TestWireAndServerNameRefused(t *testing.T) {
+	for _, c := range []struct{ config, want string }{
+		{baseConfig + "mcp: {wire: connect}\n", "mcp.wire is set but parts has no mcp"},
+		{baseConfig + "mcp: {wire: compat, server_name: reports-mcp}\n", "mcp.server_name is set but parts has no mcp"},
+		{mcpConfig + "mcp: {wire: grpc}\n", `unknown mcp.wire "grpc"; use one of [connect compat]`},
+		{mcpConfig + "mcp: {wire: compat}\n", "mcp.server_name is required with mcp.wire compat"},
+		{mcpConfig + "mcp: {server_name: reports-mcp}\n", "mcp.server_name is only for mcp.wire compat"},
+		{mcpConfig + "mcp: {wire: connect, server_name: reports-mcp}\n", "mcp.server_name is only for mcp.wire compat"},
+	} {
+		if _, err := ParseConfig([]byte(c.config)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: got %v, want an error containing %q", c.config, err, c.want)
+		}
+	}
+	for _, ok := range []string{mcpConfig + "mcp: {wire: connect}\n", mcpConfig + "mcp: {wire: compat, server_name: reports-mcp}\n"} {
+		if _, err := ParseConfig([]byte(ok)); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
+	}
+}
+
+// TestCompatReachesBufGen: mcp.wire compat passes mcp_wire=compat to protoc-gen-tenantkit, whose tool list then carries
+// the compat schemas; connect, the default, renders buf.gen.yaml as before.
+func TestCompatReachesBufGen(t *testing.T) {
+	const opt = "opt: [module=github.com/example/reports, mcp_wire=compat]\n"
+	tree := snapshot(t, newRepo(t, mcpConfig+"mcp: {wire: compat, server_name: reports-mcp}\n"))
+	if !strings.Contains(tree["buf.gen.yaml"].data, "  - local: protoc-gen-tenantkit\n    out: .\n    "+opt) {
+		t.Fatalf("buf.gen.yaml does not pass mcp_wire=compat:\n%s", tree["buf.gen.yaml"].data)
+	}
+	tools, err := mcp.LoadTools([]byte(tree[filepath.Join("gen", "reports", "v1", "mcp_tools.gen.json")].data))
+	if err != nil || len(tools) != 1 || len(tools[0].OutputSchema) == 0 || len(tools[0].Fields) == 0 ||
+		!bytes.Contains(tools[0].InputSchema, []byte(`"list_itemsArguments"`)) {
+		t.Fatalf("compat tools %+v, err %v", tools, err)
+	}
+	for _, cfg := range []string{mcpConfig, mcpConfig + "mcp: {wire: connect}\n"} {
+		if b := rendered(t, cfg)["buf.gen.yaml"]; bytes.Contains(b, []byte("mcp_wire")) {
+			t.Errorf("%q: buf.gen.yaml passes mcp_wire:\n%s", cfg, b)
+		}
+	}
+}

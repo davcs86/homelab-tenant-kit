@@ -36,6 +36,9 @@
 - path: scripts/smoke.sh
   change: modified
   reason: "§6 head: the import guard runs on every start; gains smoke: a legacy file under the kit's name refuses start; Task 6: TestNoImportWithoutImportFrom (the v1.0.0 checks run unchanged without IMPORT_FROM); gains smoke: an import the stub cannot do refuses with no_importer and serves only /healthz; Task 7: §6 head: the MCP listener answers GET /healthz (configurations with mcp); gains smoke: curl /healthz on ${MCP_PORT} gives 200 and {\"status\":\"ok\"} without a token; Task 9: §6 head: MCP arguments are validated (configurations with mcp: TestUnknownArgumentRefusedBeforeDispatch, TestQuotedIntegerRefused, TestInt64BoundsHold and TestValidArgumentsDispatch); gains smoke: a tools/call of list_items with the unknown argument smokeUnknown gives isError and invalid_argument: unknown argument"
+- path: proto/tenantkit/auth/v1/options.proto
+  change: modified
+  reason: "Task 10: the vendored copy of the kit's options (TestVendoredCopiesMatchKit) gains the Presence enum and the presence and raw_json field options, declarations only: without mcp.wire compat, protoc-gen-tenantkit writes v1.0.0's bytes (TestConnectOutputUnchanged) and buf.gen.yaml is unchanged (TestCompatReachesBufGen)"
 - path: tenantkit.sum
   change: modified
-  reason: "Task 3, Task 4, Task 5, Task 6, Task 7, Task 9: records the digests of the main.go, main_test.go and scripts/smoke.sh above"
+  reason: "Task 3, Task 4, Task 5, Task 6, Task 7, Task 9: records the digests of the main.go, main_test.go and scripts/smoke.sh above; Task 10: records the digest of proto/tenantkit/auth/v1/options.proto"

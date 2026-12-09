@@ -2,8 +2,8 @@
 // @generated from file tenantkit/auth/v1/options.proto (package tenantkit.auth.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenExtension, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { extDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenExtension, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, extDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { FieldOptions, MethodOptions } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tenantkit/auth/v1/options.proto.
  */
 export const file_tenantkit_auth_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("Ch90ZW5hbnRraXQvYXV0aC92MS9vcHRpb25zLnByb3RvEhF0ZW5hbnRraXQuYXV0aC52MSJ7CgZBY2Nlc3MSFAoKcGVybWlzc2lvbhgBIAEoCUgAEhAKBnB1YmxpYxgCIAEoCEgAEhEKB3NlcnZpY2UYAyABKAhIABIXCg1hdXRoZW50aWNhdGVkGAUgASgISAASFQoNcmVzb3VyY2VfdHlwZRgEIAEoCUIGCgRydWxlIh4KB01jcFRvb2wSEwoLZGVzY3JpcHRpb24YASABKAkiGAoIUmVzb3VyY2USDAoEdHlwZRgBIAEoCTpTCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjRhgMgASgLMhkudGVuYW50a2l0LmF1dGgudjEuQWNjZXNzUgZhY2Nlc3M6VwoIbWNwX3Rvb2wSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjShgMgASgLMhoudGVuYW50a2l0LmF1dGgudjEuTWNwVG9vbFIHbWNwVG9vbDpYCghyZXNvdXJjZRIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY0YYDIAEoCzIbLnRlbmFudGtpdC5hdXRoLnYxLlJlc291cmNlUghyZXNvdXJjZUJHWkVnaXRodWIuY29tL2RhdmNzODYvaG9tZWxhYi10ZW5hbnQta2l0L2dvL2dlbi90ZW5hbnRraXQvYXV0aC92MTthdXRodjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("Ch90ZW5hbnRraXQvYXV0aC92MS9vcHRpb25zLnByb3RvEhF0ZW5hbnRraXQuYXV0aC52MSJ7CgZBY2Nlc3MSFAoKcGVybWlzc2lvbhgBIAEoCUgAEhAKBnB1YmxpYxgCIAEoCEgAEhEKB3NlcnZpY2UYAyABKAhIABIXCg1hdXRoZW50aWNhdGVkGAUgASgISAASFQoNcmVzb3VyY2VfdHlwZRgEIAEoCUIGCgRydWxlIh4KB01jcFRvb2wSEwoLZGVzY3JpcHRpb24YASABKAkiGAoIUmVzb3VyY2USDAoEdHlwZRgBIAEoCSprCghQcmVzZW5jZRIYChRQUkVTRU5DRV9VTlNQRUNJRklFRBAAEhMKD1BSRVNFTkNFX0FMV0FZUxABEhcKE1BSRVNFTkNFX09NSVRfVU5TRVQQAhIXChNQUkVTRU5DRV9OVUxMX1VOU0VUEAM6UwoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoCzIZLnRlbmFudGtpdC5hdXRoLnYxLkFjY2Vzc1IGYWNjZXNzOlcKCG1jcF90b29sEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0oYDIAEoCzIaLnRlbmFudGtpdC5hdXRoLnYxLk1jcFRvb2xSB21jcFRvb2w6WAoIcmVzb3VyY2USHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNGGAyABKAsyGy50ZW5hbnRraXQuYXV0aC52MS5SZXNvdXJjZVIIcmVzb3VyY2U6WAoIcHJlc2VuY2USHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNKGAyABKA4yGy50ZW5hbnRraXQuYXV0aC52MS5QcmVzZW5jZVIIcHJlc2VuY2U6OgoIcmF3X2pzb24SHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNOGAyABKAhSB3Jhd0pzb25CR1pFZ2l0aHViLmNvbS9kYXZjczg2L2hvbWVsYWItdGVuYW50LWtpdC9nby9nZW4vdGVuYW50a2l0L2F1dGgvdjE7YXV0aHYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
  * Who may call a method. Every method must set exactly one rule.
@@ -116,6 +116,47 @@ export const ResourceSchema: GenMessage<Resource> = /*@__PURE__*/
   messageDesc(file_tenantkit_auth_v1_options, 2);
 
 /**
+ * How the compat MCP wire writes a result field (mcp.wire: compat); only on fields an MCP tool's result reaches.
+ *
+ * @generated from enum tenantkit.auth.v1.Presence
+ */
+export enum Presence {
+  /**
+   * Not set: as ALWAYS.
+   *
+   * @generated from enum value: PRESENCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Written even when unset, as its zero value.
+   *
+   * @generated from enum value: PRESENCE_ALWAYS = 1;
+   */
+  ALWAYS = 1,
+
+  /**
+   * Left out when unset.
+   *
+   * @generated from enum value: PRESENCE_OMIT_UNSET = 2;
+   */
+  OMIT_UNSET = 2,
+
+  /**
+   * Written as null when unset.
+   *
+   * @generated from enum value: PRESENCE_NULL_UNSET = 3;
+   */
+  NULL_UNSET = 3,
+}
+
+/**
+ * Describes the enum tenantkit.auth.v1.Presence.
+ */
+export const PresenceSchema: GenEnum<Presence> = /*@__PURE__*/
+  enumDesc(file_tenantkit_auth_v1_options, 0);
+
+/**
  * @generated from extension: tenantkit.auth.v1.Access access = 50001;
  */
 export const access: GenExtension<MethodOptions, Access> = /*@__PURE__*/
@@ -132,4 +173,18 @@ export const mcp_tool: GenExtension<MethodOptions, McpTool> = /*@__PURE__*/
  */
 export const resource: GenExtension<FieldOptions, Resource> = /*@__PURE__*/
   extDesc(file_tenantkit_auth_v1_options, 2);
+
+/**
+ * @generated from extension: tenantkit.auth.v1.Presence presence = 50002;
+ */
+export const presence: GenExtension<FieldOptions, Presence> = /*@__PURE__*/
+  extDesc(file_tenantkit_auth_v1_options, 3);
+
+/**
+ * A string field holding stored JSON, which the compat MCP wire writes as JSON, not as a string.
+ *
+ * @generated from extension: bool raw_json = 50003;
+ */
+export const raw_json: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
+  extDesc(file_tenantkit_auth_v1_options, 4);
 

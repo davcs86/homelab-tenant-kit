@@ -7,20 +7,43 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+
+	authv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/auth/v1"
+)
+
+// schemaMode is what a schema describes: a connect input, or a compat input or output, which name fields as proto
+// does and carry pydantic's titles.
+type schemaMode int
+
+const (
+	connectInput schemaMode = iota
+	compatInput
+	compatOutput
 )
 
 // inputSchema returns the JSON Schema of a request message as protojson reads it, narrowed by the
 // protovalidate rules it can state. A field is required when its rules refuse it unset.
-func inputSchema(m *protogen.Message) (map[string]any, error) {
-	return messageSchema(m, nil)
+func inputSchema(m *protogen.Message, mode schemaMode) (map[string]any, error) {
+	return messageSchema(m, nil, mode)
 }
 
-func messageSchema(m *protogen.Message, parents []protoreflect.FullName) (map[string]any, error) {
+// outputSchema returns the JSON Schema of a result as the compat wire writes it: a field is required unless
+// its presence is OMIT_UNSET, and may be null when NULL_UNSET.
+func outputSchema(m *protogen.Message) (map[string]any, error) {
+	s, err := messageSchema(m, nil, compatOutput)
+	if err == nil {
+		s["title"] = string(m.Desc.Name())
+	}
+	return s, err
+}
+
+func messageSchema(m *protogen.Message, parents []protoreflect.FullName, mode schemaMode) (map[string]any, error) {
 	for _, p := range parents {
 		if p == m.Desc.FullName() {
 			return nil, fmt.Errorf("message %s is recursive, which a tool input cannot be", m.Desc.FullName())
@@ -30,31 +53,136 @@ func messageSchema(m *protogen.Message, parents []protoreflect.FullName) (map[st
 	props := map[string]any{}
 	var required []any
 	for _, f := range m.Fields {
-		s, err := fieldSchema(f, parents)
+		name := fieldName(f.Desc, mode)
+		s, err := fieldSchema(f, parents, mode)
 		if err != nil {
 			return nil, err
 		}
-		if rules := activeRules(f.Desc); rules != nil {
+		if mode == compatOutput {
+			p := presence(f.Desc)
+			if p != authv1.Presence_PRESENCE_OMIT_UNSET {
+				required = append(required, name)
+			}
+			if p == authv1.Presence_PRESENCE_NULL_UNSET {
+				s = map[string]any{"anyOf": []any{s, map[string]any{"type": "null"}}}
+			}
+		} else if rules := activeRules(f.Desc); rules != nil {
 			if rules.GetRequired() {
 				requireNonZero(f.Desc, s)
 			}
 			if rules.GetRequired() || (!f.Desc.HasPresence() && zeroFails(f.Desc, s)) {
-				required = append(required, f.Desc.JSONName())
+				required = append(required, name)
 			}
 		}
 		if c := commentText(f.Comments.Leading); c != "" {
 			s["description"] = c
 		}
-		props[f.Desc.JSONName()] = s
+		if mode != connectInput {
+			s["title"] = pyTitle(string(f.Desc.Name()))
+		}
+		if mode == compatInput && !slices.Contains(required, any(name)) {
+			s["default"] = zeroDefault(f.Desc)
+		}
+		props[name] = s
 	}
 	s := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
 	if len(required) > 0 {
 		s["required"] = required
 	}
-	if all := oneofSchemas(m); len(all) > 0 {
+	if all := oneofSchemas(m, mode); len(all) > 0 && mode != compatOutput {
 		s["allOf"] = all
 	}
 	return s, nil
+}
+
+func fieldName(fd protoreflect.FieldDescriptor, mode schemaMode) string {
+	if mode == connectInput {
+		return fd.JSONName()
+	}
+	return string(fd.Name())
+}
+
+// presence is the field's (tenantkit.auth.v1.presence), ALWAYS when unset.
+func presence(fd protoreflect.FieldDescriptor) authv1.Presence {
+	if p := proto.GetExtension(fd.Options(), authv1.E_Presence).(authv1.Presence); p != authv1.Presence_PRESENCE_UNSPECIFIED {
+		return p
+	}
+	return authv1.Presence_PRESENCE_ALWAYS
+}
+
+var int64Kinds = map[protoreflect.Kind]bool{
+	protoreflect.Int64Kind: true, protoreflect.Sint64Kind: true, protoreflect.Sfixed64Kind: true,
+	protoreflect.Uint64Kind: true, protoreflect.Fixed64Kind: true,
+}
+
+// resultFields lists how the compat wire writes each field the result out reaches: a message's fields in order, then
+// the messages they hold. Well-known types are written by protojson and are not listed.
+func resultFields(out *protogen.Message) []fieldInfo {
+	var infos []fieldInfo
+	seen := map[protoreflect.FullName]bool{}
+	var add func(m *protogen.Message)
+	add = func(m *protogen.Message) {
+		if seen[m.Desc.FullName()] || m.Desc.FullName().Parent() == "google.protobuf" {
+			return
+		}
+		seen[m.Desc.FullName()] = true
+		var next []*protogen.Message
+		for _, f := range m.Fields {
+			v := f
+			if f.Desc.IsMap() {
+				v = f.Message.Fields[1]
+			}
+			infos = append(infos, fieldInfo{
+				Field:    string(f.Desc.FullName()),
+				Presence: strings.TrimPrefix(presence(f.Desc).String(), "PRESENCE_"),
+				RawJSON:  proto.GetExtension(f.Desc.Options(), authv1.E_RawJson).(bool),
+				Int64:    int64Kinds[v.Desc.Kind()],
+			})
+			if v.Message != nil {
+				next = append(next, v.Message)
+			}
+		}
+		for _, n := range next {
+			add(n)
+		}
+	}
+	add(out)
+	return infos
+}
+
+// pyTitle is pydantic's title for a field name: Python's str.title(), then underscores as spaces.
+func pyTitle(name string) string {
+	var b strings.Builder
+	cased := false
+	for _, r := range name {
+		if cased {
+			r = unicode.ToLower(r)
+		} else {
+			r = unicode.ToUpper(r)
+		}
+		b.WriteRune(r)
+		cased = unicode.IsUpper(r) || unicode.IsLower(r)
+	}
+	return strings.ReplaceAll(b.String(), "_", " ")
+}
+
+// zeroDefault is the default of a field a compat input does not require: its proto zero value, null with presence.
+func zeroDefault(fd protoreflect.FieldDescriptor) any {
+	switch {
+	case fd.IsList():
+		return []any{}
+	case fd.IsMap():
+		return map[string]any{}
+	case fd.HasPresence():
+		return nil
+	case fd.Kind() == protoreflect.BoolKind:
+		return false
+	case fd.Kind() == protoreflect.StringKind || fd.Kind() == protoreflect.BytesKind:
+		return ""
+	case fd.Kind() == protoreflect.EnumKind:
+		return string(fd.Enum().Values().ByNumber(0).Name())
+	}
+	return zero
 }
 
 // activeRules returns the field's protovalidate rules, or nil when it has none or they may skip a set
@@ -68,7 +196,7 @@ func activeRules(fd protoreflect.FieldDescriptor) *validate.FieldRules {
 }
 
 // oneofSchemas states that at most one member of each oneof is given, and one when its rules require it.
-func oneofSchemas(m *protogen.Message) []any {
+func oneofSchemas(m *protogen.Message, mode schemaMode) []any {
 	var out []any
 	for _, o := range m.Oneofs {
 		if o.Desc.IsSynthetic() {
@@ -76,7 +204,7 @@ func oneofSchemas(m *protogen.Message) []any {
 		}
 		var names []string
 		for _, f := range o.Fields {
-			names = append(names, f.Desc.JSONName())
+			names = append(names, fieldName(f.Desc, mode))
 		}
 		var pairs []any
 		for i := range names {
@@ -98,10 +226,10 @@ func oneofSchemas(m *protogen.Message) []any {
 	return out
 }
 
-func fieldSchema(f *protogen.Field, parents []protoreflect.FullName) (map[string]any, error) {
+func fieldSchema(f *protogen.Field, parents []protoreflect.FullName, mode schemaMode) (map[string]any, error) {
 	rules := activeRules(f.Desc)
 	if f.Desc.IsMap() {
-		v, err := singularSchema(f.Message.Fields[1], parents, rules.GetMap().GetValues())
+		v, err := singularSchema(f.Message.Fields[1], parents, rules.GetMap().GetValues(), mode)
 		if err != nil {
 			return nil, err
 		}
@@ -113,7 +241,7 @@ func fieldSchema(f *protogen.Field, parents []protoreflect.FullName) (map[string
 		return s, nil
 	}
 	if f.Desc.IsList() {
-		item, err := singularSchema(f, parents, rules.GetRepeated().GetItems())
+		item, err := singularSchema(f, parents, rules.GetRepeated().GetItems(), mode)
 		if err != nil {
 			return nil, err
 		}
@@ -127,7 +255,7 @@ func fieldSchema(f *protogen.Field, parents []protoreflect.FullName) (map[string
 		}
 		return s, nil
 	}
-	return singularSchema(f, parents, rules)
+	return singularSchema(f, parents, rules, mode)
 }
 
 const (
@@ -149,7 +277,7 @@ var intRanges = map[protoreflect.Kind][2]json.Number{
 }
 
 // singularSchema is the schema of one value of f, narrowed by rules (nil for none).
-func singularSchema(f *protogen.Field, parents []protoreflect.FullName, rules *validate.FieldRules) (map[string]any, error) {
+func singularSchema(f *protogen.Field, parents []protoreflect.FullName, rules *validate.FieldRules, mode schemaMode) (map[string]any, error) {
 	switch k := f.Desc.Kind(); k {
 	case protoreflect.BoolKind:
 		s := map[string]any{"type": "boolean"}
@@ -178,7 +306,7 @@ func singularSchema(f *protogen.Field, parents []protoreflect.FullName, rules *v
 		case name.Parent() == "google.protobuf":
 			return nil, fmt.Errorf("field %s: %s is not supported in a tool input", f.Desc.FullName(), name)
 		}
-		return messageSchema(f.Message, parents)
+		return messageSchema(f.Message, parents, mode)
 	}
 	if r, ok := intRanges[f.Desc.Kind()]; ok {
 		s := map[string]any{"type": "integer", "minimum": r[0], "maximum": r[1]}
