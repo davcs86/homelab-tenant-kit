@@ -86,7 +86,7 @@ services:
     image: ui
     env:
       INTERNAL_API_TOKEN: "${secret.internal_api_token}"
-      API_BASE_URL: "http://${service.api.host}:8080"
+      API_BASE_URL: "http://${service.api.host}:[[.APIPort]]"
       ORIGIN: "${route.ui.origin}"
 [[- if .HasSSO]]
       OIDC_ISSUER: "${platform.sso_issuer}"

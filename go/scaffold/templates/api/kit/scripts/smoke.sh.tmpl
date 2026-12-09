@@ -87,7 +87,7 @@ pass "image runs as 10001:10001"
 [[if .Postgres -]]
 # The API joins the database's network namespace and reaches it on loopback, which needs no TLS; the API's
 # ports are published on the database's container, which owns that namespace.
-docker run -d --name "$DATABASE" -p "127.0.0.1:${PORT}:8080" \[[if .HasMCP]]
+docker run -d --name "$DATABASE" -p "127.0.0.1:${PORT}:[[.APIPort]]" \[[if .HasMCP]]
   -p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" \[[end]]
   -e POSTGRES_USER=smoke -e POSTGRES_DB=smoke -e "POSTGRES_PASSWORD=${DATABASE_SECRET}" [[.PostgresImage]] >/dev/null
 # Over TCP: the image's first-start server listens on its socket only, and is not the one that stays.
@@ -113,7 +113,7 @@ docker volume create "$VOLUME" >/dev/null
 [[- if .HasLDAP]]
 # The directory owns the network namespace and publishes the API's ports; the API joins it and reaches the directory on
 # loopback, as ldaps://localhost:6360.
-directory start [[.Name]] -p "127.0.0.1:${PORT}:8080"[[if .HasMCP]] -p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]"[[end]]
+directory start [[.Name]] -p "127.0.0.1:${PORT}:[[.APIPort]]"[[if .HasMCP]] -p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]"[[end]]
 set -a
 # shellcheck disable=SC1091 # written by directory.sh
 . "$DIRECTORY/directory.env"
@@ -122,7 +122,7 @@ pass "the test directory answers"
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data --network "container:${DIRECTORY_CONTAINER}" \
   -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${LDAP_ENV[@]}" "$IMAGE" >/dev/null
 [[- else]]
-docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data -p "127.0.0.1:${PORT}:8080" \[[if .HasMCP]]
+docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data -p "127.0.0.1:${PORT}:[[.APIPort]]" \[[if .HasMCP]]
   -p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" \[[end]]
   -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"$IMAGE" >/dev/null
 [[- end]]

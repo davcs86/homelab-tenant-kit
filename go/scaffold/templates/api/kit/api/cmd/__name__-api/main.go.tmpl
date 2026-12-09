@@ -45,7 +45,7 @@ const groupPrefix = "[[.Name]]-"
 [[- end]]
 
 const (
-	listenAddr        = ":8080"
+	listenAddr        = ":[[.APIPort]]"
 	readHeaderTimeout = 10 * time.Second
 	sessionTTL        = 12 * time.Hour
 )
