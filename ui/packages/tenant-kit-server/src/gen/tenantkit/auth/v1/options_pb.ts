@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tenantkit/auth/v1/options.proto.
  */
 export const file_tenantkit_auth_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("Ch90ZW5hbnRraXQvYXV0aC92MS9vcHRpb25zLnByb3RvEhF0ZW5hbnRraXQuYXV0aC52MSJ7CgZBY2Nlc3MSFAoKcGVybWlzc2lvbhgBIAEoCUgAEhAKBnB1YmxpYxgCIAEoCEgAEhEKB3NlcnZpY2UYAyABKAhIABIXCg1hdXRoZW50aWNhdGVkGAUgASgISAASFQoNcmVzb3VyY2VfdHlwZRgEIAEoCUIGCgRydWxlIh4KB01jcFRvb2wSEwoLZGVzY3JpcHRpb24YASABKAkiGAoIUmVzb3VyY2USDAoEdHlwZRgBIAEoCSprCghQcmVzZW5jZRIYChRQUkVTRU5DRV9VTlNQRUNJRklFRBAAEhMKD1BSRVNFTkNFX0FMV0FZUxABEhcKE1BSRVNFTkNFX09NSVRfVU5TRVQQAhIXChNQUkVTRU5DRV9OVUxMX1VOU0VUEAM6UwoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoCzIZLnRlbmFudGtpdC5hdXRoLnYxLkFjY2Vzc1IGYWNjZXNzOlcKCG1jcF90b29sEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0oYDIAEoCzIaLnRlbmFudGtpdC5hdXRoLnYxLk1jcFRvb2xSB21jcFRvb2w6WAoIcmVzb3VyY2USHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNGGAyABKAsyGy50ZW5hbnRraXQuYXV0aC52MS5SZXNvdXJjZVIIcmVzb3VyY2U6WAoIcHJlc2VuY2USHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNKGAyABKA4yGy50ZW5hbnRraXQuYXV0aC52MS5QcmVzZW5jZVIIcHJlc2VuY2U6OgoIcmF3X2pzb24SHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNOGAyABKAhSB3Jhd0pzb25CR1pFZ2l0aHViLmNvbS9kYXZjczg2L2hvbWVsYWItdGVuYW50LWtpdC9nby9nZW4vdGVuYW50a2l0L2F1dGgvdjE7YXV0aHYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
+  fileDesc("Ch90ZW5hbnRraXQvYXV0aC92MS9vcHRpb25zLnByb3RvEhF0ZW5hbnRraXQuYXV0aC52MSJ7CgZBY2Nlc3MSFAoKcGVybWlzc2lvbhgBIAEoCUgAEhAKBnB1YmxpYxgCIAEoCEgAEhEKB3NlcnZpY2UYAyABKAhIABIXCg1hdXRoZW50aWNhdGVkGAUgASgISAASFQoNcmVzb3VyY2VfdHlwZRgEIAEoCUIGCgRydWxlIksKB01jcFRvb2wSEwoLZGVzY3JpcHRpb24YASABKAkSEwoLcHlfZnVuY3Rpb24YAiABKAkSFgoOdW50eXBlZF9yZXN1bHQYAyABKAgiGAoIUmVzb3VyY2USDAoEdHlwZRgBIAEoCSprCghQcmVzZW5jZRIYChRQUkVTRU5DRV9VTlNQRUNJRklFRBAAEhMKD1BSRVNFTkNFX0FMV0FZUxABEhcKE1BSRVNFTkNFX09NSVRfVU5TRVQQAhIXChNQUkVTRU5DRV9OVUxMX1VOU0VUEAM6UwoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoCzIZLnRlbmFudGtpdC5hdXRoLnYxLkFjY2Vzc1IGYWNjZXNzOlcKCG1jcF90b29sEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0oYDIAEoCzIaLnRlbmFudGtpdC5hdXRoLnYxLk1jcFRvb2xSB21jcFRvb2w6WAoIcmVzb3VyY2USHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNGGAyABKAsyGy50ZW5hbnRraXQuYXV0aC52MS5SZXNvdXJjZVIIcmVzb3VyY2U6WAoIcHJlc2VuY2USHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNKGAyABKA4yGy50ZW5hbnRraXQuYXV0aC52MS5QcmVzZW5jZVIIcHJlc2VuY2U6OgoIcmF3X2pzb24SHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNOGAyABKAhSB3Jhd0pzb246PgoKcHlfZGVmYXVsdBIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY1IYDIAEoCVIJcHlEZWZhdWx0QkdaRWdpdGh1Yi5jb20vZGF2Y3M4Ni9ob21lbGFiLXRlbmFudC1raXQvZ28vZ2VuL3RlbmFudGtpdC9hdXRoL3YxO2F1dGh2MWIGcHJvdG8z", [file_google_protobuf_descriptor]);
 
 /**
  * Who may call a method. Every method must set exactly one rule.
@@ -85,6 +85,22 @@ export type McpTool = Message<"tenantkit.auth.v1.McpTool"> & {
    * @generated from field: string description = 1;
    */
   description: string;
+
+  /**
+   * The Python function the compat MCP wire's schema titles name (mcp.wire: compat only): <py_function>Arguments and,
+   * with untyped_result, <py_function>DictOutput. Unset: the tool's name.
+   *
+   * @generated from field: string py_function = 2;
+   */
+  pyFunction: string;
+
+  /**
+   * The compat MCP wire states the result as a Python dict[str, Any] (mcp.wire: compat only): its output schema is an
+   * open object titled <py_function>DictOutput. The result is still written from the response message.
+   *
+   * @generated from field: bool untyped_result = 3;
+   */
+  untypedResult: boolean;
 };
 
 /**
@@ -187,4 +203,14 @@ export const presence: GenExtension<FieldOptions, Presence> = /*@__PURE__*/
  */
 export const raw_json: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
   extDesc(file_tenantkit_auth_v1_options, 4);
+
+/**
+ * The default of an MCP tool's request field under the compat MCP wire (mcp.wire: compat only), as a JSON literal of
+ * the field's type, for example "20": the input schema's default, and the value an absent argument takes before
+ * validation and dispatch. Without it the default is the proto zero value.
+ *
+ * @generated from extension: string py_default = 50004;
+ */
+export const py_default: GenExtension<FieldOptions, string> = /*@__PURE__*/
+  extDesc(file_tenantkit_auth_v1_options, 5);
 

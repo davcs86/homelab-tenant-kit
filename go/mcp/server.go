@@ -172,11 +172,13 @@ type Guard struct {
 func (g Guard) Handler(next http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(resourcePath, g.check(next))
-	if g.OAuth != nil {
+	if g.OAuth != nil && g.Compat {
+		mux.Handle("GET "+metadataPrefix+resourcePath, g.OAuth.compatMetadataHandler())
+	} else if g.OAuth != nil {
 		mux.Handle("GET "+metadataPrefix+resourcePath, g.OAuth.MetadataHandler())
 	}
 	if g.Health != nil && g.Compat {
-		mux.Handle("GET /healthz", noTrailingNewline(g.Health))
+		mux.Handle("GET /healthz", compatHealth(g.Health))
 	} else if g.Health != nil {
 		mux.Handle("GET /healthz", g.Health)
 	}
@@ -239,10 +241,14 @@ func (g Guard) check(next http.Handler) http.Handler {
 	})
 }
 
-// authenticate returns the first principal an authenticator vouches for and, on a refusal, its reason.
+// authenticate returns the first principal an authenticator vouches for and, on a refusal, its reason. Under compat
+// only a bearerShaped credential is checked at all.
 func (g Guard) authenticate(r *http.Request) (principal.Principal, string, error) {
 	if len(r.Header.Values("Authorization")) == 0 {
 		return principal.Principal{}, "missing", errors.New("mcp: no credentials")
+	}
+	if g.Compat && !bearerShaped(r.Header) {
+		return principal.Principal{}, "invalid", errors.New("mcp: the credential is not one Bearer token")
 	}
 	for _, a := range g.Authenticators {
 		p, ok, err := a.Authenticate(r.Context(), r.Header)
@@ -315,11 +321,13 @@ func bearerShaped(h http.Header) bool {
 	return ok && token != "" && !strings.ContainsFunc(token, func(r rune) bool { return r >= 0x80 || strings.ContainsRune(" \t\n\r\f\v", r) })
 }
 
-// noTrailingNewline serves h's answer without its final newline, as the compat wire's /healthz.
-func noTrailingNewline(h http.Handler) http.Handler {
+// compatHealth serves h's answer as the compat wire's /healthz, Starlette's JSONResponse: without its final newline or
+// a Cache-Control header.
+func compatHealth(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &recorder{header: w.Header(), code: http.StatusOK}
 		h.ServeHTTP(rec, r)
+		w.Header().Del("Cache-Control")
 		w.WriteHeader(rec.code)
 		_, _ = w.Write(bytes.TrimSuffix(rec.body.Bytes(), []byte("\n")))
 	})

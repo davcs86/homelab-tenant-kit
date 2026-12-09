@@ -55,6 +55,41 @@ In `tenantkit.yaml`'s `mcp:`; each needs the `mcp` part, and `go tool tenantkit 
   `PRESENCE_ALWAYS`, the default, writes an unset field as its zero value. `tenantkit gen` refuses either option on a
   field no tool's result reaches, and `raw_json` on anything but a string.
 
+  Three more options give a tool the schemas a Python function of your own shape declares, under compat only:
+
+  ```proto
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "event:read"};
+    option (tenantkit.auth.v1.mcp_tool) = {
+      description: "List events after a cursor."
+      py_function: "_list_events"
+      untyped_result: true
+    };
+  }
+
+  message ListEventsRequest {
+    int32 page_size = 1 [(tenantkit.auth.v1.py_default) = "20"]; // Absent: 20. An explicit 0 stays 0.
+  }
+  ```
+
+  - `py_function` (default: the tool's name): the function name pydantic's titles carry, `<py_function>Arguments`
+    and, with `untyped_result`, `<py_function>DictOutput`.
+  - `untyped_result` (default false): the result is a `dict[str, Any]`, so `outputSchema` is
+    `{"additionalProperties": true, "title": "<py_function>DictOutput", "type": "object"}`. The result itself is
+    still the response message, written as above.
+  - `py_default` (default: the proto zero value): on a top-level field of a tool's request, a JSON literal of the
+    field's type (a bool, string, number or enum value's name). It is the schema's `default`, and an absent argument
+    takes it before validation and the call, so the method still sees an explicit `0` as 0. `tenantkit gen` refuses
+    it under the connect wire, on any other field, on a required, repeated, map, message or bytes field, and with a
+    literal of another type.
+
+  The connect wire ignores `py_function` and `untyped_result`. Under compat, too, the protected-resource metadata is
+  pydantic's (`resource`, `authorization_servers`, `scopes_supported`, `bearer_methods_supported` in that order, with
+  `Cache-Control: public, max-age=3600` and `Vary: Origin`), and only an exact `Bearer ` credential is checked:
+  the scheme in any other casing is refused as no credential is. `go tool tenantkit gen` proves the options, writing them into
+  `gen/<pkg>/v1/mcp_tools.gen.json` or refusing them; a test through MCP that leaves the argument out (step 4) proves
+  the default with `go test -race ./...`.
+
 ## Steps
 
 1. **Mark the RPC.** In `proto/<pkg>/v1/<pkg>.proto`:

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/pluginpb"
 
+	authv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/auth/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 )
 
@@ -117,6 +119,9 @@ func generate(gen *protogen.Plugin, tsOnly, compat bool) error {
 	if err := checkResultOptions(gen.Files); err != nil {
 		return err
 	}
+	if err := checkPyDefaults(gen.Files, compat); err != nil {
+		return err
+	}
 	var pkgs []*goPackage
 	for _, f := range gen.Files {
 		if !f.Generate || len(f.Services) == 0 {
@@ -188,8 +193,13 @@ func newTool(m *protogen.Method, name string, compat bool) (tool, error) {
 	if t.InputSchema, err = pySchema(m.Input, true); err != nil {
 		return t, err
 	}
-	t.InputSchema["title"] = name + "Arguments"
-	if t.OutputSchema, err = pySchema(m.Output, false); err != nil {
+	opts, _ := proto.GetExtension(m.Desc.Options(), authv1.E_McpTool).(*authv1.McpTool)
+	function := cmp.Or(opts.GetPyFunction(), name)
+	t.InputSchema["title"] = function + "Arguments"
+	if opts.GetUntypedResult() {
+		// A Python tool returning dict[str, Any].
+		t.OutputSchema = map[string]any{"additionalProperties": true, "title": function + "DictOutput", "type": "object"}
+	} else if t.OutputSchema, err = pySchema(m.Output, false); err != nil {
 		return t, err
 	}
 	t.Fields = resultFields(m.Output)

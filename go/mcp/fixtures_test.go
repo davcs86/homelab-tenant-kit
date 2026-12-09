@@ -33,8 +33,10 @@ import (
 	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
 	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc"
 	compatRef "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/compat/ref/v1"
+	compatDict "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/compat/refcompat/v1"
 	refv1 "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/refcompat/v1/refcompatv1connect"
 	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 	"github.com/davcs86/homelab-tenant-kit/go/session"
 	"github.com/davcs86/homelab-tenant-kit/go/store"
@@ -307,7 +309,7 @@ type envOptions struct {
 	// accounts is the external-accounts setting; empty is the default, provision.
 	accounts   identity.ExternalAccounts
 	advertised []string
-	// compat serves refsvc's compat sample tool alone, on the compat wire.
+	// compat serves refsvc's compat sample tools alone, on the compat wire.
 	compat bool
 }
 
@@ -332,6 +334,7 @@ func newEnv(t *testing.T, opts envOptions) *env {
 		t.Fatal(err)
 	}
 	all := maps.Clone(refv1.Methods)
+	maps.Copy(all, compatDict.Methods)
 	maps.Copy(all, identityv1.Methods)
 	internalChain := rpc.NewHandler(all, []rpc.Authenticator{internal, e.sessions}, authz, rpc.WithLogger(log))
 	e.internal = httptest.NewServer(mount(e.svc, admin, internalChain))
@@ -339,8 +342,8 @@ func newEnv(t *testing.T, opts envOptions) *env {
 
 	tools, err := LoadTools(refv1.MCPTools)
 	if opts.compat {
-		tools, err = LoadTools(compatRef.MCPTools)
-		tools = slices.DeleteFunc(tools, func(t Tool) bool { return t.Name != "list_sample_events" })
+		tools, err = LoadTools(compatRef.MCPTools, compatDict.MCPTools)
+		tools = slices.DeleteFunc(tools, func(t Tool) bool { return t.Name != "list_sample_events" && t.Name != "page_sample_events" })
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -390,6 +393,7 @@ func mount(svc *refsvc.Server, admin *adminsvc.Service, chain connect.Option) ht
 	mux := http.NewServeMux()
 	mux.Handle(refv1connect.NewReportServiceHandler(svc, chain))
 	mux.Handle(refv1connect.NewSampleServiceHandler(refsvc.Sample{}, chain))
+	mux.Handle(refcompatv1connect.NewDictSampleServiceHandler(refsvc.DictSample{}, chain))
 	mux.Handle(identityv1connect.NewAdminServiceHandler(admin, chain))
 	mux.Handle(identityv1connect.NewAccessTokenServiceHandler(admin, chain))
 	return mux

@@ -198,6 +198,38 @@ func (v *OAuthVerifier) RequiredScopes() []string { return []string{v.cfg.Requir
 
 // MetadataHandler serves the protected-resource metadata.
 func (v *OAuthVerifier) MetadataHandler() http.Handler {
+	body, _ := json.Marshal(map[string]any{
+		"resource":                 v.cfg.Resource,
+		"authorization_servers":    []string{v.cfg.Issuer},
+		"scopes_supported":         v.scopesSupported(),
+		"bearer_methods_supported": []string{"header"},
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	})
+}
+
+// compatMetadataHandler serves the metadata as the MCP Python SDK does: pydantic's JSON in the model's key order, with
+// the SDK's Cache-Control and its CORS middleware's Vary.
+func (v *OAuthVerifier) compatMetadataHandler() http.Handler {
+	scopes := []any{}
+	for _, s := range v.scopesSupported() {
+		scopes = append(scopes, s)
+	}
+	body := appendPy(nil, pyObj("resource", v.cfg.Resource, "authorization_servers", []any{v.cfg.Issuer},
+		"scopes_supported", scopes, "bearer_methods_supported", []any{"header"}), pyStyle{}, 0)
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Vary", "Origin")
+		_, _ = w.Write(body)
+	})
+}
+
+// scopesSupported are the metadata's scopes: the required ones, every scope roles.yaml grants permissions (sorted),
+// then the advertised ones.
+func (v *OAuthVerifier) scopesSupported() []string {
 	scopes := []string{v.cfg.RequiredScope, GroupsScope}
 	for name, perms := range v.cfg.Roles.Scopes() {
 		if len(perms) > 0 && !slices.Contains(scopes[:2], name) {
@@ -205,17 +237,7 @@ func (v *OAuthVerifier) MetadataHandler() http.Handler {
 		}
 	}
 	slices.Sort(scopes[2:])
-	scopes = append(scopes, v.cfg.AdvertisedScopes...)
-	body, _ := json.Marshal(map[string]any{
-		"resource":                 v.cfg.Resource,
-		"authorization_servers":    []string{v.cfg.Issuer},
-		"scopes_supported":         scopes,
-		"bearer_methods_supported": []string{"header"},
-	})
-	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(body)
-	})
+	return append(scopes, v.cfg.AdvertisedScopes...)
 }
 
 // Authenticate verifies a bearer JWT. ok is false for no Authorization header or a bearer value that is

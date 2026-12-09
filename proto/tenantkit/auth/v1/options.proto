@@ -27,6 +27,12 @@ message Access {
 message McpTool {
   // What the tool does, written for the model that will call it. Must not be empty.
   string description = 1;
+  // The Python function the compat MCP wire's schema titles name (mcp.wire: compat only): <py_function>Arguments and,
+  // with untyped_result, <py_function>DictOutput. Unset: the tool's name.
+  string py_function = 2;
+  // The compat MCP wire states the result as a Python dict[str, Any] (mcp.wire: compat only): its output schema is an
+  // open object titled <py_function>DictOutput. The result is still written from the response message.
+  bool untyped_result = 3;
 }
 
 // Marks the request field that carries the id of the resource the call acts on.
@@ -57,4 +63,8 @@ extend google.protobuf.FieldOptions {
   Presence presence = 50002;
   // A string field holding stored JSON, which the compat MCP wire writes as JSON, not as a string.
   bool raw_json = 50003;
+  // The default of an MCP tool's request field under the compat MCP wire (mcp.wire: compat only), as a JSON literal of
+  // the field's type, for example "20": the input schema's default, and the value an absent argument takes before
+  // validation and dispatch. Without it the default is the proto zero value.
+  string py_default = 50004;
 }

@@ -9,12 +9,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/encoding/protojson"
 
 	compatRef "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/compat/ref/v1"
+	compatDict "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/compat/refcompat/v1"
 	refv1 "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1"
 )
 
@@ -32,7 +34,10 @@ type golden struct {
 }
 
 // goldenHeaders are the response headers record.py keeps.
-var goldenHeaders = []string{"Content-Type", "WWW-Authenticate", "Connection"}
+var goldenHeaders = []string{"Content-Type", "WWW-Authenticate", "Connection", "Cache-Control", "Vary"}
+
+// goldenIssuer is server.py's issuer, which the metadata names; the test's stub issuer stands in for it.
+const goldenIssuer = "https://issuer.ref.example"
 
 // kitText replaces pydantic's text where spec §4.3.3 says validation failures read the kit's.
 var kitText = map[string]string{
@@ -105,6 +110,8 @@ func TestCompatReproducesGoldens(t *testing.T) {
 					req.Header.Set("Authorization", "Basic c2FtcGxl")
 				case "invalid":
 					req.Header.Set("Authorization", "Bearer not-a-valid-token")
+				case "lowercase":
+					req.Header.Set("Authorization", "bearer "+issuer.token("sub-golden", named("golden")))
 				case "none":
 				default:
 					t.Fatalf("unknown auth %q", gold.Request.Auth)
@@ -116,7 +123,7 @@ func TestCompatReproducesGoldens(t *testing.T) {
 				body, _ := io.ReadAll(res.Body)
 				_ = res.Body.Close()
 
-				want := gold.Response.Body
+				want := strings.ReplaceAll(gold.Response.Body, goldenIssuer, issuer.URL())
 				if kit, ok := kitText[name]; ok {
 					st := pyStyle{repr: g.Name() == modernVersion, ascii: g.Name() == modernVersion}
 					var msg struct {
@@ -169,6 +176,134 @@ func TestCompatRefusesUnknownArgumentBeforeDispatch(t *testing.T) {
 	}
 	if calls := d.Calls(); len(calls) != 0 {
 		t.Fatalf("dispatched %v", calls)
+	}
+}
+
+// TestCompatPyDefaultInSchemaAndFilled: a py_default is the schema's default, and an absent argument takes it before
+// validation and dispatch; an explicit 0 is dispatched as 0.
+func TestCompatPyDefaultInSchemaAndFilled(t *testing.T) {
+	tools, err := LoadTools(compatDict.MCPTools)
+	if err != nil || len(tools) != 1 {
+		t.Fatalf("tools %+v, %v", tools, err)
+	}
+	var schema struct {
+		Properties map[string]struct {
+			Default json.RawMessage `json:"default"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(tools[0].InputSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"after_seq": "0", "page_size": "2", "timeout_s": "25"} {
+		if got := string(schema.Properties[name].Default); got != want {
+			t.Errorf("%s: default %s, want %s", name, got, want)
+		}
+	}
+	d := &spy{}
+	h, err := NewServer(tools, d, WithCompat(Compat{ServerName: "hooks-mcp"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	for args, want := range map[string]map[string]any{
+		`{"id":"s1"}`: {"id": "s1", "after_seq": 0.0, "page_size": 2.0, "timeout_s": 25.0},
+		`{"id":"s1","page_size":0,"timeout_s":0}`:   {"id": "s1", "after_seq": 0.0, "page_size": 0.0, "timeout_s": 0.0},
+		`{"id":"s1","after_seq":7,"timeout_s":1.5}`: {"id": "s1", "after_seq": 7.0, "page_size": 2.0, "timeout_s": 1.5},
+	} {
+		before := len(d.Calls())
+		if isError, text, raw := callTool(t, srv.URL, "page_sample_events", args); isError {
+			t.Fatalf("%s: %s\n%s", args, text, raw)
+		}
+		calls := d.Calls()
+		var got map[string]any
+		if len(calls) != before+1 || json.Unmarshal([]byte(calls[before]), &got) != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: dispatched %v, want %v", args, calls[before:], want)
+		}
+	}
+	// A wrong type is refused, not replaced by the default.
+	if isError, text, _ := callTool(t, srv.URL, "page_sample_events", `{"id":"s1","page_size":null}`); !isError ||
+		text != `Error executing tool page_sample_events: INVALID_ARGUMENT: argument "page_size": want integer, got null` {
+		t.Errorf("null page_size: isError %t, text %q", isError, text)
+	}
+}
+
+// TestCompatMetadataBytesAndHeaders: under compat the protected-resource metadata is pydantic's, keys in the model's
+// order, with the SDK's Cache-Control and Vary; the connect wire's sets neither.
+func TestCompatMetadataBytesAndHeaders(t *testing.T) {
+	compat := newEnv(t, envOptions{oauth: true, advertised: []string{"openid", "profile"}, compat: true})
+	connect := newEnv(t, envOptions{oauth: true, advertised: []string{"openid", "profile"}})
+	for _, c := range []struct {
+		e                 *env
+		body, cache, vary string
+	}{
+		{compat, `{"resource":"https://ref.example/mcp","authorization_servers":["` + compat.issuer.URL() + `"],` +
+			`"scopes_supported":["ref","groups","reports.read","reports.write","users.manage","users.read","openid","profile"],` +
+			`"bearer_methods_supported":["header"]}`, "public, max-age=3600", "Origin"},
+		{connect, `{"authorization_servers":["` + connect.issuer.URL() + `"],"bearer_methods_supported":["header"],` +
+			`"resource":"https://ref.example/mcp",` +
+			`"scopes_supported":["ref","groups","reports.read","reports.write","users.manage","users.read","openid","profile"]}`, "", ""},
+	} {
+		res, err := http.Get(c.e.mcp.URL + "/.well-known/oauth-protected-resource/mcp")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusOK || string(body) != c.body {
+			t.Errorf("status %d\n got: %s\nwant: %s", res.StatusCode, body, c.body)
+		}
+		for h, want := range map[string]string{"Content-Type": "application/json", "Cache-Control": c.cache, "Vary": c.vary} {
+			if got := res.Header.Get(h); got != want {
+				t.Errorf("%s %q, want %q", h, got, want)
+			}
+		}
+	}
+}
+
+// TestCompatLowercaseBearerRefused: under compat only "Bearer " carries a credential: a valid token after any other
+// casing is refused as no credential is, before the issuer is asked; the connect wire still serves it.
+func TestCompatLowercaseBearerRefused(t *testing.T) {
+	e := newEnv(t, envOptions{oauth: true, compat: true})
+	token := e.issuer.token("sub-golden", named("golden"))
+	post := func(e *env, auth string) (int, string, string) {
+		req, err := http.NewRequest(http.MethodPost, e.mcp.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Authorization", auth)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		return res.StatusCode, res.Header.Get("WWW-Authenticate"), string(body)
+	}
+	if status, _, body := post(e, "Bearer "+token); status != http.StatusOK {
+		t.Fatalf("Bearer: status %d, %s", status, body)
+	}
+	down := newEnv(t, envOptions{oauth: true, compat: true})
+	down.issuer.setDown(true)
+	if status, _, body := post(down, "Bearer "+down.issuer.token("sub-golden", named("golden"))); status != http.StatusServiceUnavailable {
+		t.Fatalf("Bearer, issuer down: status %d, %s", status, body)
+	}
+	for _, c := range []struct {
+		e     *env
+		token string
+	}{{e, token}, {down, down.issuer.token("sub-golden", named("golden"))}} {
+		for _, scheme := range []string{"bearer ", "BEARER ", "bEaReR "} {
+			status, challenge, body := post(c.e, scheme+c.token)
+			if status != http.StatusUnauthorized || challenge != "Bearer "+metadataChallenge || body != `{"error":"unauthorized"}` {
+				t.Errorf("%q: status %d, challenge %q, body %s", scheme, status, challenge, body)
+			}
+		}
+	}
+	connect := newEnv(t, envOptions{oauth: true})
+	if status, _, body := post(connect, "bearer "+connect.issuer.token("sub-golden", named("golden"))); status != http.StatusOK {
+		t.Errorf("connect, bearer: status %d, %s", status, body)
 	}
 }
 

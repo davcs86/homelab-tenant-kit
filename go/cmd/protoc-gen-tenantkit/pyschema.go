@@ -63,7 +63,9 @@ func (d pyDefs) message(m *protogen.Message, input bool, parents []protoreflect.
 			s["title"] = pyTitle(name)
 		}
 		if input && !req {
-			s["default"] = zeroDefault(f.Desc)
+			if s["default"], err = pyDefault(f.Desc); err != nil {
+				return nil, err
+			}
 		}
 		if req {
 			required = append(required, name)
@@ -238,6 +240,22 @@ func pyTitle(name string) string {
 		cased = unicode.IsUpper(r) || unicode.IsLower(r)
 	}
 	return strings.ReplaceAll(b.String(), "_", " ")
+}
+
+// pyDefault is the default of an argument the schema does not require: its py_default literal, numbers as written, or
+// else zeroDefault.
+func pyDefault(fd protoreflect.FieldDescriptor) (any, error) {
+	if !proto.HasExtension(fd.Options(), authv1.E_PyDefault) {
+		return zeroDefault(fd), nil
+	}
+	lit := proto.GetExtension(fd.Options(), authv1.E_PyDefault).(string)
+	dec := json.NewDecoder(strings.NewReader(lit))
+	dec.UseNumber()
+	var v any
+	if !json.Valid([]byte(lit)) || dec.Decode(&v) != nil {
+		return nil, fmt.Errorf("must be one JSON literal, not %q", lit)
+	}
+	return v, nil
 }
 
 // zeroDefault is the default of an argument the schema does not require: its proto zero value, as Python writes it,

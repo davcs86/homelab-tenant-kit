@@ -9,11 +9,13 @@ plugins:
   - local: protoc-gen-tenantkit
     out: go
     opt: module=github.com/davcs86/homelab-tenant-kit/go
+    # Compat only: its py_default options are refused on the connect wire.
+    exclude_types: [refcompat.v1]
   # refsvc's tools on the compat MCP wire, which go/mcp's goldens test.
   - local: protoc-gen-tenantkit
     out: go/internal/refsvc/gen/compat
     opt: [module=github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen, mcp_wire=compat]
-    types: [ref.v1]
+    types: [ref.v1, refcompat.v1]
   - local: protoc-gen-es
     out: ui/packages/tenant-kit-server/src/gen
     opt: [target=ts, import_extension=js]

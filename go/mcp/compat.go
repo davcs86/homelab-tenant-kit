@@ -46,6 +46,8 @@ type compatTool struct {
 	input, output *pyObject
 	result        protoreflect.MessageType
 	fields        map[string]FieldInfo
+	// defaults are the input schema's top-level defaults, which an absent argument takes.
+	defaults map[string]json.RawMessage
 }
 
 type compatServer struct {
@@ -74,6 +76,9 @@ func newCompatServer(tools []Tool, dispatch Dispatcher, c Compat) (http.Handler,
 		}
 		if err == nil {
 			ct.result, err = resultType(t.Method)
+		}
+		if err == nil {
+			ct.defaults, err = schemaDefaults(t.InputSchema)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("mcp: tool %q: %w", t.Name, err)
@@ -131,6 +136,49 @@ func refuseUnknown(raw json.RawMessage) (json.RawMessage, error) {
 	}
 	closeAll(s)
 	return json.Marshal(s)
+}
+
+// schemaDefaults are the defaults of a schema's properties, by name.
+func schemaDefaults(raw json.RawMessage) (map[string]json.RawMessage, error) {
+	var s struct {
+		Properties map[string]map[string]json.RawMessage `json:"properties"`
+	}
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return nil, err
+	}
+	defaults := map[string]json.RawMessage{}
+	for name, p := range s.Properties {
+		if d, ok := p["default"]; ok {
+			defaults[name] = d
+		}
+	}
+	return defaults, nil
+}
+
+// withDefaults gives each argument args lacks its default, as a Python tool's signature does; args that are not an
+// object are left for validation to refuse.
+func withDefaults(args json.RawMessage, defaults map[string]json.RawMessage) json.RawMessage {
+	if t := bytes.TrimSpace(args); len(t) == 0 || bytes.Equal(t, []byte("null")) {
+		args = json.RawMessage("{}")
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(args, &obj) != nil || obj == nil {
+		return args
+	}
+	filled := false
+	for name, d := range defaults {
+		if _, ok := obj[name]; !ok {
+			obj[name], filled = d, true
+		}
+	}
+	if !filled {
+		return args
+	}
+	out, err := json.Marshal(obj)
+	if err != nil {
+		return args
+	}
+	return out
 }
 
 func schemaObject(raw json.RawMessage) (*pyObject, error) {
@@ -336,10 +384,11 @@ func (s *compatServer) callTool(r *http.Request, body []byte) map[string]any {
 		return toolText("Unknown tool: "+name, true)
 	}
 	t := s.tools[i]
-	err := checkArguments(t.schema, req.Params.Arguments)
+	args := withDefaults(req.Params.Arguments, t.defaults)
+	err := checkArguments(t.schema, args)
 	var out json.RawMessage
 	if err == nil {
-		out, err = s.dispatch.Dispatch(r.Context(), t.Method, r.Header, req.Params.Arguments)
+		out, err = s.dispatch.Dispatch(r.Context(), t.Method, r.Header, args)
 	}
 	var result any
 	if err == nil {

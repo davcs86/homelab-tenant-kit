@@ -1,7 +1,8 @@
-"""The compat wire's reference: refsvc's SampleService served by MCP Python SDK 2.3.0 as webhooks-mcp serves its tools.
+"""The compat wire's reference: refsvc's SampleService and DictSampleService served by MCP Python SDK 2.3.0 as
+webhooks-mcp serves its tools.
 
-Auth, /healthz and the connection cap follow webhooks-mcp's mcp_app.py and main.py; the token verifier is a stub
-whose tokens record.py generates and passes in SAMPLE_TOKENS. Never part of a tenant image.
+Auth, the protected-resource metadata, /healthz and the connection cap follow webhooks-mcp's mcp_app.py and main.py; the
+token verifier is a stub whose tokens record.py generates and passes in SAMPLE_TOKENS. Never part of a tenant image.
 """
 
 import json
@@ -10,7 +11,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any, NotRequired, TypedDict
 
 import uvicorn
-from mcp.server.auth.routes import build_resource_metadata_url
+from mcp.server.auth.routes import build_resource_metadata_url, create_protected_resource_routes
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
@@ -21,9 +22,14 @@ from starlette.routing import Route
 
 SERVER_NAME = "hooks-mcp"
 RESOURCE = "https://ref.example/mcp"
+# go/mcp's goldens test puts its stub issuer's URL in place of this one.
+ISSUER = "https://issuer.ref.example"
 # go/mcp tests' tenant "ref": the kit's required scopes, then advertised ones, as webhooks-mcp's preparatory image.
 SCOPES = ("ref", "groups", "openid", "profile")
+# The metadata's scopes: the required ones, the scopes go/mcp tests' roles declare (sorted), then the advertised ones.
+METADATA_SCOPES = ["ref", "groups", "reports.read", "reports.write", "users.manage", "users.read", "openid", "profile"]
 PAGE_SIZE = 2
+MAX_PAGE_SIZE = 3
 _BEARER = b"Bearer "
 
 # Stored payloads are JSON text; refsvc's SampleService holds the same bytes (go/internal/refsvc/sample.go).
@@ -83,6 +89,18 @@ def build_server() -> MCPServer:
             "next_after_seq": out[-1]["seq"] if out else after_seq,
             "truncated": len(page) > PAGE_SIZE,
         }
+
+    # A Python tool's own shape: a function named with a leading _, defaults other than zero (an absent page_size is
+    # PAGE_SIZE, an explicit 0 is clamped to 1) and an untyped dict result.
+    @server.tool(name="page_sample_events", description="Page a sample's events after a sequence number.")
+    async def _page_sample_events(
+        id: str, after_seq: int = 0, page_size: int = PAGE_SIZE, timeout_s: float = 25
+    ) -> dict[str, Any]:
+        events = SAMPLES.get(id)
+        if events is None:
+            raise ToolError(f"NOT_FOUND: {id}")
+        page = [_event(*e) for e in events if e[0] > after_seq][: min(max(page_size, 1), MAX_PAGE_SIZE)]
+        return {"events": page, "next_after_seq": page[-1]["seq"] if page else after_seq}
 
     return server
 
@@ -146,6 +164,10 @@ def build_app(tokens: dict[str, str]) -> Starlette:
     async def healthz(_request) -> JSONResponse:
         return JSONResponse({"status": "ok"})
 
+    metadata_routes = create_protected_resource_routes(
+        resource_url=RESOURCE, authorization_servers=[ISSUER], scopes_supported=METADATA_SCOPES
+    )
+
     @asynccontextmanager
     async def lifespan(_app):
         async with session_manager.run():
@@ -155,6 +177,7 @@ def build_app(tokens: dict[str, str]) -> Starlette:
         routes=[
             Route("/mcp", McpEndpoint(), methods=["GET", "POST", "DELETE"]),
             Route("/healthz", healthz, methods=["GET"]),
+            *metadata_routes,
         ],
         lifespan=lifespan,
     )

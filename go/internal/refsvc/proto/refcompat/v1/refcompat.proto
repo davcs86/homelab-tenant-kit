@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package refcompat.v1;
+
+import "buf/validate/validate.proto";
+import "ref/v1/ref.proto";
+import "tenantkit/auth/v1/options.proto";
+
+option go_package = "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/refcompat/v1;refcompatv1";
+
+// The compat MCP wire's sample of a Python tool's own shape: a function named with a leading _, defaults other than
+// the zero value and an untyped dict result. Generated for the compat wire only, which alone takes py_default.
+service DictSampleService {
+  // A deliberate error: an id other than "s1" answers NOT_FOUND.
+  rpc PageSampleEvents(PageSampleEventsRequest) returns (PageSampleEventsResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "report:read"};
+    option (tenantkit.auth.v1.mcp_tool) = {
+      description: "Page a sample's events after a sequence number."
+      py_function: "_page_sample_events"
+      untyped_result: true
+    };
+  }
+}
+
+// Trailing comments only, so the arguments carry no description, as the Python tool declares none.
+message PageSampleEventsRequest {
+  string id = 1 [(buf.validate.field).required = true]; // The sample's id.
+  int64 after_seq = 2; // Only events whose sequence number is greater.
+  int32 page_size = 3 [(tenantkit.auth.v1.py_default) = "2"]; // At most this many events, clamped to 1..3; 0 is 1.
+  double timeout_s = 4 [(tenantkit.auth.v1.py_default) = "25"]; // Unused: a float whose default is an integer literal.
+}
+
+message PageSampleEventsResponse {
+  repeated ref.v1.SampleEvent events = 1;
+  int64 next_after_seq = 2;
+}
