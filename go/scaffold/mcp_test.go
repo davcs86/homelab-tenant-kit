@@ -128,3 +128,74 @@ func TestExternalAccountsReachTheService(t *testing.T) {
 		}
 	}
 }
+
+// TestMCPHealthzWired: the MCP listener serves /healthz with the store check only, behind mcp.max_connections (0, no
+// cap, by default), and the smoke test asks for it without a token (spec 2026-12-09 G5).
+func TestMCPHealthzWired(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-mcp-local-cap.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	capped, err := ParseConfig(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := ParseConfig([]byte(mcpConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		cfg   Config
+		limit string
+	}{{plain, "const mcpMaxConnections = 0\n"}, {capped, "const mcpMaxConnections = 2\n"}} {
+		files, err := Render(c.cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		byPath := map[string]string{}
+		for _, f := range files {
+			byPath[f.Path] = string(f.Data)
+		}
+		for path, wants := range map[string][]string{
+			"api/cmd/reports-api/main.go": {c.limit, "guard.Health = health.Handler(db.Check())\n",
+				"return mcp.Cap(guard.Handler(mcp.NewServer(tools, mcp.ConnectDispatcher(mux))), mcpMaxConnections), nil\n"},
+			"scripts/smoke.sh": {`"http://127.0.0.1:${MCP_PORT}/healthz"`},
+		} {
+			for _, want := range wants {
+				if !strings.Contains(byPath[path], want) {
+					t.Errorf("max_connections %d: %s lacks %q", c.cfg.MCP.MaxConnections, path, want)
+				}
+			}
+		}
+	}
+	apiOnly, err := ParseConfig([]byte(baseConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := Render(apiOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.Path == "api/cmd/reports-api/main.go" && strings.Contains(string(f.Data), "mcpMaxConnections") {
+			t.Error("main.go caps an MCP listener the tenant does not have")
+		}
+	}
+}
+
+func TestMaxConnectionsRefusedWithoutMCPOrNegative(t *testing.T) {
+	for _, c := range []struct{ config, want string }{
+		{baseConfig + "mcp: {max_connections: 2}\n", "mcp.max_connections is set but parts has no mcp"},
+		{mcpConfig + "mcp: {max_connections: -1}\n", "mcp.max_connections -1 must be 0 (no cap) or more"},
+		{mcpConfig + "mcp: {max_conections: 2}\n", "field max_conections not found"},
+	} {
+		if _, err := ParseConfig([]byte(c.config)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: got %v, want an error containing %q", c.config, err, c.want)
+		}
+	}
+	for _, ok := range []string{mcpConfig + "mcp: {max_connections: 0}\n", mcpConfig + "mcp: {max_connections: 200}\n"} {
+		if _, err := ParseConfig([]byte(ok)); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -58,17 +59,45 @@ type Guard struct {
 	Authenticators []rpc.Authenticator
 	// OAuth, when set, serves the metadata and is named in every challenge.
 	OAuth *OAuthVerifier
-	Log   *slog.Logger
+	// Health, when set, serves GET /healthz without credentials.
+	Health http.Handler
+	Log    *slog.Logger
 }
 
-// Handler returns next behind the guard; every path but /mcp and the metadata answers 404.
+// Handler returns next behind the guard; every path but /mcp, the metadata and /healthz answers 404.
 func (g Guard) Handler(next http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(resourcePath, g.check(next))
 	if g.OAuth != nil {
 		mux.Handle("GET "+metadataPrefix+resourcePath, g.OAuth.MetadataHandler())
 	}
+	if g.Health != nil {
+		mux.Handle("GET /healthz", g.Health)
+	}
 	return mux
+}
+
+// capBody is the cap's 503 body, uvicorn's limit_concurrency answer (uvicorn/protocols/http/flow_control.py).
+const capBody = "Service Unavailable"
+
+// Cap answers 503 in plain text, as uvicorn's limit_concurrency does, to a request arriving while limit requests are in
+// flight; limit 0 means no cap.
+func Cap(h http.Handler, limit int) http.Handler {
+	if limit <= 0 {
+		return h
+	}
+	var inFlight atomic.Int64
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer inFlight.Add(-1)
+		if inFlight.Add(1) > int64(limit) {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("Connection", "close")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(capBody))
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 func (g Guard) check(next http.Handler) http.Handler {

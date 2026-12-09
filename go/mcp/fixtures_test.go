@@ -25,6 +25,7 @@ import (
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1/identityv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/health"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/adminsvc"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
@@ -339,7 +340,7 @@ func newEnv(t *testing.T, opts envOptions) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	guard := Guard{Log: log}
+	guard := Guard{Log: log, Health: health.Handler(e.db.Check())}
 	if opts.oauth {
 		e.issuer = newIssuer(t, e.clock)
 		e.oauth, err = NewOAuthVerifier(OAuthConfig{
