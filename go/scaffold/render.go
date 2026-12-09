@@ -54,12 +54,6 @@ const databaseCAPath = "/etc/ssl/database-ca.pem"
 // postgresInitDBArgs give CI's test server a non-C, non-English collation, so tests prove they rely on none.
 const postgresInitDBArgs = "--locale-provider=icu --icu-locale=tr-TR"
 
-// uiPort is the UI's port, in its image and in the manifest.
-const uiPort = 3000
-
-// mcpPort is the API's MCP listener, the one the manifest routes to; 8080 is never routed.
-const mcpPort = 8081
-
 // mcpBodyLimit is the route's body_limit; it must equal mcp.MaxBodyBytes, the listener's cap (a test holds it).
 const mcpBodyLimit = 1 << 20
 
@@ -144,7 +138,8 @@ type data struct {
 	HasUI                           bool
 	UIImageRepo, KitPackageVersion  string
 	APIRuntimeImage, UIRuntimeImage string
-	UIPort                          int
+	// APIPort is the API's internal listener, never routed; UIPort the UI's.
+	APIPort, UIPort int
 	// HasMCP is set when parts holds mcp; MCPPort is the MCP listener and MCPBodyLimit its body cap.
 	HasMCP                bool
 	MCPPort, MCPBodyLimit int
@@ -188,11 +183,12 @@ func newData(cfg Config) data {
 		KitPackageVersion: npmVersion(cfg.Kit),
 		APIRuntimeImage:   apiRuntimeImage,
 		UIRuntimeImage:    uiRuntimeImage,
-		UIPort:            uiPort,
+		APIPort:           cfg.APIPort(),
+		UIPort:            cfg.UIPort(),
 
 		HasMCP:           slices.Contains(cfg.Parts, "mcp"),
 		ExternalAccounts: cmp.Or(cfg.ExternalAccounts, "provision"),
-		MCPPort:          mcpPort,
+		MCPPort:          cfg.MCPPort(),
 		MCPBodyLimit:     mcpBodyLimit,
 
 		Postgres:           cfg.Store == "postgres",

@@ -6,7 +6,7 @@ description: Expose an RPC of a tenant-kit tenant as an MCP tool, write the desc
 # Add an MCP tool
 
 A tenant with `mcp` in `tenantkit.yaml`'s parts serves its MCP tools on `/mcp`, on the API's second listener
-(`:8081`), the only listener the manifest routes. A tool is an RPC with one more option. A tool call runs the same
+(`:[[.MCPPort]]`), the only listener the manifest routes. A tool is an RPC with one more option. A tool call runs the same
 service method through the same interceptor chain as a Connect call: authentication, validation and authorization
 happen once, in the chain. There is no tool handler to write, and never write one.
 

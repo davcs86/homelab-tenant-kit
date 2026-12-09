@@ -3,6 +3,7 @@ package scaffold
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -32,7 +33,25 @@ type Config struct {
 	// no user here: provision (the default) creates one, existing admits only users linked beforehand.
 	ExternalAccounts string `yaml:"external_accounts"`
 	Exposure         string `yaml:"exposure"`
+	// Ports are the listeners' ports; zero means the default (APIPort, MCPPort, UIPort).
+	Ports Ports `yaml:"ports"`
 }
+
+// Ports sets the API's internal listener, the MCP listener and the UI's port.
+type Ports struct {
+	API int `yaml:"api"`
+	MCP int `yaml:"mcp"`
+	UI  int `yaml:"ui"`
+}
+
+// APIPort is the API's internal listener, 8080 unless ports.api sets it.
+func (c Config) APIPort() int { return cmp.Or(c.Ports.API, 8080) }
+
+// MCPPort is the API's MCP listener, the one the manifest routes, 8081 unless ports.mcp sets it.
+func (c Config) MCPPort() int { return cmp.Or(c.Ports.MCP, 8081) }
+
+// UIPort is the UI's port, in its image and in the manifest, 3000 unless ports.ui sets it.
+func (c Config) UIPort() int { return cmp.Or(c.Ports.UI, 3000) }
 
 // Image says where the tenant's images are pushed: <registry>/<name>-api and <registry>/<name>-ui.
 type Image struct {
@@ -139,6 +158,7 @@ func (c Config) validate() error {
 	if !slices.Contains(exposures, c.Exposure) {
 		errs = append(errs, fmt.Errorf("unknown exposure %q; use one of %v", c.Exposure, exposures))
 	}
+	errs = append(errs, c.portProblems()...)
 	return errors.Join(errs...)
 }
 
@@ -192,4 +212,36 @@ func (c Config) roleProblems(roles []string) []string {
 		}
 	}
 	return out
+}
+
+// portProblems refuses a port the API cannot bind as uid 10001 without capabilities, a port for a part the tenant
+// lacks, and two listeners on one port.
+func (c Config) portProblems() []error {
+	var errs []error
+	for _, p := range []struct {
+		key, part string
+		port      int
+	}{{"api", "api", c.Ports.API}, {"mcp", "mcp", c.Ports.MCP}, {"ui", "ui", c.Ports.UI}} {
+		switch {
+		case p.port == 0:
+		case p.port < 1024 || p.port > 65535:
+			errs = append(errs, fmt.Errorf("ports.%s %d must be between 1024 and 65535", p.key, p.port))
+		case !slices.Contains(c.Parts, p.part):
+			errs = append(errs, fmt.Errorf("ports.%s is set but parts has no %s", p.key, p.part))
+		}
+	}
+	used := map[int]string{c.APIPort(): "api"}
+	for _, p := range []struct {
+		key  string
+		port int
+	}{{"mcp", c.MCPPort()}, {"ui", c.UIPort()}} {
+		if !slices.Contains(c.Parts, p.key) {
+			continue
+		}
+		if other, ok := used[p.port]; ok {
+			errs = append(errs, fmt.Errorf("ports.%s and ports.%s are both %d", other, p.key, p.port))
+		}
+		used[p.port] = p.key
+	}
+	return errs
 }

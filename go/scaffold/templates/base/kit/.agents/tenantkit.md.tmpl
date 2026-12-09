@@ -70,7 +70,7 @@
 [[- end]]
 [[- if .HasMCP]]
 - RPCs marked `option (tenantkit.auth.v1.mcp_tool)` are MCP tools, served on `/mcp` by the API's second listener
-  (`:[[.MCPPort]]`, routed by `routes.mcp`; `:8080` is never routed). A tool call runs the same service method through
+  (`:[[.MCPPort]]`, routed by `routes.mcp`; `:[[.APIPort]]` is never routed). A tool call runs the same service method through
   the same interceptor chain as a Connect call: never write a tool handler. Only a method whose access is a permission
   can be a tool. The kit's `add-mcp-tool` skill shows how to add one.
 [[- if .HasSSO]]

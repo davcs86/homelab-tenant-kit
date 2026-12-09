@@ -18,7 +18,7 @@ DATABASE=""
 DIRECTORY="$WORK/directory"
 DIRECTORY_SH="$PWD/scripts/directory.sh"
 [[- end]]
-API_URL="http://127.0.0.1:8080"
+API_URL="http://127.0.0.1:[[.APIPort]]"
 export E2E_ORIGIN="http://localhost:${E2E_UI_PORT:-13000}"
 
 cleanup() {
