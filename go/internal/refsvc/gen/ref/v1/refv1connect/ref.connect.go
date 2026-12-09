@@ -23,6 +23,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// ReportServiceName is the fully-qualified name of the ReportService service.
 	ReportServiceName = "ref.v1.ReportService"
+	// SampleServiceName is the fully-qualified name of the SampleService service.
+	SampleServiceName = "ref.v1.SampleService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -46,6 +48,9 @@ const (
 	ReportServicePurgeReportsProcedure = "/ref.v1.ReportService/PurgeReports"
 	// ReportServiceGetCallerProcedure is the fully-qualified name of the ReportService's GetCaller RPC.
 	ReportServiceGetCallerProcedure = "/ref.v1.ReportService/GetCaller"
+	// SampleServiceListSampleEventsProcedure is the fully-qualified name of the SampleService's
+	// ListSampleEvents RPC.
+	SampleServiceListSampleEventsProcedure = "/ref.v1.SampleService/ListSampleEvents"
 )
 
 // ReportServiceClient is a client for the ref.v1.ReportService service.
@@ -226,4 +231,76 @@ func (UnimplementedReportServiceHandler) PurgeReports(context.Context, *connect.
 
 func (UnimplementedReportServiceHandler) GetCaller(context.Context, *connect.Request[v1.GetCallerRequest]) (*connect.Response[v1.GetCallerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ref.v1.ReportService.GetCaller is not implemented"))
+}
+
+// SampleServiceClient is a client for the ref.v1.SampleService service.
+type SampleServiceClient interface {
+	// A deliberate error: an id other than "s1" answers NOT_FOUND.
+	ListSampleEvents(context.Context, *connect.Request[v1.ListSampleEventsRequest]) (*connect.Response[v1.ListSampleEventsResponse], error)
+}
+
+// NewSampleServiceClient constructs a client for the ref.v1.SampleService service. By default, it
+// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
+// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
+// connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewSampleServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) SampleServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	sampleServiceMethods := v1.File_ref_v1_ref_proto.Services().ByName("SampleService").Methods()
+	return &sampleServiceClient{
+		listSampleEvents: connect.NewClient[v1.ListSampleEventsRequest, v1.ListSampleEventsResponse](
+			httpClient,
+			baseURL+SampleServiceListSampleEventsProcedure,
+			connect.WithSchema(sampleServiceMethods.ByName("ListSampleEvents")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// sampleServiceClient implements SampleServiceClient.
+type sampleServiceClient struct {
+	listSampleEvents *connect.Client[v1.ListSampleEventsRequest, v1.ListSampleEventsResponse]
+}
+
+// ListSampleEvents calls ref.v1.SampleService.ListSampleEvents.
+func (c *sampleServiceClient) ListSampleEvents(ctx context.Context, req *connect.Request[v1.ListSampleEventsRequest]) (*connect.Response[v1.ListSampleEventsResponse], error) {
+	return c.listSampleEvents.CallUnary(ctx, req)
+}
+
+// SampleServiceHandler is an implementation of the ref.v1.SampleService service.
+type SampleServiceHandler interface {
+	// A deliberate error: an id other than "s1" answers NOT_FOUND.
+	ListSampleEvents(context.Context, *connect.Request[v1.ListSampleEventsRequest]) (*connect.Response[v1.ListSampleEventsResponse], error)
+}
+
+// NewSampleServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewSampleServiceHandler(svc SampleServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	sampleServiceMethods := v1.File_ref_v1_ref_proto.Services().ByName("SampleService").Methods()
+	sampleServiceListSampleEventsHandler := connect.NewUnaryHandler(
+		SampleServiceListSampleEventsProcedure,
+		svc.ListSampleEvents,
+		connect.WithSchema(sampleServiceMethods.ByName("ListSampleEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/ref.v1.SampleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case SampleServiceListSampleEventsProcedure:
+			sampleServiceListSampleEventsHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedSampleServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedSampleServiceHandler struct{}
+
+func (UnimplementedSampleServiceHandler) ListSampleEvents(context.Context, *connect.Request[v1.ListSampleEventsRequest]) (*connect.Response[v1.ListSampleEventsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ref.v1.SampleService.ListSampleEvents is not implemented"))
 }

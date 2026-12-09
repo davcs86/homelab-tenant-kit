@@ -46,6 +46,10 @@ type MCPOptions struct {
 	MaxConnections int `yaml:"max_connections"`
 	// AdvertisedScopes follow the kit's scopes in the protected-resource metadata and the 403 challenge; sso only.
 	AdvertisedScopes []string `yaml:"advertised_scopes"`
+	// Wire is connect (the default) or compat, the MCP Python SDK's wire; ServerName, compat's serverInfo name, goes
+	// with compat only.
+	Wire       string `yaml:"wire"`
+	ServerName string `yaml:"server_name"`
 }
 
 // Ports sets the API's internal listener, the MCP listener and the UI's port.
@@ -93,6 +97,7 @@ var (
 	// directorySources take roles from directory groups <tenant>-<role>, so a role must be a valid group name.
 	directorySources = []string{"sso", "ldap"}
 	serviceAuths     = []string{"token"}
+	mcpWires         = []string{"connect", "compat"}
 	exposures        = []string{"private", "public"}
 	// ExternalAccountChoices are identity.ProvisionAccounts and identity.ExistingAccounts; a test holds them equal.
 	ExternalAccountChoices = []string{"provision", "existing"}
@@ -183,7 +188,29 @@ func (c Config) validate() error {
 		errs = append(errs, errors.New("mcp.max_connections is set but parts has no mcp"))
 	}
 	errs = append(errs, c.advertisedScopeProblems()...)
+	errs = append(errs, c.wireProblems()...)
 	return errors.Join(errs...)
+}
+
+// wireProblems refuses an unknown mcp.wire, either key without the mcp part, and server_name without compat or
+// compat without it.
+func (c Config) wireProblems() []error {
+	var errs []error
+	if c.MCP.Wire != "" && !slices.Contains(mcpWires, c.MCP.Wire) {
+		errs = append(errs, fmt.Errorf("unknown mcp.wire %q; use one of %v", c.MCP.Wire, mcpWires))
+	}
+	for _, k := range [][2]string{{"mcp.wire", c.MCP.Wire}, {"mcp.server_name", c.MCP.ServerName}} {
+		if k[1] != "" && !slices.Contains(c.Parts, "mcp") {
+			errs = append(errs, fmt.Errorf("%s is set but parts has no mcp", k[0]))
+		}
+	}
+	switch {
+	case c.MCP.Wire == "compat" && c.MCP.ServerName == "":
+		errs = append(errs, errors.New("mcp.server_name is required with mcp.wire compat"))
+	case c.MCP.Wire != "compat" && c.MCP.ServerName != "":
+		errs = append(errs, errors.New("mcp.server_name is only for mcp.wire compat"))
+	}
+	return errs
 }
 
 // advertisedScopeProblems refuses advertised scopes without the mcp part or sso (no metadata), and any that is not a

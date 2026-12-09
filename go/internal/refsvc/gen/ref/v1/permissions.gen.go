@@ -13,11 +13,12 @@ const (
 )
 
 var Methods = map[string]rpc.MethodAccess{
-	"/ref.v1.ReportService/ListReports":  {Permission: PermReportRead, ResourceType: "report", MCPTool: true},
-	"/ref.v1.ReportService/UpdateReport": {Permission: PermReportWrite, ResourceType: "report", ResourceField: "report_id"},
-	"/ref.v1.ReportService/GetStatus":    {Public: true},
-	"/ref.v1.ReportService/PurgeReports": {Service: true},
-	"/ref.v1.ReportService/GetCaller":    {Authenticated: true},
+	"/ref.v1.ReportService/ListReports":      {Permission: PermReportRead, ResourceType: "report", MCPTool: true},
+	"/ref.v1.ReportService/UpdateReport":     {Permission: PermReportWrite, ResourceType: "report", ResourceField: "report_id"},
+	"/ref.v1.ReportService/GetStatus":        {Public: true},
+	"/ref.v1.ReportService/PurgeReports":     {Service: true},
+	"/ref.v1.ReportService/GetCaller":        {Authenticated: true},
+	"/ref.v1.SampleService/ListSampleEvents": {Permission: PermReportRead, MCPTool: true},
 }
 
 // MCPTools is mcp_tools.gen.json: the package's methods exposed as MCP tools.

@@ -37,6 +37,38 @@ service ReportService {
   }
 }
 
+// The compat MCP wire's sample (mcp.wire: compat): each presence mode, a raw_json field, int64 and a deliberate error.
+service SampleService {
+  // A deliberate error: an id other than "s1" answers NOT_FOUND.
+  rpc ListSampleEvents(ListSampleEventsRequest) returns (ListSampleEventsResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "report:read"};
+    option (tenantkit.auth.v1.mcp_tool) = {description: "List a sample's events after a sequence number."};
+  }
+}
+
+message ListSampleEventsRequest {
+  // The sample's id.
+  string id = 1 [(buf.validate.field).required = true];
+  // Only events whose sequence number is greater.
+  int64 after_seq = 2;
+}
+
+message ListSampleEventsResponse {
+  repeated SampleEvent events = 1 [(tenantkit.auth.v1.presence) = PRESENCE_ALWAYS];
+  int64 next_after_seq = 2 [(tenantkit.auth.v1.presence) = PRESENCE_ALWAYS];
+  bool truncated = 3 [(tenantkit.auth.v1.presence) = PRESENCE_ALWAYS];
+}
+
+message SampleEvent {
+  int64 seq = 1;
+  string payload = 2 [
+    (tenantkit.auth.v1.raw_json) = true,
+    (tenantkit.auth.v1.presence) = PRESENCE_OMIT_UNSET
+  ];
+  bool payload_truncated = 3 [(tenantkit.auth.v1.presence) = PRESENCE_OMIT_UNSET];
+  string source_ip = 4 [(tenantkit.auth.v1.presence) = PRESENCE_NULL_UNSET];
+}
+
 message Report {
   string id = 1;
   string title = 2;

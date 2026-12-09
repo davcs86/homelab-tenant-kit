@@ -61,6 +61,62 @@ func checkResourcePlacement(files []*protogen.File) error {
 	return nil
 }
 
+// checkResultOptions fails on a presence or raw_json option the generator would not read: one on a field no MCP
+// tool's result reaches. A raw_json field holds stored JSON text, so it must be a string field.
+func checkResultOptions(files []*protogen.File) error {
+	results := map[protoreflect.FullName]bool{}
+	var reach func(m *protogen.Message)
+	reach = func(m *protogen.Message) {
+		if results[m.Desc.FullName()] {
+			return
+		}
+		results[m.Desc.FullName()] = true
+		for _, f := range m.Fields {
+			if f.Message != nil {
+				reach(f.Message)
+			}
+		}
+	}
+	for _, f := range files {
+		for _, svc := range f.Services {
+			for _, m := range svc.Methods {
+				if proto.HasExtension(m.Desc.Options(), authv1.E_McpTool) {
+					reach(m.Output)
+				}
+			}
+		}
+	}
+	var walk func(msgs []*protogen.Message) error
+	walk = func(msgs []*protogen.Message) error {
+		for _, msg := range msgs {
+			for _, fld := range msg.Fields {
+				opts := fld.Desc.Options()
+				for _, ext := range []protoreflect.ExtensionType{authv1.E_Presence, authv1.E_RawJson} {
+					if proto.HasExtension(opts, ext) && !results[msg.Desc.FullName()] {
+						return fmt.Errorf("%s: option (%s) is on a field that is not in an MCP tool's response", fld.Desc.FullName(), ext.TypeDescriptor().FullName())
+					}
+				}
+				if proto.GetExtension(opts, authv1.E_RawJson).(bool) && fld.Desc.Kind() != protoreflect.StringKind {
+					return fmt.Errorf("%s: a raw_json field must be a string field, which holds the stored JSON text", fld.Desc.FullName())
+				}
+			}
+			if err := walk(msg.Messages); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, f := range files {
+		if !f.Generate {
+			continue
+		}
+		if err := walk(f.Messages); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // checkOneRule refuses a method whose access option sets more than one rule. Decoding keeps only the
 // last member of a oneof, so this reads the request with the tenantkit options left undecoded.
 func checkOneRule(in []byte) error {

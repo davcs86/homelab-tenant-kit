@@ -22,6 +22,63 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// How the compat MCP wire writes a result field (mcp.wire: compat); only on fields an MCP tool's result reaches.
+type Presence int32
+
+const (
+	// Not set: as ALWAYS.
+	Presence_PRESENCE_UNSPECIFIED Presence = 0
+	// Written even when unset, as its zero value.
+	Presence_PRESENCE_ALWAYS Presence = 1
+	// Left out when unset.
+	Presence_PRESENCE_OMIT_UNSET Presence = 2
+	// Written as null when unset.
+	Presence_PRESENCE_NULL_UNSET Presence = 3
+)
+
+// Enum value maps for Presence.
+var (
+	Presence_name = map[int32]string{
+		0: "PRESENCE_UNSPECIFIED",
+		1: "PRESENCE_ALWAYS",
+		2: "PRESENCE_OMIT_UNSET",
+		3: "PRESENCE_NULL_UNSET",
+	}
+	Presence_value = map[string]int32{
+		"PRESENCE_UNSPECIFIED": 0,
+		"PRESENCE_ALWAYS":      1,
+		"PRESENCE_OMIT_UNSET":  2,
+		"PRESENCE_NULL_UNSET":  3,
+	}
+)
+
+func (x Presence) Enum() *Presence {
+	p := new(Presence)
+	*p = x
+	return p
+}
+
+func (x Presence) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Presence) Descriptor() protoreflect.EnumDescriptor {
+	return file_tenantkit_auth_v1_options_proto_enumTypes[0].Descriptor()
+}
+
+func (Presence) Type() protoreflect.EnumType {
+	return &file_tenantkit_auth_v1_options_proto_enumTypes[0]
+}
+
+func (x Presence) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Presence.Descriptor instead.
+func (Presence) EnumDescriptor() ([]byte, []int) {
+	return file_tenantkit_auth_v1_options_proto_rawDescGZIP(), []int{0}
+}
+
 // Who may call a method. Every method must set exactly one rule.
 type Access struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -268,6 +325,22 @@ var file_tenantkit_auth_v1_options_proto_extTypes = []protoimpl.ExtensionInfo{
 		Tag:           "bytes,50001,opt,name=resource",
 		Filename:      "tenantkit/auth/v1/options.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*Presence)(nil),
+		Field:         50002,
+		Name:          "tenantkit.auth.v1.presence",
+		Tag:           "varint,50002,opt,name=presence,enum=tenantkit.auth.v1.Presence",
+		Filename:      "tenantkit/auth/v1/options.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*bool)(nil),
+		Field:         50003,
+		Name:          "tenantkit.auth.v1.raw_json",
+		Tag:           "varint,50003,opt,name=raw_json",
+		Filename:      "tenantkit/auth/v1/options.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MethodOptions.
@@ -282,6 +355,12 @@ var (
 var (
 	// optional tenantkit.auth.v1.Resource resource = 50001;
 	E_Resource = &file_tenantkit_auth_v1_options_proto_extTypes[2]
+	// optional tenantkit.auth.v1.Presence presence = 50002;
+	E_Presence = &file_tenantkit_auth_v1_options_proto_extTypes[3]
+	// A string field holding stored JSON, which the compat MCP wire writes as JSON, not as a string.
+	//
+	// optional bool raw_json = 50003;
+	E_RawJson = &file_tenantkit_auth_v1_options_proto_extTypes[4]
 )
 
 var File_tenantkit_auth_v1_options_proto protoreflect.FileDescriptor
@@ -301,10 +380,17 @@ const file_tenantkit_auth_v1_options_proto_rawDesc = "" +
 	"\aMcpTool\x12 \n" +
 	"\vdescription\x18\x01 \x01(\tR\vdescription\"\x1e\n" +
 	"\bResource\x12\x12\n" +
-	"\x04type\x18\x01 \x01(\tR\x04type:S\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type*k\n" +
+	"\bPresence\x12\x18\n" +
+	"\x14PRESENCE_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fPRESENCE_ALWAYS\x10\x01\x12\x17\n" +
+	"\x13PRESENCE_OMIT_UNSET\x10\x02\x12\x17\n" +
+	"\x13PRESENCE_NULL_UNSET\x10\x03:S\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\v2\x19.tenantkit.auth.v1.AccessR\x06access:W\n" +
 	"\bmcp_tool\x12\x1e.google.protobuf.MethodOptions\x18҆\x03 \x01(\v2\x1a.tenantkit.auth.v1.McpToolR\amcpTool:X\n" +
-	"\bresource\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\v2\x1b.tenantkit.auth.v1.ResourceR\bresourceBGZEgithub.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/auth/v1;authv1b\x06proto3"
+	"\bresource\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\v2\x1b.tenantkit.auth.v1.ResourceR\bresource:X\n" +
+	"\bpresence\x12\x1d.google.protobuf.FieldOptions\x18҆\x03 \x01(\x0e2\x1b.tenantkit.auth.v1.PresenceR\bpresence::\n" +
+	"\braw_json\x12\x1d.google.protobuf.FieldOptions\x18ӆ\x03 \x01(\bR\arawJsonBGZEgithub.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/auth/v1;authv1b\x06proto3"
 
 var (
 	file_tenantkit_auth_v1_options_proto_rawDescOnce sync.Once
@@ -318,25 +404,30 @@ func file_tenantkit_auth_v1_options_proto_rawDescGZIP() []byte {
 	return file_tenantkit_auth_v1_options_proto_rawDescData
 }
 
+var file_tenantkit_auth_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_tenantkit_auth_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_tenantkit_auth_v1_options_proto_goTypes = []any{
-	(*Access)(nil),                     // 0: tenantkit.auth.v1.Access
-	(*McpTool)(nil),                    // 1: tenantkit.auth.v1.McpTool
-	(*Resource)(nil),                   // 2: tenantkit.auth.v1.Resource
-	(*descriptorpb.MethodOptions)(nil), // 3: google.protobuf.MethodOptions
-	(*descriptorpb.FieldOptions)(nil),  // 4: google.protobuf.FieldOptions
+	(Presence)(0),                      // 0: tenantkit.auth.v1.Presence
+	(*Access)(nil),                     // 1: tenantkit.auth.v1.Access
+	(*McpTool)(nil),                    // 2: tenantkit.auth.v1.McpTool
+	(*Resource)(nil),                   // 3: tenantkit.auth.v1.Resource
+	(*descriptorpb.MethodOptions)(nil), // 4: google.protobuf.MethodOptions
+	(*descriptorpb.FieldOptions)(nil),  // 5: google.protobuf.FieldOptions
 }
 var file_tenantkit_auth_v1_options_proto_depIdxs = []int32{
-	3, // 0: tenantkit.auth.v1.access:extendee -> google.protobuf.MethodOptions
-	3, // 1: tenantkit.auth.v1.mcp_tool:extendee -> google.protobuf.MethodOptions
-	4, // 2: tenantkit.auth.v1.resource:extendee -> google.protobuf.FieldOptions
-	0, // 3: tenantkit.auth.v1.access:type_name -> tenantkit.auth.v1.Access
-	1, // 4: tenantkit.auth.v1.mcp_tool:type_name -> tenantkit.auth.v1.McpTool
-	2, // 5: tenantkit.auth.v1.resource:type_name -> tenantkit.auth.v1.Resource
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	3, // [3:6] is the sub-list for extension type_name
-	0, // [0:3] is the sub-list for extension extendee
+	4, // 0: tenantkit.auth.v1.access:extendee -> google.protobuf.MethodOptions
+	4, // 1: tenantkit.auth.v1.mcp_tool:extendee -> google.protobuf.MethodOptions
+	5, // 2: tenantkit.auth.v1.resource:extendee -> google.protobuf.FieldOptions
+	5, // 3: tenantkit.auth.v1.presence:extendee -> google.protobuf.FieldOptions
+	5, // 4: tenantkit.auth.v1.raw_json:extendee -> google.protobuf.FieldOptions
+	1, // 5: tenantkit.auth.v1.access:type_name -> tenantkit.auth.v1.Access
+	2, // 6: tenantkit.auth.v1.mcp_tool:type_name -> tenantkit.auth.v1.McpTool
+	3, // 7: tenantkit.auth.v1.resource:type_name -> tenantkit.auth.v1.Resource
+	0, // 8: tenantkit.auth.v1.presence:type_name -> tenantkit.auth.v1.Presence
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	5, // [5:9] is the sub-list for extension type_name
+	0, // [0:5] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
 }
 
@@ -356,13 +447,14 @@ func file_tenantkit_auth_v1_options_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tenantkit_auth_v1_options_proto_rawDesc), len(file_tenantkit_auth_v1_options_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   3,
-			NumExtensions: 3,
+			NumExtensions: 5,
 			NumServices:   0,
 		},
 		GoTypes:           file_tenantkit_auth_v1_options_proto_goTypes,
 		DependencyIndexes: file_tenantkit_auth_v1_options_proto_depIdxs,
+		EnumInfos:         file_tenantkit_auth_v1_options_proto_enumTypes,
 		MessageInfos:      file_tenantkit_auth_v1_options_proto_msgTypes,
 		ExtensionInfos:    file_tenantkit_auth_v1_options_proto_extTypes,
 	}.Build()
