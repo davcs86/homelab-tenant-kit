@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +17,7 @@ import (
 
 	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1/identityv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/health"
 	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
 	refv1 "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
@@ -232,11 +235,42 @@ func TestBodyOverTheCapRefused(t *testing.T) {
 	}
 }
 
-func TestOnlyTheMCPPathIsServed(t *testing.T) {
-	e := newEnv(t, envOptions{})
+// TestHealthzNeedsNoCredential: the MCP listener's /healthz answers without a token, in health.Handler's bytes.
+func TestHealthzNeedsNoCredential(t *testing.T) {
+	e := newEnv(t, envOptions{oauth: true})
+	res, err := http.Get(e.mcp.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK || string(body) != `{"status":"ok"}`+"\n" || res.Header.Get("Content-Type") != "application/json" {
+		t.Fatalf("status %d, type %q, body %q", res.StatusCode, res.Header.Get("Content-Type"), body)
+	}
+	if res.Header.Get("WWW-Authenticate") != "" {
+		t.Fatal("/healthz sent a challenge")
+	}
+
+	failing := health.Check{Name: "store", Func: func(context.Context) error { return errors.New("down") }}
+	srv := httptest.NewServer(Guard{Health: health.Handler(failing)}.Handler(http.NotFoundHandler()))
+	t.Cleanup(srv.Close)
+	res, err = http.Get(srv.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(res.Body)
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusServiceUnavailable || string(body) != `{"failed":["store"],"status":"failing"}`+"\n" {
+		t.Fatalf("a failing store: status %d, body %q", res.StatusCode, body)
+	}
+}
+
+// TestOnlyMCPMetadataAndHealthzAreServed: besides /mcp, only GET of the metadata and of /healthz is answered.
+func TestOnlyMCPMetadataAndHealthzAreServed(t *testing.T) {
+	e := newEnv(t, envOptions{oauth: true, acceptPATs: true})
 	token, _ := e.pat(t, e.localUser(t, "reader-seven", "reader"), "reports.read")
-	for _, p := range []string{listProcedure, "/healthz", "/.well-known/oauth-protected-resource/mcp", "/mcp/x"} {
-		req, _ := http.NewRequest(http.MethodPost, e.mcp.URL+p, bytes.NewReader([]byte(`{"limit":10}`)))
+	do := func(method, p string) int {
+		req, _ := http.NewRequest(method, e.mcp.URL+p, bytes.NewReader([]byte(`{"limit":10}`)))
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.Header.Set("Content-Type", "application/json")
 		res, err := http.DefaultClient.Do(req)
@@ -245,12 +279,123 @@ func TestOnlyTheMCPPathIsServed(t *testing.T) {
 		}
 		_, _ = io.Copy(io.Discard, res.Body)
 		_ = res.Body.Close()
-		if res.StatusCode != http.StatusNotFound && res.StatusCode != http.StatusMethodNotAllowed {
-			t.Errorf("%s: status %d, want 404", p, res.StatusCode)
+		return res.StatusCode
+	}
+	for _, p := range []string{"/healthz", "/.well-known/oauth-protected-resource/mcp"} {
+		if s := do(http.MethodGet, p); s != http.StatusOK {
+			t.Errorf("GET %s: status %d, want 200", p, s)
+		}
+		if s := do(http.MethodPost, p); s != http.StatusMethodNotAllowed {
+			t.Errorf("POST %s: status %d, want 405", p, s)
+		}
+	}
+	for _, p := range []string{listProcedure, "/", "/mcp/x", "/healthz/x", "/healthz/api", "/.well-known/oauth-protected-resource"} {
+		for _, m := range []string{http.MethodGet, http.MethodPost} {
+			if s := do(m, p); s != http.StatusNotFound {
+				t.Errorf("%s %s: status %d, want 404", m, p, s)
+			}
 		}
 	}
 	if n := e.svc.Calls(listProcedure); n != 0 {
 		t.Fatalf("the method ran %d times", n)
+	}
+}
+
+// holder serves /hold until release is closed, telling entered of each request; any other path answers 200 at once.
+func holder(entered chan<- struct{}, release <-chan struct{}) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/hold" {
+			entered <- struct{}{}
+			<-release
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+}
+
+// hold starts n requests to /hold and returns once all n are in flight; their results arrive on the channel.
+func hold(t *testing.T, url string, n int, entered <-chan struct{}) <-chan int {
+	t.Helper()
+	done := make(chan int, n)
+	for range n {
+		go func() {
+			res, err := http.Get(url + "/hold")
+			if err != nil {
+				done <- 0
+				return
+			}
+			_, _ = io.Copy(io.Discard, res.Body)
+			_ = res.Body.Close()
+			done <- res.StatusCode
+		}()
+	}
+	for range n {
+		select {
+		case <-entered:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the held requests did not all arrive")
+		}
+	}
+	return done
+}
+
+// TestConnectionCapAnswersPlainText503: with 2 requests in flight, a third, /healthz included, gets uvicorn
+// limit_concurrency's 503; once one finishes, requests are served again.
+func TestConnectionCapAnswersPlainText503(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(Cap(holder(entered, release), 2))
+	t.Cleanup(srv.Close)
+	done := hold(t, srv.URL, 2, entered)
+
+	for _, p := range []string{"/healthz", "/.well-known/oauth-protected-resource/mcp", "/mcp"} {
+		res, err := http.Get(srv.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusServiceUnavailable || string(body) != "Service Unavailable" ||
+			res.Header.Get("Content-Type") != "text/plain; charset=utf-8" || res.ContentLength != 19 || !res.Close {
+			t.Fatalf("%s above the cap: status %d, type %q, length %d, close %t, body %q", p, res.StatusCode,
+				res.Header.Get("Content-Type"), res.ContentLength, res.Close, body)
+		}
+	}
+
+	close(release)
+	for range 2 {
+		if s := <-done; s != http.StatusOK {
+			t.Fatalf("a held request got %d", s)
+		}
+	}
+	res, err := http.Get(srv.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("below the cap again: status %d", res.StatusCode)
+	}
+}
+
+// TestNoCapByDefault: max 0 is no cap.
+func TestNoCapByDefault(t *testing.T) {
+	const n = 64
+	entered, release := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(Cap(holder(entered, release), 0))
+	t.Cleanup(srv.Close)
+	done := hold(t, srv.URL, n, entered)
+	res, err := http.Get(srv.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("with %d requests in flight and no cap: status %d", n, res.StatusCode)
+	}
+	close(release)
+	for range n {
+		if s := <-done; s != http.StatusOK {
+			t.Fatalf("a held request got %d", s)
+		}
 	}
 }
 

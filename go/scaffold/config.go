@@ -37,6 +37,13 @@ type Config struct {
 	Ports Ports `yaml:"ports"`
 	// Listeners are the tenant's own listeners, name to port, which api/internal/listeners must return.
 	Listeners map[string]int `yaml:"listeners"`
+	MCP       MCPOptions     `yaml:"mcp"`
+}
+
+// MCPOptions configure the MCP listener; each needs the mcp part.
+type MCPOptions struct {
+	// MaxConnections caps the requests in flight on the MCP listener, /healthz included; 0 means no cap.
+	MaxConnections int `yaml:"max_connections"`
 }
 
 // Ports sets the API's internal listener, the MCP listener and the UI's port.
@@ -162,6 +169,12 @@ func (c Config) validate() error {
 	}
 	errs = append(errs, c.portProblems()...)
 	errs = append(errs, c.listenerProblems()...)
+	switch {
+	case c.MCP.MaxConnections < 0:
+		errs = append(errs, fmt.Errorf("mcp.max_connections %d must be 0 (no cap) or more", c.MCP.MaxConnections))
+	case c.MCP.MaxConnections > 0 && !slices.Contains(c.Parts, "mcp"):
+		errs = append(errs, errors.New("mcp.max_connections is set but parts has no mcp"))
+	}
 	return errors.Join(errs...)
 }
 
