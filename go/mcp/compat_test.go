@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -174,6 +175,65 @@ func TestCompatRefusesUnknownArgumentBeforeDispatch(t *testing.T) {
 	}
 	if calls := d.Calls(); len(calls) != 0 {
 		t.Fatalf("dispatched %v", calls)
+	}
+}
+
+// TestCompatRefusesOutOfRangeIntegers: compat advertises pydantic's schema, which bounds no integer, but validates
+// against one that keeps each integer kind's bounds (OQ-4): an argument out of range is refused before dispatch in the
+// kit's text, as connect's TestInt64BoundsHold words it, naming the argument and never its value, a Go type or
+// protobuf's text, which varies across builds.
+func TestCompatRefusesOutOfRangeIntegers(t *testing.T) {
+	tools, err := LoadTools(compatRef.MCPTools, compatDict.MCPTools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools {
+		if strings.Contains(string(tool.InputSchema), "maximum") || strings.Contains(string(tool.InputSchema), "minimum") {
+			t.Fatalf("%s: the advertised schema is no longer pydantic's: %s", tool.Name, tool.InputSchema)
+		}
+	}
+	d := &spy{}
+	h, err := NewServer(tools, d, WithCompat(Compat{ServerName: "hooks-mcp"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	const maxArg = `Error executing tool %s: INVALID_ARGUMENT: argument "%s": fails the input schema's maximum`
+	const minArg = `Error executing tool %s: INVALID_ARGUMENT: argument "%s": fails the input schema's minimum`
+	for _, c := range []struct{ tool, args, refusal string }{
+		{"list_sample_events", `{"id":"s1","after_seq":9223372036854775807}`, ""},
+		{"list_sample_events", `{"id":"s1","after_seq":-9223372036854775808}`, ""},
+		{"list_sample_events", `{"id":"s1","after_seq":1180591620717411303424}`, fmt.Sprintf(maxArg, "list_sample_events", "after_seq")},
+		{"list_sample_events", `{"id":"s1","after_seq":9223372036854775808}`, fmt.Sprintf(maxArg, "list_sample_events", "after_seq")},
+		{"list_sample_events", `{"id":"s1","after_seq":-9223372036854775809}`, fmt.Sprintf(minArg, "list_sample_events", "after_seq")},
+		{"page_sample_events", `{"id":"s1","page_size":2147483647}`, ""},
+		{"page_sample_events", `{"id":"s1","page_size":2147483648}`, fmt.Sprintf(maxArg, "page_sample_events", "page_size")},
+		{"page_sample_events", `{"id":"s1","page_size":-2147483649}`, fmt.Sprintf(minArg, "page_sample_events", "page_size")},
+	} {
+		before := len(d.Calls())
+		isError, text, raw := callTool(t, srv.URL, c.tool, c.args)
+		calls := d.Calls()
+		switch {
+		case c.refusal != "" && (!isError || text != c.refusal || len(calls) != before):
+			t.Errorf("%s %s: isError %t, text %q, want %q and no dispatch\n%s", c.tool, c.args, isError, text, c.refusal, raw)
+		case c.refusal == "" && (isError || len(calls) != before+1):
+			t.Errorf("%s %s: isError %t, text %q; want it dispatched", c.tool, c.args, isError, text)
+		}
+	}
+
+	// Through the chain to the service, as webhooks-mcp's list_events_huge_after_seq golden sends it.
+	e := newEnv(t, envOptions{oauth: true, compat: true})
+	r := e.rpc(t, e.issuer.token("sub-golden", named("golden")), "tools/call", map[string]any{
+		"name": "list_sample_events", "arguments": json.RawMessage(`{"id":"s1","after_seq":1180591620717411303424}`),
+	})
+	if want := fmt.Sprintf(maxArg, "list_sample_events", "after_seq"); !r.isError || r.text != want {
+		t.Errorf("through the chain: isError %t, text %q, want %q", r.isError, r.text, want)
+	}
+	for _, leak := range []string{"proto:", "unmarshal", "*", "ListSampleEventsRequest", "1180591620717411303424"} {
+		if strings.Contains(r.text, leak) {
+			t.Errorf("the refusal holds %q: %q", leak, r.text)
+		}
 	}
 }
 

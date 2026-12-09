@@ -59,8 +59,11 @@ type compatServer struct {
 func newCompatServer(tools []Tool, dispatch Dispatcher, c Compat) (http.Handler, error) {
 	strict := slices.Clone(tools)
 	for i, t := range strict {
-		var err error
-		if strict[i].InputSchema, err = refuseUnknown(t.InputSchema); err != nil {
+		in, err := inputType(t.Method)
+		if err == nil {
+			strict[i].InputSchema, err = validationSchema(t.InputSchema, in)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("mcp: tool %q: input schema: %w", t.Name, err)
 		}
 	}
@@ -93,9 +96,11 @@ func newCompatServer(tools []Tool, dispatch Dispatcher, c Compat) (http.Handler,
 	return mux, nil
 }
 
-// refuseUnknown closes every object schema with properties: pydantic's schema advertises none closed, but the kit
-// refuses unknown arguments in both wires.
-func refuseUnknown(raw json.RawMessage) (json.RawMessage, error) {
+// validationSchema is the schema compat validates a tool's arguments against; tools/list still advertises pydantic's.
+// It closes every object schema with properties: pydantic's schema advertises none closed, but the kit refuses
+// unknown arguments in both wires. And it bounds each integer of in, the tool's request, to its kind's range, as the
+// connect schema does: an integer protojson cannot hold is refused in the kit's text (OQ-4), not the dispatcher's.
+func validationSchema(raw json.RawMessage, in protoreflect.MessageDescriptor) (json.RawMessage, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var s map[string]any
@@ -135,7 +140,67 @@ func refuseUnknown(raw json.RawMessage) (json.RawMessage, error) {
 		}
 	}
 	closeAll(s)
+	defs, _ := s["$defs"].(map[string]any)
+	boundMessage(s, in, defs, map[protoreflect.FullName]bool{in.FullName(): true})
 	return json.Marshal(s)
+}
+
+// intBounds are the values protojson accepts for each integer kind, as protoc-gen-tenantkit's connect schema bounds
+// them.
+var intBounds = map[protoreflect.Kind][2]json.Number{
+	protoreflect.Int32Kind: {"-2147483648", "2147483647"}, protoreflect.Sint32Kind: {"-2147483648", "2147483647"},
+	protoreflect.Sfixed32Kind: {"-2147483648", "2147483647"},
+	protoreflect.Uint32Kind:   {"0", "4294967295"}, protoreflect.Fixed32Kind: {"0", "4294967295"},
+	protoreflect.Int64Kind: {"-9223372036854775808", "9223372036854775807"}, protoreflect.Sint64Kind: {"-9223372036854775808", "9223372036854775807"},
+	protoreflect.Sfixed64Kind: {"-9223372036854775808", "9223372036854775807"},
+	protoreflect.Uint64Kind:   {"0", "18446744073709551615"}, protoreflect.Fixed64Kind: {"0", "18446744073709551615"},
+}
+
+// boundMessage bounds the integers of s, pydantic's schema of md, whose properties are md's fields by proto name; a
+// message field is a $ref into defs, each bounded once.
+func boundMessage(s map[string]any, md protoreflect.MessageDescriptor, defs map[string]any, seen map[protoreflect.FullName]bool) {
+	props, _ := s["properties"].(map[string]any)
+	for name, p := range props {
+		ps, ok := p.(map[string]any)
+		fd := md.Fields().ByName(protoreflect.Name(name))
+		if !ok || fd == nil {
+			continue
+		}
+		boundField(ps, fd, defs, seen)
+	}
+}
+
+// boundField bounds s, the schema of field fd: nullable as anyOf, a list's items, a map's values or one value.
+func boundField(s map[string]any, fd protoreflect.FieldDescriptor, defs map[string]any, seen map[protoreflect.FullName]bool) {
+	if alts, ok := s["anyOf"].([]any); ok {
+		for _, a := range alts {
+			if m, ok := a.(map[string]any); ok {
+				boundField(m, fd, defs, seen)
+			}
+		}
+		return
+	}
+	v := fd
+	switch {
+	case fd.IsList():
+		s, _ = s["items"].(map[string]any)
+	case fd.IsMap():
+		s, _ = s["additionalProperties"].(map[string]any)
+		v = fd.MapValue()
+	}
+	if s == nil {
+		return
+	}
+	if r, ok := intBounds[v.Kind()]; ok && s["type"] == "integer" {
+		s["minimum"], s["maximum"] = r[0], r[1]
+		return
+	}
+	ref, _ := s["$ref"].(string)
+	def, ok := defs[strings.TrimPrefix(ref, "#/$defs/")].(map[string]any)
+	if v.Kind() == protoreflect.MessageKind && ok && !seen[v.Message().FullName()] {
+		seen[v.Message().FullName()] = true
+		boundMessage(def, v.Message(), defs, seen)
+	}
 }
 
 // schemaDefaults are the defaults of a schema's properties, by name.
@@ -192,13 +257,30 @@ func schemaObject(raw json.RawMessage) (*pyObject, error) {
 
 // resultType finds the output message of procedure /<service>/<method> in the linked descriptors.
 func resultType(procedure string) (protoreflect.MessageType, error) {
-	svc, method, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
+	m, err := method(procedure)
+	if err != nil {
+		return nil, err
+	}
+	return protoregistry.GlobalTypes.FindMessageByName(m.Output().FullName())
+}
+
+// inputType finds the input message of procedure in the linked descriptors.
+func inputType(procedure string) (protoreflect.MessageDescriptor, error) {
+	m, err := method(procedure)
+	if err != nil {
+		return nil, err
+	}
+	return m.Input(), nil
+}
+
+func method(procedure string) (protoreflect.MethodDescriptor, error) {
+	svc, name, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
 	d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(svc))
 	sd, ok := d.(protoreflect.ServiceDescriptor)
-	if err != nil || !ok || sd.Methods().ByName(protoreflect.Name(method)) == nil {
+	if err != nil || !ok || sd.Methods().ByName(protoreflect.Name(name)) == nil {
 		return nil, fmt.Errorf("method %s is not linked in", procedure)
 	}
-	return protoregistry.GlobalTypes.FindMessageByName(sd.Methods().ByName(protoreflect.Name(method)).Output().FullName())
+	return sd.Methods().ByName(protoreflect.Name(name)), nil
 }
 
 // rpcError is a JSON-RPC error; data, when set, is the SDK's.
