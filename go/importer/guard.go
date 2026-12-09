@@ -1,5 +1,5 @@
-// Package importer guards DATA_DIR against data the kit did not write, holds the import lock, and reports whether
-// a one-time import's marker is present.
+// Package importer guards DATA_DIR against data the kit did not write, holds the import lock, runs the one-time
+// import and reports whether its marker is present.
 package importer
 
 import (
