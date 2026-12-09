@@ -133,7 +133,7 @@ jobs:
       - run: docker build --label "org.opencontainers.image.revision=${GITHUB_SHA}" -t [[.Name]]-ui:ci ui
       - run: scripts/ui-smoke.sh [[.Name]]-ui:ci
 [[- end]]
-      - name: Push by commit and print the digest
+      - name: Push by commit, then move :main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -150,4 +150,22 @@ jobs:
           docker push "$ref"
           digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$ref")"
           echo "$digest" | tee -a "$GITHUB_STEP_SUMMARY"
+[[- end]]
+          # A re-run of an older commit must not move :main back. The API, not git, as the checkout keeps no credential.
+          head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo ":main was not moved: ${GITHUB_SHA} is no longer main's head (${head})" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          move_main() {
+            docker tag "$1:${GITHUB_SHA}" "$1:main"
+            docker push "$1:main"
+            sha="$(docker buildx imagetools inspect "$1:${GITHUB_SHA}" --format '{{json .Manifest}}' | jq -er .digest)"
+            main="$(docker buildx imagetools inspect "$1:main" --format '{{json .Manifest}}' | jq -er .digest)"
+            echo "$1:main@${main}" | tee -a "$GITHUB_STEP_SUMMARY"
+            test "$main" = "$sha"
+          }
+          move_main [[.ImageRepo]]
+[[- if .HasUI]]
+          move_main [[.UIImageRepo]]
 [[- end]]

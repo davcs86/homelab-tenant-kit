@@ -39,6 +39,12 @@
 - path: proto/tenantkit/auth/v1/options.proto
   change: modified
   reason: "Task 10: the vendored copy of the kit's options (TestVendoredCopiesMatchKit) gains the Presence enum and the presence and raw_json field options, declarations only: without mcp.wire compat, protoc-gen-tenantkit writes v1.0.0's bytes (TestConnectOutputUnchanged) and buf.gen.yaml is unchanged (TestCompatReachesBufGen)"
+- path: .github/workflows/ci.yml
+  change: modified
+  reason: "Task 13: §6 head: CI also moves :main (TestCIMovesMainAfterEveryShaPush, TestCIMainNotMovedWhenNoLongerHead and TestCIPushesNothingOnPullRequests: on a push to main, after every :<sha> push and only while the commit is main's head)"
+- path: .agents/skills/release/SKILL.md
+  change: modified
+  reason: "Task 13: §6 head: CI also moves :main; the vendored release skill says so (TestNewVendorsTheKitSkills)"
 - path: tenantkit.sum
   change: modified
-  reason: "Task 3, Task 4, Task 5, Task 6, Task 7, Task 9: records the digests of the main.go, main_test.go and scripts/smoke.sh above; Task 10: records the digest of proto/tenantkit/auth/v1/options.proto"
+  reason: "Task 3, Task 4, Task 5, Task 6, Task 7, Task 9: records the digests of the main.go, main_test.go and scripts/smoke.sh above; Task 10: records the digest of proto/tenantkit/auth/v1/options.proto; Task 13: records the digests of .github/workflows/ci.yml and .agents/skills/release/SKILL.md"

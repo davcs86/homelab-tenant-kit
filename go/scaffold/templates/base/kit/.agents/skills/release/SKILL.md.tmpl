@@ -15,7 +15,10 @@ The `image` job of `.github/workflows/ci.yml` (kit-owned) runs after the contrac
 `api/Dockerfile` (and `ui/` with the `ui` part) labelled with the commit, runs `scripts/smoke.sh` (and
 `scripts/ui-smoke.sh`) against them hardened as the platform runs them, and on a push to `main` pushes
 `<registry>/<name>-api:<commit>` (and `<registry>/<name>-ui:<commit>`), `<registry>` being `image.registry` in
-`tenantkit.yaml`. Each pushed digest is printed in the run's summary. Nothing else is published: no tag, no release.
+`tenantkit.yaml` (an image listed under `image.repositories` goes to that repository instead). Once every image is
+pushed by commit, and only if the commit is still `main`'s head, it also moves each image's `:main` to the same digest;
+a re-run of an older commit leaves `:main` alone and says so in the summary. Each pushed digest is printed in the run's
+summary. Nothing else is published: no other tag, no release.
 
 ## Steps
 
