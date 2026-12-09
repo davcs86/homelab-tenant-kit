@@ -136,6 +136,9 @@ def record_all(r: Recorder) -> None:
         r.record("http", f"refused_{kind}", "POST", "/mcp", headers, body, kind)
     r.record("http", "healthz", "GET", "/healthz", {}, "", "none")
     r.record("http", "metadata", "GET", "/.well-known/oauth-protected-resource/mcp", {}, "", "none")
+    # Starlette's router answers a path it does not route, and a routed path with another method, in plain text.
+    r.record("http", "unknown_path", "POST", "/hooks", headers, body, "none")
+    r.record("http", "healthz_wrong_method", "POST", "/healthz", headers, body, "none")
     # uvicorn's limit_concurrency counts open connections, this request's own included.
     held = [socket.create_connection(("127.0.0.1", r.port)) for _ in range(MAX_CONNECTIONS - 1)]
     time.sleep(0.5)

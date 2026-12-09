@@ -169,7 +169,8 @@ type Guard struct {
 	Compat bool
 }
 
-// Handler returns next behind the guard; every path but /mcp, the metadata and /healthz answers 404.
+// Handler returns next behind the guard; every path but /mcp, the metadata and /healthz answers 404, and a routed path
+// with another method 405; compat answers both as Starlette's router does.
 func (g Guard) Handler(next http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(resourcePath, g.check(next))
@@ -183,7 +184,15 @@ func (g Guard) Handler(next http.Handler) http.Handler {
 	} else if g.Health != nil {
 		mux.Handle("GET /healthz", g.Health)
 	}
-	return mux
+	if !g.Compat {
+		return mux
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, pattern := mux.Handler(r); pattern == "" {
+			w = &routeRefusal{ResponseWriter: w}
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // capBody is the cap's 503 body, uvicorn's limit_concurrency answer (uvicorn/protocols/http/flow_control.py).

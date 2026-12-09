@@ -591,3 +591,32 @@ func (t compatTool) renderValue(fd protoreflect.FieldDescriptor, v protoreflect.
 	}
 	return t.render(v.Message())
 }
+
+// routeRefusal answers a request no route takes (ServeMux's 404, or its 405 with Allow) as Starlette's router does
+// (starlette/routing.py): the status phrase in plain text, with no trailing newline and no nosniff header.
+type routeRefusal struct {
+	http.ResponseWriter
+	wrote bool
+}
+
+func (w *routeRefusal) WriteHeader(code int) {
+	if w.wrote {
+		return
+	}
+	w.wrote = true
+	text := http.StatusText(code)
+	h := w.ResponseWriter.Header()
+	h.Del("X-Content-Type-Options")
+	h.Set("Content-Type", "text/plain; charset=utf-8")
+	h.Set("Content-Length", strconv.Itoa(len(text)))
+	w.ResponseWriter.WriteHeader(code)
+	_, _ = io.WriteString(w.ResponseWriter, text)
+}
+
+// Write drops ServeMux's own text: WriteHeader wrote Starlette's.
+func (w *routeRefusal) Write(p []byte) (int, error) {
+	if !w.wrote {
+		w.WriteHeader(http.StatusNotFound)
+	}
+	return len(p), nil
+}
