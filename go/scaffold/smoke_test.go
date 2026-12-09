@@ -174,7 +174,7 @@ func TestDefaultSmokeContractIsTheSample(t *testing.T) {
 		t.Fatal("scripts/smoke-contract.sh is not rendered")
 	}
 	for _, want := range []string{`SMOKE_GUARDED_METHOD=reports.v1.ReportsService/ListItems`, `SMOKE_GUARDED_BODY='{}'`,
-		`SMOKE_MCP_SCOPE=items.read`, `SMOKE_MCP_TOOL=list_items`, `SMOKE_MCP_TOOL_ARGS='{}'`} {
+		`SMOKE_MCP_SCOPE=items.read`, `SMOKE_MCP_TOOL=list_items`, `SMOKE_MCP_TOOL_ARGS='{}'`, `SMOKE_ENV=()`} {
 		if !bytes.Contains(contract, []byte("\n"+want+"\n")) {
 			t.Errorf("the default contract lacks %s:\n%s", want, contract)
 		}
@@ -253,5 +253,68 @@ func TestUpgradeKeepsTheSmokeContract(t *testing.T) {
 	}
 	if problems, err := Check(dir); err != nil || len(problems) > 0 {
 		t.Fatalf("after upgrade: problems %v, err %v", problems, err)
+	}
+}
+
+// The contract's SMOKE_ENV reaches every docker run of the API image as -e NAME=value pairs: the legacy-data and
+// import runs, serve and every admin call. A contract written before SMOKE_ENV existed still runs with none.
+func TestSmokePassesTheTenantsEnvironment(t *testing.T) {
+	configs := map[string]string{
+		"api":      baseConfig,
+		"mcp":      mcpConfig,
+		"compat":   mcpConfig + "mcp: {wire: compat, server_name: reports}\n",
+		"postgres": strings.Replace(mcpConfig, "store: sqlite", "store: postgres", 1),
+	}
+	for name, config := range configs {
+		t.Run(name, func(t *testing.T) {
+			stdout, stderr, log, err := runSmoke(t, config, []byte(otherContract+"SMOKE_ENV=(FOO=bar \"SPACED=a b\")\n"))
+			if err != nil {
+				t.Fatalf("smoke: %v\nstdout:\n%s\nstderr:\n%s\ncalls:\n%s", err, stdout, stderr, log)
+			}
+			runs := 0
+			for _, line := range strings.Split(log, "\n") {
+				if !strings.HasPrefix(line, "docker run ") || !strings.Contains(line, " smoke-image") {
+					continue
+				}
+				runs++
+				if !strings.Contains(line, " -e FOO=bar -e SPACED=a b smoke-image") {
+					t.Errorf("a docker run of the API image lacks the tenant's environment:\n  %s", line)
+				}
+			}
+			// serve and the admin calls; with sqlite, also the legacy-data and import runs.
+			if runs < 4 {
+				t.Errorf("%d docker runs of the API image:\n%s", runs, log)
+			}
+			old, oldErr, oldLog, err := runSmoke(t, config, []byte(otherContract))
+			if err != nil {
+				t.Fatalf("a contract without SMOKE_ENV: %v\nstdout:\n%s\nstderr:\n%s\ncalls:\n%s", err, old, oldErr, oldLog)
+			}
+			if strings.Contains(oldLog, "FOO=bar") {
+				t.Errorf("without SMOKE_ENV the runs still carry FOO:\n%s", oldLog)
+			}
+		})
+	}
+	// The stubs stand in for neither the test directory nor a provider's sign-in: in every covering configuration,
+	// LDAP and SSO included, each docker run of the image names the tenant's environment.
+	for name, config := range coveringSet(t) {
+		smoke := string(rendered(t, string(config))["scripts/smoke.sh"])
+		for _, cmd := range strings.Split(strings.ReplaceAll(smoke, "\\\n", " "), "\n") {
+			if strings.Contains(cmd, "docker run") && strings.Contains(cmd, `"$IMAGE"`) && !strings.Contains(cmd, `"${TENANT_ENV[@]}" "$IMAGE"`) {
+				t.Errorf("%s: a docker run of the API image without the tenant's environment:\n  %s", name, cmd)
+			}
+		}
+	}
+}
+
+// An entry of SMOKE_ENV that is not NAME=value stops the smoke before anything starts, without printing the entry.
+func TestSmokeRefusesAMalformedEnvironment(t *testing.T) {
+	for _, entry := range []string{"s3cret", "=s3cret", "1FOO=s3cret", "FO-O=s3cret"} {
+		stdout, stderr, log, err := runSmoke(t, mcpConfig, []byte(otherContract+"SMOKE_ENV=(OK=1 '"+entry+"')\n"))
+		if err == nil || !strings.Contains(stderr, "SMOKE_ENV") || strings.Contains(stderr, "s3cret") {
+			t.Errorf("%q: err %v, stderr %q; want a refusal naming SMOKE_ENV, not the entry", entry, err, stderr)
+		}
+		if log != "" || stdout != "" {
+			t.Errorf("%q: the smoke ran before refusing:\ncalls:\n%s\nstdout:\n%s", entry, log, stdout)
+		}
 	}
 }

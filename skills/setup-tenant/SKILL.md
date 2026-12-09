@@ -112,8 +112,12 @@ sample service, set its variables to your own:
 - With `mcp`: `SMOKE_MCP_SCOPE`, a scope in `api/acl/roles.yaml` for that person's access token, and `SMOKE_MCP_TOOL`
   and `SMOKE_MCP_TOOL_ARGS`, a tool the token may call and arguments it succeeds with: a JSON object on one line. The
   smoke adds the argument `smokeUnknown` to them and expects the tool to refuse it.
+- `SMOKE_ENV` (default none): settings of your own that `serve` needs to start, a bash array of `NAME=value`
+  entries, such as `SMOKE_ENV=(REGION=eu)`. The smoke passes each with `-e` to every container it runs from the
+  API image. A contract written before `SMOKE_ENV` existed sets none, and the smoke runs as before.
 
-`scripts/smoke.sh <image>` stops before it starts a container when the file is missing or a variable is empty.
+`scripts/smoke.sh <image>` stops before it starts a container when the file is missing, a variable is empty or an
+entry of `SMOKE_ENV` is not `NAME=value`.
 
 ## Check
 

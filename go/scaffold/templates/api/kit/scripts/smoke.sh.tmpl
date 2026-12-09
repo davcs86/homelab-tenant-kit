@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Runs the API image hardened as the edge runs it and checks health, the admin CLI, signing in[[if .HasLDAP]] (through a
 # test directory from scripts/directory.sh)[[end]][[if .HasMCP]], the MCP listener[[end]] and restarts.
-# The method[[if .HasMCP]], scope and tool[[end]] it calls are the tenant's own, from scripts/smoke-contract.sh.
+# The method[[if .HasMCP]], scope and tool[[end]] it calls, and settings of the tenant's own, are from scripts/smoke-contract.sh.
 # Needs Linux, bash, curl[[if .HasLDAP]], openssl[[end]] and a Docker daemon.
 set -euo pipefail
 
 IMAGE="${1:?usage: smoke.sh <api-image>}"
 CONTRACT="$(dirname "$0")/smoke-contract.sh"
 [ -f "$CONTRACT" ] || { echo "FAIL contract: ${CONTRACT} is missing; it is yours: name your method, scope and tool (the setup-tenant skill)" >&2; exit 1; }
+# A contract written before SMOKE_ENV existed sets none.
+SMOKE_ENV=()
 # shellcheck source-path=SCRIPTDIR source=smoke-contract.sh
 . "$CONTRACT"
 for v in SMOKE_GUARDED_METHOD SMOKE_GUARDED_BODY[[if .HasMCP]] SMOKE_MCP_SCOPE SMOKE_MCP_TOOL SMOKE_MCP_TOOL_ARGS[[end]]; do
@@ -19,6 +21,14 @@ case "$SMOKE_MCP_TOOL_ARGS" in
 *) echo "FAIL contract: SMOKE_MCP_TOOL_ARGS in ${CONTRACT} is not a JSON object" >&2; exit 1 ;;
 esac
 [[- end]]
+# The tenant's own settings, as -e NAME=value for every docker run of the API image; an entry's value is never printed.
+TENANT_ENV=()
+for v in "${SMOKE_ENV[@]}"; do
+  case "${v%%=*}" in
+  "$v" | "" | [!A-Za-z_]* | *[!A-Za-z0-9_]*) echo "FAIL contract: SMOKE_ENV in ${CONTRACT} has an entry that is not NAME=value" >&2; exit 1 ;;
+  esac
+  TENANT_ENV+=(-e "$v")
+done
 PORT="${SMOKE_PORT:-18080}"[[if .HasMCP]]
 MCP_PORT="${SMOKE_MCP_PORT:-18081}"
 MCP_OUT="$(mktemp)"[[end]]
@@ -92,9 +102,9 @@ wait_healthy() {
 
 admin() {
 [[- if .Postgres]]
-  docker run -i --rm --network "container:${DATABASE}" "${HARDENED[@]}" -e DATABASE_URL "$IMAGE" admin "$@"
+  docker run -i --rm --network "container:${DATABASE}" "${HARDENED[@]}" -e DATABASE_URL "${TENANT_ENV[@]}" "$IMAGE" admin "$@"
 [[- else]]
-  docker run -i --rm --network none "${HARDENED[@]}" -v "$VOLUME":/data "$IMAGE" admin "$@"
+  docker run -i --rm --network none "${HARDENED[@]}" -v "$VOLUME":/data "${TENANT_ENV[@]}" "$IMAGE" admin "$@"
 [[- end]]
 }
 
@@ -109,7 +119,8 @@ base64 -d <<<"H4sIAAAAAAACAwsO9MksSVVIyy/KTSxRMGZgYmBkZHBQUGBgYGAEYiYGBADxWdD4hA
   gzip -dc >"${LEGACY}/[[.Name]].db"
 chmod 755 "$LEGACY"
 chmod 644 "${LEGACY}/[[.Name]].db"
-if out="$(docker run --rm --network none "${HARDENED[@]}" -v "${LEGACY}:/data:ro" -e INTERNAL_API_TOKEN="$TOKEN" "$IMAGE" 2>&1)"; then
+if out="$(docker run --rm --network none "${HARDENED[@]}" -v "${LEGACY}:/data:ro" -e INTERNAL_API_TOKEN="$TOKEN" \
+  "${TENANT_ENV[@]}" "$IMAGE" 2>&1)"; then
   fail "legacy data" "serve started on a legacy file under the kit's name"
 fi
 grep -q "/data/[[.Name]].db has tables and no tenantkit_schema_version" <<<"$out" || fail "legacy data" "the refusal does not name the file: ${out}"
@@ -125,7 +136,7 @@ UNUSED_LDAP_ENV=(-e LDAP_URL=ldap://localhost:3890 -e "LDAP_BASE_DN=dc=smoke,dc=
 [[- end]]
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "${IMPORT_VOLUME}:/data" -v "${LEGACY}:/legacy:ro" -e IMPORT_FROM=/legacy \
   -p "127.0.0.1:${PORT}:[[.APIPort]]" [[if .HasMCP]]-p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" [[end]]-e INTERNAL_API_TOKEN="$TOKEN" \
-  [[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${UNUSED_LDAP_ENV[@]}" [[end]]"$IMAGE" >/dev/null
+  [[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${UNUSED_LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 status=""
 for _ in $(seq 1 30); do
   status="$(curl -sS -o "$IMPORT_OUT" -w '%{http_code}' "http://127.0.0.1:${PORT}/healthz" 2>/dev/null)" && break
@@ -174,7 +185,7 @@ set +a
 pass "the test directory answers"
 [[- end]]
 docker run -d --name "$NAME" "${HARDENED[@]}" --network "container:${DATABASE}" -e DATABASE_URL \
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${LDAP_ENV[@]}" [[end]]"$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- else -]]
 docker volume create "$VOLUME" >/dev/null
 [[- if .HasLDAP]]
@@ -187,11 +198,11 @@ set -a
 set +a
 pass "the test directory answers"
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data --network "container:${DIRECTORY_CONTAINER}" \
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${LDAP_ENV[@]}" "$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${LDAP_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- else]]
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data -p "127.0.0.1:${PORT}:[[.APIPort]]" \[[if .HasMCP]]
   -p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" \[[end]]
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- end]]
 [[- end]]
 wait_healthy "serve answers /healthz on a read-only root"
