@@ -73,6 +73,28 @@ func scopeNames(dir string) ([]string, error) {
 	return slices.Sorted(maps.Keys(f.Scopes)), err
 }
 
+// retiredRoleProblems names each role RolesFile lists under both roles and retired_roles, which serve refuses.
+func retiredRoleProblems(dir string) []string {
+	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(RolesFile)))
+	if err != nil {
+		return nil
+	}
+	var f struct {
+		Roles   map[string][]string `yaml:"roles"`
+		Retired []string            `yaml:"retired_roles"`
+	}
+	if yaml.Unmarshal(b, &f) != nil {
+		return nil
+	}
+	var out []string
+	for _, r := range f.Retired {
+		if _, ok := f.Roles[r]; ok {
+			out = append(out, fmt.Sprintf("%s: role %q is under both roles and retired_roles; remove it from one", RolesFile, r))
+		}
+	}
+	return out
+}
+
 // roleGroupNotice names what a directory-source tenant's platform-tenant.yml lacks of the keys the platform schema
 // supports: the top-level roles (each role of RolesFile) and groups: true on each OIDC client. Without them nobody
 // holds a role.

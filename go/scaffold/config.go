@@ -38,6 +38,8 @@ type Config struct {
 	// Listeners are the tenant's own listeners, name to port, which api/internal/listeners must return.
 	Listeners map[string]int `yaml:"listeners"`
 	MCP       MCPOptions     `yaml:"mcp"`
+	// Backup false drops the SQLite backup entry from the manifest; unset means true. Refused with store postgres.
+	Backup *bool `yaml:"backup"`
 }
 
 // MCPOptions configure the MCP listener; each needs the mcp part.
@@ -80,6 +82,9 @@ type Image struct {
 func (c Config) ImageRepository(key string) string {
 	return cmp.Or(c.Image.Repositories[key], c.Image.Registry+"/"+c.Name+"-"+key)
 }
+
+// BacksUp reports whether the manifest declares the SQLite backup entry: unless backup is false.
+func (c Config) BacksUp() bool { return c.Backup == nil || *c.Backup }
 
 // ModulePath is the tenant's Go module path: module when given, otherwise repository.
 func (c Config) ModulePath() string {
@@ -198,6 +203,9 @@ func (c Config) validate() error {
 	}
 	errs = append(errs, c.advertisedScopeProblems()...)
 	errs = append(errs, c.wireProblems()...)
+	if !c.BacksUp() && c.Store == "postgres" {
+		errs = append(errs, errors.New("backup: false needs store sqlite: with postgres there is no backup entry to drop"))
+	}
 	return errors.Join(errs...)
 }
 

@@ -26,6 +26,8 @@ services:
       - {path: [[.DatabaseCAPath]], secret: database_ca, uid: 10001, mode: "0444"}
 [[- else]]
     volumes: {data: /data}
+[[- if .BacksUp]]
 backup:
   - {volume: data, sqlite: [[.Name]].db, uid: 10001}
+[[- end]]
 [[- end]]

@@ -2,6 +2,8 @@ package acl
 
 import (
 	"bytes"
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -24,17 +26,23 @@ type RoleSet struct {
 	roles    map[string][]string
 	scopes   map[string][]string
 	services map[string][]string
+	retired  []string
 }
 
 type rolesFile struct {
 	Roles    map[string][]string `yaml:"roles"`
 	Scopes   map[string][]string `yaml:"scopes"`
 	Services map[string][]string `yaml:"services"`
+	// Retired roles are deleted with their grants, assignments and directory roles; others still held are refused.
+	Retired []string `yaml:"retired_roles"`
 }
 
+// ErrRoleInUse is CheckDeletions' refusal: the role set drops a role that still has rows.
+var ErrRoleInUse = errors.New("acl: roles.yaml drops a role still in use")
+
 // LoadRoles reads path from fsys. It refuses unknown keys, an empty roles section, a malformed
-// name or permission, and a permission listed twice under one name. A scope with no permissions is
-// accepted: it grants nothing, so AccessTokenService neither offers nor accepts it.
+// name or permission, a permission listed twice under one name, and a retired role still under roles. A scope
+// with no permissions is accepted: it grants nothing, so AccessTokenService neither offers nor accepts it.
 func LoadRoles(fsys fs.FS, path string) (RoleSet, error) {
 	body, err := fs.ReadFile(fsys, path)
 	if err != nil {
@@ -54,7 +62,15 @@ func LoadRoles(fsys fs.FS, path string) (RoleSet, error) {
 			return RoleSet{}, fmt.Errorf("roles: %s: %w", path, err)
 		}
 	}
-	return RoleSet{roles: f.Roles, scopes: f.Scopes, services: f.Services}, nil
+	for _, name := range f.Retired {
+		if !namePattern.MatchString(name) {
+			return RoleSet{}, fmt.Errorf("roles: %s: retired_roles: name %q must match %s", path, name, namePattern)
+		}
+		if _, ok := f.Roles[name]; ok {
+			return RoleSet{}, fmt.Errorf("roles: %s: role %q is under both roles and retired_roles; remove it from one", path, name)
+		}
+	}
+	return RoleSet{roles: f.Roles, scopes: f.Scopes, services: f.Services, retired: f.Retired}, nil
 }
 
 func check(section string, m map[string][]string) error {
@@ -84,6 +100,54 @@ func (rs RoleSet) HasScope(name string) bool {
 
 // Roles returns a copy of every role's permissions, each list sorted, by role name.
 func (rs RoleSet) Roles() map[string][]string { return sortedCopy(rs.roles) }
+
+// Retired returns a copy of the roles roles.yaml retires, sorted.
+func (rs RoleSet) Retired() []string { return slices.Sorted(slices.Values(rs.retired)) }
+
+// CheckDeletions, run in Migration's transaction before it, returns ErrRoleInUse naming each role in the roles table
+// that the set drops without retiring and that has grants, assignments or directory roles; it names no user.
+func (rs RoleSet) CheckDeletions(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, `SELECT name FROM roles ORDER BY name`)
+	if err != nil {
+		return fmt.Errorf("acl: read roles: %w", err)
+	}
+	var names []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("acl: read roles: %w", err)
+		}
+		names = append(names, n)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return fmt.Errorf("acl: read roles: %w", err)
+	}
+	var held []string
+	for _, name := range names {
+		if _, kept := rs.roles[name]; kept || slices.Contains(rs.retired, name) {
+			continue
+		}
+		var counts []string
+		total := 0
+		for _, table := range []string{"grants", "assignments", "directory_roles"} {
+			var n int
+			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM `+table+` WHERE role = $1`, name).Scan(&n); err != nil {
+				return fmt.Errorf("acl: count %s: %w", table, err)
+			}
+			counts = append(counts, fmt.Sprintf("%s %d", table, n))
+			total += n
+		}
+		if total > 0 {
+			held = append(held, fmt.Sprintf("%q (%s)", name, strings.Join(counts, ", ")))
+		}
+	}
+	if len(held) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: %s; keep it under roles, or list it under retired_roles to delete it with its rows",
+		ErrRoleInUse, strings.Join(held, ", "))
+}
 
 // Scopes returns a copy of every scope's permissions, each list sorted, by scope name.
 func (rs RoleSet) Scopes() map[string][]string { return sortedCopy(rs.scopes) }
