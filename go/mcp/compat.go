@@ -1,0 +1,461 @@
+package mcp
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+
+	"connectrpc.com/connect"
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
+)
+
+// Compat is the compatibility wire (tenantkit.yaml mcp.wire: compat): MCP Python SDK 2.3.0's, as webhooks-mcp serves
+// it and testdata/compat records it.
+type Compat struct {
+	// ServerName is serverInfo's name; its version is empty.
+	ServerName string
+}
+
+// ServerOption configures NewServer.
+type ServerOption func(*serverOptions)
+
+type serverOptions struct{ compat *Compat }
+
+// WithCompat serves the compat wire instead of the go-sdk's.
+func WithCompat(c Compat) ServerOption { return func(o *serverOptions) { o.compat = &c } }
+
+// The protocol versions the SDK negotiates: through initialize, and 2026-07-28 per request.
+var handshakeVersions = []string{"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}
+
+const modernVersion = "2026-07-28"
+
+type compatTool struct {
+	Tool
+	schema        *jsonschema.Schema
+	input, output *pyObject
+	result        protoreflect.MessageType
+	fields        map[string]FieldInfo
+}
+
+type compatServer struct {
+	name     string
+	tools    []compatTool
+	dispatch Dispatcher
+}
+
+func newCompatServer(tools []Tool, dispatch Dispatcher, c Compat) (http.Handler, error) {
+	strict := slices.Clone(tools)
+	for i, t := range strict {
+		var err error
+		if strict[i].InputSchema, err = refuseUnknown(t.InputSchema); err != nil {
+			return nil, fmt.Errorf("mcp: tool %q: input schema: %w", t.Name, err)
+		}
+	}
+	schemas, err := compileSchemas(strict)
+	if err != nil {
+		return nil, err
+	}
+	s := &compatServer{name: c.ServerName, dispatch: dispatch}
+	for i, t := range tools {
+		ct := compatTool{Tool: t, schema: schemas[i], fields: map[string]FieldInfo{}}
+		if ct.input, err = schemaObject(t.InputSchema); err == nil && len(t.OutputSchema) > 0 {
+			ct.output, err = schemaObject(t.OutputSchema)
+		}
+		if err == nil {
+			ct.result, err = resultType(t.Method)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("mcp: tool %q: %w", t.Name, err)
+		}
+		for _, f := range t.Fields {
+			ct.fields[f.Field] = f
+		}
+		s.tools = append(s.tools, ct)
+	}
+	mux := http.NewServeMux()
+	mux.Handle(resourcePath, s)
+	return mux, nil
+}
+
+// refuseUnknown closes every object schema with properties: pydantic's schema advertises none closed, but the kit
+// refuses unknown arguments in both wires.
+func refuseUnknown(raw json.RawMessage) (json.RawMessage, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var s map[string]any
+	if err := dec.Decode(&s); err != nil {
+		return nil, err
+	}
+	var closeAll func(s map[string]any)
+	closeAll = func(s map[string]any) {
+		if props, ok := s["properties"].(map[string]any); ok {
+			if _, set := s["additionalProperties"]; !set {
+				s["additionalProperties"] = false
+			}
+			for _, p := range props {
+				if m, ok := p.(map[string]any); ok {
+					closeAll(m)
+				}
+			}
+		}
+		for _, k := range []string{"items", "additionalProperties"} {
+			if m, ok := s[k].(map[string]any); ok {
+				closeAll(m)
+			}
+		}
+		if alts, ok := s["anyOf"].([]any); ok {
+			for _, a := range alts {
+				if m, ok := a.(map[string]any); ok {
+					closeAll(m)
+				}
+			}
+		}
+		if defs, ok := s["$defs"].(map[string]any); ok {
+			for _, d := range defs {
+				if m, ok := d.(map[string]any); ok {
+					closeAll(m)
+				}
+			}
+		}
+	}
+	closeAll(s)
+	return json.Marshal(s)
+}
+
+func schemaObject(raw json.RawMessage) (*pyObject, error) {
+	v, err := parsePy(raw)
+	o, ok := v.(*pyObject)
+	if err == nil && !ok {
+		err = fmt.Errorf("a schema must be a JSON object")
+	}
+	return o, err
+}
+
+// resultType finds the output message of procedure /<service>/<method> in the linked descriptors.
+func resultType(procedure string) (protoreflect.MessageType, error) {
+	svc, method, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
+	d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(svc))
+	sd, ok := d.(protoreflect.ServiceDescriptor)
+	if err != nil || !ok || sd.Methods().ByName(protoreflect.Name(method)) == nil {
+		return nil, fmt.Errorf("method %s is not linked in", procedure)
+	}
+	return protoregistry.GlobalTypes.FindMessageByName(sd.Methods().ByName(protoreflect.Name(method)).Output().FullName())
+}
+
+// rpcError is a JSON-RPC error; data, when set, is the SDK's.
+type rpcError struct {
+	code    int
+	message string
+	data    any
+}
+
+func (s *compatServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBodyBytes))
+	if err != nil {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+		return
+	}
+	modern := r.Header.Get("Mcp-Protocol-Version") == modernVersion
+	st := pyStyle{repr: modern, ascii: modern}
+	v, err := parsePy(body)
+	msg, isObject := v.(*pyObject)
+	if err != nil || !isObject {
+		code, text := -32600, "Invalid Request"
+		if err != nil {
+			code, text = -32700, "Parse error"
+		}
+		s.write(w, st, http.StatusBadRequest, pyObj("jsonrpc", "2.0", "id", nil, "error", pyObj("code", pyInt(strconv.Itoa(code)), "message", text)))
+		return
+	}
+	id, hasID := msg.vals["id"]
+	if !hasID {
+		// A notification: accepted and dropped, as the SDK does.
+		if !modern {
+			w.Header().Set("Content-Type", "application/json")
+		}
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	switch id.(type) {
+	case pyInt, string:
+	default:
+		s.write(w, st, http.StatusBadRequest, pyObj("jsonrpc", "2.0", "id", nil, "error", pyObj("code", pyInt("-32600"), "message", "Invalid Request")))
+		return
+	}
+	method, _ := msg.vals["method"].(string)
+	result, rerr := s.call(r, body, modern, method)
+	if rerr != nil {
+		status := http.StatusOK
+		if modern {
+			status = http.StatusNotFound
+		}
+		s.write(w, st, status, pyObj("jsonrpc", "2.0", "id", id, "error", pyObj("code", pyInt(strconv.Itoa(rerr.code)), "message", rerr.message, "data", rerr.data)))
+		return
+	}
+	s.write(w, st, http.StatusOK, pyObj("jsonrpc", "2.0", "id", id, "result", result))
+}
+
+func (s *compatServer) write(w http.ResponseWriter, st pyStyle, status int, msg *pyObject) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(appendPy(nil, msg, st, 0))
+}
+
+// call answers method; its result's keys are sorted, as the SDK's models declare them, and 2026-07-28 adds that
+// protocol's fields and serverInfo _meta last.
+func (s *compatServer) call(r *http.Request, body []byte, modern bool, method string) (*pyObject, *rpcError) {
+	var res map[string]any
+	listed := modern
+	switch {
+	case method == "initialize" && !modern:
+		var req struct {
+			Params struct {
+				ProtocolVersion string `json:"protocolVersion"`
+			} `json:"params"`
+		}
+		_ = json.Unmarshal(body, &req)
+		version := req.Params.ProtocolVersion
+		if !slices.Contains(handshakeVersions, version) {
+			version = handshakeVersions[len(handshakeVersions)-1]
+		}
+		res = map[string]any{"capabilities": capabilities(false), "protocolVersion": version, "serverInfo": s.serverInfo()}
+	case method == "ping" && !modern:
+		res = map[string]any{}
+	case method == "server/discover" && modern:
+		res = map[string]any{"capabilities": capabilities(true), "supportedVersions": []any{modernVersion}}
+	case method == "tools/list":
+		tools := []any{}
+		for _, t := range s.tools {
+			tools = append(tools, s.listed(t, modern))
+		}
+		res = map[string]any{"tools": tools}
+	case method == "prompts/list":
+		res = map[string]any{"prompts": []any{}}
+	case method == "resources/list":
+		res = map[string]any{"resources": []any{}}
+	case method == "resources/templates/list":
+		res = map[string]any{"resourceTemplates": []any{}}
+	case method == "tools/call":
+		res, listed = s.callTool(r, body), false
+	default:
+		return nil, &rpcError{code: -32601, message: "Method not found", data: method}
+	}
+	if modern {
+		res["resultType"] = "complete"
+		if listed {
+			res["cacheScope"], res["ttlMs"] = "private", pyInt("0")
+		}
+	}
+	o := sorted(res)
+	if modern {
+		o.set("_meta", pyObj("io.modelcontextprotocol/serverInfo", s.serverInfo()))
+	}
+	return o, nil
+}
+
+func sorted(m map[string]any) *pyObject {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	o := pyObj()
+	for _, k := range keys {
+		o.set(k, m[k])
+	}
+	return o
+}
+
+func (s *compatServer) serverInfo() *pyObject { return pyObj("name", s.name, "version", "") }
+
+// capabilities are MCPServer's: initialize reports nothing changes, server/discover the opposite.
+func capabilities(changes bool) *pyObject {
+	return pyObj("prompts", pyObj("listChanged", changes), "resources", pyObj("listChanged", changes, "subscribe", changes),
+		"tools", pyObj("listChanged", changes))
+}
+
+// listed is a tool as tools/list writes it; each era's wire model puts its declared schema keys first.
+func (s *compatServer) listed(t compatTool, modern bool) *pyObject {
+	in, out := []string{"$schema", "properties", "required", "type"}, []string{"$schema", "properties", "required", "type"}
+	if modern {
+		in, out = []string{"$schema", "type"}, []string{"$schema"}
+	}
+	o := pyObj("description", t.Description, "inputSchema", first(t.input, in), "name", t.Name)
+	if t.output != nil {
+		o.set("outputSchema", first(t.output, out))
+	}
+	return o
+}
+
+func first(o *pyObject, keys []string) *pyObject {
+	out := pyObj()
+	for _, k := range keys {
+		if v, ok := o.vals[k]; ok {
+			out.set(k, v)
+		}
+	}
+	for _, k := range o.keys {
+		out.set(k, o.vals[k])
+	}
+	return out
+}
+
+func toolText(text string, isError bool) map[string]any {
+	return map[string]any{"content": []any{pyObj("text", text, "type", "text")}, "isError": isError}
+}
+
+// callTool runs a tool as MCPServer does: arguments refused or a failure become an error result, whose text names
+// the tool and, for a deliberate error, its code and message.
+func (s *compatServer) callTool(r *http.Request, body []byte) map[string]any {
+	var req struct {
+		Params struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		} `json:"params"`
+	}
+	_ = json.Unmarshal(body, &req)
+	name := req.Params.Name
+	i := slices.IndexFunc(s.tools, func(t compatTool) bool { return t.Name == name })
+	if i < 0 {
+		return toolText("Unknown tool: "+name, true)
+	}
+	t := s.tools[i]
+	err := checkArguments(t.schema, req.Params.Arguments)
+	var out json.RawMessage
+	if err == nil {
+		out, err = s.dispatch.Dispatch(r.Context(), t.Method, r.Header, req.Params.Arguments)
+	}
+	var result any
+	if err == nil {
+		msg := t.result.New().Interface()
+		if err = protojson.Unmarshal(out, msg); err == nil {
+			result, err = t.render(msg.ProtoReflect())
+		}
+	}
+	if err != nil {
+		return toolText(compatError(name, err), true)
+	}
+	res := toolText(string(appendPy(nil, result, pyStyle{indent: 2}, 0)), false)
+	res["structuredContent"] = result
+	return res
+}
+
+func compatError(name string, err error) string {
+	text := "Error executing tool " + name
+	switch code := connect.CodeOf(err); code {
+	case connect.CodeInternal, connect.CodeUnknown, connect.CodeDataLoss:
+		return text
+	default:
+		text += ": " + strings.ToUpper(code.String())
+		if ce := new(connect.Error); errors.As(err, &ce) && ce.Message() != "" {
+			text += ": " + ce.Message()
+		}
+		return text
+	}
+}
+
+// render writes m as a Python tool returns it: proto field names in field order, each unset field as its presence
+// says, 64-bit integers exact and raw_json fields as the JSON they hold.
+func (t compatTool) render(m protoreflect.Message) (*pyObject, error) {
+	o := pyObj()
+	fds := m.Descriptor().Fields()
+	for i := range fds.Len() {
+		fd := fds.Get(i)
+		info := t.fields[string(fd.FullName())]
+		if !m.Has(fd) && info.Presence == "OMIT_UNSET" {
+			continue
+		}
+		if !m.Has(fd) && info.Presence == "NULL_UNSET" {
+			o.set(string(fd.Name()), nil)
+			continue
+		}
+		v, err := t.renderField(fd, m.Get(fd), info)
+		if err != nil {
+			return nil, err
+		}
+		o.set(string(fd.Name()), v)
+	}
+	return o, nil
+}
+
+func (t compatTool) renderField(fd protoreflect.FieldDescriptor, v protoreflect.Value, info FieldInfo) (any, error) {
+	switch {
+	case fd.IsList():
+		out := []any{}
+		for i := range v.List().Len() {
+			e, err := t.renderValue(fd, v.List().Get(i), info)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, e)
+		}
+		return out, nil
+	case fd.IsMap():
+		vals := map[string]any{}
+		var err error
+		v.Map().Range(func(k protoreflect.MapKey, mv protoreflect.Value) bool {
+			vals[k.String()], err = t.renderValue(fd.MapValue(), mv, info)
+			return err == nil
+		})
+		return sorted(vals), err
+	}
+	return t.renderValue(fd, v, info)
+}
+
+func (t compatTool) renderValue(fd protoreflect.FieldDescriptor, v protoreflect.Value, info FieldInfo) (any, error) {
+	switch fd.Kind() {
+	case protoreflect.BoolKind:
+		return v.Bool(), nil
+	case protoreflect.StringKind:
+		if !info.RawJSON {
+			return v.String(), nil
+		}
+		if v.String() == "" {
+			// Nothing stored: Python's None.
+			return nil, nil
+		}
+		return parsePy([]byte(v.String()))
+	case protoreflect.BytesKind:
+		return base64.StdEncoding.EncodeToString(v.Bytes()), nil
+	case protoreflect.EnumKind:
+		if ev := fd.Enum().Values().ByNumber(v.Enum()); ev != nil {
+			return string(ev.Name()), nil
+		}
+		return pyInt(strconv.Itoa(int(v.Enum()))), nil
+	case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
+		protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
+		return pyInt(strconv.FormatInt(v.Int(), 10)), nil
+	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind, protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+		return pyInt(strconv.FormatUint(v.Uint(), 10)), nil
+	case protoreflect.FloatKind:
+		// The float32's shortest decimal, as Python reads it from protojson.
+		f, _ := strconv.ParseFloat(strconv.FormatFloat(v.Float(), 'g', -1, 32), 64)
+		return f, nil
+	case protoreflect.DoubleKind:
+		return v.Float(), nil
+	}
+	if fd.Message().FullName().Parent() == "google.protobuf" {
+		b, err := protojson.Marshal(v.Message().Interface())
+		if err != nil {
+			return nil, err
+		}
+		return parsePy(b)
+	}
+	return t.render(v.Message())
+}

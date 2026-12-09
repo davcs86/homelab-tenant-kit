@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "auth": "ok",
+    "headers": {
+      "accept": "application/json, text/event-stream",
+      "content-type": "application/json",
+      "mcp-protocol-version": "2025-11-25"
+    },
+    "body": "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"tools/list\", \"params\": {}}"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"description\":\"List a sample's events after a sequence number.\",\"inputSchema\":{\"properties\":{\"id\":{\"description\":\"The sample's id.\",\"title\":\"Id\",\"type\":\"string\"},\"after_seq\":{\"default\":0,\"description\":\"Only events whose sequence number is greater.\",\"title\":\"After Seq\",\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\",\"title\":\"list_sample_eventsArguments\"},\"name\":\"list_sample_events\",\"outputSchema\":{\"properties\":{\"events\":{\"items\":{\"$ref\":\"#/$defs/SampleEvent\"},\"title\":\"Events\",\"type\":\"array\"},\"next_after_seq\":{\"title\":\"Next After Seq\",\"type\":\"integer\"},\"truncated\":{\"title\":\"Truncated\",\"type\":\"boolean\"}},\"required\":[\"events\",\"next_after_seq\",\"truncated\"],\"type\":\"object\",\"$defs\":{\"SampleEvent\":{\"properties\":{\"seq\":{\"title\":\"Seq\",\"type\":\"integer\"},\"payload\":{\"title\":\"Payload\"},\"payload_truncated\":{\"title\":\"Payload Truncated\",\"type\":\"boolean\"},\"source_ip\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Source Ip\"}},\"required\":[\"seq\",\"source_ip\"],\"title\":\"SampleEvent\",\"type\":\"object\"}},\"title\":\"ListSampleEventsResponse\"}}]}}"
+  }
+}

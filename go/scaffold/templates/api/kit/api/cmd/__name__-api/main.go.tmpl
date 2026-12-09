@@ -421,10 +421,13 @@ func newMCPHandler(db *store.DB, roles acl.RoleSet, svc *service.Service, s mcp.
 	}
 	// The store check only: the tenant's checks belong to the API listener's /healthz.
 	guard.Health = health.Handler(db.Check())
+[[- if eq .MCP.Wire "compat"]]
+	guard.Compat = true
+[[- end]]
 	chain := rpc.NewHandler(methods, guard.Authenticators, acl.NewAuthorizer(db, roles), rpc.WithLogger(log))
 	mux := http.NewServeMux()
 	mux.Handle(apiv1connect.New[[.Service]]Handler(svc, chain))
-	server, err := mcp.NewServer(tools, mcp.ConnectDispatcher(mux))
+	server, err := mcp.NewServer(tools, mcp.ConnectDispatcher(mux)[[if eq .MCP.Wire "compat"]], mcp.WithCompat(mcp.Compat{ServerName: [[printf "%q" .MCP.ServerName]]})[[end]])
 	if err != nil {
 		return nil, err
 	}

@@ -200,39 +200,52 @@ func TestMCPToolSchemaFromMessage(t *testing.T) {
 	}
 }
 
-// TestCompatSchemaUsesProtoNamesWithTitleAndDefault: under mcp_wire=compat the input schema names fields as
-// proto does and adds pydantic's titles, and a default (the proto zero value, null with presence) when not required.
+// TestCompatSchemaUsesProtoNamesWithTitleAndDefault: under mcp_wire=compat the input schema is the one pydantic writes
+// for the Python tool's arguments (the goldens in go/mcp/testdata/compat): proto field names in field order, titles,
+// types only, a default (the proto zero value, null with presence) when not required, and messages under $defs.
 func TestCompatSchemaUsesProtoNamesWithTitleAndDefault(t *testing.T) {
 	got := compatTool(t).InputSchema
 	n := func(v float64) any { return v }
 	want := map[string]any{
-		"type":                 "object",
-		"title":                "get_compatArguments",
-		"additionalProperties": false,
-		"required":             []any{"name", "when"},
+		"type":     "object",
+		"title":    "get_compatArguments",
+		"required": []any{"name", "when"},
 		"properties": map[string]any{
-			"name":   map[string]any{"type": "string", "minLength": n(1), "title": "Name"},
-			"count":  map[string]any{"type": "integer", "minimum": n(math.MinInt64), "maximum": n(math.MaxInt64), "title": "Count", "default": n(0)},
-			"size":   map[string]any{"type": "integer", "minimum": n(0), "maximum": n(math.MaxUint32), "title": "Size", "default": n(0)},
-			"ratio":  map[string]any{"type": "number", "title": "Ratio", "default": n(0)},
-			"on":     map[string]any{"type": "boolean", "title": "On", "default": false},
-			"data":   map[string]any{"type": "string", "contentEncoding": "base64", "title": "Data", "default": ""},
-			"tags":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "title": "Tags", "default": []any{}},
-			"kind":   map[string]any{"type": "string", "enum": []any{"KIND_UNSPECIFIED", "KIND_A"}, "title": "Kind", "default": "KIND_UNSPECIFIED"},
-			"when":   map[string]any{"type": "string", "format": "date-time", "title": "When"},
-			"labels": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}, "title": "Labels", "default": map[string]any{}},
-			"inner_item": map[string]any{
-				"type":                 "object",
-				"additionalProperties": false,
-				"properties":           map[string]any{"id": map[string]any{"type": "string", "title": "Id", "default": ""}},
-				"title":                "Inner Item",
-				"default":              nil,
-			},
+			"name":       map[string]any{"type": "string", "title": "Name"},
+			"count":      map[string]any{"type": "integer", "title": "Count", "default": n(0)},
+			"size":       map[string]any{"type": "integer", "title": "Size", "default": n(0)},
+			"ratio":      map[string]any{"type": "number", "title": "Ratio", "default": n(0)},
+			"on":         map[string]any{"type": "boolean", "title": "On", "default": false},
+			"data":       map[string]any{"type": "string", "contentEncoding": "base64", "title": "Data", "default": ""},
+			"tags":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "title": "Tags", "default": []any{}},
+			"kind":       map[string]any{"type": "string", "enum": []any{"KIND_UNSPECIFIED", "KIND_A"}, "title": "Kind", "default": "KIND_UNSPECIFIED"},
+			"when":       map[string]any{"type": "string", "format": "date-time", "title": "When"},
+			"labels":     map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}, "title": "Labels", "default": map[string]any{}},
+			"inner_item": map[string]any{"anyOf": []any{map[string]any{"$ref": "#/$defs/Inner"}, map[string]any{"type": "null"}}, "default": nil},
 		},
+		"$defs": map[string]any{"Inner": map[string]any{
+			"type": "object", "title": "Inner", "properties": map[string]any{"id": map[string]any{"type": "string", "title": "Id", "default": ""}},
+		}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		b, _ := json.MarshalIndent(got, "", "  ")
 		t.Fatalf("compat input_schema mismatch, got:\n%s", b)
+	}
+	files, err := runWith(t, "paths=source_relative,mcp_wire=compat", testFile(compatMethod()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := files["test/v1/mcp_tools.gen.json"]
+	last := -1
+	for _, name := range []string{`"name": {`, `"count": {`, `"size": {`, `"ratio": {`, `"on": {`, `"data": {`, `"tags": {`, `"kind": {`, `"when": {`, `"labels": {`, `"inner_item": {`} {
+		i := strings.Index(raw, name)
+		if i <= last {
+			t.Fatalf("property %s is not in field order:\n%s", name, raw)
+		}
+		last = i
+	}
+	if !strings.Contains(raw, `"default": 0.0,`) {
+		t.Fatalf("a float's default is not Python's 0.0:\n%s", raw)
 	}
 	// Python's str.title(): a letter after a non-letter starts a word.
 	for in, want := range map[string]string{"after_seq": "After Seq", "v2x_id": "V2X Id", "source_ip": "Source Ip", "x": "X"} {
@@ -242,26 +255,25 @@ func TestCompatSchemaUsesProtoNamesWithTitleAndDefault(t *testing.T) {
 	}
 }
 
-// TestCompatOutputSchemaAndFieldInfo: under mcp_wire=compat each tool states its output schema, which requires the
-// fields always emitted and lets NULL_UNSET ones be null, and the presence, raw_json and int64 of every result field.
+// TestCompatOutputSchemaAndFieldInfo: under mcp_wire=compat each tool states its output schema, pydantic's for the
+// TypedDict a Python tool returns: it requires the fields always emitted, lets NULL_UNSET ones be null and leaves a
+// raw_json one untyped. Each result field's presence, raw_json and int64 are listed.
 func TestCompatOutputSchemaAndFieldInfo(t *testing.T) {
 	tool := compatTool(t)
-	n := func(v float64) any { return v }
-	inner := map[string]any{
-		"type": "object", "additionalProperties": false, "required": []any{"id"},
-		"properties": map[string]any{"id": map[string]any{"type": "string", "title": "Id"}},
-	}
 	want := map[string]any{
-		"type":                 "object",
-		"title":                "CompatResponse",
-		"additionalProperties": false,
-		"required":             []any{"count", "items", "source_ip"},
+		"type":     "object",
+		"title":    "CompatResponse",
+		"required": []any{"count", "items", "source_ip"},
 		"properties": map[string]any{
-			"count":     map[string]any{"type": "integer", "minimum": n(math.MinInt64), "maximum": n(math.MaxInt64), "title": "Count"},
-			"items":     map[string]any{"type": "array", "items": inner, "title": "Items"},
-			"payload":   map[string]any{"type": "string", "title": "Payload"},
+			"count":     map[string]any{"type": "integer", "title": "Count"},
+			"items":     map[string]any{"type": "array", "items": map[string]any{"$ref": "#/$defs/Inner"}, "title": "Items"},
+			"payload":   map[string]any{"title": "Payload"},
 			"source_ip": map[string]any{"anyOf": []any{map[string]any{"type": "string"}, map[string]any{"type": "null"}}, "title": "Source Ip"},
 		},
+		"$defs": map[string]any{"Inner": map[string]any{
+			"type": "object", "title": "Inner", "required": []any{"id"},
+			"properties": map[string]any{"id": map[string]any{"type": "string", "title": "Id"}},
+		}},
 	}
 	if !reflect.DeepEqual(tool.OutputSchema, want) {
 		b, _ := json.MarshalIndent(tool.OutputSchema, "", "  ")
