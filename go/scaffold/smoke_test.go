@@ -11,7 +11,9 @@ import (
 )
 
 // smokeStubs stand in for docker and curl so that scripts/smoke.sh runs without an image: each logs what it is asked,
-// and answers as a healthy tenant does. The API's port is 18080 and the MCP listener's 18081, the smoke's defaults.
+// and answers as a healthy tenant does. The API's port is 18080 and the MCP listener's 18081, the smoke's defaults. A
+// refused import names IMPORT_CODE (no_importer, the stub's, by default) on /healthz, IMPORT_MCP_CODE (else the same)
+// on the MCP listener's, and IMPORT_LOG_CODE (else the same) in its log line.
 var smokeStubs = map[string]string{
 	"docker": `echo "docker $*" >>"$LOG"
 case "$1" in
@@ -23,7 +25,7 @@ inspect)
   esac ;;
 logs)
   echo '{"msg":"listening"}'
-  echo '{"msg":"import refused","reason":"no_importer"}' ;;
+  echo "{\"msg\":\"import refused\",\"reason\":\"${IMPORT_LOG_CODE:-${IMPORT_CODE:-no_importer}}\"}" ;;
 run)
   case "$*" in
   *"/data:ro"*) echo "/data/reports.db has tables and no tenantkit_schema_version" >&2; exit 1 ;;
@@ -61,7 +63,8 @@ reply() {
 phase=$(cat "$PHASE" 2>/dev/null || true)
 case "${url#http://127.0.0.1:}" in
 */healthz) case "$phase:$url" in
-  import:*) reply 503 '{"status":"unavailable","reason":"no_importer"}\n' ;;
+  import:*:18081/*) reply 503 "{\"status\":\"unavailable\",\"reason\":\"${IMPORT_MCP_CODE:-${IMPORT_CODE:-no_importer}}\"}\n" ;;
+  import:*) reply 503 "{\"status\":\"unavailable\",\"reason\":\"${IMPORT_CODE:-no_importer}\"}\n" ;;
   *:18081/*) reply 200 "{\"status\":\"ok\"}${HEALTHZ_END}" ;;
   *) reply 200 '{"status":"ok"}\n' ;;
   esac ;;
@@ -82,8 +85,8 @@ esac
 }
 
 // runSmoke runs config's rendered scripts/smoke.sh against the stubs with contract as scripts/smoke-contract.sh (none
-// when nil), and returns what it printed and the calls it made.
-func runSmoke(t *testing.T, config string, contract []byte) (stdout, stderr, log string, err error) {
+// when nil) and env added to its environment, and returns what it printed and the calls it made.
+func runSmoke(t *testing.T, config string, contract []byte, env ...string) (stdout, stderr, log string, err error) {
 	t.Helper()
 	files := rendered(t, config)
 	dir := t.TempDir()
@@ -118,6 +121,7 @@ func runSmoke(t *testing.T, config string, contract []byte) (stdout, stderr, log
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "LOG="+logPath,
 		"STATE="+filepath.Join(dir, "state"), "PHASE="+filepath.Join(dir, "phase"), "HEALTHZ_END="+healthzEnd)
+	cmd.Env = append(cmd.Env, env...)
 	var o, e bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &o, &e
 	err = cmd.Run()
@@ -315,6 +319,34 @@ func TestSmokeRefusesAMalformedEnvironment(t *testing.T) {
 		}
 		if log != "" || stdout != "" {
 			t.Errorf("%q: the smoke ran before refusing:\ncalls:\n%s\nstdout:\n%s", entry, log, stdout)
+		}
+	}
+}
+
+// The import step accepts the stub's no_importer and a real importer's source_unknown, for a file no importer knows,
+// when every kit listener's /healthz and the one refusal log line name the same code; any other code, listeners naming
+// different codes, or a log line naming another code than /healthz, fails it.
+func TestSmokeImportAcceptsARealImporter(t *testing.T) {
+	const pass = "PASS an import of a source the importer does not know refuses and serves only /healthz\n"
+	for _, code := range []string{"no_importer", "source_unknown"} {
+		for name, config := range map[string]string{"api": baseConfig, "mcp": mcpConfig} {
+			stdout, stderr, log, err := runSmoke(t, config, []byte(otherContract), "IMPORT_CODE="+code)
+			if err != nil || !strings.Contains(stdout, pass) {
+				t.Errorf("%s, %s: err %v, want %q\nstdout:\n%s\nstderr:\n%s\ncalls:\n%s", code, name, err, pass, stdout, stderr, log)
+			}
+		}
+	}
+	for _, c := range []struct{ healthz, mcp, logged string }{
+		{"check_failed", "check_failed", "check_failed"},
+		{"source_unknown", "no_importer", "source_unknown"},
+		{"no_importer", "no_importer", "source_unknown"},
+		{"source_unknown", "source_unknown", "no_importer"},
+	} {
+		stdout, stderr, _, err := runSmoke(t, mcpConfig, []byte(otherContract),
+			"IMPORT_CODE="+c.healthz, "IMPORT_MCP_CODE="+c.mcp, "IMPORT_LOG_CODE="+c.logged)
+		if err == nil || !strings.Contains(stderr, "FAIL import") || strings.Contains(stdout, pass) {
+			t.Errorf("/healthz %s and %s, log %s: err %v, want the import step to fail\nstdout:\n%s\nstderr:\n%s",
+				c.healthz, c.mcp, c.logged, err, stdout, stderr)
 		}
 	}
 }
