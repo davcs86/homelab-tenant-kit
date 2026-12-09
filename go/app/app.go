@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/davcs86/homelab-tenant-kit/go/health"
 	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
@@ -37,17 +38,27 @@ type Listener struct {
 	Serve   func(ctx context.Context, ln net.Listener) error
 }
 
-// Runtime is what Start builds: the kit's servers and the tenant's listeners, started and stopped together.
+// Task is a tenant's background work, started before any listener; Run's context ends at shutdown.
+// Run returning before shutdown, nil included, or panicking stops the process.
+type Task struct {
+	Name string
+	Run  func(ctx context.Context) error
+}
+
+// Runtime is what Start builds: the kit's servers, the tenant's listeners and tasks, started and stopped together.
 type Runtime struct {
 	Servers   []*http.Server
 	Listeners []Listener
+	Tasks     []Task
 }
 
-// Deps are what the kit hands a tenant's listeners.
+// Deps are what the kit hands a tenant's tasks and listeners.
 type Deps struct {
 	DB     *store.DB
 	Log    *slog.Logger
 	Getenv func(string) string
+	// Checks are the store check and the tenant's checks, for a listener's own health answer.
+	Checks []health.Check
 }
 
 // Spec is what a service plugs into Run.
@@ -111,7 +122,7 @@ func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *s
 	if err != nil {
 		return err
 	}
-	if err := checkListeners(rt.Listeners); err != nil {
+	if err := errors.Join(checkListeners(rt.Listeners), checkTasks(rt.Tasks)); err != nil {
 		return err
 	}
 	servers := slices.Clone(rt.Servers)
@@ -134,11 +145,26 @@ func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *s
 		log.Info("listening", slog.String("addr", ln.Addr().String()), slog.String("listener", name))
 	}
 
-	// Serve funcs run under fctx, which shutdown cancels; until then any return stops serve, a nil one included.
+	// Tasks and serve funcs run under fctx, which shutdown cancels; until then any return stops serve, nil included.
 	fctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	sh := &shutdownState{servers: servers, cancel: cancel, running: map[string]net.Listener{}}
-	failed := make(chan error, len(servers)+len(funcs))
+	failed := make(chan error, len(servers)+len(funcs)+len(rt.Tasks))
+	for _, t := range rt.Tasks {
+		sh.start("task "+t.Name, nil)
+		go func() {
+			err := runTask(fctx, t)
+			switch {
+			case fctx.Err() == nil && err != nil:
+				failed <- fmt.Errorf("task %s: %w", t.Name, err)
+			case fctx.Err() == nil:
+				failed <- fmt.Errorf("task %s returned before shutdown", t.Name)
+			case err != nil && !errors.Is(err, context.Canceled):
+				sh.fail(fmt.Errorf("task %s: %w", t.Name, err))
+			}
+			sh.stop("task " + t.Name)
+		}()
+	}
 	for _, s := range servers {
 		ln, err := net.Listen("tcp", s.Addr)
 		if err != nil {
@@ -162,7 +188,7 @@ func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *s
 			return errors.Join(fmt.Errorf("listen on %s for listener %s: %w", addr, l.Name, err), sh.shutdown())
 		}
 		listening(ln, l.Name)
-		sh.start(l.Name, ln)
+		sh.start("listener "+l.Name, ln)
 		go func() {
 			err := l.Serve(fctx, ln)
 			_ = ln.Close()
@@ -174,7 +200,7 @@ func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *s
 			case err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, net.ErrClosed):
 				sh.fail(fmt.Errorf("listener %s: %w", l.Name, err))
 			}
-			sh.stop(l.Name)
+			sh.stop("listener " + l.Name)
 		}()
 	}
 	select {
@@ -203,13 +229,41 @@ func checkListeners(ls []Listener) error {
 	return errors.Join(errs...)
 }
 
-// shutdownState stops the servers and serve funcs that serve started, within one shutdownTimeout.
+// runTask runs t, recovering a panic into an error.
+func runTask(ctx context.Context, t Task) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			err = fmt.Errorf("panic: %v", v)
+		}
+	}()
+	return t.Run(ctx)
+}
+
+// checkTasks refuses a task without a name or Run, or with a name used twice.
+func checkTasks(ts []Task) error {
+	var errs []error
+	seen := map[string]bool{}
+	for _, t := range ts {
+		switch {
+		case t.Name == "":
+			errs = append(errs, errors.New("a task has no name"))
+		case seen[t.Name]:
+			errs = append(errs, fmt.Errorf("task %s is returned twice", t.Name))
+		case t.Run == nil:
+			errs = append(errs, fmt.Errorf("task %s has no Run", t.Name))
+		}
+		seen[t.Name] = true
+	}
+	return errors.Join(errs...)
+}
+
+// shutdownState stops the servers, tasks and serve funcs that serve started, within one shutdownTimeout.
 type shutdownState struct {
 	servers []*http.Server
 	cancel  context.CancelFunc
 
 	mu      sync.Mutex
-	running map[string]net.Listener // serve funcs that have not returned
+	running map[string]net.Listener // "task <name>" (nil) or "listener <name>" not yet returned
 	errs    []error                 // their errors once shutdown began
 	stopped chan struct{}           // closed when running empties during shutdown
 }
@@ -248,7 +302,9 @@ func (s *shutdownState) shutdown() error {
 		s.stopped = stopped
 	}
 	for _, ln := range s.running {
-		_ = ln.Close()
+		if ln != nil {
+			_ = ln.Close()
+		}
 	}
 	s.mu.Unlock()
 
@@ -263,7 +319,7 @@ func (s *shutdownState) shutdown() error {
 	case <-ctx.Done():
 		s.mu.Lock()
 		for _, name := range slices.Sorted(maps.Keys(s.running)) {
-			errs = append(errs, fmt.Errorf("listener %s did not stop within %s", name, shutdownTimeout))
+			errs = append(errs, fmt.Errorf("%s did not stop within %s", name, shutdownTimeout))
 		}
 		s.mu.Unlock()
 	}

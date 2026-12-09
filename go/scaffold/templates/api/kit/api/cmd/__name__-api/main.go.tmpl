@@ -36,6 +36,7 @@ import (
 	"[[.ModulePath]]/api/internal/listeners"
 	"[[.ModulePath]]/api/internal/service"
 	"[[.ModulePath]]/api/internal/store/migrations"
+	"[[.ModulePath]]/api/internal/tasks"
 	apiv1 "[[.ModulePath]]/gen/[[.Pkg]]/v1"
 	apiv1connect "[[.ModulePath]]/gen/[[.Pkg]]/v1/[[.GoPkg]]connect"
 )
@@ -194,7 +195,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 				return app.Runtime{}, err
 			}
 			svc := service.New(db, log)
-			h, err := newHandler(db, roles, svc, s.InternalAPIToken, cfg.AuthMode, log[[if or .HasSSO .HasLDAP]], signIn...[[end]])
+			jobs, checks, err := tasks.List(svc, app.Deps{DB: db, Log: log, Getenv: getenv})
+			if err != nil {
+				return app.Runtime{}, err
+			}
+			h, err := newHandler(db, roles, svc, checks, s.InternalAPIToken, cfg.AuthMode, log[[if or .HasSSO .HasLDAP]], signIn...[[end]])
 			if err != nil {
 				return app.Runtime{}, err
 			}
@@ -207,14 +212,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 				Addr: mcpListenAddr, Handler: m, ReadHeaderTimeout: readHeaderTimeout,
 				ReadTimeout: mcpReadTimeout, WriteTimeout: mcpWriteTimeout, IdleTimeout: mcpIdleTimeout,
 			})[[end]]
-			tenant, err := listeners.List(svc, app.Deps{DB: db, Log: log, Getenv: getenv})
+			tenant, err := listeners.List(svc, app.Deps{DB: db, Log: log, Getenv: getenv, Checks: append([]health.Check{db.Check()}, checks...)})
 			if err != nil {
 				return app.Runtime{}, err
 			}
 			if err := checkListeners(tenant); err != nil {
 				return app.Runtime{}, err
 			}
-			return app.Runtime{Servers: servers, Listeners: tenant}, nil
+			return app.Runtime{Servers: servers, Listeners: tenant, Tasks: jobs}, nil
 		},
 		Admin: func(ctx context.Context, args []string) error {
 			if err := open(ctx); err != nil {
@@ -257,7 +262,7 @@ func checkListeners(got []app.Listener) error {
 
 // newHandler serves the tenant's RPCs and the kit's session, admin and access-token services behind one
 // interceptor chain, and /healthz. signIn configures the session service (sessionsvc.WithOIDC, sessionsvc.WithLDAP).
-func newHandler(db *store.DB, roles acl.RoleSet, svc *service.Service, internalToken, authMode string, log *slog.Logger, signIn ...sessionsvc.Option) (http.Handler, error) {
+func newHandler(db *store.DB, roles acl.RoleSet, svc *service.Service, checks []health.Check, internalToken, authMode string, log *slog.Logger, signIn ...sessionsvc.Option) (http.Handler, error) {
 	internal, err := rpc.InternalTokenAuthenticator(internalToken)
 	if err != nil {
 		return nil, fmt.Errorf("config: INTERNAL_API_TOKEN: %w", err)
@@ -287,7 +292,7 @@ func newHandler(db *store.DB, roles acl.RoleSet, svc *service.Service, internalT
 	mux.Handle(identityv1connect.NewSessionServiceHandler(sessionService, chain))
 	mux.Handle(identityv1connect.NewAdminServiceHandler(admin, chain))
 	mux.Handle(identityv1connect.NewAccessTokenServiceHandler(admin, chain))
-	mux.Handle("GET /healthz", health.Handler(db.Check()))
+	mux.Handle("GET /healthz", health.Handler(append([]health.Check{db.Check()}, checks...)...))
 	return mux, nil
 }
 [[- if .HasMCP]]

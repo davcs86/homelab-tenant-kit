@@ -17,7 +17,9 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -417,5 +419,122 @@ func TestListenerNeedsANameAndOneOfHandlerAndServe(t *testing.T) {
 				t.Fatal("accepted")
 			}
 		})
+	}
+}
+
+// runTasks runs serve with one kit server and tasks, and returns its error, failing the test after 10 s.
+func runTasks(t *testing.T, ctx context.Context, tasks ...app.Task) error {
+	t.Helper()
+	spec := app.Spec{Args: []string{"serve"}, Stdout: io.Discard, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+		return app.Runtime{Servers: []*http.Server{{Addr: "127.0.0.1:0", ReadHeaderTimeout: time.Second}}, Tasks: tasks}, nil
+	}}
+	done := make(chan error, 1)
+	go func() { done <- app.Run(ctx, spec) }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(10 * time.Second):
+		t.Fatal("serve did not return within 10 s")
+		return nil
+	}
+}
+
+func TestTaskErrorStopsServe(t *testing.T) {
+	err := runTasks(t, context.Background(), app.Task{Name: "sweep", Run: func(context.Context) error { return errors.New("queue lost") }})
+	if err == nil || !strings.Contains(err.Error(), "queue lost") || !strings.Contains(err.Error(), "task sweep") {
+		t.Fatalf("err %v, want the task's error naming the task", err)
+	}
+}
+
+func TestTaskPanicStopsServe(t *testing.T) {
+	err := runTasks(t, context.Background(), app.Task{Name: "sweep", Run: func(context.Context) error { panic("nil map") }})
+	if err == nil || !strings.Contains(err.Error(), "task sweep") || !strings.Contains(err.Error(), "panic") {
+		t.Fatalf("err %v, want the recovered panic naming the task", err)
+	}
+}
+
+func TestTaskReturningNilEarlyStopsServe(t *testing.T) {
+	err := runTasks(t, context.Background(), app.Task{Name: "sweep", Run: func(context.Context) error { return nil }})
+	if err == nil || !strings.Contains(err.Error(), "task sweep") || !strings.Contains(err.Error(), "before shutdown") {
+		t.Fatalf("err %v, want an error naming the task that stopped before shutdown", err)
+	}
+}
+
+func TestTaskNeedsANameAndRun(t *testing.T) {
+	run := func(context.Context) error { return nil }
+	for name, ts := range map[string][]app.Task{
+		"no name":     {{Run: run}},
+		"no run":      {{Name: "sweep"}},
+		"twice named": {{Name: "sweep", Run: run}, {Name: "sweep", Run: run}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := runTasks(t, context.Background(), ts...); err == nil {
+				t.Fatal("accepted")
+			}
+		})
+	}
+}
+
+// TestTasksCancelledOnSignalWithinBudget: SIGTERM cancels every task; serve waits for those that stop and, at the
+// 8 s budget, names the one that did not.
+func TestTasksCancelledOnSignalWithinBudget(t *testing.T) {
+	started, flushed, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	defer close(release)
+	flush := app.Task{Name: "flush", Run: func(ctx context.Context) error {
+		close(started)
+		<-ctx.Done()
+		time.Sleep(100 * time.Millisecond)
+		close(flushed)
+		return ctx.Err()
+	}}
+	stuck := app.Task{Name: "stuck", Run: func(context.Context) error { <-release; return nil }}
+	spec := app.Spec{Args: []string{"serve"}, Stdout: io.Discard, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+		return app.Runtime{Servers: []*http.Server{{Addr: "127.0.0.1:0", ReadHeaderTimeout: time.Second}}, Tasks: []app.Task{flush, stuck}}, nil
+	}}
+	done := make(chan error, 1)
+	go func() { done <- app.Run(context.Background(), spec) }()
+	<-started // Run has registered for SIGTERM before it starts any task.
+	begin := time.Now()
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "task stuck did not stop") || strings.Contains(err.Error(), "flush") {
+			t.Fatalf("err %v, want one naming only the task still running at the deadline", err)
+		}
+		if d := time.Since(begin); d < 7*time.Second || d > 9*time.Second {
+			t.Fatalf("serve returned %s after SIGTERM, want about the 8 s budget", d)
+		}
+	case <-time.After(12 * time.Second):
+		t.Fatal("serve did not stop within 12 s of SIGTERM")
+	}
+	select {
+	case <-flushed:
+	default:
+		t.Fatal("serve returned before the cancelled task stopped")
+	}
+}
+
+// TestTasksStartBeforeListening: a listen failure still finds the task started, then cancelled and awaited.
+func TestTasksStartBeforeListening(t *testing.T) {
+	var called, cancelled bool
+	spec := app.Spec{Args: []string{"serve"}, Stdout: io.Discard, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+		return app.Runtime{
+			Servers: []*http.Server{{Addr: "256.0.0.1:bad", ReadHeaderTimeout: time.Second}},
+			Tasks: []app.Task{{Name: "sweep", Run: func(ctx context.Context) error {
+				called = true
+				<-ctx.Done()
+				cancelled = true
+				return ctx.Err()
+			}}},
+		}, nil
+	}}
+	err := app.Run(context.Background(), spec)
+	if err == nil || !strings.Contains(err.Error(), "listen") {
+		t.Fatalf("err %v, want the listen error", err)
+	}
+	if !called || !cancelled {
+		t.Fatalf("task called %t, cancelled %t: want it started before listening and awaited after", called, cancelled)
 	}
 }
