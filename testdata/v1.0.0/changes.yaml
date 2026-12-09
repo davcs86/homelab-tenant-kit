@@ -48,17 +48,27 @@
 - path: .agents/skills/release/SKILL.md
   change: modified
   reason: "Task 13: §6 head: CI also moves :main; the vendored release skill says so (TestNewVendorsTheKitSkills)"
+- path: .agents/skills/add-migration/SKILL.md
+  change: modified
+  reason: "Task 17: docs for every v1.1 option (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command they cite)"
+- path: .agents/skills/add-role-or-permission/SKILL.md
+  change: modified
+  reason: "Task 17: docs for every v1.1 option (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command they cite)"
+- path: .agents/skills/platform-manifest/SKILL.md
+  change: modified
+  reason: "Task 17: docs for every v1.1 option (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command they cite)"
+- path: .agents/skills/setup-tenant/SKILL.md
+  change: modified
+  reason: "Task 17: docs for every v1.1 option (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command they cite)"
 - path: tenantkit.sum
   change: modified
-  reason: "Task 3, Task 4, Task 5, Task 6, Task 7, Task 9: records the digests of the main.go, main_test.go and scripts/smoke.sh above; Task 10: records the digest of proto/tenantkit/auth/v1/options.proto; Task 13: records the digests of .github/workflows/ci.yml and .agents/skills/release/SKILL.md; Task 15: records the digests of api/internal/store/migrations/migrations.go and main_test.go; Task 16: records api-mcp-sso-compat's kit-owned files above"
+  reason: "Task 3, Task 4, Task 5, Task 6, Task 7, Task 9: records the digests of the main.go, main_test.go and scripts/smoke.sh above; Task 10: records the digest of proto/tenantkit/auth/v1/options.proto; Task 13: records the digests of .github/workflows/ci.yml and .agents/skills/release/SKILL.md; Task 15: records the digests of api/internal/store/migrations/migrations.go and main_test.go; Task 16: records api-mcp-sso-compat's kit-owned files above; Task 17: records the digests of the vendored skills and .agents/tenantkit.md above"
 - path: .agents/skills/add-mcp-tool/SKILL.md
-  configs: [api-mcp-sso-compat]
   change: modified
-  reason: "Task 2: ports.mcp 9100 is the MCP listener the vendored skill names (TestNewVendorsTheKitSkills holds the default render equal to the kit's skill)"
+  reason: "Task 17: docs for every v1.1 option (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command they cite)"
 - path: .agents/tenantkit.md
-  configs: [api-mcp-sso-compat]
   change: modified
-  reason: "Task 2: ports.mcp 9100 is the MCP listener tenantkit.md names (TestPortsReachEveryWiring holds every wiring to ports)"
+  reason: "Task 17: docs for every v1.1 option in the kit-owned notes (TestNewVendorsTheKitSkills reads them; TestVendoredCopiesMatchKit and TestEverySkillCommandResolves cover the skills they point to); Task 2: in api-mcp-sso-compat, ports.mcp 9100 is the MCP listener it names (TestPortsReachEveryWiring holds every wiring to ports)"
 - path: api/Dockerfile
   configs: [api-mcp-sso-compat]
   change: modified

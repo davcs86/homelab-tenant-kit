@@ -6,7 +6,7 @@ description: Expose an RPC of a tenant-kit tenant as an MCP tool, write the desc
 # Add an MCP tool
 
 A tenant with `mcp` in `tenantkit.yaml`'s parts serves its MCP tools on `/mcp`, on the API's second listener
-(`:8081`), the only listener the manifest routes. A tool is an RPC with one more option. A tool call runs the same
+(`ports.mcp` in `tenantkit.yaml`, 8081 by default), the only listener the manifest routes. A tool is an RPC with one more option. A tool call runs the same
 service method through the same interceptor chain as a Connect call: authentication, validation and authorization
 happen once, in the chain. There is no tool handler to write, and never write one.
 
@@ -19,6 +19,41 @@ happen once, in the chain. There is no tool handler to write, and never write on
 - The kit's user-administration and token services are never tools and never reachable over MCP.
 - A tool returns the RPC's response as JSON. A refused or failed call is a tool error with the code and the
   chain's message, as a Connect client would see it; an internal failure says only `internal error`.
+- Arguments are checked against the tool's input schema before the call reaches the chain: an unknown argument or a
+  wrong type (a quoted integer, say) is a tool error and the method never runs. The connect wire reads
+  `invalid_argument: unknown argument "<argument>"`; the compat wire, `Error executing tool <tool>: INVALID_ARGUMENT: ...`.
+- The listener answers `GET /healthz` without a credential, from the store check only (yours belong to the API's
+  `/healthz`): `{"status":"ok"}`, or 503 with `{"status":"failing",...}`.
+
+## The listener's options
+
+In `tenantkit.yaml`'s `mcp:`; each needs the `mcp` part, and `go tool tenantkit upgrade` applies a change.
+
+- `max_connections` (default 0, no cap): the requests in flight on the listener, `/healthz` and the metadata
+  included. Above it the listener answers a plain-text 503, `Service Unavailable`, as uvicorn's `limit_concurrency`
+  does.
+- `advertised_scopes` (default none; needs `sso`): scopes added after the others in the protected-resource
+  metadata's `scopes_supported` (after the role set's scopes) and in the `insufficient_scope` challenge (after the
+  tenant's scope and `groups`), so a client asks for them; no token is required to hold them. A scope the role set
+  declares, the tenant's name or `groups` is refused.
+- `wire: compat` with `server_name` (default `connect`; `server_name` is required with `compat` and refused
+  otherwise): the MCP Python SDK 2.3.0's wire, byte for byte as the kit's goldens pin it. Input schemas use proto field
+  names with pydantic's `title` and `default`; a result is `structuredContent` with an `outputSchema` plus one text
+  item holding the same JSON indented by two spaces; a deliberate error reads `Error executing tool <tool>:
+  <UPPER_CODE>: <message>` and an unexpected one `Error executing tool <tool>`; serverInfo is `server_name` with an
+  empty version; `/healthz` has no trailing newline. Two field options shape a result's fields under compat:
+
+  ```proto
+  message Event {
+    // The body as stored: written as JSON, not as a string. Left out when unset.
+    string payload = 1 [(tenantkit.auth.v1.raw_json) = true, (tenantkit.auth.v1.presence) = PRESENCE_OMIT_UNSET];
+    // null when unset.
+    string source_ip = 2 [(tenantkit.auth.v1.presence) = PRESENCE_NULL_UNSET];
+  }
+  ```
+
+  `PRESENCE_ALWAYS`, the default, writes an unset field as its zero value. `tenantkit gen` refuses either option on a
+  field no tool's result reaches, and `raw_json` on anything but a string.
 
 ## Steps
 
@@ -89,4 +124,5 @@ go tool tenantkit check
 ```
 
 All pass, including your test through MCP and its refusal, and `gen/<pkg>/v1/mcp_tools.gen.json` lists the tool with
-its description.
+its description. `scripts/smoke.sh <image>` then calls a tool, sends it an unknown argument and reads `/healthz`
+through the image, on the configured port and wire.
