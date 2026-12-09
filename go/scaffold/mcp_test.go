@@ -199,3 +199,63 @@ func TestMaxConnectionsRefusedWithoutMCPOrNegative(t *testing.T) {
 		}
 	}
 }
+
+var mcpSSOConfig = strings.Replace(mcpConfig, "identity: [local]", "identity: [sso]", 1)
+
+// TestAdvertisedScopesRefused: mcp.advertised_scopes needs the mcp part and sso, and each must be a new scope-token.
+func TestAdvertisedScopesRefused(t *testing.T) {
+	sso := strings.Replace(baseConfig, "identity: [local]", "identity: [sso]", 1)
+	for _, c := range []struct{ config, want string }{
+		{sso + "mcp: {advertised_scopes: [openid]}\n", "mcp.advertised_scopes is set but parts has no mcp"},
+		{mcpConfig + "mcp: {advertised_scopes: [openid]}\n", "mcp.advertised_scopes needs sso among identity"},
+		{mcpSSOConfig + "mcp: {advertised_scopes: [reports]}\n", `mcp.advertised_scopes "reports" repeats the tenant's scope`},
+		{mcpSSOConfig + "mcp: {advertised_scopes: [" + mcp.GroupsScope + "]}\n", `mcp.advertised_scopes "groups" repeats the groups scope`},
+		{mcpSSOConfig + "mcp: {advertised_scopes: [openid, profile, openid]}\n", `mcp.advertised_scopes "openid" is listed twice`},
+		{mcpSSOConfig + "mcp: {advertised_scopes: [\"a b\"]}\n", `mcp.advertised_scopes "a b" must be an RFC 6749 scope-token`},
+		{mcpSSOConfig + "mcp: {advertised_scopes: ['a\"b']}\n", `mcp.advertised_scopes "a\"b" must be an RFC 6749 scope-token`},
+		{mcpSSOConfig + "mcp: {advertised_scopes: [\"\"]}\n", `mcp.advertised_scopes "" must be an RFC 6749 scope-token`},
+	} {
+		if _, err := ParseConfig([]byte(c.config)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: got %v, want an error containing %q", c.config, err, c.want)
+		}
+	}
+	for _, ok := range []string{
+		mcpSSOConfig + "mcp: {advertised_scopes: [openid, profile]}\n",
+		strings.Replace(mcpSSOConfig, "identity: [sso]", "identity: [local, sso]", 1) + "mcp: {advertised_scopes: [openid]}\n",
+		mcpConfig + "mcp: {advertised_scopes: []}\n",
+	} {
+		if _, err := ParseConfig([]byte(ok)); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
+	}
+}
+
+// TestAdvertisedScopeRepeatingARoleScopeFailsCheck: a scope RolesFile declares cannot also be advertised.
+func TestAdvertisedScopeRepeatingARoleScopeFailsCheck(t *testing.T) {
+	dir := newRepo(t, mcpSSOConfig+"mcp: {advertised_scopes: [openid, items.read]}\n")
+	problems, err := Check(dir)
+	want := RolesFile + `: scope "items.read" is also in mcp.advertised_scopes; advertise only scopes it does not declare`
+	if err != nil || !slices.Contains(problems, want) {
+		t.Fatalf("problems %v, err %v; want %q", problems, err, want)
+	}
+	if problems, err := Check(newRepo(t, mcpSSOConfig+"mcp: {advertised_scopes: [openid, profile]}\n")); err != nil || len(problems) > 0 {
+		t.Fatalf("[openid, profile]: problems %v, err %v", problems, err)
+	}
+}
+
+// TestAdvertisedScopesWired: main.go passes them to mcp.NewGuard, and without them renders the call as before.
+func TestAdvertisedScopesWired(t *testing.T) {
+	for config, want := range map[string]string{
+		"api-mcp-sso-scopes.yaml": `mcp.NewGuard(identitySources, s, accounts, db, roles, "hooks", log, mcp.WithAdvertisedScopes("openid", "profile"))` + "\n",
+		"api-mcp-sso.yaml":        `mcp.NewGuard(identitySources, s, accounts, db, roles, "hooks", log)` + "\n",
+	} {
+		b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", config))
+		if err != nil {
+			t.Fatal(err)
+		}
+		main := rendered(t, string(b))["api/cmd/hooks-api/main.go"]
+		if !bytes.Contains(main, []byte(want)) {
+			t.Errorf("%s: main.go lacks %q", config, want)
+		}
+	}
+}

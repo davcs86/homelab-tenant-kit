@@ -44,6 +44,8 @@ type Config struct {
 type MCPOptions struct {
 	// MaxConnections caps the requests in flight on the MCP listener, /healthz included; 0 means no cap.
 	MaxConnections int `yaml:"max_connections"`
+	// AdvertisedScopes follow the kit's scopes in the protected-resource metadata and the 403 challenge; sso only.
+	AdvertisedScopes []string `yaml:"advertised_scopes"`
 }
 
 // Ports sets the API's internal listener, the MCP listener and the UI's port.
@@ -100,7 +102,12 @@ var (
 	registryPattern   = regexp.MustCompile(`^[a-z0-9]+([.-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*$`)
 	repositoryPattern = regexp.MustCompile(`^[a-z0-9]+([.-][a-z0-9]+)*\.[a-z]{2,}(/[A-Za-z0-9._-]+)+$`)
 	modulePattern     = regexp.MustCompile(`^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$`)
+	// scopeToken is RFC 6749's scope-token.
+	scopeToken = regexp.MustCompile(`^[\x21\x23-\x5B\x5D-\x7E]+$`)
 )
+
+// groupsScope is mcp.GroupsScope, which every MCP token holds; a test holds them equal.
+const groupsScope = "groups"
 
 // maxTenantLength is the edge manifest's limit on a tenant name, and on a role name (its role pattern is tenantName).
 const maxTenantLength = 32
@@ -175,7 +182,48 @@ func (c Config) validate() error {
 	case c.MCP.MaxConnections > 0 && !slices.Contains(c.Parts, "mcp"):
 		errs = append(errs, errors.New("mcp.max_connections is set but parts has no mcp"))
 	}
+	errs = append(errs, c.advertisedScopeProblems()...)
 	return errors.Join(errs...)
+}
+
+// advertisedScopeProblems refuses advertised scopes without the mcp part or sso (no metadata), and any that is not a
+// scope-token or repeats a kit scope or another; RolesFile's scopes are checked by Check.
+func (c Config) advertisedScopeProblems() []error {
+	scopes := c.MCP.AdvertisedScopes
+	if len(scopes) == 0 {
+		return nil
+	}
+	var errs []error
+	if !slices.Contains(c.Parts, "mcp") {
+		errs = append(errs, errors.New("mcp.advertised_scopes is set but parts has no mcp"))
+	}
+	if !c.hasSource("sso") {
+		errs = append(errs, errors.New("mcp.advertised_scopes needs sso among identity: without it there is no protected-resource metadata"))
+	}
+	for i, s := range scopes {
+		switch {
+		case !scopeToken.MatchString(s):
+			errs = append(errs, fmt.Errorf("mcp.advertised_scopes %q must be an RFC 6749 scope-token", s))
+		case s == c.Name:
+			errs = append(errs, fmt.Errorf("mcp.advertised_scopes %q repeats the tenant's scope", s))
+		case s == groupsScope:
+			errs = append(errs, fmt.Errorf("mcp.advertised_scopes %q repeats the groups scope", s))
+		case slices.Contains(scopes[:i], s):
+			errs = append(errs, fmt.Errorf("mcp.advertised_scopes %q is listed twice", s))
+		}
+	}
+	return errs
+}
+
+// roleScopeProblems names each scope RolesFile declares that is also advertised.
+func (c Config) roleScopeProblems(scopes []string) []string {
+	var out []string
+	for _, s := range scopes {
+		if slices.Contains(c.MCP.AdvertisedScopes, s) {
+			out = append(out, fmt.Sprintf("%s: scope %q is also in mcp.advertised_scopes; advertise only scopes it does not declare", RolesFile, s))
+		}
+	}
+	return out
 }
 
 // choices refuses duplicates, planned values and unknown values, naming each.

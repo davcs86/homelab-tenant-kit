@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
 	"github.com/davcs86/homelab-tenant-kit/go/principal"
 	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 	"github.com/davcs86/homelab-tenant-kit/go/useradmin"
@@ -248,6 +250,117 @@ func TestProtectedResourceMetadata(t *testing.T) {
 	if r.status != http.StatusUnauthorized ||
 		challengeOf(r) != `Bearer resource_metadata="https://ref.example/.well-known/oauth-protected-resource/mcp"` {
 		t.Fatalf("status %d, challenge %q", r.status, challengeOf(r))
+	}
+}
+
+// metadataBody is the protected-resource metadata e serves, as bytes.
+func metadataBody(t *testing.T, e *env) string {
+	t.Helper()
+	res, err := http.Get(e.mcp.URL + "/.well-known/oauth-protected-resource/mcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+const metadataChallenge = `resource_metadata="https://ref.example/.well-known/oauth-protected-resource/mcp"`
+
+// challenges are the 401 without credentials, the 401 for an invalid token and the 403 for a missing scope.
+func challenges(t *testing.T, e *env) [3]string {
+	t.Helper()
+	missing := e.listReports(t, "")
+	invalid := e.listReports(t, e.issuer.token(subject, func(_, c map[string]any) { c["aud"] = "https://other.example/mcp" }))
+	scope := e.listReports(t, e.issuer.token(subject, func(_, c map[string]any) { c["scp"] = []string{GroupsScope, "reports.read"} }))
+	for _, c := range []struct {
+		r    callResult
+		want int
+	}{{missing, http.StatusUnauthorized}, {invalid, http.StatusUnauthorized}, {scope, http.StatusForbidden}} {
+		if c.r.status != c.want {
+			t.Fatalf("status %d, want %d", c.r.status, c.want)
+		}
+	}
+	return [3]string{challengeOf(missing), challengeOf(invalid), challengeOf(scope)}
+}
+
+// TestMetadataBytesUnchangedWithoutAdvertisedScopes: without advertised scopes, the metadata and every challenge are
+// v1.0.0's bytes.
+func TestMetadataBytesUnchangedWithoutAdvertisedScopes(t *testing.T) {
+	e := oauthEnv(t)
+	want := `{"authorization_servers":["` + e.issuer.URL() + `"],"bearer_methods_supported":["header"],` +
+		`"resource":"https://ref.example/mcp",` +
+		`"scopes_supported":["ref","groups","reports.read","reports.write","users.manage","users.read"]}`
+	if got := metadataBody(t, e); got != want {
+		t.Errorf("metadata\n%s\nwant\n%s", got, want)
+	}
+	wantChallenges := [3]string{
+		"Bearer " + metadataChallenge,
+		`Bearer error="invalid_token", ` + metadataChallenge,
+		`Bearer error="insufficient_scope", scope="ref groups", ` + metadataChallenge,
+	}
+	if got := challenges(t, e); got != wantChallenges {
+		t.Errorf("challenges\n%q\nwant\n%q", got, wantChallenges)
+	}
+}
+
+// TestAdvertisedScopesInMetadata: advertised scopes follow every kit scope, in the order given.
+func TestAdvertisedScopesInMetadata(t *testing.T) {
+	e := newEnv(t, envOptions{oauth: true, advertised: []string{"openid", "profile"}})
+	want := `{"authorization_servers":["` + e.issuer.URL() + `"],"bearer_methods_supported":["header"],` +
+		`"resource":"https://ref.example/mcp",` +
+		`"scopes_supported":["ref","groups","reports.read","reports.write","users.manage","users.read","openid","profile"]}`
+	if got := metadataBody(t, e); got != want {
+		t.Errorf("metadata\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestAdvertisedScopesInChallenge: the 403 names them after the required scopes; the 401s are unchanged.
+func TestAdvertisedScopesInChallenge(t *testing.T) {
+	e := newEnv(t, envOptions{oauth: true, advertised: []string{"openid", "profile"}})
+	e.ssoUser(t, "sso-reader", subject)
+	want := [3]string{
+		"Bearer " + metadataChallenge,
+		`Bearer error="invalid_token", ` + metadataChallenge,
+		`Bearer error="insufficient_scope", scope="ref groups openid profile", ` + metadataChallenge,
+	}
+	if got := challenges(t, e); got != want {
+		t.Errorf("challenges\n%q\nwant\n%q", got, want)
+	}
+}
+
+// TestAdvertisedScopesAreNeverRequired: a token holding none of them is served; one holding only them is refused.
+func TestAdvertisedScopesAreNeverRequired(t *testing.T) {
+	e := newEnv(t, envOptions{oauth: true, advertised: []string{"openid", "profile"}})
+	e.ssoUser(t, "sso-reader", subject)
+	if ids := reportIDs(t, e.listReports(t, e.issuer.token(subject, nil))); len(ids) != 3 {
+		t.Fatalf("ids %v", ids)
+	}
+	r := e.listReports(t, e.issuer.token(subject, func(_, c map[string]any) { c["scp"] = []string{"openid", "profile", "reports.read"} }))
+	if r.status != http.StatusForbidden {
+		t.Fatalf("status %d, want 403", r.status)
+	}
+}
+
+// TestAdvertisedScopesThroughNewGuard: WithAdvertisedScopes reaches the metadata with sso, and is refused without it.
+func TestAdvertisedScopesThroughNewGuard(t *testing.T) {
+	db, roles := kittest.OpenWith(t, kittest.AdminRolesYAML)
+	sso := Settings{OAuthIssuer: "https://auth.example", OAuthResource: resource}
+	g, err := NewGuard([]string{"sso"}, sso, "", db, roles, tenant, nil, WithAdvertisedScopes("openid", "profile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	g.Handler(http.NotFoundHandler()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/.well-known/oauth-protected-resource/mcp", nil))
+	if !strings.Contains(rec.Body.String(), `"users.read","openid","profile"]`) {
+		t.Fatalf("metadata %s", rec.Body)
+	}
+	if _, err := NewGuard([]string{"local"}, Settings{}, "", db, roles, tenant, nil, WithAdvertisedScopes("openid")); err == nil ||
+		!strings.Contains(err.Error(), "advertised scopes apply only with sso") {
+		t.Fatalf("without sso: err %v", err)
 	}
 }
 

@@ -161,7 +161,8 @@ func (g Guard) scopeChallenge() string {
 	if g.OAuth == nil {
 		return g.challenge(`error="insufficient_scope"`)
 	}
-	return g.challenge(`error="insufficient_scope"`, "scope="+strconv.Quote(strings.Join(g.OAuth.RequiredScopes(), " ")))
+	scopes := slices.Concat(g.OAuth.RequiredScopes(), g.OAuth.cfg.AdvertisedScopes)
+	return g.challenge(`error="insufficient_scope"`, "scope="+strconv.Quote(strings.Join(scopes, " ")))
 }
 
 // challenge is the WWW-Authenticate value; with OAuth it names the protected-resource metadata.
@@ -196,12 +197,30 @@ type Settings struct {
 	AcceptAccessTokens bool   `env:"MCP_ACCEPT_ACCESS_TOKENS"`
 }
 
+// GuardOption sets an OAuthConfig field NewGuard does not take as an argument.
+type GuardOption func(*OAuthConfig)
+
+// WithAdvertisedScopes sets OAuthConfig.AdvertisedScopes; it needs sso among the identity sources.
+func WithAdvertisedScopes(scopes ...string) GuardOption {
+	return func(c *OAuthConfig) { c.AdvertisedScopes = scopes }
+}
+
 // NewGuard accepts OAuth tokens (scopes tenant and groups, groups <tenant>-<role>) with sso among sources, plus access
 // tokens only if AcceptAccessTokens; without sso, access tokens only. Errors name the setting, never its value.
-func NewGuard(sources []string, s Settings, accounts identity.ExternalAccounts, db *store.DB, roles acl.RoleSet, tenant string, log *slog.Logger) (Guard, error) {
+func NewGuard(sources []string, s Settings, accounts identity.ExternalAccounts, db *store.DB, roles acl.RoleSet, tenant string, log *slog.Logger, opts ...GuardOption) (Guard, error) {
 	g := Guard{Log: log}
+	cfg := OAuthConfig{
+		Issuer: s.OAuthIssuer, Resource: s.OAuthResource, RequiredScope: tenant, GroupPrefix: tenant + "-", Roles: roles, DB: db,
+		Accounts: accounts, Log: log,
+	}
+	for _, o := range opts {
+		o(&cfg)
+	}
 	if !slices.Contains(sources, "sso") {
 		var errs []error
+		if len(cfg.AdvertisedScopes) > 0 {
+			errs = append(errs, errors.New("config: advertised scopes apply only with sso among the identity sources"))
+		}
 		if s.OAuthIssuer != "" || s.OAuthResource != "" {
 			errs = append(errs, errors.New("config: MCP_OAUTH_ISSUER and MCP_OAUTH_RESOURCE apply only with sso among the identity sources"))
 		}
@@ -218,10 +237,7 @@ func NewGuard(sources []string, s Settings, accounts identity.ExternalAccounts, 
 		g.Authenticators = []rpc.Authenticator{pat}
 		return g, nil
 	}
-	oauth, err := NewOAuthVerifier(OAuthConfig{
-		Issuer: s.OAuthIssuer, Resource: s.OAuthResource, RequiredScope: tenant, GroupPrefix: tenant + "-", Roles: roles, DB: db,
-		Accounts: accounts, Log: log,
-	})
+	oauth, err := NewOAuthVerifier(cfg)
 	if err != nil {
 		return Guard{}, err
 	}
