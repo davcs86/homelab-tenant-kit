@@ -16,6 +16,7 @@ DATABASE="[[.Name]]-smoke-db-${SUFFIX}"
 DATABASE_SECRET="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 [[- else]]
 VOLUME="[[.Name]]-smoke-${SUFFIX}"
+LEGACY="$(mktemp -d)"
 [[- end]]
 TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 PERSON="smoke-${SUFFIX}"
@@ -47,6 +48,7 @@ cleanup() {
   docker rm -f "$DATABASE" >/dev/null 2>&1 || true
 [[- else]]
   docker volume rm "$VOLUME" >/dev/null 2>&1 || true
+  rm -rf "$LEGACY"
 [[- end]][[if .HasMCP]]
   rm -f "$MCP_OUT"[[end]]
 }
@@ -83,6 +85,21 @@ admin() {
 user="$(docker inspect --format '{{.Config.User}}' "$IMAGE")"
 [ "$user" = "10001:10001" ] || fail "image user" "got ${user}"
 pass "image runs as 10001:10001"
+[[- if not .Postgres]]
+
+# A SQLite file holding one table, smoke_legacy_rows, and no tenantkit_schema_version (gzip, then base64), mounted
+# read-only as DATA_DIR under the kit's file name: serve refuses before the store opens, naming the file only.
+base64 -d <<<"H4sIAAAAAAACAwsO9MksSVVIyy/KTSxRMGZgYmBkZHBQUGBgYGAEYiYGBADxWdD4hAAjg97Uk7wgBuMyBiAaBWSBCEY2cX19xsSSxKSc1OLc/OzU+JzU9MTkyvii/PJiDAEm5yBXxxBXhRBHJx9XBQxpBY2k/JRKhRDXiBBNUNygxPIoGFEAAACalWsABAAA" |
+  gzip -dc >"${LEGACY}/[[.Name]].db"
+chmod 755 "$LEGACY"
+chmod 644 "${LEGACY}/[[.Name]].db"
+if out="$(docker run --rm --network none "${HARDENED[@]}" -v "${LEGACY}:/data:ro" -e INTERNAL_API_TOKEN="$TOKEN" "$IMAGE" 2>&1)"; then
+  fail "legacy data" "serve started on a legacy file under the kit's name"
+fi
+grep -q "/data/[[.Name]].db has tables and no tenantkit_schema_version" <<<"$out" || fail "legacy data" "the refusal does not name the file: ${out}"
+if grep -q smoke_legacy_rows <<<"$out"; then fail "legacy data" "the refusal prints what the file holds"; fi
+pass "a legacy file under the kit's name refuses start"
+[[- end]]
 
 [[if .Postgres -]]
 # The API joins the database's network namespace and reaches it on loopback, which needs no TLS; the API's

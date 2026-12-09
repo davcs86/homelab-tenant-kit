@@ -73,7 +73,12 @@ type Spec struct {
 	Start   func(ctx context.Context, log *slog.Logger) (Runtime, error)
 	Admin   func(ctx context.Context, args []string) error
 	Migrate func(ctx context.Context) error
+	// MigrateArgs runs migrate given flags from MigrateFlags; while nil, migrate with any argument is refused.
+	MigrateArgs func(ctx context.Context, args []string) error
 }
+
+// MigrateFlags are the flags migrate accepts; any other argument is refused before MigrateArgs runs.
+var MigrateFlags = []string{"--import-status", "--import-check", "--import"}
 
 // Run dispatches the subcommand in spec.Args (serve, admin or migrate) and returns when it is
 // done, or for serve, once ctx ends or SIGINT or SIGTERM arrives and the servers have stopped.
@@ -103,6 +108,8 @@ func Run(ctx context.Context, spec Spec) error {
 		})
 	case cmd == "admin" && spec.Admin != nil:
 		err = spec.Admin(ctx, spec.Args[1:])
+	case cmd == "migrate" && len(spec.Args) > 1:
+		err = migrateArgs(ctx, spec.MigrateArgs, spec.Args[1:])
 	case cmd == "migrate" && spec.Migrate != nil:
 		err = spec.Migrate(ctx)
 	default:
@@ -115,6 +122,19 @@ func Run(ctx context.Context, spec Spec) error {
 	}
 	log.Info("exit", slog.String("command", spec.Args[0]))
 	return nil
+}
+
+// migrateArgs refuses arguments outside MigrateFlags, or any argument without a handler, before running anything.
+func migrateArgs(ctx context.Context, handler func(context.Context, []string) error, args []string) error {
+	for _, a := range args {
+		if !slices.Contains(MigrateFlags, a) {
+			return fmt.Errorf("migrate: unknown argument %q; the flags are %v", a, MigrateFlags)
+		}
+	}
+	if handler == nil {
+		return fmt.Errorf("migrate: this service takes no flags, so %v is refused rather than ignored", args)
+	}
+	return handler(ctx, args)
 }
 
 func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *slog.Logger) (Runtime, error)) error {
