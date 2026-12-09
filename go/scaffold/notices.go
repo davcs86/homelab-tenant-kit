@@ -60,6 +60,19 @@ func roleNames(dir string) ([]string, error) {
 	return slices.Sorted(maps.Keys(roles)), err
 }
 
+// scopeNames are the scopes RolesFile declares, sorted.
+func scopeNames(dir string) ([]string, error) {
+	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(RolesFile)))
+	if err != nil {
+		return nil, err
+	}
+	var f struct {
+		Scopes map[string][]string `yaml:"scopes"`
+	}
+	err = yaml.Unmarshal(b, &f)
+	return slices.Sorted(maps.Keys(f.Scopes)), err
+}
+
 // roleGroupNotice names what a directory-source tenant's platform-tenant.yml lacks of the keys the platform schema
 // supports: the top-level roles (each role of RolesFile) and groups: true on each OIDC client. Without them nobody
 // holds a role.

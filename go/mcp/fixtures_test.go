@@ -303,7 +303,8 @@ type envOptions struct {
 	oauth      bool
 	acceptPATs bool
 	// accounts is the external-accounts setting; empty is the default, provision.
-	accounts identity.ExternalAccounts
+	accounts   identity.ExternalAccounts
+	advertised []string
 }
 
 func newEnv(t *testing.T, opts envOptions) *env {
@@ -346,6 +347,7 @@ func newEnv(t *testing.T, opts envOptions) *env {
 		e.oauth, err = NewOAuthVerifier(OAuthConfig{
 			Issuer: e.issuer.URL(), Resource: resource, RequiredScope: tenant, GroupPrefix: tenant + "-",
 			Roles: e.roles, DB: e.db, Client: e.issuer.srv.Client(), Accounts: opts.accounts, Log: log,
+			AdvertisedScopes: opts.advertised,
 		})
 		if err != nil {
 			t.Fatal(err)

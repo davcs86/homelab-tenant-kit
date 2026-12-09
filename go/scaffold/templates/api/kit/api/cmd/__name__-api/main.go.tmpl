@@ -415,7 +415,7 @@ func newMCPHandler(db *store.DB, roles acl.RoleSet, svc *service.Service, s mcp.
 	if err != nil {
 		return nil, err
 	}
-	guard, err := mcp.NewGuard(identitySources, s, accounts, db, roles, "[[.Name]]", log)
+	guard, err := mcp.NewGuard(identitySources, s, accounts, db, roles, "[[.Name]]", log[[if .MCP.AdvertisedScopes]], mcp.WithAdvertisedScopes([[range $i, $s := .MCP.AdvertisedScopes]][[if $i]], [[end]][[printf "%q" $s]][[end]])[[end]])
 	if err != nil {
 		return nil, err
 	}

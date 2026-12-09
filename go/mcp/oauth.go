@@ -88,6 +88,9 @@ type OAuthConfig struct {
 	Accounts identity.ExternalAccounts
 	// Log receives the audit line of a provisioned user and a key fetch's panic; nil discards them.
 	Log *slog.Logger
+	// AdvertisedScopes follow the kit's scopes in the metadata and the insufficient_scope challenge; no token needs
+	// them.
+	AdvertisedScopes []string
 }
 
 // OAuthVerifier authenticates OAuth access tokens issued for the MCP endpoint (an rpc.Authenticator).
@@ -145,6 +148,7 @@ func NewOAuthVerifier(cfg OAuthConfig) (*OAuthVerifier, error) {
 		return nil, fmt.Errorf("mcp: OAuthConfig.Accounts %w", err)
 	}
 	cfg.Accounts = accounts
+	cfg.AdvertisedScopes = slices.Clone(cfg.AdvertisedScopes)
 	client := cfg.Client
 	if client == nil {
 		client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -201,6 +205,7 @@ func (v *OAuthVerifier) MetadataHandler() http.Handler {
 		}
 	}
 	slices.Sort(scopes[2:])
+	scopes = append(scopes, v.cfg.AdvertisedScopes...)
 	body, _ := json.Marshal(map[string]any{
 		"resource":                 v.cfg.Resource,
 		"authorization_servers":    []string{v.cfg.Issuer},
