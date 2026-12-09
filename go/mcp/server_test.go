@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -488,5 +490,177 @@ func TestDispatchForwardsOnlyTheCredential(t *testing.T) {
 	}
 	if got.Get("Authorization") != "Bearer x" || got.Get("X-Trace-Id") != "t1" || got.Get("Cookie") != "" || got.Get(rpc.SessionHeader) != "" {
 		t.Fatalf("forwarded %v", got)
+	}
+}
+
+// spy records each dispatched call's arguments and answers {}.
+type spy struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (s *spy) Dispatch(_ context.Context, _ string, _ http.Header, request json.RawMessage) (json.RawMessage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls = append(s.calls, string(request))
+	return json.RawMessage(`{}`), nil
+}
+
+func (s *spy) Calls() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.calls)
+}
+
+// int64Tool's schema is protoc-gen-tenantkit's for one int64 field n; bounded's maximum is 2^53, where float64 stops
+// telling integers apart.
+var (
+	int64Tool = Tool{Name: "count", Method: "/x.v1.S/Count", InputSchema: json.RawMessage(
+		`{"type":"object","additionalProperties":false,"properties":{"n":{"type":"integer","minimum":-9223372036854775808,"maximum":9223372036854775807}}}`)}
+	boundedTool = Tool{Name: "bounded", Method: "/x.v1.S/Bounded", InputSchema: json.RawMessage(
+		`{"type":"object","additionalProperties":false,"properties":{"n":{"type":"integer","maximum":9007199254740992}}}`)}
+)
+
+// spyServer serves tools (refsvc's when none) without a guard, dispatching to a spy.
+func spyServer(t *testing.T, tools ...Tool) (string, *spy) {
+	t.Helper()
+	if len(tools) == 0 {
+		var err error
+		if tools, err = LoadTools(refv1.MCPTools); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := &spy{}
+	h, err := NewServer(tools, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	return srv.URL, d
+}
+
+// callTool calls tool name with the raw JSON arguments args (none when empty) and returns the result's isError and
+// text, and the whole answer.
+func callTool(t *testing.T, url, name, args string) (bool, string, []byte) {
+	t.Helper()
+	params := `{"name":` + strconv.Quote(name)
+	if args != "" {
+		params += `,"arguments":` + args
+	}
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + params + `}}`
+	req, err := http.NewRequest(http.MethodPost, url+"/mcp", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var msg struct {
+		Result struct {
+			IsError bool `json:"isError"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"result"`
+	}
+	if res.StatusCode != http.StatusOK || json.Unmarshal(raw, &msg) != nil || len(msg.Result.Content) != 1 {
+		t.Fatalf("tools/call %s %s: status %d, %s", name, args, res.StatusCode, raw)
+	}
+	return msg.Result.IsError, msg.Result.Content[0].Text, raw
+}
+
+func TestUnknownArgumentRefusedBeforeDispatch(t *testing.T) {
+	url, d := spyServer(t)
+	for args, want := range map[string]string{
+		`{"limit":10,"color":"red"}`:            `invalid_argument: unknown argument "color"`,
+		`{"limit":10,"zeta":1,"alpha":[1,2]}`:   `invalid_argument: unknown argument "alpha"`,
+		`{"limit":10,"title_contains":"camel"}`: `invalid_argument: unknown argument "title_contains"`,
+	} {
+		if isError, text, raw := callTool(t, url, "list_reports", args); !isError || text != want {
+			t.Errorf("%s: isError %t, text %q, want %q\n%s", args, isError, text, want, raw)
+		}
+	}
+	if calls := d.Calls(); len(calls) != 0 {
+		t.Fatalf("dispatched %v", calls)
+	}
+}
+
+func TestQuotedIntegerRefused(t *testing.T) {
+	url, d := spyServer(t)
+	if isError, text, _ := callTool(t, url, "list_reports", `{"limit":"10"}`); !isError || text != `invalid_argument: argument "limit": want integer, got string` {
+		t.Errorf("quoted int32: isError %t, text %q", isError, text)
+	}
+	url64, d64 := spyServer(t, int64Tool)
+	if isError, text, _ := callTool(t, url64, "count", `{"n":"5"}`); !isError || text != `invalid_argument: argument "n": want integer, got string` {
+		t.Errorf("quoted int64: isError %t, text %q", isError, text)
+	}
+	if calls := append(d.Calls(), d64.Calls()...); len(calls) != 0 {
+		t.Fatalf("dispatched %v", calls)
+	}
+}
+
+func TestInt64BoundsHold(t *testing.T) {
+	url, d := spyServer(t, int64Tool, boundedTool)
+	for _, c := range []struct{ tool, args, refusal string }{
+		{"count", `{"n":9223372036854775807}`, ""},
+		{"count", `{"n":-9223372036854775808}`, ""},
+		{"count", `{"n":9223372036854775808}`, `invalid_argument: argument "n": fails the input schema's maximum`},
+		{"count", `{"n":-9223372036854775809}`, `invalid_argument: argument "n": fails the input schema's minimum`},
+		{"count", `{"n":9007199254740993}`, ""},
+		{"bounded", `{"n":9007199254740992}`, ""},
+		// As float64 this is 2^53, inside the bound.
+		{"bounded", `{"n":9007199254740993}`, `invalid_argument: argument "n": fails the input schema's maximum`},
+	} {
+		before := len(d.Calls())
+		isError, text, raw := callTool(t, url, c.tool, c.args)
+		calls := d.Calls()
+		switch {
+		case c.refusal != "" && (!isError || text != c.refusal || len(calls) != before):
+			t.Errorf("%s %s: isError %t, text %q, want %q and no dispatch\n%s", c.tool, c.args, isError, text, c.refusal, raw)
+		case c.refusal == "" && (isError || len(calls) != before+1 || calls[before] != c.args):
+			t.Errorf("%s %s: isError %t, text %q, dispatched %v; want the arguments dispatched byte for byte", c.tool, c.args, isError, text, calls[before:])
+		}
+	}
+}
+
+func TestValidArgumentsDispatch(t *testing.T) {
+	url, d := spyServer(t)
+	args := `{"limit":10,"titleContains":"q"}`
+	if isError, text, raw := callTool(t, url, "list_reports", args); isError || text != "{}" {
+		t.Fatalf("isError %t, text %q\n%s", isError, text, raw)
+	}
+	url64, d64 := spyServer(t, int64Tool)
+	for _, a := range []string{"", "{}"} {
+		if isError, text, _ := callTool(t, url64, "count", a); isError {
+			t.Fatalf("arguments %q: %q", a, text)
+		}
+	}
+	if calls := d.Calls(); !slices.Equal(calls, []string{args}) {
+		t.Fatalf("dispatched %v, want %v", calls, []string{args})
+	}
+	if calls := d64.Calls(); len(calls) != 2 {
+		t.Fatalf("absent and empty arguments: dispatched %v", calls)
+	}
+}
+
+func TestUncompilableSchemaRefusedAtStart(t *testing.T) {
+	for _, schema := range []string{
+		`{"type":"object","properties":{"n":{"type":"integr"}}}`,
+		`{"type":"object","properties":{"n":{"type":"integer","minimum":"1"}}}`,
+		`{"type":"object","properties":{"s":{"type":"string","pattern":"("}}}`,
+	} {
+		h, err := NewServer([]Tool{int64Tool, {Name: "broken", Method: "/x.v1.S/Broken", InputSchema: json.RawMessage(schema)}}, &spy{})
+		if err == nil || h != nil || !strings.Contains(err.Error(), `tool "broken"`) {
+			t.Errorf("%s: handler %v, error %v; want an error naming the tool", schema, h, err)
+		}
 	}
 }

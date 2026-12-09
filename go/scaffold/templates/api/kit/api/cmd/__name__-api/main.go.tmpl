@@ -424,6 +424,10 @@ func newMCPHandler(db *store.DB, roles acl.RoleSet, svc *service.Service, s mcp.
 	chain := rpc.NewHandler(methods, guard.Authenticators, acl.NewAuthorizer(db, roles), rpc.WithLogger(log))
 	mux := http.NewServeMux()
 	mux.Handle(apiv1connect.New[[.Service]]Handler(svc, chain))
-	return mcp.Cap(guard.Handler(mcp.NewServer(tools, mcp.ConnectDispatcher(mux))), mcpMaxConnections), nil
+	server, err := mcp.NewServer(tools, mcp.ConnectDispatcher(mux))
+	if err != nil {
+		return nil, err
+	}
+	return mcp.Cap(guard.Handler(server), mcpMaxConnections), nil
 }
 [[- end]]
