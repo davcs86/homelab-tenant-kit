@@ -22,8 +22,16 @@ scopes:
 - The role migration is the kit's, generated from `roles.yaml`: at every start (and in every test that runs
   `migrations.Run`) the role and permission tables are made equal to the file, after the migration files. Never
   write SQL for roles and never insert a user or an assignment in a migration.
-- Removing a role removes its assignments and grants at the next start. Renaming one is a removal and an addition:
-  people holding it lose it.
+- Removing or renaming a role that still has grants, assignments or directory roles stops the next start (`serve`,
+  `admin` and `migrate` alike): the role migration refuses, naming the role and its row counts, never a person. To
+  delete it with its rows, list it under `retired_roles` (default none): people holding it lose it. A retired name may
+  not also be under `roles`. A role nobody holds is removed without it.
+
+  ```yaml
+  roles:
+    admin: [item:read, item:write, tenantkit_users:read, tenantkit_users:manage]
+  retired_roles: [member]
+  ```
 - Role and scope names match `^[a-z][a-z0-9_.-]{0,63}$`, permissions `^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$`. With `sso` or
   `ldap` in `identity`, people's roles come from directory groups `<name>-<role>`, so each role must also be a valid
   group name: `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, at most 32 characters (no `_` or `.`). `tenantkit check` fails and names
@@ -60,5 +68,6 @@ go test -race ./...
 scripts/platform-manifest-test.sh
 ```
 
-All pass and `tenantkit check` prints no notice about roles. After a deploy, `<name>-api admin roles` on the running
+All pass (the generated `TestServeRefusesWhenAHeldRoleIsRenamed` among them) and `tenantkit check` prints no notice about
+roles. After a deploy, `<name>-api admin roles` on the running
 service lists each role with the permissions in the file.

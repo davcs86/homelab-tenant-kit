@@ -12,6 +12,7 @@
 | `api/internal/service/` | One implementation per RPC | you |
 | `api/internal/store/` | Queries[[if .Postgres]] in PostgreSQL's dialect[[end]]; migrations in `migrations/NNNN_name.sql`, applied in order, never edited once merged | you |
 | `api/acl/roles.yaml` | Roles and their permissions; applied to the database at every start | you |
+| `api/internal/listeners/`, `api/internal/tasks/`, `api/internal/legacy/` | Your own listeners, background tasks and health checks, and the one-time import; each written with a default that does nothing | you |
 | `api/cmd/[[.Name]]-api/` | Entry point wiring: `serve`, `admin <verb>`, `migrate` | kit |
 | `platform-tenant.yml` | Manifest for the edge platform; `tenantkit check` requires the entries your parts need | you |
 | `AGENTS.md` | The repository's own rules for agents | you |
@@ -34,6 +35,16 @@
 - Never edit a kit-owned file: its first line (second after a shebang or a front matter's opening `---`) says
   `[[.Header]]`. Change `tenantkit.yaml` and run `go tool tenantkit upgrade`, or change the kit. `tenantkit add` and
   `upgrade` stop when a kit-owned file was edited.
+- `tenantkit.yaml`'s optional keys keep the kit's defaults when left out (the `setup-tenant` skill lists them):
+  `ports` (here the API's internal listener `:[[.APIPort]]`[[if .HasMCP]], MCP `:[[.MCPPort]]`[[end]][[if .HasUI]], UI `:[[.UIPort]]`[[end]]),
+  `listeners`[[if .HasMCP]], `mcp`[[end]], `image.repositories` and `backup`. After changing one, run
+  `go tool tenantkit upgrade`; it never touches `platform-tenant.yml` or your files, so `go tool tenantkit check` names
+  each manifest entry to change, and `go test -race ./...` fails until `listeners.List` returns exactly `listeners`.
+- `serve` starts your tasks (`tasks.List`) after migrations, then the kit's servers and your listeners
+  (`listeners.List`), and stops them all within one 8 s budget. A task, or a listener's `Serve`, that returns before
+  shutdown or panics stops the process. Your checks join the store's on the API's `/healthz`.
+- Dropping or renaming a role in `api/acl/roles.yaml` that still has grants, assignments or directory roles stops the
+  next start, naming the role; list it under `retired_roles` to delete it with its rows.
 - `tenantkit add` never edits `platform-tenant.yml`: it prints the entries the new part needs, and `tenantkit check` fails
   until they are merged. `scripts/platform-manifest-test.sh` validates the manifest against the platform's schema.
 - After changing a contract, run `go tool tenantkit gen` (Docker; `TENANTKIT_CODEGEN=local` uses `buf` and plugins on
@@ -72,7 +83,11 @@
 - RPCs marked `option (tenantkit.auth.v1.mcp_tool)` are MCP tools, served on `/mcp` by the API's second listener
   (`:[[.MCPPort]]`, routed by `routes.mcp`; `:[[.APIPort]]` is never routed). A tool call runs the same service method through
   the same interceptor chain as a Connect call: never write a tool handler. Only a method whose access is a permission
-  can be a tool. The kit's `add-mcp-tool` skill shows how to add one.
+  can be a tool. Arguments are checked against the tool's input schema first: an unknown argument or a wrong type
+  never reaches the method. The listener answers `GET /healthz` without a credential, from the store check only.
+  `mcp` in `tenantkit.yaml` sets its cap (`max_connections`, default none)[[if .HasSSO]], advertised scopes[[end]] and wire
+  (`wire: compat` with `server_name`; default `connect`). The kit's `add-mcp-tool` skill shows how to add a tool and
+  describes each.
 [[- if .HasSSO]]
 - MCP clients send an OAuth access token from `MCP_OAUTH_ISSUER` for `MCP_OAUTH_RESOURCE` (the manifest's `mcp`
   OIDC client), as `Authorization: Bearer <token>`. It must carry the scopes `[[.Name]]` and `groups`: the
@@ -194,7 +209,8 @@
   a public CA issued. Rotating the CA means a new `database_ca` and a restart of every tenant using it.
 - Until the platform's manifest has a `database` block, the platform owner creates this service's database and
   role on the server by hand and sets those secrets; nothing in this repository creates them. The manifest
-  declares no volume and no `backup` entry: the data lives on the server, whose backups are not this manifest's.
+  declares no volume and no `backup` entry: the data lives on the server, whose backups are not this manifest's,
+  and `backup: false` in `tenantkit.yaml` is refused.
 - Connections may pass through PgBouncer in transaction mode, and the pool holds at most `DATABASE_MAX_CONNS`
   connections (default 4, at most 16; stay within the role's connection limit). Keep no session state: no `SET` outside a
   transaction, no session advisory lock, no `PREPARE`, `LISTEN` or temporary table that outlives a transaction. To
@@ -204,6 +220,15 @@
 - `go test` needs a PostgreSQL server whose role may create databases, named by `TENANTKIT_TEST_POSTGRES` (CI runs
   one); without it the database tests skip, and under CI they fail. `scripts/smoke.sh`[[if .HasUI]] and `pnpm test:e2e`[[end]]
   start their own database from the platform's pinned image, with Docker.
+- `IMPORT_FROM` and `IMPORT_FILE` are refused at start: an import reads into a SQLite store.
+[[- else]]
+- `platform-tenant.yml`[[if .BacksUp]] backs up `[[.Name]].db` with its `backup:` entry; `backup: false` in
+  `tenantkit.yaml` leaves that entry out[[else]] declares no `backup` entry, as `backup: false` in `tenantkit.yaml`
+  asks: nothing backs up `[[.Name]].db`[[end]].
+- Every start refuses when `DATA_DIR` holds a `[[.Name]].db` the kit did not write. `IMPORT_FROM` (and `IMPORT_FILE`)
+  name a legacy SQLite file that `serve` imports once through `api/internal/legacy/import.go`; a refused import
+  stays up answering only `/healthz` with 503 and its reason. `[[.Name]]-api migrate --import-status`,
+  `--import-check` and `--import` inspect, check and run it. The kit's `add-migration` skill describes it.
 [[- end]]
 - Before pushing, run `gofmt -l .`, `go vet ./...`, `go test -race ./...`, `go tool tenantkit check` and
   `scripts/platform-manifest-test.sh`[[if .HasUI]]; in `ui/`, `pnpm check` and `pnpm test:e2e`[[end]].

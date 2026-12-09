@@ -225,3 +225,37 @@ jobs:
     uses: ./.github/workflows/generate.yml
     with:
       config: ${{ matrix.config }}
+
+  # Spec 2026-12-09 9.2: a tenant generated at the previous release upgrades to this kit, keeps its tenant-owned files
+  # but the v1.1 adds, and stays green. fetch-depth 0 fetches the release tag.
+  upgrade-from:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [testdata/configs/api-mcp-sso.yaml, testdata/configs/api-ui-mcp-sso.yaml]
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+      - name: Install buf and the plugins tenantkit generates with (the codegen image's versions)
+        run: |
+          go install github.com/bufbuild/buf/cmd/buf@v1.75.0
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
+          npm ci --prefix codegen --ignore-scripts --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/codegen/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: tenantkit upgrade from v1.0.0, then check, go test, the image and its smoke test
+        env:
+          CONFIG: ${{ matrix.config }}
+        run: scripts/upgrade-from-test.sh v1.0.0 "$CONFIG"

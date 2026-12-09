@@ -418,6 +418,12 @@ func (r commandResolver) program(w []string) (bool, error) {
 		if len(w) > 1 && w[1] == "admin" {
 			return true, r.adminArgs(w[2:])
 		}
+		if len(w) == 3 && w[1] == "migrate" {
+			if !slices.Contains(app.MigrateFlags, w[2]) {
+				return true, fmt.Errorf("%s migrate: %s is not one of %v", w[0], w[2], app.MigrateFlags)
+			}
+			return true, nil
+		}
 		if len(w) > 2 || len(w) == 2 && !slices.Contains(r.apiCommands, w[1]) {
 			return true, fmt.Errorf("%s: %v is not one of %v", w[0], w[1:], r.apiCommands)
 		}
@@ -559,6 +565,16 @@ func (r commandResolver) adminArgs(w []string) error {
 // Every command a skill cites exists in tenantkit or in a repository generated from the covering set.
 func TestEverySkillCommandResolves(t *testing.T) {
 	r := newCommandResolver(t)
+	// migrate takes one of app.MigrateFlags, alone; the generated main.go refuses anything else.
+	for cmd, ok := range map[string]bool{
+		"<name>-api migrate --import-status": true, "<name>-api migrate --import-check": true,
+		"<name>-api migrate --import": true, "<name>-api migrate --dry-run": false,
+		"<name>-api migrate --import-status --import": false,
+	} {
+		if cited, err := r.resolve(cmd, false); !cited || (err == nil) != ok {
+			t.Errorf("%q: cited %t, err %v; want it resolved: %t", cmd, cited, err, ok)
+		}
+	}
 	for name, text := range skills(t) {
 		block, inline, problems := skillCommands(text)
 		for _, p := range problems {

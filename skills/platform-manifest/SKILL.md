@@ -18,7 +18,13 @@ updating the tenant; the platform decides where it runs and under which host nam
 - Every service has a `mem_limit`. Host ports, host paths, capabilities and running as root cannot be written.
 - A secret the tenant generates is `{source: generated, kind: token}` with the `min_length` (and `pattern`) the
   service checks at start; one the platform's owner supplies is `{source: owner, type: string}`.
-- The API's internal listener (`:8080`) is never routed. Only the UI and, with `mcp`, the API's MCP listener are.
+- The API's internal listener (`ports.api` in `tenantkit.yaml`, 8080 by default) is never routed. Only the UI
+  (`ports.ui`, 3000) and, with `mcp`, the API's MCP listener (`ports.mcp`, 8081) are, each route on that port. A
+  tenant listener (`listeners`) is routed only by a route you add (`service: api`, its port); tenantkit writes none.
+- `images.<key>.repository` is `<registry>/<name>-<key>` unless `image.repositories` names the image's repository.
+  With `store: sqlite`, `backup:` lists `{volume: data, sqlite: <name>.db, uid: 10001}` unless `backup: false`, which
+  leaves it out (remove it by hand from an existing manifest). `tenantkit check` names each route port, repository or
+  backup entry that `tenantkit.yaml` needs and the manifest lacks.
 - A declared `pattern` must read alike in the platform's regular expressions and in JavaScript: no inline flags, no
   `{,`, at most 256 characters, and no repeated group holding an alternation or a variable count; tenantkit names a
   pattern the platform would refuse.
