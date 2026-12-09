@@ -212,7 +212,13 @@ func (*Access_Authenticated) isAccess_Rule() {}
 type McpTool struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What the tool does, written for the model that will call it. Must not be empty.
-	Description   string `protobuf:"bytes,1,opt,name=description,proto3" json:"description,omitempty"`
+	Description string `protobuf:"bytes,1,opt,name=description,proto3" json:"description,omitempty"`
+	// The Python function the compat MCP wire's schema titles name (mcp.wire: compat only): <py_function>Arguments and,
+	// with untyped_result, <py_function>DictOutput. Unset: the tool's name.
+	PyFunction string `protobuf:"bytes,2,opt,name=py_function,json=pyFunction,proto3" json:"py_function,omitempty"`
+	// The compat MCP wire states the result as a Python dict[str, Any] (mcp.wire: compat only): its output schema is an
+	// open object titled <py_function>DictOutput. The result is still written from the response message.
+	UntypedResult bool `protobuf:"varint,3,opt,name=untyped_result,json=untypedResult,proto3" json:"untyped_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -252,6 +258,20 @@ func (x *McpTool) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *McpTool) GetPyFunction() string {
+	if x != nil {
+		return x.PyFunction
+	}
+	return ""
+}
+
+func (x *McpTool) GetUntypedResult() bool {
+	if x != nil {
+		return x.UntypedResult
+	}
+	return false
 }
 
 // Marks the request field that carries the id of the resource the call acts on.
@@ -341,6 +361,14 @@ var file_tenantkit_auth_v1_options_proto_extTypes = []protoimpl.ExtensionInfo{
 		Tag:           "varint,50003,opt,name=raw_json",
 		Filename:      "tenantkit/auth/v1/options.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*string)(nil),
+		Field:         50004,
+		Name:          "tenantkit.auth.v1.py_default",
+		Tag:           "bytes,50004,opt,name=py_default",
+		Filename:      "tenantkit/auth/v1/options.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MethodOptions.
@@ -361,6 +389,12 @@ var (
 	//
 	// optional bool raw_json = 50003;
 	E_RawJson = &file_tenantkit_auth_v1_options_proto_extTypes[4]
+	// The default of an MCP tool's request field under the compat MCP wire (mcp.wire: compat only), as a JSON literal of
+	// the field's type, for example "20": the input schema's default, and the value an absent argument takes before
+	// validation and dispatch. Without it the default is the proto zero value.
+	//
+	// optional string py_default = 50004;
+	E_PyDefault = &file_tenantkit_auth_v1_options_proto_extTypes[5]
 )
 
 var File_tenantkit_auth_v1_options_proto protoreflect.FileDescriptor
@@ -376,9 +410,12 @@ const file_tenantkit_auth_v1_options_proto_rawDesc = "" +
 	"\aservice\x18\x03 \x01(\bH\x00R\aservice\x12&\n" +
 	"\rauthenticated\x18\x05 \x01(\bH\x00R\rauthenticated\x12#\n" +
 	"\rresource_type\x18\x04 \x01(\tR\fresourceTypeB\x06\n" +
-	"\x04rule\"+\n" +
+	"\x04rule\"s\n" +
 	"\aMcpTool\x12 \n" +
-	"\vdescription\x18\x01 \x01(\tR\vdescription\"\x1e\n" +
+	"\vdescription\x18\x01 \x01(\tR\vdescription\x12\x1f\n" +
+	"\vpy_function\x18\x02 \x01(\tR\n" +
+	"pyFunction\x12%\n" +
+	"\x0euntyped_result\x18\x03 \x01(\bR\runtypedResult\"\x1e\n" +
 	"\bResource\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type*k\n" +
 	"\bPresence\x12\x18\n" +
@@ -390,7 +427,9 @@ const file_tenantkit_auth_v1_options_proto_rawDesc = "" +
 	"\bmcp_tool\x12\x1e.google.protobuf.MethodOptions\x18҆\x03 \x01(\v2\x1a.tenantkit.auth.v1.McpToolR\amcpTool:X\n" +
 	"\bresource\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\v2\x1b.tenantkit.auth.v1.ResourceR\bresource:X\n" +
 	"\bpresence\x12\x1d.google.protobuf.FieldOptions\x18҆\x03 \x01(\x0e2\x1b.tenantkit.auth.v1.PresenceR\bpresence::\n" +
-	"\braw_json\x12\x1d.google.protobuf.FieldOptions\x18ӆ\x03 \x01(\bR\arawJsonBGZEgithub.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/auth/v1;authv1b\x06proto3"
+	"\braw_json\x12\x1d.google.protobuf.FieldOptions\x18ӆ\x03 \x01(\bR\arawJson:>\n" +
+	"\n" +
+	"py_default\x12\x1d.google.protobuf.FieldOptions\x18Ԇ\x03 \x01(\tR\tpyDefaultBGZEgithub.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/auth/v1;authv1b\x06proto3"
 
 var (
 	file_tenantkit_auth_v1_options_proto_rawDescOnce sync.Once
@@ -415,20 +454,21 @@ var file_tenantkit_auth_v1_options_proto_goTypes = []any{
 	(*descriptorpb.FieldOptions)(nil),  // 5: google.protobuf.FieldOptions
 }
 var file_tenantkit_auth_v1_options_proto_depIdxs = []int32{
-	4, // 0: tenantkit.auth.v1.access:extendee -> google.protobuf.MethodOptions
-	4, // 1: tenantkit.auth.v1.mcp_tool:extendee -> google.protobuf.MethodOptions
-	5, // 2: tenantkit.auth.v1.resource:extendee -> google.protobuf.FieldOptions
-	5, // 3: tenantkit.auth.v1.presence:extendee -> google.protobuf.FieldOptions
-	5, // 4: tenantkit.auth.v1.raw_json:extendee -> google.protobuf.FieldOptions
-	1, // 5: tenantkit.auth.v1.access:type_name -> tenantkit.auth.v1.Access
-	2, // 6: tenantkit.auth.v1.mcp_tool:type_name -> tenantkit.auth.v1.McpTool
-	3, // 7: tenantkit.auth.v1.resource:type_name -> tenantkit.auth.v1.Resource
-	0, // 8: tenantkit.auth.v1.presence:type_name -> tenantkit.auth.v1.Presence
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	5, // [5:9] is the sub-list for extension type_name
-	0, // [0:5] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	4,  // 0: tenantkit.auth.v1.access:extendee -> google.protobuf.MethodOptions
+	4,  // 1: tenantkit.auth.v1.mcp_tool:extendee -> google.protobuf.MethodOptions
+	5,  // 2: tenantkit.auth.v1.resource:extendee -> google.protobuf.FieldOptions
+	5,  // 3: tenantkit.auth.v1.presence:extendee -> google.protobuf.FieldOptions
+	5,  // 4: tenantkit.auth.v1.raw_json:extendee -> google.protobuf.FieldOptions
+	5,  // 5: tenantkit.auth.v1.py_default:extendee -> google.protobuf.FieldOptions
+	1,  // 6: tenantkit.auth.v1.access:type_name -> tenantkit.auth.v1.Access
+	2,  // 7: tenantkit.auth.v1.mcp_tool:type_name -> tenantkit.auth.v1.McpTool
+	3,  // 8: tenantkit.auth.v1.resource:type_name -> tenantkit.auth.v1.Resource
+	0,  // 9: tenantkit.auth.v1.presence:type_name -> tenantkit.auth.v1.Presence
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	6,  // [6:10] is the sub-list for extension type_name
+	0,  // [0:6] is the sub-list for extension extendee
+	0,  // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_tenantkit_auth_v1_options_proto_init() }
@@ -449,7 +489,7 @@ func file_tenantkit_auth_v1_options_proto_init() {
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tenantkit_auth_v1_options_proto_rawDesc), len(file_tenantkit_auth_v1_options_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   3,
-			NumExtensions: 5,
+			NumExtensions: 6,
 			NumServices:   0,
 		},
 		GoTypes:           file_tenantkit_auth_v1_options_proto_goTypes,

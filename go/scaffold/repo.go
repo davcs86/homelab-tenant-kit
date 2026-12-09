@@ -2,6 +2,7 @@ package scaffold
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -439,7 +440,7 @@ func Add(ctx context.Context, dir, part string, out io.Writer) error {
 		}
 		seq.Content = append(seq.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: part})
 		return nil
-	})
+	}, nil)
 	if err != nil {
 		return err
 	}
@@ -455,24 +456,89 @@ func Add(ctx context.Context, dir, part string, out io.Writer) error {
 }
 
 // Upgrade moves the repository to kit version: tenantkit.yaml, go.mod, the kit packages ui/package.json pins
-// and every kit-owned file.
+// and every kit-owned file. Of the absent tenant-owned files it writes only those a kit later than the tenant's
+// previous one introduced, so a file the tenant deleted stays deleted.
 // It changes nothing when a kit-owned file was edited.
 func Upgrade(ctx context.Context, dir, version string) error {
 	if !versionPattern.MatchString(version) {
 		return fmt.Errorf("scaffold: %q is not a kit version", version)
 	}
+	var from string
 	return update(ctx, dir, func(doc *yaml.Node) error {
 		v := mappingValue(doc, "kit")
 		if v == nil || v.Kind != yaml.ScalarNode {
 			return fmt.Errorf("scaffold: %s has no kit version", ConfigFile)
 		}
-		v.Value = version
+		if !versionPattern.MatchString(v.Value) {
+			return fmt.Errorf("scaffold: %s's kit %q is not a kit version", ConfigFile, v.Value)
+		}
+		from, v.Value = v.Value, version
 		return nil
-	})
+	}, func(p string) bool { return compareVersions(tenantFileSince(p), from) > 0 })
 }
 
-// update applies edit to tenantkit.yaml and regenerates. Every check runs before the first write.
-func update(ctx context.Context, dir string, edit func(*yaml.Node) error) error {
+// tenantFilesSince names the kit version that introduced each tenant-owned path after v1.0.0; v1.0.0 wrote every
+// other one. TestTenantFilesSinceIsComplete holds it to the v1.0.0 renders.
+var tenantFilesSince = map[string]string{
+	"api/internal/legacy/import.go":       "v1.1.0",
+	"api/internal/listeners/listeners.go": "v1.1.0",
+	"api/internal/tasks/tasks.go":         "v1.1.0",
+	"scripts/smoke-contract.sh":           "v1.1.0",
+}
+
+// tenantFileSince is the kit version that introduced the tenant-owned path p.
+func tenantFileSince(p string) string {
+	return cmp.Or(tenantFilesSince[p], "v1.0.0")
+}
+
+// compareVersions orders two kit versions (versionPattern) by semantic-versioning precedence, returning -1, 0 or +1:
+// major, minor and patch as numbers, then a release above its pre-releases, which compare identifier by identifier.
+// So the tests' v0.0.0 sorts below v1.0.0, and a pseudo-version such as v1.1.1-0.20261209000000-0123456789ab between
+// v1.1.0 and v1.1.1.
+func compareVersions(a, b string) int {
+	aRelease, aPre, _ := strings.Cut(a[1:], "-")
+	bRelease, bPre, _ := strings.Cut(b[1:], "-")
+	if c := compareIdentifiers(strings.Split(aRelease, "."), strings.Split(bRelease, ".")); c != 0 {
+		return c
+	}
+	switch {
+	case aPre == bPre:
+		return 0
+	case aPre == "":
+		return 1
+	case bPre == "":
+		return -1
+	}
+	return compareIdentifiers(strings.Split(aPre, "."), strings.Split(bPre, "."))
+}
+
+// compareIdentifiers compares dot-separated identifiers in turn: numbers by value and below words, words in ASCII
+// order; when one list runs out first, it is the lower.
+func compareIdentifiers(a, b []string) int {
+	number := func(s string) bool { return s != "" && strings.Trim(s, "0123456789") == "" }
+	for i := range min(len(a), len(b)) {
+		var c int
+		switch an, bn := number(a[i]), number(b[i]); {
+		case an && bn:
+			x, y := strings.TrimLeft(a[i], "0"), strings.TrimLeft(b[i], "0")
+			c = cmp.Or(cmp.Compare(len(x), len(y)), strings.Compare(x, y))
+		case an:
+			c = -1
+		case bn:
+			c = 1
+		default:
+			c = strings.Compare(a[i], b[i])
+		}
+		if c != 0 {
+			return c
+		}
+	}
+	return cmp.Compare(len(a), len(b))
+}
+
+// update applies edit to tenantkit.yaml and regenerates. Every check runs before the first write. It writes every
+// absent tenant-owned file, or, when newTenantFile is set, only those whose path it accepts.
+func update(ctx context.Context, dir string, edit func(*yaml.Node) error, newTenantFile func(path string) bool) error {
 	if err := unedited(dir); err != nil {
 		return err
 	}
@@ -529,7 +595,11 @@ func update(ctx context.Context, dir string, edit func(*yaml.Node) error) error 
 	if err := goCmd(ctx, dir, "mod", "edit", "-require="+KitModule+"@"+cfg.Kit); err != nil {
 		return err
 	}
-	if err := write(dir, files, false); err != nil {
+	written := files
+	if newTenantFile != nil {
+		written = slices.DeleteFunc(slices.Clone(files), func(f File) bool { return f.Owner == Tenant && !newTenantFile(f.Path) })
+	}
+	if err := write(dir, written, false); err != nil {
 		return err
 	}
 	if pins != nil {

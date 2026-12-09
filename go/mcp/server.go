@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"slices"
 	"strconv"
@@ -168,19 +169,30 @@ type Guard struct {
 	Compat bool
 }
 
-// Handler returns next behind the guard; every path but /mcp, the metadata and /healthz answers 404.
+// Handler returns next behind the guard; every path but /mcp, the metadata and /healthz answers 404, and a routed path
+// with another method 405; compat answers both as Starlette's router does.
 func (g Guard) Handler(next http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(resourcePath, g.check(next))
-	if g.OAuth != nil {
+	if g.OAuth != nil && g.Compat {
+		mux.Handle("GET "+metadataPrefix+resourcePath, g.OAuth.compatMetadataHandler())
+	} else if g.OAuth != nil {
 		mux.Handle("GET "+metadataPrefix+resourcePath, g.OAuth.MetadataHandler())
 	}
 	if g.Health != nil && g.Compat {
-		mux.Handle("GET /healthz", noTrailingNewline(g.Health))
+		mux.Handle("GET /healthz", compatHealth(g.Health))
 	} else if g.Health != nil {
 		mux.Handle("GET /healthz", g.Health)
 	}
-	return mux
+	if !g.Compat {
+		return mux
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, pattern := mux.Handler(r); pattern == "" {
+			w = &routeRefusal{ResponseWriter: w}
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // capBody is the cap's 503 body, uvicorn's limit_concurrency answer (uvicorn/protocols/http/flow_control.py).
@@ -196,14 +208,50 @@ func Cap(h http.Handler, limit int) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer inFlight.Add(-1)
 		if inFlight.Add(1) > int64(limit) {
-			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w.Header().Set("Connection", "close")
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(capBody))
+			unavailable(w)
 			return
 		}
 		h.ServeHTTP(w, r)
 	})
+}
+
+// ConnectionCap makes srv also answer Cap's 503 to a request arriving while srv holds limit open connections, the
+// request's own included: uvicorn's limit_concurrency refuses when len(connections) >= limit or len(tasks) >= limit
+// (uvicorn/protocols/http/h11_impl.py), and srv.Handler, built with Cap, counts the tasks. It sets srv.ConnState and
+// wraps srv.Handler, so it runs before srv serves; limit 0 means no cap. The compat wire uses it.
+func ConnectionCap(srv *http.Server, limit int) {
+	if limit <= 0 {
+		return
+	}
+	var open atomic.Int64
+	state := srv.ConnState
+	srv.ConnState = func(c net.Conn, s http.ConnState) {
+		switch s {
+		case http.StateNew:
+			open.Add(1)
+		case http.StateHijacked, http.StateClosed:
+			open.Add(-1)
+		}
+		if state != nil {
+			state(c, s)
+		}
+	}
+	next := srv.Handler
+	srv.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if open.Load() >= int64(limit) {
+			unavailable(w)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// unavailable writes the cap's 503, as uvicorn's service_unavailable does.
+func unavailable(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Connection", "close")
+	w.WriteHeader(http.StatusServiceUnavailable)
+	_, _ = w.Write([]byte(capBody))
 }
 
 func (g Guard) check(next http.Handler) http.Handler {
@@ -239,10 +287,14 @@ func (g Guard) check(next http.Handler) http.Handler {
 	})
 }
 
-// authenticate returns the first principal an authenticator vouches for and, on a refusal, its reason.
+// authenticate returns the first principal an authenticator vouches for and, on a refusal, its reason. Under compat
+// only a bearerShaped credential is checked at all.
 func (g Guard) authenticate(r *http.Request) (principal.Principal, string, error) {
 	if len(r.Header.Values("Authorization")) == 0 {
 		return principal.Principal{}, "missing", errors.New("mcp: no credentials")
+	}
+	if g.Compat && !bearerShaped(r.Header) {
+		return principal.Principal{}, "invalid", errors.New("mcp: the credential is not one Bearer token")
 	}
 	for _, a := range g.Authenticators {
 		p, ok, err := a.Authenticate(r.Context(), r.Header)
@@ -315,11 +367,13 @@ func bearerShaped(h http.Header) bool {
 	return ok && token != "" && !strings.ContainsFunc(token, func(r rune) bool { return r >= 0x80 || strings.ContainsRune(" \t\n\r\f\v", r) })
 }
 
-// noTrailingNewline serves h's answer without its final newline, as the compat wire's /healthz.
-func noTrailingNewline(h http.Handler) http.Handler {
+// compatHealth serves h's answer as the compat wire's /healthz, Starlette's JSONResponse: without its final newline or
+// a Cache-Control header.
+func compatHealth(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &recorder{header: w.Header(), code: http.StatusOK}
 		h.ServeHTTP(rec, r)
+		w.Header().Del("Cache-Control")
 		w.WriteHeader(rec.code)
 		_, _ = w.Write(bytes.TrimSuffix(rec.body.Bytes(), []byte("\n")))
 	})

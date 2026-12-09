@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spec 2026-12-09 9.2: a tenant the kit at <git-ref> generates (from a <config> it accepts) upgrades with this checkout's
-# kit, keeps its tenant-owned files but v1.1's three adds, and stays green. Needs git, docker and the scaffold tests' PATH.
+# kit, keeps its tenant-owned files but v1.1's four adds, and stays green. Needs git, docker and the scaffold tests' PATH.
 set -euo pipefail
 [ $# -eq 2 ] || { echo "usage: $0 <git-ref> <tenantkit.yaml>" >&2; exit 2; }
 ref=$1 config=$(realpath "$2")
@@ -16,7 +16,7 @@ cleanup() {
 trap cleanup EXIT
 export TENANTKIT_CODEGEN=local PATH="$work/bin:$PATH"
 # The tenant-owned files kit v1.1 adds, each written only when absent.
-added=(api/internal/legacy/import.go api/internal/listeners/listeners.go api/internal/tasks/tasks.go)
+added=(api/internal/legacy/import.go api/internal/listeners/listeners.go api/internal/tasks/tasks.go scripts/smoke-contract.sh)
 
 # tenantOwned <kit go dir>: the paths that kit renders as tenant-owned for the configuration, and tenantkit.yaml.
 tenantOwned() {

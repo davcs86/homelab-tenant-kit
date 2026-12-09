@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -376,6 +377,81 @@ func TestConnectionCapAnswersPlainText503(t *testing.T) {
 	_ = res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("below the cap again: status %d", res.StatusCode)
+	}
+}
+
+// idle opens n connections to url that send nothing, as record.py holds them; the test's end closes them.
+func idle(t *testing.T, url string, n int) []net.Conn {
+	t.Helper()
+	var conns []net.Conn
+	for range n {
+		c, err := net.Dial("tcp", strings.TrimPrefix(url, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		conns = append(conns, c)
+	}
+	return conns
+}
+
+// TestConnectionCapCountsOpenConnections: with ConnectionCap, the compat wire's, a request is refused as uvicorn's
+// limit_concurrency refuses it, while the server holds limit open connections, the request's own included: with
+// limit−1 idle connections it gets the 503, with limit−2 it is served, and a closed connection frees its place. Cap
+// alone, the connect wire's, counts only requests in flight and serves it however many connections are idle.
+func TestConnectionCapCountsOpenConnections(t *testing.T) {
+	const limit = 4
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	get := func(url string) (int, *http.Response, string) {
+		t.Helper()
+		res, err := (&http.Client{Transport: &http.Transport{}}).Get(url + "/mcp")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		return res.StatusCode, res, string(body)
+	}
+	for _, c := range []struct {
+		compat     bool
+		idle, want int
+	}{
+		{true, limit - 2, http.StatusOK},
+		{true, limit - 1, http.StatusServiceUnavailable},
+		{false, limit - 1, http.StatusOK},
+		{false, 2 * limit, http.StatusOK},
+	} {
+		srv := httptest.NewUnstartedServer(Cap(ok, limit))
+		if c.compat {
+			ConnectionCap(srv.Config, limit)
+		}
+		srv.Start()
+		t.Cleanup(srv.Close)
+		conns := idle(t, srv.URL, c.idle)
+		status, res, body := get(srv.URL)
+		if status != c.want {
+			t.Fatalf("compat %t, limit %d, %d idle connections: status %d, want %d", c.compat, limit, c.idle, status, c.want)
+		}
+		if status != http.StatusServiceUnavailable {
+			continue
+		}
+		if body != "Service Unavailable" || res.Header.Get("Content-Type") != "text/plain; charset=utf-8" ||
+			res.ContentLength != 19 || !res.Close {
+			t.Fatalf("the 503: type %q, length %d, close %t, body %q", res.Header.Get("Content-Type"), res.ContentLength, res.Close, body)
+		}
+		_ = conns[0].Close()
+		deadline := time.Now().Add(5 * time.Second)
+		for status != http.StatusOK && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+			status, _, _ = get(srv.URL)
+		}
+		if status != http.StatusOK {
+			t.Fatalf("after an idle connection closed: status %d", status)
+		}
+	}
+	srv := &http.Server{Handler: ok}
+	if ConnectionCap(srv, 0); srv.ConnState != nil {
+		t.Fatal("limit 0 counts connections")
 	}
 }
 

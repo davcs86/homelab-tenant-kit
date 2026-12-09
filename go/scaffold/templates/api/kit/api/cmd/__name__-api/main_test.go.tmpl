@@ -43,9 +43,6 @@ import ([[if .HasMCP]]
 	"[[.ModulePath]]/api/internal/service"
 	"[[.ModulePath]]/api/internal/store/migrations"
 	apiv1 "[[.ModulePath]]/gen/[[.Pkg]]/v1"
-[[- if .HasLocal]]
-	apiv1connect "[[.ModulePath]]/gen/[[.Pkg]]/v1/[[.GoPkg]]connect"
-[[- end]]
 )
 
 const testInternalToken = "test-internal-token-0123456789abcdef"
@@ -248,11 +245,15 @@ func TestSignInGivesASessionForTheAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := connect.NewRequest(&apiv1.ListItemsRequest{})
-	list.Header().Set("Authorization", "Bearer "+testInternalToken)
-	list.Header().Set(rpc.SessionHeader, res.Msg.GetSessionToken())
-	if _, err := apiv1connect.New[[.Service]]Client(srv.Client(), srv.URL).ListItems(ctx, list); err != nil {
+	who := connect.NewRequest(&identityv1.WhoAmIRequest{})
+	who.Header().Set("Authorization", "Bearer "+testInternalToken)
+	who.Header().Set(rpc.SessionHeader, res.Msg.GetSessionToken())
+	me, err := identityv1connect.NewSessionServiceClient(srv.Client(), srv.URL).WhoAmI(ctx, who)
+	if err != nil {
 		t.Fatalf("a guarded method refused the session: %v", err)
+	}
+	if u := me.Msg.GetUser().GetUsername(); u != "tester" {
+		t.Fatalf("the session is %q's, want tester's", u)
 	}
 	users := connect.NewRequest(&identityv1.ListUsersRequest{Limit: 10})
 	users.Header().Set("Authorization", "Bearer "+testInternalToken)

@@ -14,8 +14,9 @@ from mcp_types.version import HANDSHAKE_PROTOCOL_VERSIONS, MODERN_PROTOCOL_VERSI
 
 HERE = Path(__file__).resolve().parent
 MAX_CONNECTIONS = 8
-RECORDED_HEADERS = ("content-type", "www-authenticate", "connection")
-# Literal Authorization values; "ok", "noscope" and "down" name a generated token, and "repeated" sends "ok" twice.
+RECORDED_HEADERS = ("content-type", "www-authenticate", "connection", "cache-control", "vary")
+# Literal Authorization values; "ok", "noscope" and "down" name a generated token, "repeated" sends "ok" twice and
+# "lowercase" sends it after "bearer ".
 LITERAL_AUTH = {"none": [], "basic": ["Basic c2FtcGxl"], "invalid": ["Bearer not-a-valid-token"]}
 TOOL = "list_sample_events"
 METHODS = {
@@ -32,6 +33,14 @@ CALLS = {
     "call_not_found": {"id": "missing"},
     "call_unexpected_error": {"id": "boom"},
     "call_invalid_argument": {"id": "s1", "after_seq": "later"},
+    "call_empty_message": {"id": "blank"},
+}
+DICT_TOOL = "page_sample_events"
+DICT_CALLS = {
+    "call_dict_defaults": {"id": "s1"},
+    "call_dict_zero_page_size": {"id": "s1", "page_size": 0},
+    "call_dict_page_size": {"id": "s1", "after_seq": 1, "page_size": 3, "timeout_s": 1.5},
+    "call_dict_not_found": {"id": "missing"},
 }
 
 
@@ -49,6 +58,8 @@ class Recorder:
     def auth(self, kind: str) -> list[str]:
         if kind in LITERAL_AUTH:
             return LITERAL_AUTH[kind]
+        if kind == "lowercase":
+            return ["bearer " + self.by_kind["ok"]]
         token = "Bearer " + self.by_kind["ok" if kind == "repeated" else kind]
         return [token, token] if kind == "repeated" else [token]
 
@@ -73,10 +84,10 @@ class Recorder:
             "body": raw.decode(),
         }
 
-    def record(self, group: str, case: str, method: str, path: str, headers: dict[str, str], body: str, kind: str):
+    def record(self, group: str, case: str, method: str, path: str, headers: dict[str, str], body: str, kind: str, **kw):
         response = self.send(method, path, headers, body, kind)
         golden = {
-            "request": {"method": method, "path": path, "auth": kind, "headers": headers, "body": body},
+            "request": {"method": method, "path": path, "auth": kind, "headers": headers, "body": body, **kw},
             "response": response,
         }
         (self.out / group).mkdir(parents=True, exist_ok=True)
@@ -116,17 +127,23 @@ def record_all(r: Recorder) -> None:
         r.rpc(v, "call_unknown_tool", 30, "tools/call", {"name": "no_such_tool", "arguments": {}}, name="no_such_tool")
         for i, (case, args) in enumerate(CALLS.items()):
             r.rpc(v, case, 3 + i, "tools/call", {"name": TOOL, "arguments": args}, name=TOOL)
+        for i, (case, args) in enumerate(DICT_CALLS.items()):
+            r.rpc(v, case, 40 + i, "tools/call", {"name": DICT_TOOL, "arguments": args}, name=DICT_TOOL)
     init = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "golden", "version": "1"}}
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": init})
     headers = {"accept": "application/json, text/event-stream", "content-type": "application/json"}
-    for kind in ("none", "basic", "repeated", "invalid", "noscope", "down"):
+    for kind in ("none", "basic", "repeated", "invalid", "noscope", "down", "lowercase"):
         r.record("http", f"refused_{kind}", "POST", "/mcp", headers, body, kind)
     r.record("http", "healthz", "GET", "/healthz", {}, "", "none")
+    r.record("http", "metadata", "GET", "/.well-known/oauth-protected-resource/mcp", {}, "", "none")
+    # Starlette's router answers a path it does not route, and a routed path with another method, in plain text.
+    r.record("http", "unknown_path", "POST", "/hooks", headers, body, "none")
+    r.record("http", "healthz_wrong_method", "POST", "/healthz", headers, body, "none")
     # uvicorn's limit_concurrency counts open connections, this request's own included.
     held = [socket.create_connection(("127.0.0.1", r.port)) for _ in range(MAX_CONNECTIONS - 1)]
     time.sleep(0.5)
     try:
-        r.record("http", "connection_cap", "POST", "/mcp", headers, body, "ok")
+        r.record("http", "connection_cap", "POST", "/mcp", headers, body, "ok", held_connections=len(held))
     finally:
         for s in held:
             s.close()

@@ -1,0 +1,69 @@
+[
+  {
+    "name": "page_sample_events",
+    "description": "Page a sample's events after a sequence number.",
+    "method": "/refcompat.v1.DictSampleService/PageSampleEvents",
+    "input_schema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "after_seq": {
+          "default": 0,
+          "title": "After Seq",
+          "type": "integer"
+        },
+        "page_size": {
+          "default": 2,
+          "title": "Page Size",
+          "type": "integer"
+        },
+        "timeout_s": {
+          "default": 25,
+          "title": "Timeout S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "_page_sample_eventsArguments",
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": true,
+      "title": "_page_sample_eventsDictOutput",
+      "type": "object"
+    },
+    "fields": [
+      {
+        "field": "refcompat.v1.PageSampleEventsResponse.events",
+        "presence": "ALWAYS"
+      },
+      {
+        "field": "refcompat.v1.PageSampleEventsResponse.next_after_seq",
+        "presence": "ALWAYS",
+        "int64": true
+      },
+      {
+        "field": "ref.v1.SampleEvent.seq",
+        "presence": "ALWAYS",
+        "int64": true
+      },
+      {
+        "field": "ref.v1.SampleEvent.payload",
+        "presence": "OMIT_UNSET",
+        "raw_json": true
+      },
+      {
+        "field": "ref.v1.SampleEvent.payload_truncated",
+        "presence": "OMIT_UNSET"
+      },
+      {
+        "field": "ref.v1.SampleEvent.source_ip",
+        "presence": "NULL_UNSET"
+      }
+    ]
+  }
+]

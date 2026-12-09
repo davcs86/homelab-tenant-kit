@@ -1,7 +1,10 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"math/big"
 	"regexp"
 	"slices"
 	"strings"
@@ -112,6 +115,98 @@ func checkResultOptions(files []*protogen.File) error {
 		}
 		if err := walk(f.Messages); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// checkPyDefaults fails on a py_default the compat wire would not read or would read as another type: any under the
+// connect wire, one on a field that is not a top-level field of an MCP tool's request, one on a field that is
+// required or not a bool, string, number or enum, and a literal that is not one JSON value of the field's type.
+func checkPyDefaults(files []*protogen.File, compat bool) error {
+	requests := map[protoreflect.FullName]bool{}
+	for _, f := range files {
+		for _, svc := range f.Services {
+			for _, m := range svc.Methods {
+				if proto.HasExtension(m.Desc.Options(), authv1.E_McpTool) {
+					requests[m.Input.Desc.FullName()] = true
+				}
+			}
+		}
+	}
+	var walk func(msgs []*protogen.Message) error
+	walk = func(msgs []*protogen.Message) error {
+		for _, msg := range msgs {
+			for _, fld := range msg.Fields {
+				if !proto.HasExtension(fld.Desc.Options(), authv1.E_PyDefault) {
+					continue
+				}
+				if err := checkPyDefault(fld, compat, requests[msg.Desc.FullName()]); err != nil {
+					return fmt.Errorf("%s: option (%s) %w", fld.Desc.FullName(), authv1.E_PyDefault.TypeDescriptor().FullName(), err)
+				}
+			}
+			if err := walk(msg.Messages); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, f := range files {
+		if !f.Generate {
+			continue
+		}
+		if err := walk(f.Messages); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkPyDefault(f *protogen.Field, compat, request bool) error {
+	switch k := f.Desc.Kind(); {
+	case !compat:
+		return errors.New("is for mcp_wire=compat only")
+	case !request:
+		return errors.New("is only on a top-level field of an MCP tool's request")
+	case f.Desc.IsList() || f.Desc.IsMap() || k == protoreflect.MessageKind || k == protoreflect.BytesKind:
+		return errors.New("is only on a bool, string, number or enum field")
+	}
+	req, err := inputRequired(f, []protoreflect.FullName{f.Parent.Desc.FullName()})
+	if err != nil {
+		return err
+	}
+	if req {
+		return errors.New("is on a required field, which takes no default")
+	}
+	v, err := pyDefault(f.Desc)
+	if err != nil {
+		return err
+	}
+	switch k := f.Desc.Kind(); k {
+	case protoreflect.BoolKind:
+		if _, ok := v.(bool); !ok {
+			return errors.New("must be true or false")
+		}
+	case protoreflect.StringKind:
+		if _, ok := v.(string); !ok {
+			return errors.New("must be a JSON string")
+		}
+	case protoreflect.EnumKind:
+		if name, ok := v.(string); !ok || f.Enum.Desc.Values().ByName(protoreflect.Name(name)) == nil {
+			return fmt.Errorf("must be a JSON string naming a value of %s", f.Enum.Desc.FullName())
+		}
+	case protoreflect.FloatKind, protoreflect.DoubleKind:
+		if _, ok := v.(json.Number); !ok {
+			return errors.New("must be a JSON number")
+		}
+	default:
+		r := intRanges[k]
+		n, _ := v.(json.Number)
+		i, ok := new(big.Int).SetString(string(n), 10)
+		lo, _ := new(big.Int).SetString(string(r[0]), 10)
+		hi, _ := new(big.Int).SetString(string(r[1]), 10)
+		if !ok || i.Cmp(lo) < 0 || i.Cmp(hi) > 0 {
+			return fmt.Errorf("must be an integer from %s to %s", r[0], r[1])
 		}
 	}
 	return nil
