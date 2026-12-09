@@ -16,17 +16,32 @@ type Check struct {
 
 const checkTimeout = 5 * time.Second
 
+// Result is one check's outcome. A failed check's error is not kept: it may carry a connection string.
+type Result struct {
+	Name string
+	OK   bool
+}
+
+// Evaluate runs the checks in order, sharing one checkTimeout, and reports each.
+func Evaluate(ctx context.Context, checks ...Check) []Result {
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	defer cancel()
+	results := make([]Result, 0, len(checks))
+	for _, c := range checks {
+		results = append(results, Result{Name: c.Name, OK: c.Func(ctx) == nil})
+	}
+	return results
+}
+
 // Handler serves GET /healthz: 200 when every check passes, otherwise 503 naming the failed checks.
 // A check's error is never sent: it may carry a connection string.
 func Handler(checks ...Check) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), checkTimeout)
-		defer cancel()
 		failed := []string{}
-		for _, c := range checks {
-			if err := c.Func(ctx); err != nil {
-				failed = append(failed, c.Name)
+		for _, res := range Evaluate(r.Context(), checks...) {
+			if !res.OK {
+				failed = append(failed, res.Name)
 			}
 		}
 		body := map[string]any{"status": "ok"}
