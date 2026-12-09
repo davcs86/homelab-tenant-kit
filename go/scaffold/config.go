@@ -68,9 +68,17 @@ func (c Config) MCPPort() int { return cmp.Or(c.Ports.MCP, 8081) }
 // UIPort is the UI's port, in its image and in the manifest, 3000 unless ports.ui sets it.
 func (c Config) UIPort() int { return cmp.Or(c.Ports.UI, 3000) }
 
-// Image says where the tenant's images are pushed: <registry>/<name>-api and <registry>/<name>-ui.
+// Image says where the tenant's images are pushed: <registry>/<name>-api and <registry>/<name>-ui, unless
+// Repositories names an image's repository.
 type Image struct {
-	Registry string `yaml:"registry"`
+	Registry     string            `yaml:"registry"`
+	Repositories map[string]string `yaml:"repositories"`
+}
+
+// ImageRepository is the repository of the image key (api or ui): its image.repositories entry, else
+// <registry>/<name>-<key>.
+func (c Config) ImageRepository(key string) string {
+	return cmp.Or(c.Image.Repositories[key], c.Image.Registry+"/"+c.Name+"-"+key)
 }
 
 // ModulePath is the tenant's Go module path: module when given, otherwise repository.
@@ -158,6 +166,7 @@ func (c Config) validate() error {
 	case !registryPattern.MatchString(c.Image.Registry):
 		errs = append(errs, fmt.Errorf("image.registry %q must be a registry path such as ghcr.io/<owner>, with no tag, digest or port", c.Image.Registry))
 	}
+	errs = append(errs, c.repositoryProblems()...)
 	if !slices.Contains(c.Parts, "api") {
 		errs = append(errs, errors.New("parts must contain api"))
 	}
@@ -190,6 +199,24 @@ func (c Config) validate() error {
 	errs = append(errs, c.advertisedScopeProblems()...)
 	errs = append(errs, c.wireProblems()...)
 	return errors.Join(errs...)
+}
+
+// repositoryProblems refuses an image.repositories key other than api and ui, a key without its part, and a value
+// that is not a registry path: a tag, digest or port would not fit the manifest's repository pattern.
+func (c Config) repositoryProblems() []error {
+	var errs []error
+	for _, key := range slices.Sorted(maps.Keys(c.Image.Repositories)) {
+		repo := c.Image.Repositories[key]
+		switch {
+		case key != "api" && key != "ui":
+			errs = append(errs, fmt.Errorf("unknown image.repositories key %q; use api or ui", key))
+		case !slices.Contains(c.Parts, key):
+			errs = append(errs, fmt.Errorf("image.repositories.%s is set but parts has no %s", key, key))
+		case !registryPattern.MatchString(repo):
+			errs = append(errs, fmt.Errorf("image.repositories.%s %q must be a repository path such as ghcr.io/<owner>/<name>, with no tag, digest or port", key, repo))
+		}
+	}
+	return errs
 }
 
 // wireProblems refuses an unknown mcp.wire, either key without the mcp part, and server_name without compat or

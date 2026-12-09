@@ -687,6 +687,10 @@ func TestRefusesUnknownChoice(t *testing.T) {
 		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example:1.0}", `image.registry "ghcr.io/example:1.0"`},
 		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example@sha256:00}", `image.registry "ghcr.io/example@sha256:00"`},
 		{"image: {registry: ghcr.io/example}\n", "", "image.registry is required"},
+		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example, repositories: {web: ghcr.io/example/web}}", `unknown image.repositories key "web"`},
+		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example, repositories: {ui: ghcr.io/example/web}}", "image.repositories.ui is set but parts has no ui"},
+		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example, repositories: {api: ghcr.io/example/api:1.0}}", `image.repositories.api "ghcr.io/example/api:1.0"`},
+		{"image: {registry: ghcr.io/example}", "image: {registry: ghcr.io/example, repositories: {api: ghcr.io/example/api@sha256:00}}", `image.repositories.api "ghcr.io/example/api@sha256:00"`},
 		{"repository: github.com/example/reports\n", "", "repository is required"},
 		{"repository: github.com/example/reports", "repository: https://github.com/example/reports", `repository "https://github.com/example/reports"`},
 		{"repository: github.com/example/reports", "repository: github.com/example/reports\nmodule: \"bad path\"", `module "bad path"`},
@@ -888,6 +892,241 @@ func TestUpgradeOfAnOlderRoleSetPrintsANotice(t *testing.T) {
 			if !strings.Contains(out, want) {
 				t.Errorf("go %s printed no %q:\n%s", strings.Join(cmd, " "), want, out)
 			}
+		}
+	}
+}
+
+// image.repositories replaces <registry>/<name>-<key> in every place the repository is written (spec 2026-12-09 G7).
+func TestRepositoryOverrideReachesManifestAndCI(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-ui-local-repos.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := ParseConfig(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, ui := cfg.Image.Repositories["api"], cfg.Image.Repositories["ui"]
+	if api == "" || ui == "" {
+		t.Fatalf("api-ui-local-repos.yaml overrides api %q and ui %q, want both", api, ui)
+	}
+	files, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range files {
+		got[f.Path] = string(f.Data)
+	}
+	for _, part := range []string{"api", "ui"} {
+		snippet, err := parts[part].Manifest(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[part+" manifest snippet"] = string(snippet)
+	}
+	for where, wants := range map[string][]string{
+		"api manifest snippet":     {"api: {repository: " + api + "}"},
+		"ui manifest snippet":      {"ui: {repository: " + ui + "}"},
+		"platform-tenant.yml":      {"api: {repository: " + api + "}", "ui: {repository: " + ui + "}"},
+		".github/workflows/ci.yml": {`ref="` + api + `:${GITHUB_SHA}"`, `ref="` + ui + `:${GITHUB_SHA}"`},
+	} {
+		for _, want := range wants {
+			if !strings.Contains(got[where], want) {
+				t.Errorf("%s lacks %q", where, want)
+			}
+		}
+		for _, derived := range []string{cfg.Image.Registry + "/" + cfg.Name + "-api", cfg.Image.Registry + "/" + cfg.Name + "-ui"} {
+			if strings.Contains(got[where], derived) {
+				t.Errorf("%s still names the derived repository %s", where, derived)
+			}
+		}
+	}
+}
+
+const (
+	pushStep      = "Push by commit, then move :main"
+	pushCondition = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+	ciSHA         = "0123456789abcdef0123456789abcdef01234567"
+)
+
+type ciWorkflow struct {
+	On   map[string]any `yaml:"on"`
+	Jobs map[string]struct {
+		Steps []ciStep `yaml:"steps"`
+	} `yaml:"jobs"`
+}
+
+type ciStep struct {
+	Name string `yaml:"name"`
+	If   string `yaml:"if"`
+	Run  string `yaml:"run"`
+}
+
+// renderedCI parses the .github/workflows/ci.yml a configuration renders.
+func renderedCI(t *testing.T, cfg Config) ciWorkflow {
+	t.Helper()
+	files, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(files, func(f File) bool { return f.Path == ".github/workflows/ci.yml" })
+	if i < 0 {
+		t.Fatal(".github/workflows/ci.yml is not rendered")
+	}
+	var w ciWorkflow
+	if err := yaml.Unmarshal(files[i].Data, &w); err != nil {
+		t.Fatalf("ci.yml: %v", err)
+	}
+	return w
+}
+
+// runPushStep runs the image job's push step as Actions runs a run: script, with docker and gh stubbed: gh answers
+// head as main's head, a push of failPush fails, and the registry reports mainDigest for :main. It returns the
+// stubs' log of commands, the step's output and its error.
+func runPushStep(t *testing.T, cfg Config, head, failPush, mainDigest string) (log, out string, err error) {
+	t.Helper()
+	w := renderedCI(t, cfg)
+	steps := w.Jobs["image"].Steps
+	i := slices.IndexFunc(steps, func(s ciStep) bool { return s.Name == pushStep })
+	if i < 0 {
+		t.Fatalf("the image job has no step %q", pushStep)
+	}
+	if steps[i].If != pushCondition {
+		t.Fatalf("%q runs if %q, want %q", pushStep, steps[i].If, pushCondition)
+	}
+	dir := t.TempDir()
+	stubs := map[string]string{
+		"docker": `echo "docker $*" >> "$LOG"
+case "$1 $2" in
+login*) cat >/dev/null ;;
+"push $FAIL_PUSH") exit 1 ;;
+inspect*) echo "${4%:*}@sha256:1111" ;;
+"buildx imagetools") case "$4" in *:main) echo "{\"digest\":\"$MAIN_DIGEST\"}" ;; *) echo '{"digest":"sha256:1111"}' ;; esac ;;
+esac
+`,
+		"gh": `echo "gh $*" >> "$LOG"
+echo "$HEAD_SHA"
+`,
+	}
+	for name, body := range stubs {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := filepath.Join(dir, "step.sh")
+	if err := os.WriteFile(script, []byte(steps[i].Run), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(dir, "log")
+	cmd := exec.Command("bash", "--noprofile", "--norc", "-eo", "pipefail", script)
+	cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "LOG="+logPath,
+		"GITHUB_SHA="+ciSHA, "GITHUB_TOKEN=token", "GITHUB_ACTOR=ci", "GITHUB_REPOSITORY=example/reports",
+		"GITHUB_STEP_SUMMARY="+filepath.Join(dir, "summary"), "HEAD_SHA="+head, "FAIL_PUSH="+failPush,
+		"MAIN_DIGEST="+mainDigest)
+	b, err := cmd.CombinedOutput()
+	l, _ := os.ReadFile(logPath)
+	return string(l), string(b), err
+}
+
+// ciRepos are the repositories CI pushes for a configuration.
+func ciRepos(cfg Config) []string {
+	if slices.Contains(cfg.Parts, "ui") {
+		return []string{cfg.ImageRepository("api"), cfg.ImageRepository("ui")}
+	}
+	return []string{cfg.ImageRepository("api")}
+}
+
+// On a push to main, CI pushes every image by commit, then checks the commit is still main's head, and only then
+// moves each image's :main to the same local image and asserts the registry's :main digest (spec 2026-12-09 G8).
+func TestCIMovesMainAfterEveryShaPush(t *testing.T) {
+	for name, b := range coveringSet(t) {
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		repos := ciRepos(cfg)
+		t.Run(name, func(t *testing.T) {
+			log, out, err := runPushStep(t, cfg, ciSHA, "", "sha256:1111")
+			if err != nil {
+				t.Fatalf("push step: %v\n%s", err, out)
+			}
+			lines := strings.Split(log, "\n")
+			at := func(prefix string) int {
+				return slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, prefix) })
+			}
+			head := at("gh api repos/example/reports/git/ref/heads/main")
+			if head < 0 {
+				t.Fatalf("no head check:\n%s", log)
+			}
+			for _, r := range repos {
+				sha, tag, main := at("docker push "+r+":"+ciSHA), at("docker tag "+r+":"+ciSHA+" "+r+":main"), at("docker push "+r+":main")
+				if sha < 0 || sha > head || tag < head || main < tag {
+					t.Errorf("%s: push :<sha> at %d, head check at %d, tag :main at %d, push :main at %d, want that order:\n%s", r, sha, head, tag, main, log)
+				}
+			}
+		})
+		t.Run(name+"/a failed sha push moves nothing", func(t *testing.T) {
+			log, _, err := runPushStep(t, cfg, ciSHA, repos[len(repos)-1]+":"+ciSHA, "sha256:1111")
+			if err == nil || strings.Contains(log, "gh ") || strings.Contains(log, ":main") {
+				t.Errorf("err %v; log:\n%s", err, log)
+			}
+		})
+		t.Run(name+"/a :main digest that differs fails", func(t *testing.T) {
+			if _, out, err := runPushStep(t, cfg, ciSHA, "", "sha256:2222"); err == nil {
+				t.Errorf("the step passed with :main at another digest:\n%s", out)
+			}
+		})
+	}
+}
+
+// A commit that is no longer main's head (a re-run of an older one) pushes by commit but leaves :main, and passes.
+func TestCIMainNotMovedWhenNoLongerHead(t *testing.T) {
+	for name, b := range coveringSet(t) {
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		log, out, err := runPushStep(t, cfg, "fedcba9876543210fedcba9876543210fedcba98", "", "sha256:1111")
+		if err != nil {
+			t.Errorf("%s: the step failed: %v\n%s", name, err, out)
+		}
+		if strings.Contains(log, ":main") || !strings.Contains(out, ":main was not moved") {
+			t.Errorf("%s: :main moved or the skip is not logged; log:\n%s\noutput:\n%s", name, log, out)
+		}
+		for _, r := range ciRepos(cfg) {
+			if !strings.Contains(log, "docker push "+r+":"+ciSHA) {
+				t.Errorf("%s: %s:<sha> is not pushed", name, r)
+			}
+		}
+	}
+}
+
+// Every step that logs in, pushes or asks for main's head runs only on a push to main: a pull request pushes nothing.
+func TestCIPushesNothingOnPullRequests(t *testing.T) {
+	for name, b := range coveringSet(t) {
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := renderedCI(t, cfg)
+		if _, ok := w.On["pull_request"]; !ok {
+			t.Fatalf("%s: ci.yml does not run on pull_request", name)
+		}
+		pushing := 0
+		for job, j := range w.Jobs {
+			for _, s := range j.Steps {
+				if !strings.Contains(s.Run, "docker push") && !strings.Contains(s.Run, "docker login") && !strings.Contains(s.Run, "gh api") {
+					continue
+				}
+				pushing++
+				if s.If != pushCondition {
+					t.Errorf("%s: %s step %q runs if %q, want %q", name, job, s.Name, s.If, pushCondition)
+				}
+			}
+		}
+		if pushing == 0 {
+			t.Errorf("%s: no step pushes", name)
 		}
 	}
 }

@@ -64,7 +64,8 @@ go -C go run ./cmd/tenantkit new --config ../testdata/configs/api-local.yaml --k
 
 `tenantkit.yaml` names the tenant's `repository` (for example `github.com/<owner>/<name>`, also its Go module path
 unless `module` is given) and `image.registry` (for example `ghcr.io/<owner>`; the API image is
-`<registry>/<name>-api`, the UI image `<registry>/<name>-ui`). `--kit-path` points the tenant's `go.mod` at this checkout until the kit is released. `tenantkit new` ends by running
+`<registry>/<name>-api`, the UI image `<registry>/<name>-ui`, unless `image.repositories` names an image's
+repository, as in `{api: ghcr.io/<owner>/<repo>}`, with no tag or digest). `--kit-path` points the tenant's `go.mod` at this checkout until the kit is released. `tenantkit new` ends by running
 `tenantkit gen`, which uses the codegen image `ghcr.io/davcs86/homelab-tenant-kit/codegen:<kit>`; set
 `TENANTKIT_CODEGEN=local` to use `buf` and the plugins on `PATH` instead. Inside a tenant the scaffolder runs as
 `go tool tenantkit`, pinned by the tenant's `go.mod`. Files whose first line (second after a shebang or a front matter's opening `---`, as in
