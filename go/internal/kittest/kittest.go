@@ -97,19 +97,40 @@ func OpenWith(t testing.TB, yaml string) (*store.DB, acl.RoleSet) {
 	return db, rs
 }
 
-// Migrate runs the kit stream and a tenant stream holding one role migration per set, in order.
+// Migrate runs the kit stream, then applies each set in order as ApplyRoles does.
 func Migrate(t testing.TB, db *store.DB, sets ...acl.RoleSet) {
 	t.Helper()
 	ks, err := kit.Stream(db.Dialect())
 	if err != nil {
 		t.Fatal(err)
 	}
-	tenant := fstest.MapFS{}
-	for i, rs := range sets {
-		tenant[fmt.Sprintf("%04d_roles.sql", i+1)] = &fstest.MapFile{Data: []byte(rs.Migration(db.Dialect()))}
-	}
-	ts := migrate.Stream{Name: "tenant", FS: tenant, Dialect: db.Dialect()}
-	if err := migrate.Run(context.Background(), db, ks, ts); err != nil {
+	if err := migrate.Run(context.Background(), db, ks); err != nil {
 		t.Fatal(err)
 	}
+	for _, rs := range sets {
+		if err := ApplyRoles(context.Background(), db, rs); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// ApplyRoles makes the role tables equal to rs in one transaction, refusing first as CheckDeletions does: the
+// generated migrations.Run's last step.
+func ApplyRoles(ctx context.Context, db *store.DB, rs acl.RoleSet) (err error) {
+	tx, err := db.Writer().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	if err = rs.CheckDeletions(ctx, tx); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, rs.Migration(db.Dialect())); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

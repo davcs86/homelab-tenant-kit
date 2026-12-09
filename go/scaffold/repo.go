@@ -185,6 +185,7 @@ func Check(dir string) ([]string, error) {
 	if scopes, err := scopeNames(dir); err == nil {
 		problems = append(problems, cfg.roleScopeProblems(scopes)...)
 	}
+	problems = append(problems, retiredRoleProblems(dir)...)
 	problems = append(problems, uiPinProblems(dir, cfg)...)
 	if v, err := requiredKit(dir); err != nil {
 		problems = append(problems, "go.mod: "+err.Error())

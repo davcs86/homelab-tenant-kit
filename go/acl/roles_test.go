@@ -2,6 +2,7 @@ package acl_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +29,7 @@ func TestLoadRolesRefusesBadFiles(t *testing.T) {
 		"bad service perm":   "roles: {a: [x:read]}\nservices: {billing: [nope]}\n",
 		"duplicate perm":     "roles: {a: [x:read, x:read]}\n",
 		"not yaml":           "roles: [\n",
+		"bad retired name":   "roles: {a: [x:read]}\nretired_roles: [\"B C\"]\n",
 	} {
 		if _, err := load(yaml); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -110,8 +112,8 @@ func TestRoleMigrationIsIdempotentAndKeepsAssignments(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// editor loses write and reader is removed; a new role appears.
-	next := kittest.Roles(t, "roles:\n  editor: [report:read]\n  auditor: [audit:read]\n")
+	// editor loses write and reader, which ana holds, is retired; a new role appears.
+	next := kittest.Roles(t, "roles:\n  editor: [report:read]\n  auditor: [audit:read]\nretired_roles: [reader]\n")
 	kittest.Migrate(t, db, rs, next)
 	if _, err := db.Writer().ExecContext(ctx, next.Migration(db.Dialect())); err != nil {
 		t.Fatalf("re-running the role migration: %v", err)
@@ -155,5 +157,123 @@ func TestGroupRoles(t *testing.T) {
 	// Alone, another tenant's groups, a group named like a bare role and the tenant's access group grant nothing.
 	if got := rs.GroupRoles("ref-", []string{"other-editor", "other-ref-reader", "reader", "ref", "xref-reader"}); len(got) != 0 {
 		t.Fatalf("GroupRoles(other groups only) = %v", got)
+	}
+}
+
+// renamed is RolesYAML with reader renamed viewer.
+const renamed = "roles:\n  viewer: [report:read]\n  editor: [report:read, report:write]\n"
+
+// holdReader gives a new user reader by grant, assignment or directory role; it returns the user's id.
+func holdReader(t *testing.T, db *store.DB, username, how string) string {
+	t.Helper()
+	ctx := context.Background()
+	u := newUser(t, db, username)
+	var err error
+	switch how {
+	case "grants":
+		err = acl.Grant(ctx, db, u, "report", "r1", "reader")
+	case "assignments":
+		err = acl.Assign(ctx, db, u, "reader")
+	case "directory_roles":
+		tx, txErr := db.Writer().BeginTx(ctx, nil)
+		if txErr != nil {
+			t.Fatal(txErr)
+		}
+		if err = acl.SetDirectoryRoles(ctx, tx, u, []string{"reader"}); err == nil {
+			err = tx.Commit()
+		} else {
+			_ = tx.Rollback()
+		}
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
+// refusesRename holds reader one way, renames it, and wants the refusal to name it and its count, changing nothing.
+func refusesRename(t *testing.T, how string) {
+	t.Helper()
+	db, _ := kittest.Open(t)
+	holdReader(t, db, "ana", how)
+	err := kittest.ApplyRoles(context.Background(), db, kittest.Roles(t, renamed))
+	if !errors.Is(err, acl.ErrRoleInUse) || !strings.Contains(err.Error(), `"reader"`) || !strings.Contains(err.Error(), how+" 1") {
+		t.Fatalf("err %v, want ErrRoleInUse naming reader and %s 1", err, how)
+	}
+	if got := rows(t, db, "SELECT name FROM roles ORDER BY name"); !slices.Equal(got, []string{"editor", "reader"}) {
+		t.Errorf("roles = %v, want them unchanged", got)
+	}
+	if got := rows(t, db, "SELECT role FROM "+how); !slices.Equal(got, []string{"reader"}) {
+		t.Errorf("%s = %v, want reader kept", how, got)
+	}
+}
+
+func TestRenamedRoleWithGrantsRefuses(t *testing.T) { refusesRename(t, "grants") }
+
+func TestRenamedRoleWithAssignmentsRefuses(t *testing.T) { refusesRename(t, "assignments") }
+
+func TestRenamedRoleWithDirectoryRolesRefuses(t *testing.T) { refusesRename(t, "directory_roles") }
+
+func TestRetiredRoleIsDeletedWithItsRows(t *testing.T) {
+	db, _ := kittest.Open(t)
+	for _, how := range []string{"grants", "assignments", "directory_roles"} {
+		holdReader(t, db, "holder-"+strings.ReplaceAll(how, "_", "-"), how)
+	}
+	next := kittest.Roles(t, renamed+"retired_roles: [reader]\n")
+	if got := next.Retired(); !slices.Equal(got, []string{"reader"}) {
+		t.Fatalf("Retired() = %v", got)
+	}
+	if err := kittest.ApplyRoles(context.Background(), db, next); err != nil {
+		t.Fatal(err)
+	}
+	if got := rows(t, db, "SELECT name FROM roles ORDER BY name"); !slices.Equal(got, []string{"editor", "viewer"}) {
+		t.Errorf("roles = %v", got)
+	}
+	for _, table := range []string{"grants", "assignments", "directory_roles"} {
+		if got := rows(t, db, "SELECT role FROM "+table); len(got) != 0 {
+			t.Errorf("%s = %v, want the retired role's rows deleted", table, got)
+		}
+	}
+}
+
+func TestUnheldRoleIsDeletedSilently(t *testing.T) {
+	db, _ := kittest.Open(t)
+	u := newUser(t, db, "ana")
+	if err := acl.Assign(context.Background(), db, u, "editor"); err != nil {
+		t.Fatal(err)
+	}
+	if err := kittest.ApplyRoles(context.Background(), db, kittest.Roles(t, renamed)); err != nil {
+		t.Fatal(err)
+	}
+	if got := rows(t, db, "SELECT name FROM roles ORDER BY name"); !slices.Equal(got, []string{"editor", "viewer"}) {
+		t.Errorf("roles = %v", got)
+	}
+}
+
+func TestRetiredRoleMayNotStayInRoles(t *testing.T) {
+	_, err := load("roles:\n  reader: [report:read]\n  editor: [report:write]\nretired_roles: [reader]\n")
+	if err == nil || !strings.Contains(err.Error(), `"reader"`) || !strings.Contains(err.Error(), "retired_roles") {
+		t.Fatalf("err %v, want a refusal naming reader and retired_roles", err)
+	}
+	if rs := kittest.Roles(t, kittest.RolesYAML); len(rs.Retired()) != 0 {
+		t.Fatalf("Retired() = %v without retired_roles", rs.Retired())
+	}
+}
+
+func TestRefusalNamesNoUser(t *testing.T) {
+	db, _ := kittest.Open(t)
+	var who []string
+	for _, how := range []string{"grants", "assignments", "directory_roles"} {
+		name := "person-" + strings.ReplaceAll(how, "_", "-")
+		who = append(who, name, holdReader(t, db, name, how))
+	}
+	err := kittest.ApplyRoles(context.Background(), db, kittest.Roles(t, renamed))
+	if !errors.Is(err, acl.ErrRoleInUse) || !strings.Contains(err.Error(), `"reader" (grants 1, assignments 1, directory_roles 1)`) {
+		t.Fatalf("err %v, want ErrRoleInUse with reader's counts", err)
+	}
+	for _, w := range who {
+		if strings.Contains(err.Error(), w) {
+			t.Errorf("the refusal names %q: %v", w, err)
+		}
 	}
 }

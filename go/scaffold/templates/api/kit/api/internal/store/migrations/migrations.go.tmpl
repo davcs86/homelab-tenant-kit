@@ -16,7 +16,8 @@ import (
 //go:embed *.sql
 var files embed.FS
 
-// Run applies the kit's stream, then the tenant's, then makes the role tables equal to roles.
+// Run applies the kit's stream, then the tenant's, then makes the role tables equal to roles. It refuses, changing
+// no role, when that would delete a role still held that roles.yaml does not list under retired_roles.
 func Run(ctx context.Context, db *store.DB, roles acl.RoleSet) (err error) {
 	kitStream, err := kit.Stream(db.Dialect())
 	if err != nil {
@@ -35,6 +36,9 @@ func Run(ctx context.Context, db *store.DB, roles acl.RoleSet) (err error) {
 			_ = tx.Rollback()
 		}
 	}()
+	if err = roles.CheckDeletions(ctx, tx); err != nil {
+		return fmt.Errorf("migrations: %w", err)
+	}
 	if _, err = tx.ExecContext(ctx, roles.Migration(db.Dialect())); err != nil {
 		return fmt.Errorf("migrations: apply roles.yaml: %w", err)
 	}

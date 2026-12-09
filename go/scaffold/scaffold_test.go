@@ -1207,3 +1207,24 @@ func backupPlaces(t *testing.T, cfg Config) map[string]string {
 	}
 	return map[string]string{"api manifest snippet": string(snippet), "platform-tenant.yml": string(files[i].Data)}
 }
+
+// check reads retired_roles as serve does: a role both kept and retired is refused (spec 2026-12-09 6.9).
+func TestCheckRefusesARoleBothKeptAndRetired(t *testing.T) {
+	dir := newRepo(t, baseConfig)
+	path := filepath.Join(dir, filepath.FromSlash(RolesFile))
+	appendTo(t, path, "retired_roles: [member]\n")
+	want := RolesFile + `: role "member" is under both roles and retired_roles; remove it from one`
+	if problems, err := Check(dir); err != nil || !slices.Contains(problems, want) {
+		t.Fatalf("problems %v, err %v; want %q", problems, err, want)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, bytes.Replace(b, []byte("retired_roles: [member]"), []byte("retired_roles: [former]"), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if problems, err := Check(dir); err != nil || len(problems) > 0 {
+		t.Fatalf("a role only retired: problems %v, err %v", problems, err)
+	}
+}

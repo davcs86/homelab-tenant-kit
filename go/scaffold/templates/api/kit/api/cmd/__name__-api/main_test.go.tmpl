@@ -16,8 +16,8 @@ import ([[if .HasMCP]]
 	"path/filepath"[[end]]
 	"slices"
 	"strings"
-	"testing"[[if .HasMCP]]
-	"time"[[end]]
+	"testing"
+	"time"
 [[if or .HasLocal .HasSSO]]
 	"connectrpc.com/connect"[[end]]
 	"[[.KitModule]]/acl"
@@ -423,6 +423,67 @@ func TestRolesTablesEqualRolesYAML(t *testing.T) {
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
 		t.Fatalf("role_permissions %v, roles.yaml %v", got, want)
+	}
+}
+
+// TestServeRefusesWhenAHeldRoleIsRenamed: a role the database holds that roles.yaml neither keeps nor retires refuses
+// serve, admin and migrate before any change, naming the role and never the user who holds it.
+func TestServeRefusesWhenAHeldRoleIsRenamed(t *testing.T) {
+	// Bounded: were the refusal missing, serve would run.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+[[- if .Postgres]]
+	sc := storetest.Config(t, "postgres")
+	env := map[string]string{"DATABASE_URL": sc.DSN}
+[[- else]]
+	sc := store.Config{Driver: "sqlite", DataDir: t.TempDir(), Name: "[[.Name]]"}
+	env := map[string]string{"DATA_DIR": sc.DataDir}
+[[- end]]
+	maps.Copy(env, map[string]string{"INTERNAL_API_TOKEN": testInternalToken[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]})
+	roles, err := acl.LoadRoles(aclfiles.FS, "roles.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(ctx, sc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrations.Run(ctx, db, roles); err != nil {
+		t.Fatal(err)
+	}
+	// What an earlier roles.yaml left: its role "former", held by a user.
+	const userID, username = "user-id-not-for-logs", "username-not-for-logs"
+	for _, q := range []string{`INSERT INTO roles (name) VALUES ('former')`,
+		`INSERT INTO users (id, username, created_at) VALUES ('` + userID + `', '` + username + `', 0)`,
+		`INSERT INTO assignments (user_id, role) VALUES ('` + userID + `', 'former')`} {
+		if _, err := db.Writer().ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+	getenv := func(k string) string {
+[[- if .HasLDAP]]
+		if v := ldapEnv(k); v != "" {
+			return v
+		}
+[[- end]]
+		return env[k]
+	}
+	for _, args := range [][]string{{"serve"}, {"admin", "list"}, {"migrate"}} {
+		err := run(ctx, args, getenv, strings.NewReader(""), io.Discard, io.Discard)
+		if !errors.Is(err, acl.ErrRoleInUse) || !strings.Contains(err.Error(), `"former" (grants 0, assignments 1, directory_roles 0)`) ||
+			strings.Contains(err.Error(), userID) || strings.Contains(err.Error(), username) {
+			t.Fatalf("%v: err %v, want ErrRoleInUse naming former and its counts, and no user", args, err)
+		}
+	}
+	db, err = store.Open(ctx, sc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var n int
+	if err := db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM assignments WHERE role = 'former'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("%d assignments of former, %v; want the refused start to change nothing", n, err)
 	}
 }
 
