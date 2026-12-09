@@ -106,8 +106,8 @@ pass "a legacy file under the kit's name refuses start"
 # no_importer, and serve stays up answering only /healthz, 503 with the code, on the kit's listeners.
 [[- if .HasLDAP]]
 # Directory settings start-up accepts; nothing reaches a directory before the import.
-UNUSED_LDAP_ENV=(-e LDAP_URL=ldap://localhost:3890 -e LDAP_BASE_DN=dc=smoke,dc=invalid -e LDAP_BIND_DN=uid=smoke,dc=smoke,dc=invalid
-  -e LDAP_BIND_PASSWORD=unused)
+UNUSED_LDAP_ENV=(-e LDAP_URL=ldap://localhost:3890 -e "LDAP_BASE_DN=dc=smoke,dc=invalid"
+  -e "LDAP_BIND_DN=uid=smoke,dc=smoke,dc=invalid" -e LDAP_BIND_PASSWORD=unused)
 [[- end]]
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "${IMPORT_VOLUME}:/data" -v "${LEGACY}:/legacy:ro" -e IMPORT_FROM=/legacy \
   -p "127.0.0.1:${PORT}:[[.APIPort]]" [[if .HasMCP]]-p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" [[end]]-e INTERNAL_API_TOKEN="$TOKEN" \
@@ -117,14 +117,19 @@ for _ in $(seq 1 30); do
   status="$(curl -sS -o "$IMPORT_OUT" -w '%{http_code}' "http://127.0.0.1:${PORT}/healthz" 2>/dev/null)" && break
   sleep 1
 done
-for port in "$PORT"[[if .HasMCP]] "$MCP_PORT"[[end]]; do
+refused_on() {
+  local port="$1"
   status="$(curl -sS -o "$IMPORT_OUT" -w '%{http_code}' "http://127.0.0.1:${port}/healthz")" || fail "import" "no answer on ${port}"
   [ "$status" = 503 ] || fail "import" "/healthz on ${port} answered ${status}, want 503"
   printf '{"status":"unavailable","reason":"no_importer"}\n' | cmp -s - "$IMPORT_OUT" ||
     fail "import" "/healthz on ${port} answered $(cat "$IMPORT_OUT")"
   status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/")"
   [ "$status" = 404 ] || fail "import" "/ on ${port} answered ${status}, want 404"
-done
+}
+refused_on "$PORT"
+[[- if .HasMCP]]
+refused_on "$MCP_PORT"
+[[- end]]
 [ "$(docker inspect --format '{{.State.Running}}' "$NAME")" = true ] || fail "import" "serve exited"
 [ "$(docker logs "$NAME" 2>&1 | grep -c '"msg":"import refused".*"reason":"no_importer"')" = 1 ] ||
   fail "import" "not one log line naming the refusal"
