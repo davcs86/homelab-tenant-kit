@@ -493,9 +493,10 @@ func compatError(name string, err error) string {
 	case connect.CodeInternal, connect.CodeUnknown, connect.CodeDataLoss:
 		return text
 	default:
-		text += ": " + strings.ToUpper(code.String())
-		if ce := new(connect.Error); errors.As(err, &ce) && ce.Message() != "" {
-			text += ": " + ce.Message()
+		// As a Python tool's f"{CODE}: {msg}": the separator stays when the message is empty.
+		text += ": " + strings.ToUpper(code.String()) + ": "
+		if ce := new(connect.Error); errors.As(err, &ce) {
+			text += ce.Message()
 		}
 		return text
 	}

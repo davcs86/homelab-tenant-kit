@@ -31,12 +31,15 @@ var sampleEvents = []*refv1.SampleEvent{
 	{Seq: 9007199254740993, Payload: `[0.30000000000000004, 1e+21, 123456.789, 5e-324, 1.7976931348623157e308, "😀"]`},
 }
 
-// ListSampleEvents pages sample "s1"; "boom" fails unexpectedly and any other id is NOT_FOUND.
+// ListSampleEvents pages sample "s1"; "boom" fails unexpectedly, "blank" is NOT_FOUND with an empty message and any
+// other id is NOT_FOUND.
 func (Sample) ListSampleEvents(_ context.Context, req *connect.Request[refv1.ListSampleEventsRequest]) (*connect.Response[refv1.ListSampleEventsResponse], error) {
 	switch req.Msg.GetId() {
 	case "s1":
 	case "boom":
 		return nil, connect.NewError(connect.CodeInternal, errors.New("sample: the store failed"))
+	case "blank":
+		return nil, connect.NewError(connect.CodeNotFound, errors.New(""))
 	default:
 		return nil, connect.NewError(connect.CodeNotFound, errors.New(req.Msg.GetId()))
 	}

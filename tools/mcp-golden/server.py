@@ -79,6 +79,9 @@ def build_server() -> MCPServer:
     ) -> ListSampleEventsResponse:
         if id == "boom":
             raise RuntimeError("sample: the store failed")
+        if id == "blank":
+            # A deliberate error whose message is empty, as webhooks-mcp's get_event answers an event_id of "".
+            raise ToolError("NOT_FOUND: ")
         events = SAMPLES.get(id)
         if events is None:
             raise ToolError(f"NOT_FOUND: {id}")

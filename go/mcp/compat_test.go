@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	compatRef "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/compat/ref/v1"
@@ -493,4 +495,39 @@ type fixed json.RawMessage
 
 func (f fixed) Dispatch(context.Context, string, http.Header, json.RawMessage) (json.RawMessage, error) {
 	return json.RawMessage(f), nil
+}
+
+// failing is a Dispatcher answering every call with err.
+type failing struct{ err error }
+
+func (f failing) Dispatch(context.Context, string, http.Header, json.RawMessage) (json.RawMessage, error) {
+	return nil, f.err
+}
+
+// TestCompatEmptyMessageKeepsTheSeparator: a deliberate error with an empty message reads "<UPPER_CODE>: " under
+// compat, as a Python tool's f"{CODE}: {msg}" does (golden call_empty_message); the connect wire still writes the
+// code alone.
+func TestCompatEmptyMessageKeepsTheSeparator(t *testing.T) {
+	tools, err := LoadTools(compatRef.MCPTools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := failing{connect.NewError(connect.CodeNotFound, errors.New(""))}
+	for _, c := range []struct {
+		opts []ServerOption
+		want string
+	}{
+		{[]ServerOption{WithCompat(Compat{ServerName: "hooks-mcp"})}, "Error executing tool list_sample_events: NOT_FOUND: "},
+		{nil, "not_found"},
+	} {
+		h, err := NewServer(tools, d, c.opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := httptest.NewServer(h)
+		t.Cleanup(srv.Close)
+		if isError, text, raw := callTool(t, srv.URL, "list_sample_events", `{"id":"s1"}`); !isError || text != c.want {
+			t.Errorf("isError %t, text %q, want %q\n%s", isError, text, c.want, raw)
+		}
+	}
 }

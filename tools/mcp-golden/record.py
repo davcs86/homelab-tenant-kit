@@ -33,6 +33,7 @@ CALLS = {
     "call_not_found": {"id": "missing"},
     "call_unexpected_error": {"id": "boom"},
     "call_invalid_argument": {"id": "s1", "after_seq": "later"},
+    "call_empty_message": {"id": "blank"},
 }
 DICT_TOOL = "page_sample_events"
 DICT_CALLS = {
