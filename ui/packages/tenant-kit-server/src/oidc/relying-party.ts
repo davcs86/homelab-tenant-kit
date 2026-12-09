@@ -81,7 +81,12 @@ export function same(a: string, b: string): boolean {
 const LOOPBACK_HTTP =
 	/^http:\/\/(localhost|127(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|\[::1\])(:[0-9]{1,5})?(\/|$)/;
 
-/** Refuses an issuer that is not https (or plain http to loopback), or has a user, trailing slash, query or fragment. */
+// Whitespace or an ASCII control character: an issuer holding one never equals a token's iss. The same rule as go/mcp's.
+function hasSpaceOrControl(s: string): boolean {
+	return [...s].some((c) => c <= ' ' || c === '\u007f' || /\s/u.test(c));
+}
+
+/** Refuses an issuer that is not https (or plain http to loopback), or has a user, trailing slash, query, fragment, whitespace or a control character. */
 export function checkIssuer(issuer: string): void {
 	if (!URL.canParse(issuer)) throw new Error('OIDC_ISSUER is not a URL');
 	const u = new URL(issuer);
@@ -91,10 +96,11 @@ export function checkIssuer(issuer: string): void {
 		u.username ||
 		u.password ||
 		issuer.endsWith('/') ||
-		/[?#@\\%]/.test(issuer)
+		/[?#@\\%]/.test(issuer) ||
+		hasSpaceOrControl(issuer)
 	) {
 		throw new Error(
-			'OIDC_ISSUER must be https, or plain http to localhost, 127.x.y.z or [::1], with no user, trailing slash, query or fragment'
+			'OIDC_ISSUER must be https, or plain http to localhost, 127.x.y.z or [::1], with no user, trailing slash, query, fragment, whitespace or control character'
 		);
 	}
 }

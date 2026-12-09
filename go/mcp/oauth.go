@@ -22,6 +22,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
@@ -170,12 +171,18 @@ func checkIssuer(raw string) error {
 	}
 	port, perr := strconv.Atoi(u.Port())
 	if err != nil || !(strings.HasPrefix(raw, "https://") || loopbackHTTP.MatchString(raw)) || u.Host == "" ||
-		u.User != nil || strings.HasSuffix(raw, "/") || strings.ContainsAny(raw, `?#@\%`) ||
+		u.User != nil || strings.HasSuffix(raw, "/") || strings.ContainsAny(raw, `?#@\%`) || hasSpaceOrControl(raw) ||
 		u.Port() != "" && (perr != nil || port > 65535) {
 		return errors.New("config: MCP_OAUTH_ISSUER must be an https URL, or plain http to localhost, 127.x.y.z or [::1], " +
-			"with no user, trailing slash, query or fragment")
+			"with no user, trailing slash, query, fragment, whitespace or control character")
 	}
 	return nil
+}
+
+// hasSpaceOrControl reports whether raw holds whitespace or an ASCII control character: an issuer holding one never
+// equals a token's iss, and url.Parse lets some through (a path's trailing space).
+func hasSpaceOrControl(raw string) bool {
+	return strings.ContainsFunc(raw, func(r rune) bool { return r <= ' ' || r == 0x7f || unicode.IsSpace(r) })
 }
 
 func checkResource(raw string) error {
