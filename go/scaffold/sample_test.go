@@ -2,8 +2,10 @@ package scaffold
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -88,6 +90,99 @@ func TestGeneratedTestsNeedNoSample(t *testing.T) {
 			}
 			run(t, dir, "go", "vet", "./...")
 			run(t, dir, "go", "test", "-count=1", "./...")
+		})
+	}
+}
+
+// ownRefusals make a tenant's tasks.List and listeners.List refuse start-up without a setting of their own, as
+// webhooks-mcp's do without INGEST_BASE_URLS; kitFirstTest adds, with mcp, a refused MCP setting of the kit's.
+var (
+	ownRefusals = map[string]string{
+		"api/internal/tasks/tasks.go": `// Package tasks refuses start-up without REPORTS_OWN_SETTING.
+package tasks
+
+import (
+	"errors"
+
+	"` + KitModule + `/app"
+	"` + KitModule + `/health"
+
+	"github.com/example/reports/api/internal/service"
+)
+
+func List(svc *service.Service, d app.Deps) ([]app.Task, []health.Check, error) {
+	if d.Getenv("REPORTS_OWN_SETTING") == "" {
+		return nil, nil, errors.New("config: REPORTS_OWN_SETTING is required")
+	}
+	return nil, nil, nil
+}
+`,
+		"api/internal/listeners/listeners.go": `// Package listeners refuses start-up without REPORTS_OWN_SETTING.
+package listeners
+
+import (
+	"errors"
+
+	"` + KitModule + `/app"
+
+	"github.com/example/reports/api/internal/service"
+)
+
+func List(svc *service.Service, d app.Deps) ([]app.Listener, error) {
+	if d.Getenv("REPORTS_OWN_SETTING") == "" {
+		return nil, errors.New("config: REPORTS_OWN_SETTING is required")
+	}
+	return nil, nil
+}
+`,
+	}
+	kitFirstTest = `package main
+
+import (
+	"context"
+	"io"
+	"strings"
+	"testing"
+)
+
+func TestTheKitsMCPSettingIsCheckedFirst(t *testing.T) {
+	data := t.TempDir()
+	getenv := func(k string) string {
+		return map[string]string{"DATA_DIR": data, "INTERNAL_API_TOKEN": testInternalToken, "MCP_OAUTH_ISSUER": "https://issuer.example.test"}[k]
+	}
+	err := run(context.Background(), []string{"serve"}, getenv, nil, io.Discard, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "MCP_OAUTH_ISSUER") {
+		t.Fatalf("err %v: want the kit's refusal of MCP_OAUTH_ISSUER", err)
+	}
+}
+`
+)
+
+// TestServeChecksTheKitsSettingsBeforeTenantCode: serve checks every setting of the kit's before it calls tasks.List
+// or listeners.List, so a tenant that refuses a setting of its own there does not hide the kit's refusal: with a short
+// INTERNAL_API_TOKEN and the tenant's setting unset, the kit-owned TestServeRefusesAShortInternalToken and
+// TestNoImportWithoutImportFrom still see the token refused; with mcp, an MCP setting the kit refuses is named too.
+func TestServeChecksTheKitsSettingsBeforeTenantCode(t *testing.T) {
+	for name, config := range map[string]string{"api": baseConfig, "api-mcp": mcpConfig} {
+		t.Run(name, func(t *testing.T) {
+			dir := newRepo(t, config)
+			files := maps.Clone(ownRefusals)
+			tests := []string{"TestServeRefusesAShortInternalToken", "TestNoImportWithoutImportFrom"}
+			if config == mcpConfig {
+				files["api/cmd/reports-api/kitfirst_test.go"] = kitFirstTest
+				tests = append(tests, "TestTheKitsMCPSettingIsCheckedFirst")
+			}
+			for p, body := range files {
+				if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(p)), []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out := run(t, dir, "go", "test", "-count=1", "-v", "-run", "^("+strings.Join(tests, "|")+")$", "./api/cmd/reports-api")
+			for _, test := range tests {
+				if !strings.Contains(out, "--- PASS: "+test+" ") {
+					t.Errorf("%s did not pass:\n%s", test, out)
+				}
+			}
 		})
 	}
 }
