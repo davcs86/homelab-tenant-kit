@@ -56,8 +56,14 @@ func TestCrossProduct(t *testing.T) {
 			t.Errorf("covering configuration %s is not in the cross product", name)
 		}
 	}
-	t.Logf("the full cross product of tenantkit.yaml choices is %d configurations", len(all))
+	if len(all) != crossProductSize {
+		t.Errorf("the full cross product is %d configurations, want %d: a new option must not join it (spec 2026-12-09 G10)",
+			len(all), crossProductSize)
+	}
 }
+
+// crossProductSize is the release gate's size; the gate itself stops outside 257-512 (cross-product.yml).
+const crossProductSize = 416
 
 // The release gate generates one tenant per document, by index: the order must not change between two calls.
 func TestCrossProductIsOrderedAndComplete(t *testing.T) {
