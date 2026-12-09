@@ -30,7 +30,7 @@ happen once, in the chain. There is no tool handler to write, and never write on
 In `tenantkit.yaml`'s `mcp:`; each needs the `mcp` part, and `go tool tenantkit upgrade` applies a change.
 
 - `max_connections` (default 0, no cap): the requests in flight on the listener, `/healthz` and the metadata
-  included. Above it the listener answers a plain-text 503, `Service Unavailable`, as uvicorn's `limit_concurrency`
+  included; under `wire: compat`, also the open connections, the requesting one included, as uvicorn counts them. Above it the listener answers a plain-text 503, `Service Unavailable`, as uvicorn's `limit_concurrency`
   does.
 - `advertised_scopes` (default none; needs `sso`): scopes added after the others in the protected-resource
   metadata's `scopes_supported` (after the role set's scopes) and in the `insufficient_scope` challenge (after the

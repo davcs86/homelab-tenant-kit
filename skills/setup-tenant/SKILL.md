@@ -88,7 +88,7 @@ Left out, each key keeps the tenant kit v1.0.0 generated. Changing one in an exi
 ## Listeners, tasks and health checks
 
 Three files are yours, written once with a default that does nothing; `tenantkit upgrade` writes each only when it is
-absent:
+absent and newer than the kit the tenant last upgraded from, so a file you deleted is not written back:
 
 - `api/internal/listeners/listeners.go`: `List` returns an `app.Listener` per entry of `listeners`, with a `Handler`
   (HTTP) or a `Serve` func given the socket (any other protocol). `serve` starts them after migrations beside the
@@ -103,7 +103,7 @@ absent:
 ## The smoke test's contract
 
 `scripts/smoke.sh` is the kit's, but what it calls of your contract is yours: `scripts/smoke-contract.sh`, written
-with the generated sample's values, and by `tenantkit upgrade` only when it is absent. When your proto replaces the
+with the generated sample's values, and by `tenantkit upgrade` only when it is absent and newer than the tenant's previous kit. When your proto replaces the
 sample service, set its variables to your own:
 
 - `SMOKE_GUARDED_METHOD` and `SMOKE_GUARDED_BODY`: a method the smoke's signed-in person may call

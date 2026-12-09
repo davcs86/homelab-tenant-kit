@@ -7,7 +7,7 @@ set -euo pipefail
 
 IMAGE="${1:?usage: smoke.sh <api-image>}"
 CONTRACT="$(dirname "$0")/smoke-contract.sh"
-[ -f "$CONTRACT" ] || { echo "FAIL contract: ${CONTRACT} is missing; go tool tenantkit upgrade writes the sample's" >&2; exit 1; }
+[ -f "$CONTRACT" ] || { echo "FAIL contract: ${CONTRACT} is missing; it is yours: name your method, scope and tool (the setup-tenant skill)" >&2; exit 1; }
 # shellcheck source-path=SCRIPTDIR source=smoke-contract.sh
 . "$CONTRACT"
 for v in SMOKE_GUARDED_METHOD SMOKE_GUARDED_BODY[[if .HasMCP]] SMOKE_MCP_SCOPE SMOKE_MCP_TOOL SMOKE_MCP_TOOL_ARGS[[end]]; do
