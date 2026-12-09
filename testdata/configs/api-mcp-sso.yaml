@@ -1,0 +1,10 @@
+kit: v0.0.0
+name: hooks
+repository: github.com/example/hooks
+image: {registry: ghcr.io/example}
+parts: [api, mcp]
+store: sqlite
+identity: [sso]
+acl: {resource_grants: false}
+service_auth: token
+exposure: public
