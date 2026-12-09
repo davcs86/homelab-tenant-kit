@@ -87,6 +87,49 @@ func TestSubcommandsDispatch(t *testing.T) {
 	}
 }
 
+func TestMigrateArgsPassed(t *testing.T) {
+	var got []string
+	plain := false
+	spec := app.Spec{
+		Stdout:      io.Discard,
+		Migrate:     func(context.Context) error { plain = true; return nil },
+		MigrateArgs: func(_ context.Context, args []string) error { got = args; return nil },
+	}
+	for _, flag := range app.MigrateFlags {
+		got = nil
+		spec.Args = []string{"migrate", flag}
+		if err := app.Run(context.Background(), spec); err != nil || len(got) != 1 || got[0] != flag {
+			t.Fatalf("migrate %s: err %v, MigrateArgs got %v", flag, err, got)
+		}
+	}
+	if plain {
+		t.Fatal("migrate with a flag also ran plain migrations")
+	}
+	got = nil
+	spec.Args = []string{"migrate"}
+	if err := app.Run(context.Background(), spec); err != nil || !plain || got != nil {
+		t.Fatalf("plain migrate: err %v, Migrate called %t, MigrateArgs got %v", err, plain, got)
+	}
+	spec.Args = []string{"migrate", "--everything"}
+	if err := app.Run(context.Background(), spec); err == nil || got != nil || !strings.Contains(err.Error(), "--everything") {
+		t.Fatalf("an unknown flag: err %v, MigrateArgs got %v; want a refusal naming it", err, got)
+	}
+}
+
+// TestMigrateWithArgsAndNoHandlerRefused: a v1.0.0 binary ran plain migrations whatever followed migrate.
+func TestMigrateWithArgsAndNoHandlerRefused(t *testing.T) {
+	plain := false
+	spec := app.Spec{
+		Args:    []string{"migrate", "--import-status"},
+		Stdout:  io.Discard,
+		Migrate: func(context.Context) error { plain = true; return nil },
+	}
+	err := app.Run(context.Background(), spec)
+	if err == nil || plain || !strings.Contains(err.Error(), "--import-status") {
+		t.Fatalf("err %v, Migrate called %t; want a refusal naming the flag and no migrations", err, plain)
+	}
+}
+
 func TestLogsAreJSON(t *testing.T) {
 	var buf bytes.Buffer
 	spec := app.Spec{

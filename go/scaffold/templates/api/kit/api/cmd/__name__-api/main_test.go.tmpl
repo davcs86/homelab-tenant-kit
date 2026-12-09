@@ -12,7 +12,8 @@ import ([[if .HasMCP]]
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"os"
+	"os"[[if not .Postgres]]
+	"path/filepath"[[end]]
 	"slices"
 	"strings"
 	"testing"[[if .HasMCP]]
@@ -26,7 +27,8 @@ import ([[if .HasMCP]]
 	"[[.KitModule]]/health"
 	"[[.KitModule]]/identity"[[if or .HasLocal .HasMCP]]
 	"[[.KitModule]]/identity/local"[[end]][[if .HasSSO]]
-	"[[.KitModule]]/identity/sessionsvc"[[end]][[if .HasMCP]]
+	"[[.KitModule]]/identity/sessionsvc"[[end]][[if not .Postgres]]
+	"[[.KitModule]]/importer"[[end]][[if .HasMCP]]
 	"[[.KitModule]]/mcp"[[end]]
 [[- if or .HasLocal .HasSSO]]
 	"[[.KitModule]]/rpc"[[end]][[if .HasMCP]]
@@ -560,6 +562,142 @@ func TestDatabaseURLIsRequiredAndNeverEchoed(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestImportIsRefusedOnPostgres: an import reads into a SQLite store, so its settings and migrate's flags are refused
+// at start, naming them and never their values, before anything connects.
+func TestImportIsRefusedOnPostgres(t *testing.T) {
+	const unreachable = "postgres://tenant-role:not-the-secret@127.0.0.1:1/tenant_db?sslmode=disable&connect_timeout=2"
+	for _, name := range []string{"IMPORT_FROM", "IMPORT_FILE"} {
+		getenv := func(k string) string {
+			return map[string]string{"DATABASE_URL": unreachable, name: "/legacy/hooks.db"}[k]
+		}
+		err := run(context.Background(), []string{"migrate"}, getenv, nil, io.Discard, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), "/legacy") {
+			t.Fatalf("%s: err %v, want a refusal naming it without its value", name, err)
+		}
+	}
+	getenv := func(k string) string { return map[string]string{"DATABASE_URL": unreachable}[k] }
+	err := run(context.Background(), []string{"migrate", "--import-status"}, getenv, nil, io.Discard, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "--import-status") || strings.Contains(err.Error(), "unreachable") {
+		t.Fatalf("err %v, want migrate --import-status refused before anything connects", err)
+	}
+}
+[[- else]]
+
+// dataDirState lists dir's entries with each one's size and modification time.
+func dataDirState(t *testing.T, dir string) string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(&b, "%s %d %s\n", e.Name(), info.Size(), info.ModTime())
+	}
+	return b.String()
+}
+
+// TestServeRefusesLegacyData: a database the kit did not write, under the kit's name or IMPORT_FILE's, refuses every
+// start before the store opens; the refusal names the file, never what it holds, and nothing in DATA_DIR changes.
+func TestServeRefusesLegacyData(t *testing.T) {
+	for name, file := range map[string]string{"under the kit's name": "[[.Name]].db", "named IMPORT_FILE": "legacy.db"} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			data := t.TempDir()
+			legacy, err := store.Open(ctx, store.Config{Driver: "sqlite", DSN: filepath.Join(data, file)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := legacy.Writer().Exec(`CREATE TABLE legacy_rows (body TEXT); INSERT INTO legacy_rows VALUES ('not for logs')`); err != nil {
+				t.Fatal(err)
+			}
+			_ = legacy.Close()
+			before := dataDirState(t, data)
+			// A short token: without the refusal, serve would stop at it rather than serve.
+			getenv := func(k string) string {
+				return map[string]string{"DATA_DIR": data, "IMPORT_FILE": "legacy.db", "INTERNAL_API_TOKEN": "short"}[k]
+			}
+			for _, args := range [][]string{{"serve"}, {"admin", "list"}, {"migrate"}, {"migrate", "--import-status"}} {
+				err := run(ctx, args, getenv, strings.NewReader(""), io.Discard, io.Discard)
+				if !errors.Is(err, importer.ErrLegacyData) || !strings.Contains(err.Error(), filepath.Join(data, file)) ||
+					strings.Contains(err.Error(), "legacy_rows") || strings.Contains(err.Error(), "not for logs") {
+					t.Fatalf("%v: err %v, want ErrLegacyData naming %s and nothing it holds", args, err, file)
+				}
+			}
+			if after := dataDirState(t, data); after != before {
+				t.Fatalf("DATA_DIR holds\n%swas\n%s", after, before)
+			}
+		})
+	}
+}
+
+// TestServeRefusesWhileTheImportLockIsHeld: serve takes the import lock before the store opens, and refuses at once
+// while another process holds it.
+func TestServeRefusesWhileTheImportLockIsHeld(t *testing.T) {
+	data := t.TempDir()
+	lock, err := importer.TakeLock(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Release()
+	getenv := func(k string) string {
+[[- if .HasLDAP]]
+		if v := ldapEnv(k); v != "" {
+			return v
+		}
+[[- end]]
+		// A short token: without the lock, serve would stop at it rather than serve.
+		return map[string]string{"DATA_DIR": data, "INTERNAL_API_TOKEN": "short"[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
+	}
+	err = run(context.Background(), []string{"serve"}, getenv, nil, io.Discard, io.Discard)
+	if !errors.Is(err, importer.ErrLocked) {
+		t.Fatalf("err %v, want ErrLocked", err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "[[.Name]].db")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the store was opened under another holder's lock: %v", err)
+	}
+}
+
+// TestImportStatusNeedsOnlyDataDir: migrate --import-status, given DATA_DIR alone, prints whether the import marker is
+// present and creates or changes nothing, whether or not the database exists.
+func TestImportStatusNeedsOnlyDataDir(t *testing.T) {
+	ctx := context.Background()
+	data := t.TempDir()
+	getenv := func(k string) string { return map[string]string{"DATA_DIR": data}[k] }
+	status := func(want string) {
+		t.Helper()
+		before := dataDirState(t, data)
+		var out strings.Builder
+		if err := run(ctx, []string{"migrate", "--import-status"}, getenv, nil, &out, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		if got, _, _ := strings.Cut(out.String(), "\n"); got != want {
+			t.Fatalf("printed %q, want %q first", out.String(), want)
+		}
+		if after := dataDirState(t, data); after != before {
+			t.Fatalf("DATA_DIR holds\n%swas\n%s", after, before)
+		}
+	}
+	status("no marker")
+	if err := run(ctx, []string{"migrate"}, getenv, nil, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	status("no marker")
+	db, err := store.Open(ctx, store.Config{Driver: "sqlite", DataDir: data, Name: "[[.Name]]"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Writer().Exec(`CREATE TABLE tenantkit_import (imported_at TEXT); INSERT INTO tenantkit_import VALUES ('now')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	status("marker present")
 }
 [[- end]]
 [[- if .HasMCP]]

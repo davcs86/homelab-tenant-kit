@@ -25,7 +25,8 @@ import (
 	"[[.KitModule]]/identity/adminsvc"[[if .HasLDAP]]
 	"[[.KitModule]]/identity/ldap"[[end]][[if .HasLocal]]
 	"[[.KitModule]]/identity/local"[[end]]
-	"[[.KitModule]]/identity/sessionsvc"[[if .HasMCP]]
+	"[[.KitModule]]/identity/sessionsvc"[[if not .Postgres]]
+	"[[.KitModule]]/importer"[[end]][[if .HasMCP]]
 	"[[.KitModule]]/mcp"[[end]]
 	"[[.KitModule]]/rpc"
 	"[[.KitModule]]/session"
@@ -83,9 +84,14 @@ type settings struct {
 	// role; 0 means store.DefaultMaxConns.
 	DatabaseMaxConns int    `env:"DATABASE_MAX_CONNS"`
 	AuthMode         string `env:"AUTH_MODE" default:"[[.DefaultAuthMode]]"`
+	// ImportFrom and ImportFile are refused: an import reads into a SQLite store.
+	ImportFrom string `env:"IMPORT_FROM"`
+	ImportFile string `env:"IMPORT_FILE"`
 [[- else]]
 	DataDir  string `env:"DATA_DIR" default:"/data"`
 	AuthMode string `env:"AUTH_MODE" default:"[[.DefaultAuthMode]]"`
+	// ImportFile is the legacy file's name; the guard refuses a file by that name in DATA_DIR.
+	ImportFile string `env:"IMPORT_FILE"`
 [[- end]]
 	// ExternalAccounts is tenantkit.yaml's external_accounts: provision or existing.
 	ExternalAccounts string `env:"EXTERNAL_ACCOUNTS" default:"[[.ExternalAccounts]]"`
@@ -119,15 +125,30 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		return fmt.Errorf("config: EXTERNAL_ACCOUNTS %w", err)
 	}
 
+[[- if .Postgres]]
+	if cfg.ImportFrom != "" || cfg.ImportFile != "" {
+		return errors.New("config: IMPORT_FROM and IMPORT_FILE need store: sqlite; this service's store is postgres")
+	}
+[[- else]]
+	// Before anything opens the store, on every start: legacy data in DATA_DIR refuses it.
+	if err := importer.Guard(cfg.DataDir, "[[.Name]].db", cfg.ImportFile); err != nil {
+		return err
+	}
+[[- end]]
+
 	roles, err := acl.LoadRoles(aclfiles.FS, "roles.yaml")
 	if err != nil {
 		return err
 	}
-	var db *store.DB
+	var db *store.DB[[if not .Postgres]]
+	var lock *importer.Lock[[end]]
 	defer func() {
 		if db != nil {
 			_ = db.Close()
-		}
+		}[[if not .Postgres]]
+		if lock != nil {
+			_ = lock.Release()
+		}[[end]]
 	}()
 	open := func(ctx context.Context) error {
 		var err error
@@ -191,6 +212,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 				signIn = append(signIn, sessionsvc.WithOIDC(sessionsvc.OIDC{Issuer: cfg.OIDCIssuer, GroupPrefix: groupPrefix, Accounts: accounts}))
 			}
 [[- end]]
+[[- if not .Postgres]]
+			// Held until serve returns; the kernel releases it if the process dies first.
+			l, err := importer.TakeLock(cfg.DataDir)
+			if err != nil {
+				return app.Runtime{}, err
+			}
+			lock = l
+[[- end]]
 			if err := open(ctx); err != nil {
 				return app.Runtime{}, err
 			}
@@ -229,6 +258,24 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 				Sources: identitySources, AuthMode: cfg.AuthMode}, args)
 		},
 		Migrate: open,
+[[- if not .Postgres]]
+		// --import-status reads DATA_DIR only and writes nothing: no store is opened and no migration runs.
+		MigrateArgs: func(ctx context.Context, args []string) error {
+			if !slices.Equal(args, []string{"--import-status"}) {
+				return fmt.Errorf("migrate %v: only --import-status, alone, is available", args)
+			}
+			present, err := importer.Status(ctx, cfg.DataDir, "[[.Name]].db")
+			if err != nil {
+				return err
+			}
+			if present {
+				_, err = fmt.Fprintln(stdout, "marker present")
+			} else {
+				_, err = fmt.Fprintln(stdout, "no marker")
+			}
+			return err
+		},
+[[- end]]
 	})
 }
 
