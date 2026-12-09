@@ -1,13 +1,20 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { playwright } from '@vitest/browser-playwright';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 // CI installs Playwright's own Chromium; a machine with another build sets PW_CHROMIUM.
 const executablePath = process.env.PW_CHROMIUM || undefined;
 
+// SvelteKit's $app modules exist only inside a SvelteKit app; the tests use one fake for all three.
+const fakeKit = fileURLToPath(new URL('./tests/app/kit.svelte.ts', import.meta.url));
+
 export default defineConfig({
 	plugins: [tailwindcss(), svelte()],
+	resolve: {
+		alias: { '$app/navigation': fakeKit, '$app/state': fakeKit, '$app/forms': fakeKit }
+	},
 	test: {
 		expect: { requireAssertions: true },
 		restoreMocks: true,

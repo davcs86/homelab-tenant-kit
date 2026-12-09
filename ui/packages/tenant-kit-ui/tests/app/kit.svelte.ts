@@ -1,0 +1,98 @@
+// Stands in for SvelteKit's `$app/navigation`, `$app/state` and `$app/forms`, which exist only inside a SvelteKit
+// app. Shallow routing keeps its states here, with one history entry each, so Back pops them as in the browser.
+// The package test loads it on the server too, where there is no window.
+import type { ActionResult, SubmitFunction } from '$app/forms';
+import { SvelteURL } from 'svelte/reactivity';
+
+type PageState = Record<string, unknown>;
+
+export const page = $state<{ url: URL; state: PageState; form: unknown }>({
+	url: new SvelteURL(globalThis.location?.href ?? 'http://localhost/'),
+	state: {},
+	form: null
+});
+
+/** What the fake answers, and what it was asked; `reset` restores it between tests. */
+export const kit = {
+	preload: (href: string): unknown => ({ type: 'loaded', status: 200, data: { href } }),
+	result: { type: 'success', status: 200, location: '/' } as ActionResult,
+	preloads: [] as string[],
+	gotos: [] as string[],
+	refreshes: 0,
+	submissions: [] as Record<string, FormDataEntryValue>[],
+	reset() {
+		this.preload = (href) => ({ type: 'loaded', status: 200, data: { href } });
+		this.result = { type: 'success', status: 200, location: '/' };
+		this.preloads = [];
+		this.gotos = [];
+		this.refreshes = 0;
+		this.submissions = [];
+		page.form = null;
+	}
+};
+
+const states: PageState[] = [{}];
+const DEPTH = 'tenantKitFakeDepth';
+
+globalThis.window?.addEventListener('popstate', (event) => {
+	const depth = (event.state as Record<string, number> | null)?.[DEPTH] ?? 0;
+	page.state = states[depth] ?? {};
+});
+
+export async function preloadData(href: string) {
+	kit.preloads.push(href);
+	return kit.preload(href);
+}
+
+type GotoOptions = { state?: PageState; shallow?: boolean; replace?: boolean };
+
+/** A shallow `goto` takes one history entry (or replaces the current one); any other is recorded, not made. */
+export async function goto(url: string | URL, opts: GotoOptions = {}): Promise<void> {
+	if (!opts.shallow) {
+		kit.gotos.push(String(url));
+		return;
+	}
+	const current = (history.state as Record<string, number> | null)?.[DEPTH] ?? 0;
+	const depth = opts.replace ? current : current + 1;
+	states[depth] = opts.state ?? {};
+	if (!opts.replace) history.pushState({ [DEPTH]: depth }, '');
+	page.state = states[depth];
+}
+
+export async function refreshAll(): Promise<void> {
+	kit.refreshes++;
+}
+
+/** Posts nothing: the submission answers `kit.result`, through the page's submit function as SvelteKit's does. */
+export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
+	async function onsubmit(event: SubmitEvent) {
+		event.preventDefault();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- the action's URL, not page state
+		const action = new URL(form.action);
+		const formData = new FormData(form);
+		let cancelled = false;
+		const callback = await submit?.({
+			action,
+			formData,
+			formElement: form,
+			controller: new AbortController(),
+			submitter: event.submitter,
+			cancel: () => (cancelled = true)
+		});
+		if (cancelled) return;
+		kit.submissions.push(Object.fromEntries(formData));
+		const result = kit.result;
+		const update = async () => {
+			if (result.type === 'failure') page.form = result.data;
+			if (result.type === 'success') kit.refreshes++;
+			if (result.type === 'redirect') kit.gotos.push(result.location);
+		};
+		if (typeof callback === 'function') {
+			await callback({ action, formData, formElement: form, update, result });
+		} else {
+			await update();
+		}
+	}
+	form.addEventListener('submit', onsubmit);
+	return { destroy: () => form.removeEventListener('submit', onsubmit) };
+}

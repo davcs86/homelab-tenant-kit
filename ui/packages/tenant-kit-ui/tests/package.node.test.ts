@@ -1,11 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { createServer } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 const root = new URL('..', import.meta.url).pathname;
+// The package imports SvelteKit's $app modules, which exist only inside a SvelteKit app.
+const fakeKit = fileURLToPath(new URL('./app/kit.svelte.ts', import.meta.url));
 
 const EXPORTED = [
 	'THEMES',
@@ -51,7 +54,23 @@ const EXPORTED = [
 	'Tabs',
 	'Textarea',
 	'Toggle',
-	'ToggleGroup'
+	'ToggleGroup',
+	// The design system's sheets and forms (v1.2).
+	'drawerRoutes',
+	'isEmbed',
+	'closeDrawer',
+	'savedAs',
+	'failedSave',
+	'DrawerHost',
+	'FormSheet',
+	'FormFrame',
+	'FormCancel',
+	'ThemeSheet',
+	'MIN_PASSWORD_LENGTH',
+	'passwordProblem',
+	'SetPasswordForm',
+	'SsoSection',
+	'SsoOutcome'
 ];
 
 // The compound primitives and the parts each exposes.
@@ -102,6 +121,9 @@ describe('package', () => {
 				configFile: false,
 				logLevel: 'silent',
 				plugins: [svelte()],
+				resolve: {
+					alias: { '$app/navigation': fakeKit, '$app/state': fakeKit, '$app/forms': fakeKit }
+				},
 				server: { middlewareMode: true, hmr: false, watch: null }
 			});
 			try {
