@@ -181,6 +181,18 @@ func manifestProblems(dir string, cfg Config) ([]string, error) {
 		return []string{ManifestFile + ": " + err.Error()}, nil
 	}
 	var problems []string
+	if cfg.Store == "postgres" {
+		// An import reads into a SQLite store; main.go refuses these at start too.
+		m, _ := have.(map[string]any)
+		services, _ := m["services"].(map[string]any)
+		api, _ := services["api"].(map[string]any)
+		env, _ := api["env"].(map[string]any)
+		for _, name := range []string{"IMPORT_FROM", "IMPORT_FILE"} {
+			if _, set := env[name]; set {
+				problems = append(problems, fmt.Sprintf("%s: services.api.env.%s needs store: sqlite; this service's store is postgres", ManifestFile, name))
+			}
+		}
+	}
 	for _, part := range cfg.Parts {
 		lacking, _, err := lacks(cfg, part, have)
 		if err != nil {

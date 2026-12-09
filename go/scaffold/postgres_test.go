@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 const postgresConfig = "api-ui-mcp-postgres.yaml"
@@ -180,5 +182,53 @@ func TestPgBouncerIsPinnedOnce(t *testing.T) {
 	ci := read(t, root, ".github/workflows/ci.yml")
 	if strings.Contains(ci, "pgbouncer=") || strings.Contains(ci, "install pgbouncer") || !strings.Contains(ci, "docker build -q -t tenantkit-pgbouncer ../testdata/pgbouncer") {
 		t.Error("ci.yml must run PgBouncer only from testdata/pgbouncer")
+	}
+}
+
+// TestCheckRefusesImportOnPostgres: an import reads into a SQLite store, so check refuses IMPORT_FROM and IMPORT_FILE
+// in a postgres tenant's manifest, naming them without their values; a sqlite tenant may set them.
+func TestCheckRefusesImportOnPostgres(t *testing.T) {
+	for config, refused := range map[string]bool{postgresConfig: true, "api-local.yaml": false} {
+		b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", config))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := Render(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		for _, f := range files {
+			if f.Path == ManifestFile {
+				if err := yaml.Unmarshal(f.Data, &m); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		for _, name := range []string{"IMPORT_FROM", "IMPORT_FILE"} {
+			env := m["services"].(map[string]any)["api"].(map[string]any)["env"].(map[string]any)
+			env[name] = "/legacy-value"
+			out, err := yaml.Marshal(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			delete(env, name)
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, ManifestFile), out, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			problems, err := manifestProblems(dir, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := strings.Join(problems, "\n")
+			if strings.Contains(got, name) != refused || strings.Contains(got, "/legacy-value") {
+				t.Errorf("%s with %s: problems %q; want a refusal %t naming it without its value", config, name, got, refused)
+			}
+		}
 	}
 }

@@ -2,7 +2,8 @@
 // Command [[.Name]]-api serves [[.Name]]'s API: serve | admin <verb> | migrate.
 package main
 
-import (
+import ([[if not .Postgres]]
+	"cmp"[[end]]
 	"context"
 	"errors"
 	"fmt"
@@ -33,7 +34,8 @@ import (
 	"[[.KitModule]]/store"[[if .Postgres]]
 	_ "[[.KitModule]]/store/postgres" // registers the postgres driver[[end]]
 
-	aclfiles "[[.ModulePath]]/api/acl"
+	aclfiles "[[.ModulePath]]/api/acl"[[if not .Postgres]]
+	"[[.ModulePath]]/api/internal/legacy"[[end]]
 	"[[.ModulePath]]/api/internal/listeners"
 	"[[.ModulePath]]/api/internal/service"
 	"[[.ModulePath]]/api/internal/store/migrations"
@@ -90,6 +92,8 @@ type settings struct {
 [[- else]]
 	DataDir  string `env:"DATA_DIR" default:"/data"`
 	AuthMode string `env:"AUTH_MODE" default:"[[.DefaultAuthMode]]"`
+	// ImportFrom is the legacy file's directory, which serve imports from once; unset, nothing is imported.
+	ImportFrom string `env:"IMPORT_FROM"`
 	// ImportFile is the legacy file's name; the guard refuses a file by that name in DATA_DIR.
 	ImportFile string `env:"IMPORT_FILE"`
 [[- end]]
@@ -134,6 +138,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	if err := importer.Guard(cfg.DataDir, "[[.Name]].db", cfg.ImportFile); err != nil {
 		return err
 	}
+	imp := importer.Settings{DataDir: cfg.DataDir, From: cfg.ImportFrom, File: cmp.Or(cfg.ImportFile, "[[.Name]].db")}
 [[- end]]
 
 	roles, err := acl.LoadRoles(aclfiles.FS, "roles.yaml")
@@ -223,6 +228,15 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if err := open(ctx); err != nil {
 				return app.Runtime{}, err
 			}
+[[- if not .Postgres]]
+			// After migrations, before any task or listener; a refused import stays up serving only /healthz.
+			if _, err := importer.Run(ctx, db, imp, legacy.New(), log); err != nil {
+				if r := (*importer.Refusal)(nil); errors.As(err, &r) {
+					return refused(r), nil
+				}
+				return app.Runtime{}, err
+			}
+[[- end]]
 			svc := service.New(db, log)
 			jobs, checks, err := tasks.List(svc, app.Deps{DB: db, Log: log, Getenv: getenv})
 			if err != nil {
@@ -251,33 +265,75 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			return app.Runtime{Servers: servers, Listeners: tenant, Tasks: jobs}, nil
 		},
 		Admin: func(ctx context.Context, args []string) error {
+[[- if not .Postgres]]
+			if err := importer.RefuseWhilePending(ctx, cfg.DataDir, "[[.Name]].db"); err != nil {
+				return err
+			}
+[[- end]]
 			if err := open(ctx); err != nil {
 				return err
 			}
 			return admincli.Run(ctx, admincli.Env{DB: db, Roles: roles, Stdin: stdin, Stdout: stdout, Stderr: stderr,
 				Sources: identitySources, AuthMode: cfg.AuthMode}, args)
 		},
+[[- if .Postgres]]
 		Migrate: open,
-[[- if not .Postgres]]
-		// --import-status reads DATA_DIR only and writes nothing: no store is opened and no migration runs.
-		MigrateArgs: func(ctx context.Context, args []string) error {
-			if !slices.Equal(args, []string{"--import-status"}) {
-				return fmt.Errorf("migrate %v: only --import-status, alone, is available", args)
+[[- else]]
+		Migrate: func(ctx context.Context) error {
+			if err := importer.RefuseWhilePending(ctx, cfg.DataDir, "[[.Name]].db"); err != nil {
+				return err
 			}
-			present, err := importer.Status(ctx, cfg.DataDir, "[[.Name]].db")
+			return open(ctx)
+		},
+		// --import-status reads DATA_DIR only and writes nothing; --import-check and --import hold the import lock,
+		// and --import stops before any task or listener.
+		MigrateArgs: func(ctx context.Context, args []string) error {
+			if len(args) != 1 {
+				return fmt.Errorf("migrate %v: give one of %v, alone", args, app.MigrateFlags)
+			}
+			if args[0] == "--import-status" {
+				present, err := importer.Status(ctx, cfg.DataDir, "[[.Name]].db")
+				if err != nil {
+					return err
+				}
+				if present {
+					_, err = fmt.Fprintln(stdout, "marker present")
+				} else {
+					_, err = fmt.Fprintln(stdout, "no marker")
+				}
+				return err
+			}
+			if cfg.ImportFrom == "" {
+				return fmt.Errorf("config: migrate %s needs IMPORT_FROM", args[0])
+			}
+			l, err := importer.TakeLock(cfg.DataDir)
 			if err != nil {
 				return err
 			}
-			if present {
-				_, err = fmt.Fprintln(stdout, "marker present")
-			} else {
-				_, err = fmt.Fprintln(stdout, "no marker")
+			lock = l
+			if args[0] == "--import-check" {
+				return importer.CheckOnly(ctx, imp, legacy.New(), stdout)
 			}
-			return err
+			if err := open(ctx); err != nil {
+				return err
+			}
+			out, err := importer.Run(ctx, db, imp, legacy.New(), slog.New(slog.NewJSONHandler(stdout, nil)))
+			return errors.Join(err, out.Print(stdout))
 		},
 [[- end]]
 	})
 }
+[[- if not .Postgres]]
+
+// refused is serve's runtime after a refused import: the kit's listeners answer only /healthz, 503 with the code, and
+// no task or tenant listener starts.
+func refused(r *importer.Refusal) app.Runtime {
+	return app.Runtime{Servers: []*http.Server{
+		{Addr: listenAddr, Handler: r.Handler(), ReadHeaderTimeout: readHeaderTimeout},[[if .HasMCP]]
+		{Addr: mcpListenAddr, Handler: r.Handler(), ReadHeaderTimeout: readHeaderTimeout},[[end]]
+	}}
+}
+[[- end]]
 
 // checkListeners refuses listeners that differ from tenantListeners, naming each missing, extra, repeated or
 // re-ported one.
