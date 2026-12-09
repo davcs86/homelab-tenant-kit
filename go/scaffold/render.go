@@ -140,6 +140,9 @@ type data struct {
 	APIRuntimeImage, UIRuntimeImage string
 	// APIPort is the API's internal listener, never routed; UIPort the UI's.
 	APIPort, UIPort int
+	// TenantListeners are tenantkit.yaml's listeners sorted by name; ListenerPorts their ports, ascending.
+	TenantListeners []tenantListener
+	ListenerPorts   []int
 	// HasMCP is set when parts holds mcp; MCPPort is the MCP listener and MCPBodyLimit its body cap.
 	HasMCP                bool
 	MCPPort, MCPBodyLimit int
@@ -150,11 +153,21 @@ type data struct {
 	PostgresImage, PostgresInitDBArgs, DatabaseCAPath string
 }
 
+// tenantListener is one of tenantkit.yaml's listeners.
+type tenantListener struct {
+	Name string
+	Port int
+}
+
 func newData(cfg Config) data {
 	pascal := ""
 	for _, w := range strings.Split(cfg.Name, "-") {
 		r := []rune(w)
 		pascal += string(unicode.ToUpper(r[0])) + string(r[1:])
+	}
+	var listeners []tenantListener
+	for _, name := range slices.Sorted(maps.Keys(cfg.Listeners)) {
+		listeners = append(listeners, tenantListener{Name: name, Port: cfg.Listeners[name]})
 	}
 	return data{
 		Config:       cfg,
@@ -185,6 +198,8 @@ func newData(cfg Config) data {
 		UIRuntimeImage:    uiRuntimeImage,
 		APIPort:           cfg.APIPort(),
 		UIPort:            cfg.UIPort(),
+		TenantListeners:   listeners,
+		ListenerPorts:     slices.Sorted(maps.Values(cfg.Listeners)),
 
 		HasMCP:           slices.Contains(cfg.Parts, "mcp"),
 		ExternalAccounts: cmp.Or(cfg.ExternalAccounts, "provision"),

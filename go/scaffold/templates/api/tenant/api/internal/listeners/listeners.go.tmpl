@@ -1,0 +1,24 @@
+// Package listeners holds [[.Name]]'s own listeners, which serve starts after migrations beside the kit's.
+package listeners
+
+import ([[if .TenantListeners]]
+	"net/http"
+[[end]]
+	"[[.KitModule]]/app"
+
+	"[[.ModulePath]]/api/internal/service"
+)
+
+// List returns the listeners serve starts: their names and ports must equal tenantkit.yaml's listeners, or serve
+// refuses to start. Each sets Handler (HTTP) or Serve (any other protocol), not both.
+func List(svc *service.Service, d app.Deps) ([]app.Listener, error) {
+[[- if .TenantListeners]]
+	return []app.Listener{
+[[- range .TenantListeners]]
+		{Name: "[[.Name]]", Port: [[.Port]], Handler: http.NotFoundHandler()},
+[[- end]]
+	}, nil
+[[- else]]
+	return nil, nil
+[[- end]]
+}

@@ -8,13 +8,16 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"log/slog"
 	"math/big"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -185,5 +188,234 @@ func TestServerWithTLSConfigServesTLSOnly(t *testing.T) {
 		if string(body) == "reached" {
 			t.Fatal("plain HTTP reached the handler of a server with a TLSConfig")
 		}
+	}
+}
+
+// freePort returns a port nothing listens on, for a listener the test reaches.
+func freePort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
+// banner is a non-HTTP serve func: it greets each connection until ctx ends.
+func banner(ctx context.Context, ln net.Listener) error {
+	go func() { <-ctx.Done(); ln.Close() }()
+	for {
+		c, err := ln.Accept()
+		if err != nil {
+			return err
+		}
+		_, _ = io.WriteString(c, "220 ready\r\n")
+		c.Close()
+	}
+}
+
+func TestListenersStartAndStopWithServe(t *testing.T) {
+	httpPort, rawPort := freePort(t), freePort(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	spec := app.Spec{Args: []string{"serve"}, Stdout: io.Discard, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+		return app.Runtime{
+			Servers: []*http.Server{{Addr: "127.0.0.1:0", ReadHeaderTimeout: time.Second}},
+			Listeners: []app.Listener{
+				{Name: "probe", Port: httpPort, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "probed") })},
+				{Name: "mail", Port: rawPort, Serve: banner},
+			},
+		}, nil
+	}}
+	go func() { done <- app.Run(ctx, spec) }()
+
+	hc := &http.Client{Timeout: 5 * time.Second}
+	defer hc.CloseIdleConnections()
+	var res *http.Response
+	var err error
+	for range 50 {
+		if res, err = hc.Get(fmt.Sprintf("http://127.0.0.1:%d/", httpPort)); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatalf("handler listener: %v", err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if string(body) != "probed" {
+		t.Fatalf("handler listener answered %q", body)
+	}
+	c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", rawPort), 5*time.Second)
+	if err != nil {
+		t.Fatalf("serve listener: %v", err)
+	}
+	greeting, _ := io.ReadAll(c)
+	c.Close()
+	if string(greeting) != "220 ready\r\n" {
+		t.Fatalf("serve listener answered %q", greeting)
+	}
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("serve did not stop within 10 s")
+	}
+	for _, port := range []int{httpPort, rawPort} {
+		if c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), time.Second); err == nil {
+			c.Close()
+			t.Errorf("port %d still accepts after serve returned", port)
+		}
+	}
+}
+
+func TestServeStyleListenerGetsCancelledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	started, stopped := make(chan struct{}), make(chan struct{})
+	spec := app.Spec{Args: []string{"serve"}, Stdout: io.Discard, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+		return app.Runtime{Listeners: []app.Listener{{Name: "worker", Port: freePort(t), Serve: func(ctx context.Context, _ net.Listener) error {
+			close(started)
+			<-ctx.Done()
+			close(stopped)
+			return ctx.Err()
+		}}}}, nil
+	}}
+	done := make(chan error, 1)
+	go func() { done <- app.Run(ctx, spec) }()
+	<-started
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("a serve func returning its cancelled context's error made serve fail: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("serve did not stop within 10 s")
+	}
+	select {
+	case <-stopped:
+	default:
+		t.Fatal("serve returned before the serve func saw its context end")
+	}
+}
+
+func TestListenerErrorStopsServe(t *testing.T) {
+	var kit *http.Server
+	spec := app.Spec{Args: []string{"serve"}, Stdout: io.Discard, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+		kit = &http.Server{Addr: "127.0.0.1:0", ReadHeaderTimeout: time.Second}
+		return app.Runtime{Servers: []*http.Server{kit}, Listeners: []app.Listener{{Name: "ingest", Port: freePort(t),
+			Serve: func(context.Context, net.Listener) error { return errors.New("relay lost") }}}}, nil
+	}}
+	done := make(chan error, 1)
+	go func() { done <- app.Run(context.Background(), spec) }()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "relay lost") || !strings.Contains(err.Error(), "ingest") {
+			t.Fatalf("err %v, want the serve func's error naming its listener", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a failed serve func did not stop serve")
+	}
+	if err := kit.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		t.Fatalf("the kit's server was not shut down: %v", err)
+	}
+}
+
+func TestListenerReturningNilEarlyStopsServe(t *testing.T) {
+	spec := app.Spec{Args: []string{"serve"}, Stdout: io.Discard, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+		return app.Runtime{Servers: []*http.Server{{Addr: "127.0.0.1:0", ReadHeaderTimeout: time.Second}},
+			Listeners: []app.Listener{{Name: "smtp", Port: freePort(t),
+				Serve: func(context.Context, net.Listener) error { return nil }}}}, nil
+	}}
+	done := make(chan error, 1)
+	go func() { done <- app.Run(context.Background(), spec) }()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "smtp") || !strings.Contains(err.Error(), "before shutdown") {
+			t.Fatalf("err %v, want an error naming the listener that stopped before shutdown", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a serve func that returned nil early left serve running with its port dead")
+	}
+}
+
+func TestListenerLogLineNamesIt(t *testing.T) {
+	var buf bytes.Buffer
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	spec := app.Spec{Args: []string{"serve"}, Stdout: &buf, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+		return app.Runtime{
+			Servers:   []*http.Server{{Addr: "127.0.0.1:0", ReadHeaderTimeout: time.Second}},
+			Listeners: []app.Listener{{Name: "probe", Port: freePort(t), Handler: http.NotFoundHandler()}},
+		}, nil
+	}}
+	if err := app.Run(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	var kit, tenant int
+	for line := range strings.Lines(buf.String()) {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			t.Fatalf("log line %q: %v", line, err)
+		}
+		if m["msg"] != "listening" {
+			continue
+		}
+		switch m["listener"] {
+		case nil:
+			kit++
+		case "probe":
+			tenant++
+			if addr, _ := m["addr"].(string); addr == "" {
+				t.Errorf("listener line %q has no addr", line)
+			}
+		default:
+			t.Errorf("unexpected listener in %q", line)
+		}
+	}
+	if kit != 1 || tenant != 1 {
+		t.Fatalf("listening lines: %d for the kit's server, %d for probe; want 1 each:\n%s", kit, tenant, buf.String())
+	}
+}
+
+func TestSpecRefusesServeAndStart(t *testing.T) {
+	called := false
+	spec := app.Spec{
+		Args:   []string{"serve"},
+		Stdout: io.Discard,
+		Serve:  func(context.Context, *slog.Logger) ([]*http.Server, error) { called = true; return nil, nil },
+		Start:  func(context.Context, *slog.Logger) (app.Runtime, error) { called = true; return app.Runtime{}, nil },
+	}
+	if err := app.Run(context.Background(), spec); err == nil || called {
+		t.Fatalf("err %v, called %t: want a refusal before either runs", err, called)
+	}
+}
+
+func TestListenerNeedsANameAndOneOfHandlerAndServe(t *testing.T) {
+	serveFn := func(context.Context, net.Listener) error { return nil }
+	for name, l := range map[string]app.Listener{
+		"no name":     {Port: 9101, Handler: http.NotFoundHandler()},
+		"neither":     {Name: "probe", Port: 9101},
+		"both":        {Name: "probe", Port: 9101, Handler: http.NotFoundHandler(), Serve: serveFn},
+		"twice named": {Name: "kit", Port: 9101, Handler: http.NotFoundHandler()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ls := []app.Listener{l}
+			if name == "twice named" {
+				ls = append(ls, app.Listener{Name: "kit", Port: 9102, Serve: serveFn})
+			}
+			spec := app.Spec{Args: []string{"serve"}, Stdout: io.Discard, Start: func(context.Context, *slog.Logger) (app.Runtime, error) {
+				return app.Runtime{Listeners: ls}, nil
+			}}
+			if err := app.Run(context.Background(), spec); err == nil {
+				t.Fatal("accepted")
+			}
+		})
 	}
 }

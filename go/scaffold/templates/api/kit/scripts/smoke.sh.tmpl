@@ -131,7 +131,9 @@ wait_healthy "serve answers /healthz on a read-only root"
 
 logs="$(docker logs "$NAME" 2>&1)"
 grep -q '^{.*"msg":"listening"' <<<"$logs" || fail "logs" "no JSON line saying listening"
-pass "logs are JSON lines"
+pass "logs are JSON lines"[[range .TenantListeners]]
+grep -q '^{.*"msg":"listening".*"listener":"[[.Name]]"' <<<"$logs" || fail "logs" "no line saying listener [[.Name]] is listening"
+pass "listener [[.Name]] is listening"[[end]]
 
 # Lines of `admin list` other than its header and the JSON log lines are users.
 users() {
