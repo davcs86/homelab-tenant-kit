@@ -1,3 +1,3 @@
 tenant-manifest.schema.json is a verbatim copy of schemas/tenant-manifest.schema.json
-from github.com/davcs86/homelab-platform at release v0.2.7 (commit 73c271e2). Replace it only with the copy from a newer
+from github.com/davcs86/homelab-platform at release v0.3.0 (commit 579cfacb). Replace it only with the copy from a newer
 release: .github/workflows/platform-drift.yml fails while the newest release changes what the kit mirrors.
