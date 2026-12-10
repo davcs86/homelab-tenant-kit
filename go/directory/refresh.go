@@ -124,7 +124,7 @@ func (r *Refresher) OnSessionUse(ctx context.Context, userID string, signedInAt 
 	if v.Cached && slices.Equal(current, v.Roles) {
 		return nil
 	}
-	ended, err := r.apply(ctx, userID, v)
+	ended, err := r.apply(ctx, userID, v, true)
 	if err != nil {
 		return err
 	}
@@ -207,7 +207,7 @@ func (r *Refresher) Pass(ctx context.Context) error {
 		if hold && slices.Contains(losers, a.id) {
 			continue
 		}
-		ended, err := r.apply(ctx, a.id, a.v)
+		ended, err := r.apply(ctx, a.id, a.v, true)
 		if err != nil {
 			return err
 		}
@@ -233,10 +233,10 @@ func (r *Refresher) Pass(ctx context.Context) error {
 }
 
 // apply records v for userID in one transaction (decision 20): a positive answer or a changed role set replaces the
-// directory roles, ends the sessions (access tokens read their roles on each call, OQ-14) and records a cleanup of each
-// lost role; the check counts as successful, the entry it resolved to and its user id are stored, and the person
-// leaves the hold table. ended reports whether the sessions ended. A disabled user is left alone.
-func (r *Refresher) apply(ctx context.Context, userID string, v Verdict) (ended bool, err error) {
+// directory roles, ends the sessions (access tokens read their roles on each call, OQ-14) and, with losses set, records
+// a cleanup of each lost role; the check counts as successful, the entry it resolved to and its user id are stored, and
+// the person leaves the hold table. ended reports whether the sessions ended. A disabled user is left alone.
+func (r *Refresher) apply(ctx context.Context, userID string, v Verdict, losses bool) (ended bool, err error) {
 	tx, err := r.DB.Writer().BeginTx(ctx, nil)
 	if err != nil {
 		return false, fmt.Errorf("directory: %w", err)
@@ -271,8 +271,10 @@ func (r *Refresher) apply(ctx context.Context, userID string, v Verdict) (ended 
 		if _, err = tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
 			return false, fmt.Errorf("directory: end the sessions: %w", err)
 		}
-		if err = Record(ctx, tx, userID, without(current, next), current, v.At); err != nil {
-			return false, err
+		if losses {
+			if err = Record(ctx, tx, userID, without(current, next), current, v.At); err != nil {
+				return false, err
+			}
 		}
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE users SET checked_at = $1 WHERE id = $2`, v.At.Unix(), userID); err != nil {

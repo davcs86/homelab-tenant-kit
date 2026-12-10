@@ -48,6 +48,20 @@ service AdminService {
   rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
     option (tenantkit.auth.v1.access) = {permission: "tenantkit_users:read"};
   }
+
+  // Removes the user's identity from the issuer and ends their sessions. Removing their last identity from a directory
+  // or a provider also runs the tenant's role-loss hook, which aborts the unlink on an error, and clears their roles;
+  // one that leaves another such identity, or removes nothing, keeps them. Refused with
+  // AdminRefusal.REASON_LAST_MANAGER when no other enabled user would hold tenantkit_users:manage.
+  rpc UnlinkIdentity(UnlinkIdentityRequest) returns (UnlinkIdentityResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "tenantkit_users:manage"};
+  }
+
+  // Replaces the user's identity from the issuer with the subject, in one change, keeping their roles. NotFound when the
+  // user holds no identity from the issuer; AlreadyExists when another user holds the new one.
+  rpc RelinkIdentity(RelinkIdentityRequest) returns (RelinkIdentityResponse) {
+    option (tenantkit.auth.v1.access) = {permission: "tenantkit_users:manage"};
+  }
 }
 
 // Attached as a detail to a FailedPrecondition error the UI shows as its own message.
@@ -153,6 +167,39 @@ message RevokeRoleRequest {
 }
 
 message RevokeRoleResponse {}
+
+message UnlinkIdentityRequest {
+  string user_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_len = 64
+  ];
+  // The provider's URL as the service is configured with it, or ldap for the directory; never local.
+  string issuer = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_bytes = 512
+  ];
+}
+
+message UnlinkIdentityResponse {}
+
+message RelinkIdentityRequest {
+  string user_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_len = 64
+  ];
+  // The provider's URL as the service is configured with it, or ldap for the directory; never local.
+  string issuer = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_bytes = 512
+  ];
+  // The person's new subject at the issuer: for single sign-on the sso-sub, for ldap the entryUUID.
+  string subject = 3 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_bytes = 255
+  ];
+}
+
+message RelinkIdentityResponse {}
 
 message ListRolesRequest {}
 

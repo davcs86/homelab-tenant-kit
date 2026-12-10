@@ -413,8 +413,31 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if err := open(ctx); err != nil {
 				return err
 			}
+[[- if .Directory]]
+			env := admincli.Env{DB: db, Roles: roles, Stdin: stdin, Stdout: stdout, Stderr: stderr,
+				Sources: identitySources, AuthMode: cfg.AuthMode, RoleLoss: hooks.RoleLoss, UsesDirectory: true, Tenant: "[[.Name]]",
+				Issuer: [[if .HasSSO]]cfg.OIDCIssuer[[else]]ldap.Issuer[[end]]}
+			// The directory's verbs need its settings, which a network-less admin service lacks: there they are refused,
+			// pointing to the running API container (spec 2026-12-09 §6.8).
+			var dirSettings ldap.Settings
+			if config.Load(getenv, &dirSettings) == nil {
+				dir, err := ldap.NewDirectory(dirSettings, "[[.Name]]", roles)
+				if err != nil {
+					return err
+				}
+				log := slog.New(slog.NewJSONHandler(stderr, nil))
+				env.Directory = &directory.Refresher{DB: db, Directory: dir, Now: time.Now, Log: log, CacheTTL: directoryCacheTTL,
+					Bound: directoryBound}
+				fresh := func(ctx context.Context, userID string) ([]string, error) {
+					return directory.Fresh(ctx, db, dir, userID)
+				}
+				env.Cleanup = &directory.Runner{DB: db, Resolve: fresh, Hook: hooks.RoleLoss, Now: time.Now, Log: log}
+			}
+			return admincli.Run(ctx, env, args)
+[[- else]]
 			return admincli.Run(ctx, admincli.Env{DB: db, Roles: roles, Stdin: stdin, Stdout: stdout, Stderr: stderr,
 				Sources: identitySources, AuthMode: cfg.AuthMode, RoleLoss: hooks.RoleLoss}, args)
+[[- end]]
 		},
 [[- if .Postgres]]
 		Migrate: open,

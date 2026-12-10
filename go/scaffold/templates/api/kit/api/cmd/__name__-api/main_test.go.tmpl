@@ -1,7 +1,7 @@
 
 package main
 
-import ([[if .HasMCP]]
+import ([[if or .HasMCP .Directory]]
 	"bytes"[[end]]
 	"context"
 	"encoding/base64"[[if .HasMCP]]
@@ -812,6 +812,43 @@ func TestServeBuildsTheDirectoryUnderOIDC(t *testing.T) {
 				t.Fatalf("err %v, want a refusal naming LDAP_URL without the bind password", err)
 			}
 		})
+	}
+}
+[[- end]]
+[[- if .Directory]]
+
+// TestAdminRefusesDirectoryVerbsWithoutTheDirectory: the admin CLI started without the directory's settings (a
+// network-less admin service) refuses the verbs that need the directory, pointing to the running API container (spec
+// 2026-12-09 §6.8); with them, it runs them, and the verbs that need no directory run either way.
+func TestAdminRefusesDirectoryVerbsWithoutTheDirectory(t *testing.T) {
+[[- if .Postgres]]
+	database := storetest.Config(t, "postgres").DSN
+[[- else]]
+	dataDir := t.TempDir()
+[[- end]]
+	admin := func(withDirectory bool, args ...string) (string, error) {
+		var out bytes.Buffer
+		err := run(context.Background(), append([]string{"admin"}, args...), func(k string) string {
+			if v := ldapEnv(k); v != "" && withDirectory {
+				return v
+			}
+			return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": dataDir[[end]]}[k]
+		}, nil, &out, io.Discard)
+		return out.String(), err
+	}
+	for _, args := range [][]string{{"recheck"}, {"held-pass", "list"}, {"pending-cleanup", "list"}} {
+		_, err := admin(false, args...)
+		want := "admin: needs the directory: run it in the running API container: docker compose exec [[.Name]]-api /[[.Name]]-api admin " + args[0]
+		if err == nil || err.Error() != want {
+			t.Errorf("%v without the directory: err %v, want %q", args, err, want)
+		}
+	}
+	if _, err := admin(false, "list"); err != nil {
+		t.Fatalf("list without the directory: %v", err)
+	}
+	// The process's own log lines follow the verb's output on stdout.
+	if out, err := admin(true, "pending-cleanup", "list"); err != nil || !strings.HasPrefix(out, "pending cleanups: 0 (held 0)\n") {
+		t.Fatalf("pending-cleanup list with the directory: %q, %v", out, err)
 	}
 }
 [[- end]]
