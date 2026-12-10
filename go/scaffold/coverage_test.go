@@ -26,6 +26,8 @@ var v11Coverage = []v11Key{
 	{"mcp.server_name", nil, [][]string{{"api", "mcp"}}},
 	{"image.repositories", []string{"api", "ui"}, [][]string{{"api", "ui"}, {"api", "mcp"}}},
 	{"backup", []string{"false"}, [][]string{{"api", "mcp"}}},
+	// v1.3 (Phase 5a Task 4): api-ui-local-sso-v13 and api-mcp-sso-bind; its keys are api, mcp and listener names.
+	{"bind", nil, [][]string{{"api", "ui"}, {"api", "mcp"}}},
 }
 
 type v11Key struct {

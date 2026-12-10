@@ -50,15 +50,27 @@ const groupPrefix = "[[.Name]]-"
 [[- end]]
 
 const (
+[[- if .BindAPI]]
+	// apiPort is the API's internal listener's port; [[.BindAPI]] sets its address (tenantkit.yaml's bind).
+	apiPort           = [[.APIPort]]
+[[- else]]
 	listenAddr        = ":[[.APIPort]]"
+[[- end]]
 	readHeaderTimeout = 10 * time.Second
 	sessionTTL        = 12 * time.Hour
 )
 
 [[- if .HasMCP]]
+[[- if .BindMCP]]
+
+// mcpPort serves MCP only and is the listener the manifest routes to; the API's internal one never is. [[.BindMCP]] sets
+// its address (tenantkit.yaml's bind).
+const mcpPort = [[.MCPPort]]
+[[- else]]
 
 // mcpListenAddr serves MCP only and is the listener the manifest routes to; listenAddr never is.
 const mcpListenAddr = ":[[.MCPPort]]"
+[[- end]]
 
 // The MCP listener's limits beyond readHeaderTimeout; a tool call must finish within mcpWriteTimeout.
 const (
@@ -75,6 +87,12 @@ const mcpMaxConnections = [[.MCP.MaxConnections]]
 // tenantListeners are tenantkit.yaml's listeners, name to port; serve refuses to start unless listeners.List returns
 // exactly these.
 var tenantListeners = map[string]int{[[range $i, $l := .TenantListeners]][[if $i]], [[end]]"[[$l.Name]]": [[$l.Port]][[end]]}
+[[- if .ListenerBinds]]
+
+// listenerBinds are tenantkit.yaml's bind entries for tenant listeners: the variable holding each one's address, and
+// whether it stays off while the variable is unset or empty.
+var listenerBinds = map[string]app.Bind{[[range $i, $l := .ListenerBinds]][[if $i]], [[end]]"[[$l.Name]]": {Env: "[[$l.Bind]]", Port: [[$l.Port]][[if $l.Off]], OffWhenUnset: true[[end]]}[[end]]}
+[[- end]]
 
 // identitySources are the sources compiled in, from tenantkit.yaml.
 var identitySources = []string{[[range $i, $s := .Identity]][[if $i]], [[end]]"[[$s]]"[[end]]}
@@ -184,6 +202,31 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if err := config.Load(getenv, &s); err != nil {
 				return app.Runtime{}, err
 			}
+[[- if .Bind]]
+			// tenantkit.yaml's bind: every address is read and checked before the store opens or tenant code runs.
+[[- end]]
+[[- if .BindAPI]]
+			listenAddr, err := app.BindAddr(getenv, "[[.BindAPI]]", apiPort)
+			if err != nil {
+				return app.Runtime{}, err
+			}
+[[- end]]
+[[- if .BindMCP]]
+			mcpListenAddr, err := app.BindAddr(getenv, "[[.BindMCP]]", mcpPort)
+			if err != nil {
+				return app.Runtime{}, err
+			}
+[[- end]]
+[[- if .ListenerBinds]]
+			bound := map[string]app.Listener{}
+			for _, name := range slices.Sorted(maps.Keys(listenerBinds)) {
+				host, off, err := app.BindHost(getenv, listenerBinds[name])
+				if err != nil {
+					return app.Runtime{}, err
+				}
+				bound[name] = app.Listener{Host: host, Off: off}
+			}
+[[- end]]
 [[- if .HasMCP]]
 			var ms mcp.Settings
 			if err := config.Load(getenv, &ms); err != nil {
@@ -236,7 +279,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			// After migrations, before any task or listener; a refused import stays up serving only /healthz.
 			if _, err := importer.Run(ctx, db, imp, legacy.New(), log); err != nil {
 				if r := (*importer.Refusal)(nil); errors.As(err, &r) {
-					return refused(r), nil
+					return refused(r[[if .KitBind]], listenAddr[[if .HasMCP]], mcpListenAddr[[end]][[end]]), nil
 				}
 				return app.Runtime{}, err
 			}
@@ -273,6 +316,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if err := checkListeners(tenant); err != nil {
 				return app.Runtime{}, err
 			}
+[[- if .ListenerBinds]]
+			for i, l := range tenant {
+				if b, ok := bound[l.Name]; ok {
+					tenant[i].Host, tenant[i].Off = b.Host, b.Off
+				}
+			}
+[[- end]]
 			return app.Runtime{Servers: servers, Listeners: tenant, Tasks: jobs}, nil
 		},
 		Admin: func(ctx context.Context, args []string) error {
@@ -335,10 +385,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	})
 }
 [[- if not .Postgres]]
+[[- if .KitBind]]
+
+// refused is serve's runtime after a refused import: the kit's listeners, on their bound addresses, answer only
+// /healthz, 503 with the code, and no task or tenant listener starts.
+[[- else]]
 
 // refused is serve's runtime after a refused import: the kit's listeners answer only /healthz, 503 with the code, and
 // no task or tenant listener starts.
-func refused(r *importer.Refusal) app.Runtime {
+[[- end]]
+func refused(r *importer.Refusal[[if .KitBind]], listenAddr[[if .HasMCP]], mcpListenAddr[[end]] string[[end]]) app.Runtime {
 	return app.Runtime{Servers: []*http.Server{
 		{Addr: listenAddr, Handler: r.Handler(), ReadHeaderTimeout: readHeaderTimeout},[[if .HasMCP]]
 		{Addr: mcpListenAddr, Handler: r.Handler(), ReadHeaderTimeout: readHeaderTimeout},[[end]]

@@ -143,6 +143,16 @@ type data struct {
 	// TenantListeners are tenantkit.yaml's listeners sorted by name; ListenerPorts their ports, ascending.
 	TenantListeners []tenantListener
 	ListenerPorts   []int
+	// BindAPI and BindMCP are the variables tenantkit.yaml's bind names for the kit's listeners, empty when unbound;
+	// KitBind is set when either is. ListenerBinds are the bound TenantListeners, SmokeBinds those of them that start
+	// while their variable is unset, which the smoke contract binds. ManifestBinds are the variables the manifest must
+	// pass to the API (every entry's but when_unset: all's), api's and mcp's first, then the listeners'.
+	BindAPI, BindMCP          string
+	KitBind                   bool
+	ListenerBinds, SmokeBinds []tenantListener
+	ManifestBinds             []string
+	// AllBinds are every bind entry as a listener named by its key, api's and mcp's first, for main_test.go.
+	AllBinds []tenantListener
 	// HasMCP is set when parts holds mcp; MCPPort is the MCP listener and MCPBodyLimit its body cap.
 	HasMCP                bool
 	MCPPort, MCPBodyLimit int
@@ -153,10 +163,13 @@ type data struct {
 	PostgresImage, PostgresInitDBArgs, DatabaseCAPath string
 }
 
-// tenantListener is one of tenantkit.yaml's listeners.
+// tenantListener is one of tenantkit.yaml's listeners: Bind is its bind variable, if any, and Off is set when its
+// entry is when_unset: off.
 type tenantListener struct {
 	Name string
 	Port int
+	Bind string
+	Off  bool
 }
 
 func newData(cfg Config) data {
@@ -165,9 +178,35 @@ func newData(cfg Config) data {
 		r := []rune(w)
 		pascal += string(unicode.ToUpper(r[0])) + string(r[1:])
 	}
-	var listeners []tenantListener
+	var listeners, listenerBinds, smokeBinds, allBinds []tenantListener
+	var manifestBinds []string
+	for _, k := range []struct {
+		key  string
+		port int
+	}{{"api", cfg.APIPort()}, {"mcp", cfg.MCPPort()}} {
+		b, ok := cfg.Bind[k.key]
+		if !ok {
+			continue
+		}
+		allBinds = append(allBinds, tenantListener{Name: k.key, Port: k.port, Bind: b.Env})
+		if b.WhenUnset != "all" {
+			manifestBinds = append(manifestBinds, b.Env)
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(cfg.Listeners)) {
-		listeners = append(listeners, tenantListener{Name: name, Port: cfg.Listeners[name]})
+		b, bound := cfg.Bind[name]
+		l := tenantListener{Name: name, Port: cfg.Listeners[name], Bind: b.Env, Off: b.WhenUnset == "off"}
+		listeners = append(listeners, l)
+		if bound {
+			listenerBinds = append(listenerBinds, l)
+			allBinds = append(allBinds, l)
+			if !l.Off {
+				smokeBinds = append(smokeBinds, l)
+			}
+			if b.WhenUnset != "all" {
+				manifestBinds = append(manifestBinds, b.Env)
+			}
+		}
 	}
 	return data{
 		Config:       cfg,
@@ -200,6 +239,13 @@ func newData(cfg Config) data {
 		UIPort:            cfg.UIPort(),
 		TenantListeners:   listeners,
 		ListenerPorts:     slices.Sorted(maps.Values(cfg.Listeners)),
+		BindAPI:           cfg.Bind["api"].Env,
+		BindMCP:           cfg.Bind["mcp"].Env,
+		KitBind:           cfg.Bind["api"].Env != "" || cfg.Bind["mcp"].Env != "",
+		ListenerBinds:     listenerBinds,
+		SmokeBinds:        smokeBinds,
+		AllBinds:          allBinds,
+		ManifestBinds:     manifestBinds,
 
 		HasMCP:           slices.Contains(cfg.Parts, "mcp"),
 		ExternalAccounts: cmp.Or(cfg.ExternalAccounts, "provision"),

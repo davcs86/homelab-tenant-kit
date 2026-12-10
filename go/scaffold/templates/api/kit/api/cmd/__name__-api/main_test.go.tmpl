@@ -9,7 +9,8 @@ import ([[if .HasMCP]]
 	"fmt"
 	"io"
 	"log/slog"
-	"maps"
+	"maps"[[if .Bind]]
+	"net"[[end]]
 	"net/http"
 	"net/http/httptest"
 	"os"[[if not .Postgres]]
@@ -179,6 +180,112 @@ func TestListenersMatchTenantkitYAML(t *testing.T) {
 func TestNoListenerByDefault(t *testing.T) {
 	if got := tenantListenersFor(t); len(got) != 0 || len(tenantListeners) != 0 {
 		t.Fatalf("listeners.List returns %d listeners and tenantkit.yaml lists %v; want none", len(got), tenantListeners)
+	}
+}
+[[- end]]
+
+[[- if .Bind]]
+
+// TestServeBindsFromTheVariable: each listener tenantkit.yaml's bind names (spec 2026-12-09 §6.1, v1.3) listens on the
+// address its variable holds; a host name or another port is refused at start naming the variable, never the value;
+// a listener whose entry is when_unset: off does not start while its variable is unset. Settings of the tenant's own
+// come from the environment, as for listeners.List above.
+func TestServeBindsFromTheVariable(t *testing.T) {
+	type bind struct {
+		name, env string
+		port      int
+		off       bool
+	}
+	binds := []bind{[[range $i, $b := .AllBinds]][[if $i]], [[end]]{"[[$b.Name]]", "[[$b.Bind]]", [[$b.Port]], [[$b.Off]]}[[end]]}
+	settings := func(t *testing.T) map[string]string {
+		env := map[string]string{"INTERNAL_API_TOKEN": testInternalToken[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]][[if and .HasMCP .HasSSO]],
+			"MCP_OAUTH_ISSUER": testIssuer, "MCP_OAUTH_RESOURCE": "https://[[.Name]].example.test/mcp"[[end]]}
+[[- if .Postgres]]
+		env["DATABASE_URL"] = storetest.Config(t, "postgres").DSN
+[[- else]]
+		env["DATA_DIR"] = t.TempDir()
+[[- end]]
+		for _, b := range binds {
+			env[b.env] = ""
+		}
+		return env
+	}
+	serve := func(ctx context.Context, env map[string]string, stdout io.Writer) error {
+		return run(ctx, []string{"serve"}, func(k string) string {
+[[- if .HasLDAP]]
+			if v := ldapEnv(k); v != "" {
+				return v
+			}
+[[- end]]
+			if v, ok := env[k]; ok {
+				return v
+			}
+			return os.Getenv(k)
+		}, nil, stdout, io.Discard)
+	}
+	// Bounded: were a refusal missing, serve would run.
+	refusing, stop := context.WithTimeout(context.Background(), 30*time.Second)
+	defer stop()
+	for _, b := range binds {
+		for _, value := range []string{"[[.Name]].example.test", fmt.Sprintf("127.0.0.1:%d", b.port+1)} {
+			env := settings(t)
+			env[b.env] = value
+			err := serve(refusing, env, io.Discard)
+			if want := fmt.Sprintf("config: %s must be an IP address, optionally with :%d", b.env, b.port); err == nil || err.Error() != want {
+				t.Errorf("%s set to a host name or another port: err %v; want %q", b.env, err, want)
+			}
+		}
+	}
+
+	env := settings(t)
+	for _, b := range binds {
+		if !b.off {
+			env[b.env] = fmt.Sprintf("127.0.0.1:%d", b.port)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var logs strings.Builder
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx, env, &logs) }()
+	accepts := func(port int) bool {
+		c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), time.Second)
+		if err == nil {
+			_ = c.Close()
+		}
+		return err == nil
+	}
+	for _, b := range binds {
+		for !b.off && !accepts(b.port) {
+			select {
+			case err := <-done:
+				t.Fatalf("serve returned before %s listened: %v", b.name, err)
+			case <-ctx.Done():
+				t.Fatalf("%s did not listen on 127.0.0.1:%d within 30 s", b.name, b.port)
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+		if b.off && accepts(b.port) {
+			t.Errorf("%s is off while %s is unset, but port %d accepts", b.name, b.env, b.port)
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("serve: %v", err)
+	}
+	for _, b := range binds {
+		var want string
+		switch {
+		case b.off:
+			want = `"msg":"listener off: ` + b.name + `"`
+		case b.name == "api"[[if .HasMCP]] || b.name == "mcp"[[end]]:
+			want = fmt.Sprintf(`"msg":"listening","addr":"127.0.0.1:%d"}`, b.port)
+		default:
+			want = fmt.Sprintf(`"msg":"listening","addr":"127.0.0.1:%d","listener":"%s"}`, b.port, b.name)
+		}
+		if strings.Count(logs.String(), want) != 1 {
+			t.Errorf("the logs do not say %s once:\n%s", want, logs.String())
+		}
 	}
 }
 [[- end]]
@@ -832,9 +939,16 @@ func TestImportFromAnUnknownSourceRefuses(t *testing.T) {
 	if err := run(ctx, []string{"migrate", "--import-status"}, getenv, nil, &out, io.Discard); err != nil || !strings.HasPrefix(out.String(), "no marker\n") {
 		t.Fatalf("--import-status: printed %q, err %v; want no marker", out.String(), err)
 	}
+[[- if .KitBind]]
+
+	// The kit's listeners answer the refusal on their bound addresses.
+	want := []string{"127.0.0.1:[[.APIPort]]"[[if .HasMCP]], "127.0.0.1:[[.MCPPort]]"[[end]]}
+	rt := refused(&importer.Refusal{Code: reason}, want[0][[if .HasMCP]], want[1][[end]])
+[[- else]]
 
 	rt := refused(&importer.Refusal{Code: reason})
 	want := []string{listenAddr[[if .HasMCP]], mcpListenAddr[[end]]}
+[[- end]]
 	if len(rt.Listeners) != 0 || len(rt.Tasks) != 0 || len(rt.Servers) != len(want) {
 		t.Fatalf("%d servers, %d listeners, %d tasks; want %d servers only", len(rt.Servers), len(rt.Listeners), len(rt.Tasks), len(want))
 	}

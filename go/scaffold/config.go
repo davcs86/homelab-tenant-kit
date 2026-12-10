@@ -40,6 +40,34 @@ type Config struct {
 	MCP       MCPOptions     `yaml:"mcp"`
 	// Backup false drops the SQLite backup entry from the manifest; unset means true. Refused with store postgres.
 	Backup *bool `yaml:"backup"`
+	// Bind names, per listener (api, mcp or a listeners name), the variable holding its bind address (spec 2026-12-09
+	// §6.1, v1.3). Without an entry a listener binds all interfaces, as before v1.3.
+	Bind map[string]BindEntry `yaml:"bind"`
+}
+
+// BindEntry is one of bind's entries: a variable name, or {env: <name>, when_unset: all | off}. While the variable is
+// unset or empty the listener binds all interfaces, or with off (a tenant listener only) does not start. check requires
+// the variable in the manifest's services.api.env unless when_unset is all.
+type BindEntry struct {
+	Env       string `yaml:"env"`
+	WhenUnset string `yaml:"when_unset"`
+}
+
+// UnmarshalYAML reads a variable name or {env, when_unset}, refusing any other field.
+func (b *BindEntry) UnmarshalYAML(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		return n.Decode(&b.Env)
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if k := n.Content[i].Value; k != "env" && k != "when_unset" {
+				return fmt.Errorf("line %d: unknown bind field %q; use env and when_unset", n.Content[i].Line, k)
+			}
+		}
+		type plain BindEntry
+		return n.Decode((*plain)(b))
+	}
+	return fmt.Errorf("line %d: a bind entry is a variable name or {env, when_unset}", n.Line)
 }
 
 // MCPOptions configure the MCP listener; each needs the mcp part.
@@ -122,6 +150,15 @@ var (
 	modulePattern     = regexp.MustCompile(`^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$`)
 	// scopeToken is RFC 6749's scope-token.
 	scopeToken = regexp.MustCompile(`^[\x21\x23-\x5B\x5D-\x7E]+$`)
+	// bindVariable is a bind entry's variable name.
+	bindVariable = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
+	// kitVariables are the variables the kit reads itself, which no bind entry may name: v1.3's SERVICE_KEYS and
+	// AUDIT_KEY included, and only the MCP settings of the MCP_ variables, since the MCP listener's own bind variable
+	// may be MCP_ADDR.
+	kitVariables = []string{"DATA_DIR", "AUTH_MODE", "INTERNAL_API_TOKEN", "IMPORT_FROM", "IMPORT_FILE", "OIDC_ISSUER",
+		"MCP_OAUTH_ISSUER", "MCP_OAUTH_RESOURCE", "MCP_ACCEPT_ACCESS_TOKENS", "SERVICE_KEYS", "AUDIT_KEY", "EXTERNAL_ACCOUNTS"}
+	// kitVariablePrefixes start the directory's and the database's settings, all of them the kit's.
+	kitVariablePrefixes = []string{"LDAP_", "DATABASE_"}
 )
 
 // groupsScope is mcp.GroupsScope, which every MCP token holds; a test holds them equal.
@@ -195,6 +232,7 @@ func (c Config) validate() error {
 	}
 	errs = append(errs, c.portProblems()...)
 	errs = append(errs, c.listenerProblems()...)
+	errs = append(errs, c.bindProblems()...)
 	switch {
 	case c.MCP.MaxConnections < 0:
 		errs = append(errs, fmt.Errorf("mcp.max_connections %d must be 0 (no cap) or more", c.MCP.MaxConnections))
@@ -368,6 +406,42 @@ func (c Config) portProblems() []error {
 			errs = append(errs, fmt.Errorf("ports.%s and ports.%s are both %d", other, p.key, p.port))
 		}
 		used[p.port] = p.key
+	}
+	return errs
+}
+
+// bindProblems refuses a bind key that is not api, mcp (with the mcp part) or a listeners name; a variable name that is
+// not upper-case letters, digits and _, or that the kit reads itself; a variable two keys share; an unknown when_unset;
+// and off for the kit's own listeners, which always start.
+func (c Config) bindProblems() []error {
+	var errs []error
+	used := map[string]string{}
+	for _, key := range slices.Sorted(maps.Keys(c.Bind)) {
+		b := c.Bind[key]
+		_, listener := c.Listeners[key]
+		switch {
+		case key == "mcp" && !slices.Contains(c.Parts, "mcp"):
+			errs = append(errs, errors.New("bind.mcp is set but parts has no mcp"))
+		case key != "api" && key != "mcp" && !listener:
+			errs = append(errs, fmt.Errorf("bind.%s: no such listener; use api, mcp or a name in listeners", key))
+		}
+		switch {
+		case !bindVariable.MatchString(b.Env):
+			errs = append(errs, fmt.Errorf("bind.%s: variable %q must match %s", key, b.Env, bindVariable))
+		case slices.Contains(kitVariables, b.Env) ||
+			slices.ContainsFunc(kitVariablePrefixes, func(p string) bool { return strings.HasPrefix(b.Env, p) }):
+			errs = append(errs, fmt.Errorf("bind.%s: %s is a variable the kit reads itself", key, b.Env))
+		case used[b.Env] != "":
+			errs = append(errs, fmt.Errorf("bind.%s and bind.%s both use %s", used[b.Env], key, b.Env))
+		default:
+			used[b.Env] = key
+		}
+		switch {
+		case b.WhenUnset != "" && b.WhenUnset != "all" && b.WhenUnset != "off":
+			errs = append(errs, fmt.Errorf("bind.%s: unknown when_unset %q; use all or off", key, b.WhenUnset))
+		case b.WhenUnset == "off" && (key == "api" || key == "mcp"):
+			errs = append(errs, fmt.Errorf("bind.%s: when_unset off is for a tenant listener; the kit's own always start", key))
+		}
 	}
 	return errs
 }
