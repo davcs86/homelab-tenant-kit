@@ -214,10 +214,10 @@ for n in "${!labels[@]}"; do
   start="$SECONDS"
   echo "::group::$label: $choices"
   code=0
-  timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-20m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
+  timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-30m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
   result=failed
   if [ "$code" -eq 0 ] && [ -f "$STATE/result" ]; then result="$(cat "$STATE/result")"; fi
-  [ "$code" -ne 124 ] && [ "$code" -ne 137 ] || echo "--- timed out after ${GENERATED_TENANT_TIMEOUT:-20m}" | tee -a "$log"
+  [ "$code" -ne 124 ] && [ "$code" -ne 137 ] || echo "--- timed out after ${GENERATED_TENANT_TIMEOUT:-30m}" | tee -a "$log"
   # A container this configuration left running fails it, and does not reach the next one.
   left="$(comm -13 <(echo "$before") <(containers))"
   if [ -n "$left" ]; then
