@@ -188,7 +188,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			return fmt.Errorf("config: DATABASE_MAX_CONNS: %w", err)
 		case err != nil:
 [[- else]]
-		if db, err = store.Open(ctx, store.Config{Driver: "[[.Store]]", DataDir: cfg.DataDir, Name: "[[.Name]]"}); err != nil {
+		if db, err = store.Open(ctx, store.Config{Driver: "[[.Store]]", DataDir: cfg.DataDir, Name: "[[.Name]]"[[if .StoreOptions.SecureDelete]], SecureDelete: true[[end]]}); err != nil {
 [[- end]]
 			return err
 		}

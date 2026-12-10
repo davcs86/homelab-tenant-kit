@@ -43,6 +43,14 @@ type Config struct {
 	// Bind names, per listener (api, mcp or a listeners name), the variable holding its bind address (spec 2026-12-09
 	// §6.1, v1.3). Without an entry a listener binds all interfaces, as before v1.3.
 	Bind map[string]BindEntry `yaml:"bind"`
+	// StoreOptions are SQLite settings beyond the kit's defaults (spec 2026-12-09 G22); refused with store postgres.
+	StoreOptions StoreOptions `yaml:"store_options"`
+}
+
+// StoreOptions are store_options: secure_delete has SQLite overwrite deleted content instead of leaving it in free
+// space until the page is reused.
+type StoreOptions struct {
+	SecureDelete bool `yaml:"secure_delete"`
 }
 
 // BindEntry is one of bind's entries: a variable name, or {env: <name>, when_unset: all | off}. While the variable is
@@ -243,6 +251,9 @@ func (c Config) validate() error {
 	errs = append(errs, c.wireProblems()...)
 	if !c.BacksUp() && c.Store == "postgres" {
 		errs = append(errs, errors.New("backup: false needs store sqlite: with postgres there is no backup entry to drop"))
+	}
+	if c.StoreOptions.SecureDelete && c.Store == "postgres" {
+		errs = append(errs, errors.New("store_options.secure_delete needs store sqlite: postgres has no such setting"))
 	}
 	return errors.Join(errs...)
 }
