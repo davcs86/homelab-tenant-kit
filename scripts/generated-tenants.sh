@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# Kit CI only: generates a tenant from each configuration, in order, and runs the tenant's own CI steps and smoke test
+# on it: generated-tenants.sh <work-dir> (<tenantkit.yaml>... | --indices <first> <last>), the indices being those of
+# `tenantkit cross-product`. One failing configuration does not stop the rest; the exit is 0 only when none failed.
+# Steps that cannot tell two tenants with the same files apart run once for them (see code_key).
+# Needs Go, Docker, shellcheck, and for a tenant with a UI Node and pnpm; under CI, a PostgreSQL server
+# (TENANTKIT_TEST_POSTGRES).
+set -euo pipefail
+
+KIT="$(cd "$(dirname "$0")/.." && pwd)"
+SELF="$KIT/scripts/$(basename "$0")"
+USAGE="usage: generated-tenants.sh <work-dir> (<tenantkit.yaml>... | --indices <first> <last>)"
+REVISION="${GITHUB_SHA:-$(git -C "$KIT" rev-parse HEAD)}"
+
+# --- The steps, each run inside the tenant's directory. A test replaces them (GENERATED_TENANTS_HOOKS). ---
+
+# generate <config> <dir>: the tenant, from this checkout's kit.
+generate() {
+  "$STATE/bin/tenantkit" new --config "$1" --kit-path "$KIT/go" "$2"
+}
+
+# The codegen image at the tag the tenant runs: loaded by the workflow, or built here once.
+codegen_image() {
+  local image
+  image="ghcr.io/davcs86/homelab-tenant-kit/codegen:$(sed -n 's/^kit: *//p' tenantkit.yaml)"
+  docker image inspect "$image" >/dev/null 2>&1 || docker build -f "$KIT/codegen/Dockerfile" -t "$image" "$KIT" >&2
+  echo "$image"
+}
+
+# The base images of the tenant's Dockerfiles, in the image store: pruning the build cache then costs no pull.
+base_images() {
+  local image
+  for image in $(sed -n 's/^FROM \([^ ]*\).*/\1/p' api/Dockerfile ui/Dockerfile 2>/dev/null | sort -u); do
+    docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image"
+  done
+}
+
+# Every configuration: the steps that read tenantkit.yaml or the manifest, and the cheap ones.
+steps_always() {
+  local image unformatted
+  image="$(codegen_image)"
+  step "buf lint" docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" "$image" lint
+  step "generated code is fresh"
+  git init -q
+  git add --all
+  go tool tenantkit gen
+  git add --intent-to-add --all
+  git diff --exit-code
+  step "gofmt"
+  unformatted="$(gofmt -l .)"
+  if [ -n "$unformatted" ]; then echo "$unformatted"; return 1; fi
+  step "tenantkit check" go tool tenantkit check
+  step "manifest contract test" scripts/platform-manifest-test.sh
+  step "shellcheck" shellcheck scripts/*.sh
+}
+
+# Once per code key: the tenant's Go checks, its image and the image's smoke test.
+steps_code() {
+  local rev
+  step "go vet" go vet ./...
+  step "staticcheck" go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+  step "go test" go test -race ./...
+  base_images
+  step "build the image"
+  # The replace directive points outside the build context, so the kit goes in through vendor/.
+  go mod vendor
+  docker build -f api/Dockerfile --label "org.opencontainers.image.revision=${REVISION}" -t tenant-api:ci .
+  rev="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' tenant-api:ci)"
+  test "$rev" = "$REVISION"
+  step "smoke test" scripts/smoke.sh tenant-api:ci
+}
+
+# Once per batch, at the first tenant with a UI: this checkout's UI packages, packed.
+ui_setup() {
+  local pkg
+  [ ! -d "$STATE/kit-ui-packs" ] || return 0
+  step "UI: pack this checkout's kit packages (once)"
+  (cd "$KIT/ui" && pnpm install --frozen-lockfile && pnpm build)
+  mkdir "$STATE/kit-ui-packs.new"
+  for pkg in tenant-kit-server tenant-kit-ui; do
+    (cd "$KIT/ui/packages/$pkg" && pnpm pack --pack-destination "$STATE/kit-ui-packs.new")
+  done
+  mv "$STATE/kit-ui-packs.new" "$STATE/kit-ui-packs"
+}
+
+# steps_ui <checked>: every role set through the UI's end-to-end and visual tests; "checked" when this ui/ tree
+# already passed pnpm check and its image in this batch.
+steps_ui() {
+  local dir="$PWD"
+  ui_setup
+  # The script refuses a git work tree; this copy's repository only served the freshness check.
+  rm -rf .git
+  step "UI: build and exercise every role set against this checkout's kit packages"
+  KIT_UI_PACKS="$STATE/kit-ui-packs" KIT_UI_BROWSERS="$STATE/kit-ui-browsers" KIT_UI_SKIP_CHECK="${1:+1}" \
+    "$KIT/scripts/generated-ui-smoke.sh" "$dir" --all-role-sets
+}
+
+# Once per ui/ tree: the UI image builds and runs as uid 10001 on a read-only root.
+steps_ui_only() {
+  step "UI: the image builds and runs hardened"
+  docker build -t tenant-ui:ci ui
+  scripts/ui-smoke.sh tenant-ui:ci
+}
+
+# --- The runner. ---
+
+# step <name> [command...]: names what runs next in the log, then runs the command if one is given.
+step() {
+  echo "--- $1 ($(date -u +%H:%M:%S))"
+  shift
+  [ "$#" -eq 0 ] || "$@"
+}
+
+# tree_key <dir> [extra-file]: a hash of every file and link under dir, by path and content.
+tree_key() {
+  (
+    cd "$1"
+    find . -path ./.git -prune -o -type f ! -path ./tenantkit.yaml -print0 | sort -z | xargs -0 -r sha256sum
+    find . -path ./.git -prune -o -type l -printf '%p -> %l\n' | sort
+  ) | sha256sum | cut -d' ' -f1
+}
+
+# code_key: what the once-per-key steps can see of a tenant: every file but tenantkit.yaml, and of tenantkit.yaml
+# the two lines generated-ui-smoke.sh reads. Two tenants with one key are the same code.
+code_key() {
+  { tree_key .; grep -E '^(identity|external_accounts):' tenantkit.yaml || true; } | sha256sum | cut -d' ' -f1
+}
+
+# one <label> <config> <dir>: one configuration's steps; its result goes to $STATE/result (absent: it failed).
+one() {
+  local label="$1" config="$2" dir="$3" key ui_key="" same checked=""
+  rm -f "$STATE/result"
+  step "generate"
+  generate "$config" "$dir"
+  cd "$dir"
+  steps_always
+  key="$(code_key)"
+  if [ -f "$STATE/passed/$key" ]; then
+    same="$(cat "$STATE/passed/$key")"
+    echo "--- the same code as $same passed its remaining steps: not run again"
+    echo "same code as $same" >"$STATE/result"
+    return 0
+  fi
+  if [ -d ui ]; then ui_key="$(tree_key ui)"; fi
+  steps_code
+  if [ -n "$ui_key" ]; then
+    [ ! -f "$STATE/ui-passed/$ui_key" ] || checked=1
+    steps_ui "$checked"
+    if [ -z "$checked" ]; then
+      steps_ui_only
+      echo "$label" >"$STATE/ui-passed/$ui_key"
+    else
+      echo "--- the same ui/ as $(cat "$STATE/ui-passed/$ui_key") passed pnpm check and its image: not run again"
+    fi
+  fi
+  echo "$label" >"$STATE/passed/$key"
+  echo passed >"$STATE/result"
+}
+
+if [ "${1:-}" = --one ]; then
+  STATE="$2"
+  # shellcheck disable=SC1090 # a test's replacements for the steps
+  [ -z "${GENERATED_TENANTS_HOOKS:-}" ] || . "$GENERATED_TENANTS_HOOKS"
+  one "$3" "$4" "$5"
+  exit 0
+fi
+
+WORK="${1:?$USAGE}"
+shift
+mkdir -p "$WORK"
+WORK="$(cd "$WORK" && pwd)"
+STATE="$WORK/state"
+rm -rf "$STATE" "$WORK/tenant"
+mkdir -p "$STATE/bin" "$STATE/passed" "$STATE/ui-passed" "$STATE/logs" "$STATE/configs"
+# shellcheck disable=SC1090 # a test's replacements for the steps
+[ -z "${GENERATED_TENANTS_HOOKS:-}" ] || . "$GENERATED_TENANTS_HOOKS"
+
+# batch_setup: once, before the first configuration.
+if ! declare -F batch_setup >/dev/null; then
+  batch_setup() { go -C "$KIT/go" build -o "$STATE/bin/tenantkit" ./cmd/tenantkit; }
+fi
+batch_setup
+
+labels=()
+configs=()
+if [ "${1:-}" = --indices ]; then
+  [ "$#" -eq 3 ] && [[ "$2" =~ ^[0-9]+$ ]] && [[ "$3" =~ ^[0-9]+$ ]] && [ "$2" -le "$3" ] || { echo "$USAGE" >&2; exit 2; }
+  for i in $(seq "$2" "$3"); do
+    "$STATE/bin/tenantkit" cross-product get "$i" >"$STATE/configs/$i.yaml"
+    labels+=("#$i")
+    configs+=("$STATE/configs/$i.yaml")
+  done
+else
+  [ "$#" -gt 0 ] || { echo "$USAGE" >&2; exit 2; }
+  for config in "$@"; do
+    [ -f "$config" ] || { echo "generated-tenants.sh: no configuration $config" >&2; exit 2; }
+    labels+=("$(basename "$config" .yaml)")
+    configs+=("$(cd "$(dirname "$config")" && pwd)/$(basename "$config")")
+  done
+fi
+
+containers() { docker ps -q --no-trunc | sort; }
+
+failed=0
+for n in "${!labels[@]}"; do
+  label="${labels[$n]}"
+  config="${configs[$n]}"
+  choices="$(grep -E '^(parts|store|identity|acl|service_auth|exposure|external_accounts):' "$config" | tr -s ' ' | paste -sd ';' | sed 's/;/; /g')"
+  log="$STATE/logs/$(tr -c 'A-Za-z0-9._-' '_' <<<"$label" | sed 's/_*$//').log"
+  before="$(containers)"
+  # No test result is reused between tenants; the build cache stays.
+  go clean -testcache
+  start="$SECONDS"
+  echo "::group::$label: $choices"
+  code=0
+  timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-20m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
+  result=failed
+  if [ "$code" -eq 0 ] && [ -f "$STATE/result" ]; then result="$(cat "$STATE/result")"; fi
+  [ "$code" -ne 124 ] && [ "$code" -ne 137 ] || echo "--- timed out after ${GENERATED_TENANT_TIMEOUT:-20m}" | tee -a "$log"
+  # A container this configuration left running fails it, and does not reach the next one.
+  left="$(comm -13 <(echo "$before") <(containers))"
+  if [ -n "$left" ]; then
+    echo "--- left running: $(docker ps --format '{{.Names}} ({{.Image}})' | paste -sd ' ')" | tee -a "$log"
+    # shellcheck disable=SC2086 # one id per word
+    docker rm -f $left >/dev/null
+    result=failed
+  fi
+  echo "::endgroup::"
+  # Each tenant build leaves a layer holding a Go build cache: without this a batch fills the disk.
+  docker image rm -f tenant-api:ci tenant-ui:ci >/dev/null 2>&1 || true
+  docker builder prune -af >/dev/null 2>&1 || true
+  rm -rf "$WORK/tenant"
+  [ "$result" != failed ] || failed=$((failed + 1))
+  [ "$result" = failed ] || rm -f "$log"
+  echo "$result: $label ($((SECONDS - start)) s)"
+  printf '%s\t%s\t%s\t%s\n' "$label" "$choices" "$result" "$((SECONDS - start))" >>"$STATE/results.tsv"
+done
+
+total="${#labels[@]}"
+full="$(awk -F'\t' '$3 == "passed"' "$STATE/results.tsv" | wc -l)"
+same="$(awk -F'\t' '$3 ~ /^same code/' "$STATE/results.tsv" | wc -l)"
+{
+  echo "### Generated tenants: $total configurations, $full passed in full, $same passed as the same code, $failed failed"
+  echo
+  echo "| configuration | choices | result | seconds |"
+  echo "|---|---|---|---|"
+  { awk -F'\t' '$3 == "failed"' "$STATE/results.tsv"; awk -F'\t' '$3 != "failed"' "$STATE/results.tsv"; } |
+    awk -F'\t' '{ printf "| %s | %s | %s | %s |\n", $1, $2, $3, $4 }'
+} >"$STATE/summary.md"
+cat "$STATE/summary.md" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+echo "$total configurations: $full passed in full, $same passed as the same code, $failed failed"
+[ "$failed" -eq 0 ]
