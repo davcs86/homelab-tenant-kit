@@ -30,6 +30,10 @@ func TestDefaultsRegenerateV100Unchanged(t *testing.T) { checkRegeneration(t, "v
 // testdata/v1.1.0/changes.yaml says so.
 func TestDefaultsRegenerateV110Unchanged(t *testing.T) { checkRegeneration(t, "v1.1.0") }
 
+// The same against v1.2.0 (spec 2026-12-09 section 9.2): v1.3 changes a v1.2.0 render only where
+// testdata/v1.2.0/changes.yaml says so.
+func TestDefaultsRegenerateV120Unchanged(t *testing.T) { checkRegeneration(t, "v1.2.0") }
+
 // checkRegeneration holds each configuration with a testdata/<release>/<config>.digests file to the bytes it rendered
 // at release, apart from the changes testdata/<release>/changes.yaml allows, and requires every allowed change to
 // still happen.

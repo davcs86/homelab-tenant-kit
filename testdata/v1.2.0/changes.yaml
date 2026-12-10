@@ -1,0 +1,3 @@
+# Differences from the v1.2.0 render that the regeneration test allows; each names its reason (a spec item or task,
+# and a behavioural test). Empty at v1.2.0: every configuration renders the bytes it rendered at the tag.
+[]
