@@ -15,8 +15,10 @@ REVISION="${GITHUB_SHA:-$(git -C "$KIT" rev-parse HEAD)}"
 # --- The steps, each run inside the tenant's directory. A test replaces them (GENERATED_TENANTS_HOOKS). ---
 
 # generate <config> <dir>: the tenant, from this checkout's kit.
+# Its last step is the tenant's `go mod tidy`, which looks every module up on sum.golang.org: a network fault there is
+# retried on a fresh directory, anything else is not (retry-on-go-network.sh).
 generate() {
-  "$STATE/bin/tenantkit" new --config "$1" --kit-path "$KIT/go" "$2"
+  "$KIT/scripts/retry-on-go-network.sh" --clean "$2" -- "$STATE/bin/tenantkit" new --config "$1" --kit-path "$KIT/go" "$2"
 }
 
 # codegen_image <config>: the codegen image at the tag the tenant runs, which `tenantkit new` already generates with:

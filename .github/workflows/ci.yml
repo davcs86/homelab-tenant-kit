@@ -220,6 +220,8 @@ jobs:
         run: scripts/generated-tenants-test.sh
       - name: The module download's retries, against a fake go
         run: scripts/go-mod-download-test.sh
+      - name: The Go network retry around tenantkit new, with fake commands
+        run: scripts/retry-on-go-network-test.sh
       - name: The release script's decisions, against fake gh, docker and npm
         run: scripts/release-test.sh
       - name: The platform-drift script's decisions, against a fake gh
