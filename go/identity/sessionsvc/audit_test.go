@@ -91,7 +91,7 @@ func TestAuditLineHashesUsername(t *testing.T) {
 			t.Fatalf("invalid_credentials: username_hmac %s, want %s", got, want)
 		}
 		// A disabled user's refusal names the username the source found.
-		if _, err := e.db.Writer().Exec(`UPDATE users SET disabled = 1`); err != nil {
+		if _, err := e.db.Writer().Exec(`UPDATE users SET disabled = $1`, true); err != nil {
 			t.Fatal(err)
 		}
 		_, err = e.signIn("ANA", anaPassword, "192.0.2.9")
