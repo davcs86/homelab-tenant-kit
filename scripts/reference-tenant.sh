@@ -10,6 +10,12 @@
 #   --baselines <dir>  compares with (or writes) <dir>/<project>/<page>/<NN-state>.png; testdata/reference/baselines
 #   --tolerance <r>    lets that share of each image's pixels differ (0 to 1); 0 by default
 #   --pages <a,b>      only these pages (the names of testdata/reference/e2e/<page>.visual.spec.ts)
+# --palette with --baselines is a palette proof (testdata/reference/README.md, "The palette proof"): another product's
+# own baselines, with its palette, at its own frame sizes and its own tolerance. Each page renders once per baseline,
+# in a viewport of the size its PNG header gives, showing the app name <dir>/app-name holds; and it is compared as
+# that product compares it, at --tolerance (required) as maxDiffPixelRatio with Playwright's default per-pixel
+# threshold, and never written. Every other run, --palette alone included, compares each pixel exactly (threshold 0).
+# With --palette, the tenant's own e2e/palette.spec.ts also runs, at each width, both themes in each.
 # Needs Go, Node, pnpm, Docker, and the plugins tenantkit generates with (TENANTKIT_CODEGEN=local) or its codegen
 # image. REFERENCE_WORK=<dir> builds the copy there and reuses it on the next run (reference-tenant-test.sh);
 # REFERENCE_OVERLAY=<dir> lays another overlay (the self-test's refusal).
@@ -34,7 +40,7 @@ refuse() {
 }
 
 # --- Arguments, all checked before anything is built. ---
-UPDATE="" PALETTE="" BASELINES="$REF/baselines" TOLERANCE=0 TOLERANCE_GIVEN="" PAGES=""
+UPDATE="" PALETTE="" BASELINES="$REF/baselines" BASELINES_GIVEN="" TOLERANCE=0 TOLERANCE_GIVEN="" PAGES=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --update) UPDATE=1; shift ;;
@@ -42,7 +48,7 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] && [ -n "$2" ] || refuse "$1 needs a value"
       case "$1" in
         --palette) PALETTE="$2" ;;
-        --baselines) BASELINES="$2" ;;
+        --baselines) BASELINES="$2" BASELINES_GIVEN=1 ;;
         --tolerance) TOLERANCE="$2" TOLERANCE_GIVEN=1 ;;
         --pages) PAGES="$2" ;;
       esac
@@ -72,6 +78,20 @@ else
   done
 fi
 [ -n "$UPDATE" ] || [ -d "$BASELINES" ] || refuse "--baselines $BASELINES: no such directory (write it with --update)"
+# A palette proof: its product's baselines, as that product compares them (README, "The palette proof").
+PROOF=""
+APP_NAME=""
+if [ -n "$PALETTE" ] && [ -n "$BASELINES_GIVEN" ]; then
+  PROOF=1
+  [ -z "$UPDATE" ] || refuse "--update with --palette and --baselines: a palette proof's baselines are its product's, copied as they are, never written"
+  [ -n "$TOLERANCE_GIVEN" ] || refuse "--palette with --baselines is a palette proof: give its product's own --tolerance"
+  [ -f "$BASELINES/app-name" ] || refuse "--baselines $BASELINES: no app-name (the app name its baselines show)"
+  APP_NAME="$(head -n 1 "$BASELINES/app-name")"
+  [ -n "$APP_NAME" ] || refuse "--baselines $BASELINES: app-name is empty"
+  for p in "${SELECTED[@]}"; do
+    compgen -G "$BASELINES/*/$p/*.png" >/dev/null || refuse "--pages: $BASELINES holds no baseline of page $p"
+  done
+fi
 OVERLAY="${REFERENCE_OVERLAY:-$REF/overlay}"
 [ -d "$OVERLAY" ] || refuse "no overlay at $OVERLAY"
 
@@ -127,7 +147,7 @@ if [ ! -f "$WORK/ready" ]; then
   # The comparison itself: in the copy only, beside the tenant's own end-to-end tests.
   mkdir -p "$WORK/harness/ui/e2e/reference"
   cp "$REF"/e2e/*.ts "$WORK/harness/ui/e2e/reference/"
-  cp "$REF/playwright.reference.config.ts" "$WORK/harness/ui/"
+  cp "$REF/playwright.reference.config.ts" "$REF/playwright.palette.config.ts" "$WORK/harness/ui/"
   lay "$WORK/harness" "$TENANT"
   (cd "$TENANT" && go tool tenantkit check)
   cp "$TENANT/ui/src/routes/layout.css" "$WORK/layout.css.generated"
@@ -218,7 +238,12 @@ docker logs "$CONTAINER" 2>&1 | grep -q 'Listening on' || {
 
 # --- The comparison, or with --update the baselines. ---
 specs=()
-for p in "${SELECTED[@]}"; do specs+=("e2e/reference/$p.visual.spec.ts"); done
+if [ -n "$PROOF" ]; then
+  # One spec renders every selected page once per baseline of the proof (REFERENCE_PAGES).
+  specs=(e2e/reference/proof.spec.ts)
+else
+  for p in "${SELECTED[@]}"; do specs+=("e2e/reference/$p.visual.spec.ts"); done
+fi
 if [ -n "$UPDATE" ]; then
   # Each selected page's states are written afresh, so a state no spec captures any more goes with them.
   for p in "${SELECTED[@]}"; do rm -rf "${BASELINES:?}"/*/"$p"; done
@@ -226,16 +251,33 @@ if [ -n "$UPDATE" ]; then
 fi
 : >"$RUN/seen"
 : >"$RUN/diffs"
+: >"$RUN/ratios"
 start="$SECONDS"
 code=0
 (
   cd "$TENANT/ui"
   REFERENCE_WS="ws://127.0.0.1:$WS_PORT/" REFERENCE_ORIGIN="$ORIGIN" REFERENCE_BASELINES="$BASELINES" \
     REFERENCE_TOLERANCE="$TOLERANCE" REFERENCE_UPDATE="${UPDATE:+1}" REFERENCE_RESULTS="$RUN/results" \
-    REFERENCE_SEEN="$RUN/seen" REFERENCE_DIFFS="$RUN/diffs" \
+    REFERENCE_SEEN="$RUN/seen" REFERENCE_DIFFS="$RUN/diffs" REFERENCE_RATIOS="$RUN/ratios" \
+    REFERENCE_PROOF="$PROOF" REFERENCE_PAGES="$(IFS=,; echo "${SELECTED[*]}")" REFERENCE_APP_NAME="$APP_NAME" \
     pnpm exec playwright test -c playwright.reference.config.ts "${specs[@]}"
 ) || code=$?
 echo "== the browser's run took $((SECONDS - start)) s"
+if [ -n "$PALETTE" ]; then
+  # The tenant's own palette check on this palette: every fixed token the kit's, every contrast pair at WCAG AA, in
+  # both themes, at each width. env.ts requires its accounts at import; palette.spec.ts reads only the origin.
+  echo "== the tenant's e2e/palette.spec.ts with the palette $PALETTE"
+  (
+    cd "$TENANT/ui"
+    REFERENCE_WS="ws://127.0.0.1:$WS_PORT/" REFERENCE_ORIGIN="$ORIGIN" REFERENCE_RESULTS="$RUN/palette-results" \
+      E2E_ORIGIN="$ORIGIN" E2E_ROLES_READ=1 E2E_PERSON_ROLE="$ADMIN_ROLE" E2E_MEMBER_ROLE="$MEMBER_ROLE" \
+      E2E_USERNAME=ref-admin E2E_PASSWORD="$REFERENCE_ADMIN_PASSWORD" \
+      E2E_CHANGER_USERNAME=ref-member E2E_CHANGER_PASSWORD="$REFERENCE_MEMBER_PASSWORD" \
+      E2E_MEMBER_USERNAME=ref-member E2E_MEMBER_PASSWORD="$REFERENCE_MEMBER_PASSWORD" \
+      E2E_LINKER_USERNAME=ref-member E2E_LINKER_PASSWORD="$REFERENCE_MEMBER_PASSWORD" \
+      pnpm exec playwright test -c playwright.palette.config.ts
+  ) || { code=1; echo "the palette fails the tenant's e2e/palette.spec.ts (above)" >&2; }
+fi
 
 # The baselines of the selected pages: every one compared (none left over from a state that is gone), and their size.
 mapfile -t files < <(for p in "${SELECTED[@]}"; do
@@ -254,6 +296,11 @@ if [ "$bytes" -gt "$BUDGET" ]; then
   echo "the baselines exceed the $BUDGET-byte budget (OQ-4)" >&2
   code=1
 fi
+if [ -n "$PROOF" ] && [ -s "$RUN/ratios" ]; then
+  # Each baseline's measured share of differing pixels, as its product counts them (threshold 0.2), and the verdict.
+  echo "palette proof, the share of pixels that differ (tolerance $TOLERANCE):"
+  sort "$RUN/ratios" | sed 's|^|  |'
+fi
 if [ -s "$RUN/diffs" ]; then
   echo "baselines that differ:" >&2
   sort -u "$RUN/diffs" | sed "s|^|  differs: $BASELINES/|" >&2
@@ -265,6 +312,8 @@ fi
 if [ -n "$UPDATE" ]; then
   echo "PASS wrote $(sort -u "$RUN/seen" | wc -l) baselines; look at each before committing them"
 else
-  if [ "$TOLERANCE_GIVEN" ]; then within="within a tolerance of $TOLERANCE"; else within="with zero differing pixels"; fi
+  if [ -n "$PROOF" ]; then
+    within="within its product's tolerance of $TOLERANCE (maxDiffPixelRatio, per-pixel threshold 0.2)"
+  elif [ "$TOLERANCE_GIVEN" ]; then within="within a tolerance of $TOLERANCE"; else within="with zero differing pixels"; fi
   echo "PASS $(sort -u "$RUN/seen" | wc -l) states match their baselines $within${PALETTE:+ (palette $PALETTE)}"
 fi

@@ -1,0 +1,103 @@
+/* The warm palette: happybabytracker's preset colour values (SOURCE), light and dark, on the kit's PALETTE_TOKENS,
+   token for token, in PALETTE_TOKENS' order. The source defines no --destructive-foreground (it never fills a
+   destructive control), so the kit's own value stays. Its --overlay is one value in both themes. A dark value is in
+   all three dark blocks, as the kit's README shows. One override (owner gate 3, 2026-12-10; SOURCE): --input is the
+   source's --border, 1.28:1 and 1.70:1 on --background, so it takes the source's hue and chroma at the nearest
+   lightness, in steps of 0.01, that reaches the kit's 3:1. */
+:root {
+	--background: oklch(0.982 0.008 70);
+	--foreground: oklch(0.24 0.02 50);
+	--card: oklch(0.998 0.003 70);
+	--card-foreground: oklch(0.24 0.02 50);
+	--popover: oklch(0.998 0.003 70);
+	--popover-foreground: oklch(0.24 0.02 50);
+	--primary: oklch(0.53 0.17 38);
+	--primary-foreground: oklch(0.99 0 0);
+	--secondary: oklch(0.998 0.003 70);
+	--secondary-foreground: oklch(0.24 0.02 50);
+	--muted: oklch(0.95 0.01 60);
+	--muted-foreground: oklch(0.48 0.02 50);
+	--accent: oklch(0.95 0.04 55);
+	--accent-foreground: oklch(0.42 0.12 38);
+	--destructive: oklch(0.46 0.17 27);
+	--border: oklch(0.9 0.012 60);
+	--input: oklch(0.65 0.012 60);
+	--ring: oklch(0.53 0.17 38);
+	--overlay: rgba(20, 12, 8, 0.5);
+	--primary-ink: oklch(0.42 0.12 38);
+	--toast-link: oklch(0.8 0.12 55);
+}
+
+:root[data-theme='dark'] {
+	--background: oklch(0.19 0.015 50);
+	--foreground: oklch(0.95 0.01 70);
+	--card: oklch(0.245 0.015 50);
+	--card-foreground: oklch(0.95 0.01 70);
+	--popover: oklch(0.245 0.015 50);
+	--popover-foreground: oklch(0.95 0.01 70);
+	--primary: oklch(0.78 0.13 55);
+	--primary-foreground: oklch(0.2 0.02 50);
+	--secondary: oklch(0.245 0.015 50);
+	--secondary-foreground: oklch(0.95 0.01 70);
+	--muted: oklch(0.27 0.015 50);
+	--muted-foreground: oklch(0.74 0.02 60);
+	--accent: oklch(0.3 0.05 55);
+	--accent-foreground: oklch(0.84 0.11 55);
+	--destructive: oklch(0.76 0.14 25);
+	--border: oklch(0.36 0.015 50);
+	--input: oklch(0.5 0.015 50);
+	--ring: oklch(0.78 0.13 55);
+	--overlay: rgba(20, 12, 8, 0.5);
+	--primary-ink: oklch(0.84 0.11 55);
+	--toast-link: oklch(0.45 0.15 38);
+}
+
+:root[data-resolved='dark'] {
+	--background: oklch(0.19 0.015 50);
+	--foreground: oklch(0.95 0.01 70);
+	--card: oklch(0.245 0.015 50);
+	--card-foreground: oklch(0.95 0.01 70);
+	--popover: oklch(0.245 0.015 50);
+	--popover-foreground: oklch(0.95 0.01 70);
+	--primary: oklch(0.78 0.13 55);
+	--primary-foreground: oklch(0.2 0.02 50);
+	--secondary: oklch(0.245 0.015 50);
+	--secondary-foreground: oklch(0.95 0.01 70);
+	--muted: oklch(0.27 0.015 50);
+	--muted-foreground: oklch(0.74 0.02 60);
+	--accent: oklch(0.3 0.05 55);
+	--accent-foreground: oklch(0.84 0.11 55);
+	--destructive: oklch(0.76 0.14 25);
+	--border: oklch(0.36 0.015 50);
+	--input: oklch(0.5 0.015 50);
+	--ring: oklch(0.78 0.13 55);
+	--overlay: rgba(20, 12, 8, 0.5);
+	--primary-ink: oklch(0.84 0.11 55);
+	--toast-link: oklch(0.45 0.15 38);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		--background: oklch(0.19 0.015 50);
+		--foreground: oklch(0.95 0.01 70);
+		--card: oklch(0.245 0.015 50);
+		--card-foreground: oklch(0.95 0.01 70);
+		--popover: oklch(0.245 0.015 50);
+		--popover-foreground: oklch(0.95 0.01 70);
+		--primary: oklch(0.78 0.13 55);
+		--primary-foreground: oklch(0.2 0.02 50);
+		--secondary: oklch(0.245 0.015 50);
+		--secondary-foreground: oklch(0.95 0.01 70);
+		--muted: oklch(0.27 0.015 50);
+		--muted-foreground: oklch(0.74 0.02 60);
+		--accent: oklch(0.3 0.05 55);
+		--accent-foreground: oklch(0.84 0.11 55);
+		--destructive: oklch(0.76 0.14 25);
+		--border: oklch(0.36 0.015 50);
+		--input: oklch(0.5 0.015 50);
+		--ring: oklch(0.78 0.13 55);
+		--overlay: rgba(20, 12, 8, 0.5);
+		--primary-ink: oklch(0.84 0.11 55);
+		--toast-link: oklch(0.45 0.15 38);
+	}
+}

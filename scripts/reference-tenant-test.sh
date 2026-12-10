@@ -46,6 +46,14 @@ refused "a palette that does not exist" "no such file" -- --palette "$WORK/nosuc
 refused "baselines that do not exist" "no such directory" -- --baselines "$WORK/nosuch" --palette "$WORK/palette.css"
 refused "--update under CI" "never by CI" CI=true -- --update
 refused "--update with a tolerance" "a tolerance is for a comparison" -u CI -- --update --tolerance 0.1
+# A palette proof (--palette with --baselines) compares its product's own baselines: never written, at its tolerance,
+# showing its app name, and only pages it has baselines of.
+WARM="$KIT/testdata/reference/palettes/warm"
+refused "a palette proof with --update" "never written" -u CI -- --update --palette "$WARM/palette.css" --baselines "$WARM/baselines"
+refused "a palette proof without its tolerance" "give its product's own --tolerance" -- --palette "$WARM/palette.css" --baselines "$WARM/baselines"
+mkdir -p "$WORK/no-name/light/sign-in"
+refused "a palette proof without an app name" "no app-name" -- --palette "$WARM/palette.css" --baselines "$WORK/no-name" --tolerance 0.08
+refused "a palette proof of a page it has no baseline of" "holds no baseline of page login" -- --palette "$WARM/palette.css" --baselines "$WARM/baselines" --tolerance 0.08 --pages sign-in,login
 [ -n "$QUICK" ] && exit 0
 
 # An overlay may add tenant-owned files only: not a kit-owned file, nor one under a kit-owned link.
