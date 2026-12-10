@@ -554,6 +554,9 @@ func TestDirectoryRefusalsTakeTheFloor(t *testing.T) {
 			t.Fatalf("%s: refused after %v, before the floor", c.user, took)
 		}
 	}
+	// A success is not held back: with a floor no sign-in comes near, even under -race on a loaded runner, a success
+	// that waited for it would take the whole floor. (A 200 ms ceiling also failed a success that took 439 ms there.)
+	e.svc.floor = 10 * time.Second
 	start := time.Now()
 	if _, err := e.signIn("ana", pw, "192.0.2.9"); err != nil || time.Since(start) >= e.svc.floor {
 		t.Fatalf("a success: %v after %v", err, time.Since(start))
