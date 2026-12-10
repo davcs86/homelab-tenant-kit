@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Kit CI only, on a copy outside git: generated-ui-smoke.sh <copy> [--legacy-roles|--without-member|--renamed-*|--all-role-sets].
 # Installs its UI from this checkout's packed packages (Go, pnpm, Chromium); a flag edits roles.yaml, restored at exit.
-# --all-role-sets runs the generated role set and then each edited one, installing and checking the UI once.
+# --all-role-sets runs the generated role set and then each edited one, installing and checking the UI once. The layout
+# specs (LAYOUT_SPECS) and the visual baselines run under the generated and the legacy role set only: they draw the same
+# pages under a renamed or missing role (owner decision 2026-12-10, OQ-19). Every other spec runs under every role set.
 # A batch (generated-tenants.sh) sets KIT_UI_PACKS to packages already packed, KIT_UI_BROWSERS to a file naming the
 # Playwright whose Chromium is installed, and KIT_UI_SKIP_CHECK=1 for a ui/ that already passed pnpm check.
 set -euo pipefail
@@ -40,11 +42,32 @@ fi
 "$BASH" "$KIT/scripts/kit-ui-packages.sh" "$TENANT/ui"
 
 roles="$TENANT/api/acl/roles.yaml"
+# The kit's layout specs (Phase 4 Task 7): axe at three widths, touch targets and text, the palette's contrast pairs.
+LAYOUT_SPECS=(a11y.spec.ts targets.spec.ts palette.spec.ts)
+ASIDE="$TENANT/ui/.layout-specs-aside"
+
+# layout_aside: the layout specs out of e2e/ for a role set that does not run them; each must exist, so a renamed spec
+# fails here rather than running nowhere. layout_back puts them back.
+layout_aside() {
+  local spec
+  mkdir "$ASIDE"
+  for spec in "${LAYOUT_SPECS[@]}"; do
+    [ -f "e2e/$spec" ] || { echo "no e2e/$spec to set aside" >&2; exit 1; }
+    mv "e2e/$spec" "$ASIDE/$spec"
+  done
+}
+layout_back() {
+  [ -d "$ASIDE" ] || return 0
+  mv "$ASIDE"/*.spec.ts e2e/
+  rmdir "$ASIDE"
+}
 
 # role_set <mode>: the end-to-end and visual tests under the generated role set, or the one the mode edits it into.
 role_set() {
-  local MODE="$1" LEGACY="" E2E_LOG skipped expected first project page views view theme
+  local MODE="$1" LEGACY="" LAYOUT="" E2E_LOG skipped expected first project page views view theme
   [ "$MODE" != --legacy-roles ] || LEGACY=1
+  # The generated and the legacy role set run the layout specs and write the visual baselines; the others do not.
+  [ -n "$MODE" ] && [ -z "$LEGACY" ] || LAYOUT=1
   # Each mode starts from the generated role set, whatever ran before it.
   cp "$roles" "$roles.generated"
   case "$MODE" in
@@ -63,8 +86,10 @@ role_set() {
     if grep -Eq '^[^#]*tenantkit_users|^scopes:' "$roles"; then echo "--legacy-roles: could not strip $roles" >&2; exit 1; fi
   fi
 
+  [ -n "$LAYOUT" ] || layout_aside
   E2E_LOG="$(mktemp)"
   bash ../scripts/ui-e2e.sh | tee "$E2E_LOG"
+  layout_back
   # The full role set skips nothing; the legacy one skips exactly the user-administration and token tests.
   skipped="$(sed -n 's/^SKIPPED \(.*\) -- .*/\1/p' "$E2E_LOG" | sort)"
   rm -f "$E2E_LOG"
@@ -132,6 +157,11 @@ EOF
     exit 1
   fi
 
+  if [ -z "$LAYOUT" ]; then
+    mv -f "$roles.generated" "$roles"
+    echo "PASS $MODE: the UI passes its end-to-end tests (layout specs and visual baselines: the generated and legacy role sets)"
+    return
+  fi
   # No baselines ship with the kit: writing them once proves the visual configuration runs.
   bash ../scripts/ui-e2e.sh visual --update-snapshots
   for project in light dark desktop-light desktop-dark phone-light phone-dark; do
@@ -143,8 +173,8 @@ EOF
   mv -f "$roles.generated" "$roles"
   echo "PASS ${MODE:-the generated role set}: the UI passes its end-to-end tests and writes visual baselines"
 }
-# A run that stops partway leaves the generated role set.
-trap '[ ! -f "$roles.generated" ] || mv -f "$roles.generated" "$roles"' EXIT
+# A run that stops partway leaves the generated role set and every spec in e2e/.
+trap '[ ! -f "$roles.generated" ] || mv -f "$roles.generated" "$roles"; [ ! -d "$ASIDE" ] || { mv "$ASIDE"/*.spec.ts "$TENANT/ui/e2e/" && rmdir "$ASIDE"; }' EXIT
 
 cd "$TENANT/ui"
 pnpm install --no-frozen-lockfile
