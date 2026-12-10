@@ -45,6 +45,10 @@ IMPORT_VOLUME="[[.Name]]-smoke-import-${SUFFIX}"
 IMPORT_OUT="$(mktemp)"
 [[- end]]
 TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+[[- if .AuditHashed]]
+# The key of audit lines' username_hmac (tenantkit.yaml's audit: {usernames: hashed}), for every serve.
+AUDIT_ENV=(-e "AUDIT_KEY=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')")
+[[- end]]
 PERSON="smoke-${SUFFIX}"
 [[- if .HasLocal]]
 SECRET="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -123,7 +127,7 @@ base64 -d <<<"H4sIAAAAAAACAwsO9MksSVVIyy/KTSxRMGZgYmBkZHBQUGBgYGAEYiYGBADxWdD4hA
 chmod 755 "$LEGACY"
 chmod 644 "${LEGACY}/[[.Name]].db"
 if out="$(docker run --rm --network none "${HARDENED[@]}" -v "${LEGACY}:/data:ro" -e INTERNAL_API_TOKEN="$TOKEN" \
-  "${TENANT_ENV[@]}" "$IMAGE" 2>&1)"; then
+  [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" 2>&1)"; then
   fail "legacy data" "serve started on a legacy file under the kit's name"
 fi
 grep -q "/data/[[.Name]].db has tables and no tenantkit_schema_version" <<<"$out" || fail "legacy data" "the refusal does not name the file: ${out}"
@@ -140,7 +144,7 @@ UNUSED_LDAP_ENV=(-e LDAP_URL=ldap://localhost:3890 -e "LDAP_BASE_DN=dc=smoke,dc=
 [[- end]]
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "${IMPORT_VOLUME}:/data" -v "${LEGACY}:/legacy:ro" -e IMPORT_FROM=/legacy \
   -p "127.0.0.1:${PORT}:[[.APIPort]]" [[if .HasMCP]]-p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" [[end]]-e INTERNAL_API_TOKEN="$TOKEN" \
-  [[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${UNUSED_LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${UNUSED_LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 status=""
 for _ in $(seq 1 30); do
   status="$(curl -sS -o "$IMPORT_OUT" -w '%{http_code}' "http://127.0.0.1:${PORT}/healthz" 2>/dev/null)" && break
@@ -197,7 +201,7 @@ set +a
 pass "the test directory answers"
 [[- end]]
 docker run -d --name "$NAME" "${HARDENED[@]}" --network "container:${DATABASE}" -e DATABASE_URL \
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- else -]]
 docker volume create "$VOLUME" >/dev/null
 [[- if .HasLDAP]]
@@ -210,11 +214,11 @@ set -a
 set +a
 pass "the test directory answers"
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data --network "container:${DIRECTORY_CONTAINER}" \
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${LDAP_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${LDAP_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- else]]
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data -p "127.0.0.1:${PORT}:[[.APIPort]]" \[[if .HasMCP]]
   -p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" \[[end]]
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- end]]
 [[- end]]
 wait_healthy "serve answers /healthz on a read-only root"
@@ -342,6 +346,21 @@ pass "with external_accounts existing, a directory person nobody created is refu
 [[- end]]
 [[- end]]
 
+[[- if .AuditHashed]]
+
+# tenantkit.yaml's audit: {usernames: hashed}: a refused sign-in's audit line holds the username's keyed hash, and no
+# log line holds the username.
+AUDITED="audit-${SUFFIX}"
+status="$(printf '{"username":"%s","password":"wrong-%s","clientAddress":"127.0.0.3"}' "$AUDITED" "$SUFFIX" |
+  curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" -H "Authorization: Bearer ${TOKEN}" \
+    --data-binary @- "http://127.0.0.1:${PORT}/tenantkit.identity.v1.SessionService/SignIn")"
+[ "$status" = 401 ] || fail "audit" "a sign-in as an unknown user got ${status}, want 401"
+logs="$(docker logs "$NAME" 2>&1)"
+grep -q '^{.*"msg":"audit".*"username_hmac":"[0-9a-f]\{64\}".*"action":"SignIn"' <<<"$logs" ||
+  fail "audit" "no SignIn audit line holding username_hmac"
+if grep -qi "$AUDITED" <<<"$logs"; then fail "audit" "a log line holds the username tried"; fi
+pass "a refused sign-in's audit line holds the username's keyed hash, never the username"
+[[- end]]
 printf '%s\n' "$SMOKE_GUARDED_BODY" | call "$SMOKE_GUARDED_METHOD" "$session" >/dev/null || fail "guarded method" "exit $?"
 pass "a guarded method accepts the session"
 [[- if .HasMCP]]

@@ -42,8 +42,9 @@ type ldapEnv struct {
 
 func ldapDN(uid string) string { return "uid=" + uid + ",ou=people," + ldapBase }
 
-// newLDAPEnv serves the session service with the directory as a source, beside local passwords when withLocal.
-func newLDAPEnv(t *testing.T, authMode string, accounts identity.ExternalAccounts, withLocal bool) *ldapEnv {
+// newLDAPEnv serves the session service with the directory as a source, beside local passwords when withLocal; opts
+// configure the session service further.
+func newLDAPEnv(t *testing.T, authMode string, accounts identity.ExternalAccounts, withLocal bool, opts ...Option) *ldapEnv {
 	t.Helper()
 	db, roles := kittest.OpenWith(t, kittest.AdminRolesYAML)
 	internal, err := rpc.InternalTokenAuthenticator(internalToken)
@@ -68,7 +69,7 @@ func newLDAPEnv(t *testing.T, authMode string, accounts identity.ExternalAccount
 	if withLocal {
 		pw = local.NewSource(db)
 	}
-	svc, err := New(db, pw, sessions, roles, authMode, log, WithLDAP(LDAP{Source: src, GroupPrefix: prefix, Accounts: accounts}))
+	svc, err := New(db, pw, sessions, roles, authMode, log, append([]Option{WithLDAP(LDAP{Source: src, GroupPrefix: prefix, Accounts: accounts})}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

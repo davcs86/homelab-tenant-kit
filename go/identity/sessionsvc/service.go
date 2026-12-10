@@ -3,7 +3,11 @@
 package sessionsvc
 
 import (
+	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -52,6 +56,8 @@ type Service struct {
 	floor time.Duration
 	// withdraw clears the roles of an account linked to a person outside the tenant; tests slow it down.
 	withdraw func(context.Context, identity.Result) error
+	// auditKey, when set, keys the username_hmac an audit line holds instead of the username (WithAuditKey).
+	auditKey []byte
 }
 
 // directoryRefusalFloor hides how long a refusal through the directory took to decide, the store's work included;
@@ -112,6 +118,22 @@ func WithLDAP(cfg LDAP) Option {
 	}
 }
 
+// MinAuditKey is the least length, in bytes, of the audit key (OQ-10).
+const MinAuditKey = 32
+
+// WithAuditKey has each refused sign-in's audit line hold username_hmac, the lowercase hex HMAC-SHA256 under key of
+// the folded username truncated to 64 bytes, and no username (tenantkit.yaml audit: {usernames: hashed}, spec
+// 2026-12-09 §6.7). A key shorter than MinAuditKey is refused, never named.
+func WithAuditKey(key []byte) Option {
+	return func(s *Service) error {
+		if len(key) < MinAuditKey {
+			return fmt.Errorf("sessionsvc: the audit key must be at least %d bytes", MinAuditKey)
+		}
+		s.auditKey = bytes.Clone(key)
+		return nil
+	}
+}
+
 var _ identityv1connect.SessionServiceHandler = (*Service)(nil)
 
 // New returns the service. source is the local password source, nil when the tenant has none; authMode is AUTH_MODE;
@@ -162,13 +184,25 @@ func errUnavailable() error {
 // maxAuditedUsername bounds, in bytes, the attempted username an audit line holds.
 const maxAuditedUsername = 64
 
-// auditSignIn writes the one audit line of a sign-in refused before any user was found, naming the username tried.
+// auditSignIn writes the one audit line of a sign-in refused before any user was found, naming the username tried,
+// or with an audit key its keyed hash only.
 func (s *Service) auditSignIn(ctx context.Context, username, outcome string) {
-	if len(username) > maxAuditedUsername {
-		username = strings.ToValidUTF8(username[:maxAuditedUsername], "")
+	who := slog.String("username", strconv.QuoteToASCII(bound(username)))
+	if s.auditKey != nil {
+		mac := hmac.New(sha256.New, s.auditKey)
+		mac.Write([]byte(bound(strings.ToLower(username))))
+		who = slog.String("username_hmac", hex.EncodeToString(mac.Sum(nil)))
 	}
-	s.log.InfoContext(ctx, "audit", slog.String("actor_kind", "person"), slog.String("username", strconv.QuoteToASCII(username)),
+	s.log.InfoContext(ctx, "audit", slog.String("actor_kind", "person"), who,
 		slog.String("action", "SignIn"), slog.String("outcome", outcome))
+}
+
+// bound truncates a username to maxAuditedUsername bytes, dropping a character cut in two.
+func bound(username string) string {
+	if len(username) > maxAuditedUsername {
+		return strings.ToValidUTF8(username[:maxAuditedUsername], "")
+	}
+	return username
 }
 
 // usernameKey folds case: usernames match without regard to it.

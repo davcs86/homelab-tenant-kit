@@ -158,6 +158,9 @@ type data struct {
 	MCPPort, MCPBodyLimit int
 	// ExternalAccounts is tenantkit.yaml's external_accounts, provision when unset.
 	ExternalAccounts string
+	// AuditHashed is set by audit.usernames hashed: serve requires AUDIT_KEY and audit lines hold its HMAC of the
+	// username. SignInOptions is set when main.go builds options for the session service: with sso, ldap or AuditHashed.
+	AuditHashed, SignInOptions bool
 	// Postgres is set when store is postgres; PostgresImage runs the database its tests and scripts need.
 	Postgres                                          bool
 	PostgresImage, PostgresInitDBArgs, DatabaseCAPath string
@@ -251,6 +254,9 @@ func newData(cfg Config) data {
 		ExternalAccounts: cmp.Or(cfg.ExternalAccounts, "provision"),
 		MCPPort:          cfg.MCPPort(),
 		MCPBodyLimit:     mcpBodyLimit,
+
+		AuditHashed:   cfg.Audit.Hashed(),
+		SignInOptions: cfg.hasSource("sso") || cfg.hasSource("ldap") || cfg.Audit.Hashed(),
 
 		Postgres:           cfg.Store == "postgres",
 		PostgresImage:      postgresImage,

@@ -45,7 +45,18 @@ type Config struct {
 	Bind map[string]BindEntry `yaml:"bind"`
 	// StoreOptions are SQLite settings beyond the kit's defaults (spec 2026-12-09 G22); refused with store postgres.
 	StoreOptions StoreOptions `yaml:"store_options"`
+	// Audit says what a refused sign-in's audit line holds (spec 2026-12-09 §6.7, G14).
+	Audit Audit `yaml:"audit"`
 }
+
+// Audit is audit: usernames is plain (the default: the username tried, quoted and bounded) or hashed (its keyed hash,
+// keyed by the generated secret audit_key, and no username).
+type Audit struct {
+	Usernames string `yaml:"usernames"`
+}
+
+// Hashed reports whether audit lines hold a keyed hash of the username instead of the username.
+func (a Audit) Hashed() bool { return a.Usernames == "hashed" }
 
 // StoreOptions are store_options: secure_delete has SQLite overwrite deleted content instead of leaving it in free
 // space until the page is reused.
@@ -147,6 +158,7 @@ var (
 	directorySources = []string{"sso", "ldap"}
 	serviceAuths     = []string{"token"}
 	mcpWires         = []string{"connect", "compat"}
+	auditUsernames   = []string{"plain", "hashed"}
 	exposures        = []string{"private", "public"}
 	// ExternalAccountChoices are identity.ProvisionAccounts and identity.ExistingAccounts; a test holds them equal.
 	ExternalAccountChoices = []string{"provision", "existing"}
@@ -254,6 +266,12 @@ func (c Config) validate() error {
 	}
 	if c.StoreOptions.SecureDelete && c.Store == "postgres" {
 		errs = append(errs, errors.New("store_options.secure_delete needs store sqlite: postgres has no such setting"))
+	}
+	switch {
+	case c.Audit.Usernames != "" && !slices.Contains(auditUsernames, c.Audit.Usernames):
+		errs = append(errs, fmt.Errorf("unknown audit.usernames %q; use one of %v", c.Audit.Usernames, auditUsernames))
+	case c.Audit.Hashed() && !c.hasSource("local") && !c.hasSource("ldap"):
+		errs = append(errs, errors.New("audit.usernames hashed needs local or ldap among identity: only a password sign-in writes the audit line it hashes"))
 	}
 	return errors.Join(errs...)
 }
