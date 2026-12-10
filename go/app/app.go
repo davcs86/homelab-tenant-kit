@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"slices"
@@ -28,14 +29,55 @@ const shutdownTimeout = 8 * time.Second
 // readHeaderTimeout bounds a request's headers on a tenant listener's HTTP server, as on the kit's.
 const readHeaderTimeout = 10 * time.Second
 
-// Listener is a tenant's own listener on Port, on all interfaces. Exactly one of Handler and Serve is set: Handler is
-// served over HTTP; Serve is given the socket and a context that ends at shutdown, when the socket is also closed.
-// Serve returning before shutdown, nil included, stops the process.
+// Listener is a tenant's own listener on Port, on Host, all interfaces when empty. Exactly one of Handler and Serve is
+// set: Handler is served over HTTP; Serve is given the socket and a context that ends at shutdown, when the socket is
+// also closed. Serve returning before shutdown, nil included, stops the process.
 type Listener struct {
 	Name    string
 	Port    int
 	Handler http.Handler
 	Serve   func(ctx context.Context, ln net.Listener) error
+	// Host and Off are set by the kit's main.go from tenantkit.yaml's bind (BindHost), never by listeners.List: Host is
+	// the address to bind, and an Off listener is not started, which serve logs once.
+	Host string
+	Off  bool
+}
+
+// Bind is a listener's entry in tenantkit.yaml's bind: Env names the variable holding its address, Port is its port,
+// and with OffWhenUnset (a tenant listener's when_unset: off) it does not start while the variable is unset or empty.
+type Bind struct {
+	Env          string
+	Port         int
+	OffWhenUnset bool
+}
+
+// BindHost reads b's variable: unset or empty is all interfaces (""), or off with OffWhenUnset; an IP literal, or
+// <IP literal>:<port> with b's port, is that address. Anything else, a host name included, is refused naming the
+// variable, never its value.
+func BindHost(getenv func(string) string, b Bind) (host string, off bool, err error) {
+	v := getenv(b.Env)
+	if v == "" {
+		return "", b.OffWhenUnset, nil
+	}
+	if ip, err := netip.ParseAddr(v); err == nil {
+		return ip.String(), false, nil
+	}
+	if h, p, err := net.SplitHostPort(v); err == nil && p == strconv.Itoa(b.Port) {
+		if ip, err := netip.ParseAddr(h); err == nil {
+			return ip.String(), false, nil
+		}
+	}
+	return "", false, fmt.Errorf("config: %s must be an IP address, optionally with :%d", b.Env, b.Port)
+}
+
+// BindAddr is the address a kit listener on port listens on: host:port from env's variable as BindHost reads it, the
+// host empty (all interfaces) while the variable is unset or empty.
+func BindAddr(getenv func(string) string, env string, port int) (string, error) {
+	host, _, err := BindHost(getenv, Bind{Env: env, Port: port})
+	if err != nil {
+		return "", err
+	}
+	return net.JoinHostPort(host, strconv.Itoa(port)), nil
 }
 
 // Task is a tenant's background work, started before any listener; Run's context ends at shutdown.
@@ -149,11 +191,15 @@ func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *s
 	var funcs []Listener
 	names := map[*http.Server]string{}
 	for _, l := range rt.Listeners {
-		if l.Handler == nil {
+		switch {
+		case l.Off:
+			log.Info("listener off: "+l.Name, slog.String("listener", l.Name))
+			continue
+		case l.Handler == nil:
 			funcs = append(funcs, l)
 			continue
 		}
-		s := &http.Server{Addr: ":" + strconv.Itoa(l.Port), Handler: l.Handler, ReadHeaderTimeout: readHeaderTimeout}
+		s := &http.Server{Addr: net.JoinHostPort(l.Host, strconv.Itoa(l.Port)), Handler: l.Handler, ReadHeaderTimeout: readHeaderTimeout}
 		servers = append(servers, s)
 		names[s] = l.Name
 	}
@@ -202,7 +248,7 @@ func serve(ctx context.Context, log *slog.Logger, start func(context.Context, *s
 		}()
 	}
 	for _, l := range funcs {
-		addr := ":" + strconv.Itoa(l.Port)
+		addr := net.JoinHostPort(l.Host, strconv.Itoa(l.Port))
 		ln, err := net.Listen("tcp", addr)
 		if err != nil {
 			return errors.Join(fmt.Errorf("listen on %s for listener %s: %w", addr, l.Name, err), sh.shutdown())

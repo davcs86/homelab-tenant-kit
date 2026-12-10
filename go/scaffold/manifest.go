@@ -181,12 +181,24 @@ func manifestProblems(dir string, cfg Config) ([]string, error) {
 		return []string{ManifestFile + ": " + err.Error()}, nil
 	}
 	var problems []string
+	m, _ := have.(map[string]any)
+	services, _ := m["services"].(map[string]any)
+	api, _ := services["api"].(map[string]any)
+	env, _ := api["env"].(map[string]any)
+	// A bind variable reaches the API only through the manifest; with when_unset: all, leaving it out is deliberate.
+	for _, key := range slices.Sorted(maps.Keys(cfg.Bind)) {
+		b := cfg.Bind[key]
+		if _, set := env[b.Env]; set || b.WhenUnset == "all" {
+			continue
+		}
+		unset := "set it empty for all interfaces"
+		if b.WhenUnset == "off" {
+			unset = "set it empty to leave " + key + " off"
+		}
+		problems = append(problems, fmt.Sprintf("%s: bind.%s needs services.api.env.%s (%s)", ManifestFile, key, b.Env, unset))
+	}
 	if cfg.Store == "postgres" {
 		// An import reads into a SQLite store; main.go refuses these at start too.
-		m, _ := have.(map[string]any)
-		services, _ := m["services"].(map[string]any)
-		api, _ := services["api"].(map[string]any)
-		env, _ := api["env"].(map[string]any)
 		for _, name := range []string{"IMPORT_FROM", "IMPORT_FILE"} {
 			if _, set := env[name]; set {
 				problems = append(problems, fmt.Sprintf("%s: services.api.env.%s needs store: sqlite; this service's store is postgres", ManifestFile, name))

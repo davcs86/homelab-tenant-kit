@@ -218,9 +218,17 @@ wait_healthy "serve answers /healthz on a read-only root"
 
 logs="$(docker logs "$NAME" 2>&1)"
 grep -q '^{.*"msg":"listening"' <<<"$logs" || fail "logs" "no JSON line saying listening"
-pass "logs are JSON lines"[[range .TenantListeners]]
+pass "logs are JSON lines"[[range .TenantListeners]][[if .Off]]
+# [[.Name]] starts only while [[.Bind]] is set (tenantkit.yaml's bind, when_unset: off); its value is never printed.
+if printf '%s\n' "${SMOKE_ENV[@]}" | grep -q '^[[.Bind]]=.'; then
+  grep -q '^{.*"msg":"listening".*"listener":"[[.Name]]"' <<<"$logs" || fail "logs" "no line saying listener [[.Name]] is listening"
+  pass "listener [[.Name]] is listening"
+else
+  grep -q '^{.*"msg":"listener off: [[.Name]]"' <<<"$logs" || fail "logs" "no line saying listener [[.Name]] is off"
+  pass "listener [[.Name]] is off while [[.Bind]] is unset"
+fi[[else]]
 grep -q '^{.*"msg":"listening".*"listener":"[[.Name]]"' <<<"$logs" || fail "logs" "no line saying listener [[.Name]] is listening"
-pass "listener [[.Name]] is listening"[[end]]
+pass "listener [[.Name]] is listening"[[end]][[end]]
 
 # Lines of `admin list` other than its header and the JSON log lines are users.
 users() {

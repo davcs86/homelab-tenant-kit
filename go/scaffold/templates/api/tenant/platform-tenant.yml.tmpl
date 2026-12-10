@@ -70,6 +70,13 @@ services:
       MCP_OAUTH_RESOURCE: "${route.mcp.origin}/mcp"
 [[- end]]
 [[- end]]
+[[- if .ManifestBinds]]
+      # Bind addresses (tenantkit.yaml's bind): an IP address, optionally with its port. Empty binds all interfaces,
+      # or leaves a listener whose entry is when_unset: off unstarted.
+[[- range .ManifestBinds]]
+      [[.]]: ""
+[[- end]]
+[[- end]]
 [[- if .Postgres]]
       DATABASE_URL: "${secret.database_url}"
     files:

@@ -1,0 +1,14 @@
+kit: v0.0.0
+name: reports
+repository: github.com/example/reports
+image: {registry: ghcr.io/example}
+parts: [api, ui]
+store: sqlite
+identity: [local, sso]
+acl: {resource_grants: false}
+service_auth: token
+external_accounts: existing
+exposure: public
+ports: {api: 9201, ui: 9202}
+listeners: {probe: 9200, relay: 9203}
+bind: {api: API_ADDR, probe: PROBE_ADDR, relay: {env: RELAY_ADDR, when_unset: off}}
