@@ -73,6 +73,21 @@ expect "verify: a version that is not vX.Y.Z" 1 - verify 1.2.3
 GITHUB_REF=refs/heads/other expect "verify: not on main" 1 - verify v1.2.3
 FAKE_GREEN=0 expect "verify: no green CI for the commit" 1 - verify v1.2.3
 FAKE_CROSS_GREEN=0 expect "verify: green CI but no green cross product for the commit" 1 - verify v1.2.3
+if grep -q "dispatch cross-product.yml on main" "$work/out"; then
+  echo "PASS: verify: a missing cross product says how to get one"
+else
+  echo "FAIL: verify: a missing cross product does not say to dispatch it"; cat "$work/out"; failures=$((failures + 1))
+fi
+# Only main's own runs count: ci.yml's on the push, cross-product.yml's dispatched one.
+expect "verify: asks for the runs of this commit on main" 0 - verify v1.2.3
+for want in "workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&branch=main&event=push&status=success" \
+  "workflows/cross-product.yml/runs?head_sha=${GITHUB_SHA}&branch=main&event=workflow_dispatch&status=success"; do
+  if grep -qF -- "$want" "$CALLS"; then
+    echo "PASS: verify: asks for $want"
+  else
+    echo "FAIL: verify: did not ask for $want"; cat "$CALLS"; failures=$((failures + 1))
+  fi
+done
 FAKE_TAG_AT=$GITHUB_SHA expect "verify: tags of this commit (a resumed run)" 0 - verify v1.2.3
 FAKE_TAG_AT=$other expect "verify: a tag of another commit" 1 - verify v1.2.3
 
