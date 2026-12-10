@@ -1,11 +1,9 @@
 <script lang="ts">
-	import { page } from '$app/state';
-	import { AppShell, buttonVariants } from '@hom3lab/tenant-kit-ui';
+	import { AppShell, drawerRoutes } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
 
 	let { data, children } = $props();
-	let signOutForm = $state<HTMLFormElement>();
 
 	const entries = $derived([
 		{ href: '/account', label: 'Account' },
@@ -18,18 +16,19 @@
 			: []),
 		...nav
 	]);
+
+	// The kit's own form pages only: drawerRoutes refuses optional and rest parameters, matchers and mixed segments,
+	// which the app's own routes may use.
+	const drawer = drawerRoutes(
+		import.meta.glob([
+			'./account/tokens/new/+page.svelte',
+			'./admin/users/new/+page.svelte',
+			'./admin/users/\\[id\\]/password/+page.svelte'
+		]),
+		'.'
+	);
 </script>
 
-<form method="POST" action="/logout" bind:this={signOutForm} hidden></form>
-<AppShell {appName} user={data.user} onSignOut={() => signOutForm?.requestSubmit()}>
-	{#snippet nav()}
-		{#each entries as entry (entry.href)}
-			<a
-				href={entry.href}
-				class={buttonVariants({ variant: 'ghost' })}
-				aria-current={page.url.pathname === entry.href ? 'page' : undefined}>{entry.label}</a
-			>
-		{/each}
-	{/snippet}
+<AppShell {appName} {entries} {drawer}>
 	{@render children()}
 </AppShell>

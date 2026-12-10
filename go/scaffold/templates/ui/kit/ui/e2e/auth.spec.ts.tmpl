@@ -34,8 +34,7 @@ test('signing in lands on the home page, which names the user', async ({ page })
 test('signing out returns to /login and removes the session cookie', async ({ page }) => {
 	await signIn(page, person);
 	expect((await page.context().cookies()).map((c) => c.name)).toContain(sessionCookie);
-	await page.getByRole('button', { name: /Account menu for/ }).click();
-	await page.getByRole('menuitem', { name: 'Sign out' }).click();
+	await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' }).click();
 	await expect(page).toHaveURL('/login');
 	expect((await page.context().cookies()).map((c) => c.name)).not.toContain(sessionCookie);
 	await page.goto('/');

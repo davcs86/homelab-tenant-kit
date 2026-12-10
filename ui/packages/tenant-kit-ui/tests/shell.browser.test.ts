@@ -1,0 +1,280 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { SvelteURL } from 'svelte/reactivity';
+import { navModel, toast, type NavEntry } from '../src/lib/index.js';
+import { kit, page as appPage } from './app/kit.svelte.js';
+import { expectNoAxeViolations } from './axe.js';
+import AppShellHarness from './fixtures/AppShellHarness.svelte';
+import PageHeaderBackHarness from './fixtures/PageHeaderBackHarness.svelte';
+import ShellHarness from './fixtures/ShellHarness.svelte';
+import ToasterHarness from './fixtures/ToasterHarness.svelte';
+import { renderInMain } from './render.js';
+
+const token = (name: string) =>
+	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const style = (el: Element) => getComputedStyle(el);
+
+const ENTRIES: NavEntry[] = [
+	{ href: '/reports', label: 'Reports', primary: true },
+	{ href: '/people', label: 'People', primary: true },
+	{ href: '/places', label: 'Places', primary: true },
+	{ href: '/plans', label: 'Plans', primary: true },
+	{ href: '/account', label: 'Account' },
+	{ href: '/account/tokens', label: 'Access tokens' }
+];
+
+/** Every label the navigation shows, in order: the entries, then the shell's own two. */
+const ALL = [...ENTRIES.map((e) => e.label), 'Change theme', 'Sign out'];
+
+function at(pathname: string): void {
+	appPage.url = new SvelteURL(new URL(pathname, location.origin).href);
+}
+
+beforeEach(() => {
+	kit.reset();
+	at('/');
+});
+afterEach(async () => {
+	toast.dismiss();
+	if (appPage.state.drawer) {
+		history.back();
+		await vi.waitFor(() => expect(appPage.state.drawer).toBeUndefined());
+	}
+	await page.viewport(414, 896);
+});
+
+describe('navModel', () => {
+	it('up to three primary entries become tabs; More holds the rest; the side nav holds every entry; Sign out is last', () => {
+		const nav = navModel(ENTRIES, '/');
+		expect(nav.tabs.map((e) => e.label)).toEqual(['Reports', 'People', 'Places']);
+		expect(nav.more.map((e) => e.label)).toEqual([
+			'Plans',
+			'Account',
+			'Access tokens',
+			'Change theme',
+			'Sign out'
+		]);
+		expect(nav.side.map((e) => e.label)).toEqual(ALL);
+		expect(nav.more.at(-1)?.kind).toBe('signout');
+		expect(nav.side.at(-1)?.kind).toBe('signout');
+	});
+
+	it('a child route counts as its section, and only the closest section is current', () => {
+		const current = (pathname: string) =>
+			navModel(ENTRIES, pathname)
+				.side.filter((e) => e.current)
+				.map((e) => e.label);
+		expect(current('/account/tokens/new')).toEqual(['Access tokens']);
+		expect(current('/account/tokens')).toEqual(['Access tokens']);
+		expect(current('/account')).toEqual(['Account']);
+		expect(current('/reports/2026/q4')).toEqual(['Reports']);
+		expect(current('/reportsx')).toEqual([]);
+		// The home entry is current on the home page only.
+		const home = navModel([{ href: '/', label: 'Home', primary: true }], '/reports');
+		expect(home.side.filter((e) => e.current)).toEqual([]);
+		expect(navModel([{ href: '/', label: 'Home' }], '/').side[0].current).toBe(true);
+	});
+});
+
+describe('AppShell with entries', () => {
+	it('at 390 px: one Primary navigation, a tab bar of at most four items, and a More sheet with the rest', async () => {
+		await page.viewport(390, 844);
+		const screen = await render(ShellHarness, { entries: ENTRIES });
+		const navs = screen.getByRole('navigation', { name: 'Primary' });
+		await expect.element(navs).toBeVisible();
+		expect(navs.elements()).toHaveLength(1);
+		const tabs = navs.element().querySelectorAll('a, button');
+		expect([...tabs].map((t) => t.textContent?.trim())).toEqual([
+			'Reports',
+			'People',
+			'Places',
+			'More'
+		]);
+		for (const tab of tabs) {
+			expect(tab.getBoundingClientRect().height, tab.textContent!).toBeGreaterThanOrEqual(52);
+			expect(style(tab).fontSize).toBe('12px');
+		}
+		await expectNoAxeViolations();
+
+		await navs.getByRole('button', { name: 'More' }).click();
+		const more = page.getByRole('dialog', { name: 'More' });
+		await expect.element(more).toBeVisible();
+		const rows = more.element().querySelectorAll('li a, li button');
+		expect([...rows].map((r) => r.querySelector('[data-label]')?.textContent)).toEqual([
+			'Plans',
+			'Account',
+			'Access tokens',
+			'Change theme',
+			'Sign out'
+		]);
+		for (const row of rows) {
+			expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(56);
+		}
+		await expectNoAxeViolations();
+	});
+
+	for (const [width, height] of [
+		[980, 780],
+		[1280, 800]
+	]) {
+		it(`at ${width} px: a side nav with every entry, Sign out last, and no More`, async () => {
+			await page.viewport(width, height);
+			const screen = await render(ShellHarness, { entries: ENTRIES });
+			const nav = screen.getByRole('navigation', { name: 'Primary' });
+			await expect.element(nav).toBeVisible();
+			expect(nav.elements()).toHaveLength(1);
+			expect(nav.element().getBoundingClientRect().width).toBe(225);
+			const items = [...nav.element().querySelectorAll('a[data-entry], button[data-entry]')];
+			expect(items.map((i) => i.textContent?.trim())).toEqual(ALL);
+			for (const item of items) {
+				expect(item.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+			}
+			await expect.element(screen.getByRole('button', { name: 'More' })).not.toBeInTheDocument();
+			await expectNoAxeViolations();
+		});
+	}
+
+	it('marks the current section for a child route', async () => {
+		await page.viewport(1280, 800);
+		at('/account/tokens/new');
+		const screen = await render(ShellHarness, { entries: ENTRIES });
+		const nav = screen.getByRole('navigation', { name: 'Primary' });
+		await expect
+			.element(nav.getByRole('link', { name: 'Access tokens' }))
+			.toHaveAttribute('aria-current', 'page');
+		await expect
+			.element(nav.getByRole('link', { name: 'Account' }))
+			.not.toHaveAttribute('aria-current');
+		expect(style(nav.getByRole('link', { name: 'Access tokens' }).element()).color).toBe(
+			token('--primary')
+		);
+	});
+
+	it('Sign out posts the sign-out form, or calls onSignOut', async () => {
+		await page.viewport(1280, 800);
+		const onSignOut = vi.fn();
+		const screen = await render(ShellHarness, { entries: ENTRIES, onSignOut });
+		const button = screen.getByRole('button', { name: 'Sign out' });
+		const form = button.element().closest('form')!;
+		expect(form.method).toBe('post');
+		expect(new URL(form.action).pathname).toBe('/logout');
+		await button.click();
+		expect(onSignOut).toHaveBeenCalledOnce();
+	});
+
+	it('Change theme opens the theme sheet', async () => {
+		await page.viewport(1280, 800);
+		const screen = await render(ShellHarness, { entries: ENTRIES });
+		await screen.getByRole('button', { name: 'Change theme' }).click();
+		await expect.element(page.getByRole('dialog', { name: 'Change theme' })).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	it('hosts the drawer: a data-drawer link opens its page in a sheet', async () => {
+		await page.viewport(1280, 800);
+		const screen = await render(ShellHarness, { entries: ENTRIES });
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		await expect.element(page.getByRole('dialog', { name: 'Add user' })).toBeVisible();
+	});
+
+	it('the header row is 48 px and the skip link moves to the content', async () => {
+		await page.viewport(390, 844);
+		const screen = await render(ShellHarness, { entries: ENTRIES });
+		const header = screen.container.querySelector('[data-slot="app-shell-header"]')!;
+		expect(header.getBoundingClientRect().height).toBeGreaterThanOrEqual(48);
+		await userEvent.tab();
+		const skip = screen.getByRole('link', { name: 'Skip to content' });
+		await expect.element(skip).toHaveFocus();
+		await expect.element(skip).toHaveAttribute('href', '#main');
+	});
+});
+
+describe('AppShell with the v1.1 props alone', () => {
+	it("renders v1.1's header: the Main navigation and the user menu, no Primary navigation", async () => {
+		const screen = await render(AppShellHarness, { user: { username: 'test-user' } });
+		await expect.element(screen.getByRole('navigation', { name: 'Main' })).toBeVisible();
+		await expect
+			.element(screen.getByRole('button', { name: 'Account menu for test-user' }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole('navigation', { name: 'Primary' }))
+			.not.toBeInTheDocument();
+	});
+});
+
+describe('PageHeader', () => {
+	it('h1 30/600, a back link whose "‹" is decorative, and the hairline of an account page', async () => {
+		const screen = await renderInMain(PageHeaderBackHarness, {});
+		const h1 = screen.getByRole('heading', { level: 1, name: 'Access tokens' }).element();
+		expect(style(h1).fontSize).toBe('30px');
+		expect(style(h1).fontWeight).toBe('600');
+		const back = screen.getByRole('link', { name: 'Account', exact: true });
+		await expect.element(back).toHaveAttribute('href', '/account');
+		expect(back.element().querySelector('[aria-hidden="true"]')?.textContent).toBe('‹');
+		expect(back.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+		const header = screen.container.querySelector('[data-slot="page-header"]')!;
+		expect(style(header).borderBottomWidth).toBe('1px');
+		expect(style(header).borderBottomColor).toBe(token('--border'));
+		await expectNoAxeViolations('component');
+	});
+});
+
+describe('Toaster', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('bottom-centre, 84 px up, on the inverted surface; an action is the toast button', async () => {
+		await page.viewport(390, 844);
+		await render(ToasterHarness);
+		toast('Saved', { action: { label: 'Undo', onClick: () => {} } });
+		const item = page.getByRole('listitem').filter({ hasText: 'Saved' });
+		await expect.element(item).toBeVisible();
+		await vi.waitFor(() =>
+			expect(innerHeight - item.element().getBoundingClientRect().bottom).toBe(84)
+		);
+		expect(style(item.element()).backgroundColor).toBe(token('--foreground'));
+		expect(style(item.element()).color).toBe(token('--background'));
+		const undo = item.getByRole('button', { name: 'Undo' }).element();
+		expect(style(undo).color).toBe(token('--toast-link'));
+		expect(undo.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+		await expectNoAxeViolations('component');
+	});
+
+	it('a toast is polite and leaves after 6 s', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+		await render(ToasterHarness);
+		toast('Saved');
+		const item = page.getByRole('listitem').filter({ hasText: 'Saved' });
+		await expect.poll(() => item.query()).not.toBeNull();
+		expect(item.element().closest('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
+		expect(item.element().querySelector('[role="alert"]')).toBeNull();
+		await vi.advanceTimersByTimeAsync(5_900);
+		expect(item.query()).not.toBeNull();
+		await vi.advanceTimersByTimeAsync(1_000);
+		await expect.poll(() => item.query()).toBeNull();
+	});
+
+	it('toast.failure is an alert with Try again, and leaves after 9 s', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+		await render(ToasterHarness);
+		const retry = vi.fn();
+		toast.failure("Couldn't save.", { retry });
+		const alert = page.getByRole('alert').filter({ hasText: "Couldn't save." });
+		await expect.poll(() => alert.query()).not.toBeNull();
+		await vi.advanceTimersByTimeAsync(8_900);
+		expect(alert.query()).not.toBeNull();
+		await vi.advanceTimersByTimeAsync(1_000);
+		await expect.poll(() => alert.query()).toBeNull();
+
+		toast.failure("Couldn't save.", { retry });
+		await expect.poll(() => alert.query()).not.toBeNull();
+		// Clicked directly: the timers are fake.
+		(alert.getByRole('button', { name: 'Try again' }).element() as HTMLElement).click();
+		expect(retry).toHaveBeenCalledOnce();
+		await vi.advanceTimersByTimeAsync(1_000);
+		await expect.poll(() => alert.query()).toBeNull();
+	});
+});
