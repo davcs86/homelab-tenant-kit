@@ -129,6 +129,9 @@ type settings struct {
 
 type serveSettings struct {
 	InternalAPIToken string `env:"INTERNAL_API_TOKEN,required"`
+	// ServiceKeys are the keys of the tenant's keyed services, a secret: required when roles.yaml declares
+	// service_classes, refused when it does not, and never accepted by a Connect listener (spec 2026-12-09 §6.7).
+	ServiceKeys string `env:"SERVICE_KEYS"`
 }
 
 func main() {
@@ -201,6 +204,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			var s serveSettings
 			if err := config.Load(getenv, &s); err != nil {
 				return app.Runtime{}, err
+			}
+			serviceKeys, err := rpc.ParseServiceKeys(s.ServiceKeys, roles)
+			if err != nil {
+				return app.Runtime{}, fmt.Errorf("config: %w", err)
 			}
 [[- if .Bind]]
 			// tenantkit.yaml's bind: every address is read and checked before the store opens or tenant code runs.
@@ -297,7 +304,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 				return app.Runtime{}, err
 			}
 [[- end]]
-			jobs, checks, err := tasks.List(svc, app.Deps{DB: db, Log: log, Getenv: getenv})
+			// The tenant's tasks and listeners get the service keys and the kit's authorizer; the Connect chain's
+			// authenticators stay the internal token's and the sessions'.
+			deps := app.Deps{DB: db, Log: log, Getenv: getenv, ServiceKeys: serviceKeys, Authorizer: acl.NewAuthorizer(db, roles)}
+			jobs, checks, err := tasks.List(svc, deps)
 			if err != nil {
 				return app.Runtime{}, err
 			}
@@ -309,7 +319,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			})[[if eq .MCP.Wire "compat"]]
 			// As uvicorn's limit_concurrency, the compat wire's cap also counts open connections, each request's own.
 			mcp.ConnectionCap(servers[len(servers)-1], mcpMaxConnections)[[end]][[end]]
-			tenant, err := listeners.List(svc, app.Deps{DB: db, Log: log, Getenv: getenv, Checks: append([]health.Check{db.Check()}, checks...)})
+			deps.Checks = append([]health.Check{db.Check()}, checks...)
+			tenant, err := listeners.List(svc, deps)
 			if err != nil {
 				return app.Runtime{}, err
 			}

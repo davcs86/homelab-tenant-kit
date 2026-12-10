@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
 )
 
 // Names and permissions are rendered into SQL literals: these patterns keep quotes out.
@@ -21,11 +23,13 @@ var (
 	permissionPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$`)
 )
 
-// RoleSet is a parsed roles.yaml: roles and scopes as permission sets, and each service principal's permissions.
+// RoleSet is a parsed roles.yaml: roles and scopes as permission sets, each service principal's permissions, and the
+// permissions of each class of keyed service.
 type RoleSet struct {
 	roles    map[string][]string
 	scopes   map[string][]string
 	services map[string][]string
+	classes  map[string][]string
 	retired  []string
 }
 
@@ -33,6 +37,9 @@ type rolesFile struct {
 	Roles    map[string][]string `yaml:"roles"`
 	Scopes   map[string][]string `yaml:"scopes"`
 	Services map[string][]string `yaml:"services"`
+	// ServiceClasses are the permissions of each class a service key (SERVICE_KEYS) names (spec 2026-12-09 §6.7); a
+	// keyed service holds its class's, never a services entry's.
+	ServiceClasses map[string][]string `yaml:"service_classes"`
 	// Retired roles are deleted with their grants, assignments and directory roles; others still held are refused.
 	Retired []string `yaml:"retired_roles"`
 }
@@ -57,10 +64,14 @@ func LoadRoles(fsys fs.FS, path string) (RoleSet, error) {
 	if len(f.Roles) == 0 {
 		return RoleSet{}, fmt.Errorf("roles: %s declares no roles", path)
 	}
-	for section, m := range map[string]map[string][]string{"roles": f.Roles, "scopes": f.Scopes, "services": f.Services} {
+	for section, m := range map[string]map[string][]string{"roles": f.Roles, "scopes": f.Scopes, "services": f.Services,
+		"service_classes": f.ServiceClasses} {
 		if err := check(section, m); err != nil {
 			return RoleSet{}, fmt.Errorf("roles: %s: %w", path, err)
 		}
+	}
+	if _, ok := f.ServiceClasses[principal.InternalService]; ok {
+		return RoleSet{}, fmt.Errorf("roles: %s: service_classes: %q is the kit's own caller, not a class", path, principal.InternalService)
 	}
 	for _, name := range f.Retired {
 		if !namePattern.MatchString(name) {
@@ -70,7 +81,7 @@ func LoadRoles(fsys fs.FS, path string) (RoleSet, error) {
 			return RoleSet{}, fmt.Errorf("roles: %s: role %q is under both roles and retired_roles; remove it from one", path, name)
 		}
 	}
-	return RoleSet{roles: f.Roles, scopes: f.Scopes, services: f.Services, retired: f.Retired}, nil
+	return RoleSet{roles: f.Roles, scopes: f.Scopes, services: f.Services, classes: f.ServiceClasses, retired: f.Retired}, nil
 }
 
 func check(section string, m map[string][]string) error {
@@ -152,6 +163,9 @@ func (rs RoleSet) CheckDeletions(ctx context.Context, tx *sql.Tx) error {
 // Scopes returns a copy of every scope's permissions, each list sorted, by scope name.
 func (rs RoleSet) Scopes() map[string][]string { return sortedCopy(rs.scopes) }
 
+// ServiceClasses returns a copy of every service class's permissions, each list sorted, by class name.
+func (rs RoleSet) ServiceClasses() map[string][]string { return sortedCopy(rs.classes) }
+
 func sortedCopy(m map[string][]string) map[string][]string {
 	out := make(map[string][]string, len(m))
 	for k, v := range m {
@@ -200,6 +214,26 @@ func (rs RoleSet) scopesAllow(scopes []string, permission string) bool {
 func (rs RoleSet) serviceAllows(service, permission string) bool {
 	return slices.Contains(rs.services[service], permission)
 }
+
+// HasServiceClasses reports whether roles.yaml declares service_classes, which makes SERVICE_KEYS required.
+func (rs RoleSet) HasServiceClasses() bool { return len(rs.classes) > 0 }
+
+// HasServiceClass reports whether roles.yaml declares the service class name.
+func (rs RoleSet) HasServiceClass(name string) bool {
+	_, ok := rs.classes[name]
+	return ok
+}
+
+// ClassAllows reports whether the service class holds permission; an unknown class holds nothing.
+func (rs RoleSet) ClassAllows(class, permission string) bool {
+	return slices.Contains(rs.classes[class], permission)
+}
+
+// IsName reports whether name matches the pattern of role, scope, service and class names.
+func IsName(name string) bool { return namePattern.MatchString(name) }
+
+// NamePattern is the pattern IsName matches.
+func NamePattern() string { return namePattern.String() }
 
 // Migration renders SQL, the same for sqlite and postgres, that makes the roles and role_permissions tables
 // equal to the role set. Re-running it is harmless; deleting a role also deletes its assignments and grants.

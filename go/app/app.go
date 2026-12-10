@@ -19,7 +19,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/health"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
@@ -101,6 +103,12 @@ type Deps struct {
 	Getenv func(string) string
 	// Checks are the store check and the tenant's checks, for a listener's own health answer.
 	Checks []health.Check
+	// ServiceKeys authenticate the tenant's keyed services from SERVICE_KEYS, nil when roles.yaml declares no
+	// service_classes. A tenant listener calls ServiceKeys.Authenticate and then Authorizer.Allow with the principal;
+	// no Connect listener accepts a service key.
+	ServiceKeys *rpc.ServiceKeys
+	// Authorizer is the kit's: a keyed service holds its class's permissions.
+	Authorizer acl.Authorizer
 }
 
 // Spec is what a service plugs into Run.
