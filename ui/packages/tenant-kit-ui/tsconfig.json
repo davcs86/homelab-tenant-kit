@@ -4,7 +4,7 @@
 		"lib": ["ES2024", "DOM", "DOM.Iterable"],
 		"module": "ESNext",
 		"moduleResolution": "Bundler",
-		"types": ["node", "vite/client", "@vitest/browser-playwright"],
+		"types": ["node", "vite/client", "@vitest/browser-playwright", "@sveltejs/kit"],
 		"strict": true,
 		"verbatimModuleSyntax": true,
 		"isolatedModules": true,

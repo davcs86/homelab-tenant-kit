@@ -1,0 +1,468 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cdp, page, userEvent } from 'vitest/browser';
+import type { ActionResult, SubmitFunction } from '$app/forms';
+import {
+	MIN_PASSWORD_LENGTH,
+	SetPasswordForm,
+	SsoSection,
+	drawerRoutes,
+	failedSave,
+	toast
+} from '../src/lib/index.js';
+import { kit, page as appPage } from './app/kit.svelte.js';
+import { expectNoAxeViolations } from './axe.js';
+import DrawerHarness from './fixtures/DrawerHarness.svelte';
+import ThemeSheetHarness from './fixtures/ThemeSheetHarness.svelte';
+import NewUserPage from './fixtures/routes/(app)/users/new/+page.svelte';
+import { renderInMain } from './render.js';
+
+const OFFLINE = "No connection, so this wasn't saved. Try again when you're back online.";
+const SERVER_ERROR =
+	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
+
+const style = (el: Element) => getComputedStyle(el);
+
+/** Leaves no sheet's history entry behind: Back closes an open drawer, as it does in the browser. */
+async function closeAnyDrawer(): Promise<void> {
+	if (!appPage.state.drawer) return;
+	history.back();
+	await vi.waitFor(() => expect(appPage.state.drawer).toBeUndefined());
+}
+
+beforeEach(() => {
+	kit.reset();
+	toast.dismiss();
+});
+afterEach(closeAnyDrawer);
+
+describe('drawerRoutes', () => {
+	const loader = () => Promise.resolve({ default: NewUserPage });
+	const pages = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, loader]));
+
+	it('matches [param] segments and skips (group) directories', () => {
+		const routes = drawerRoutes(
+			pages(
+				'/src/routes/(app)/users/new/+page.svelte',
+				'/src/routes/(app)/users/[id]/+page.svelte',
+				'/src/routes/(app)/(admin)/tokens/[token]/edit/+page.svelte',
+				'/src/routes/+page.svelte'
+			)
+		);
+		expect(routes.match('/users/new')).toBe(loader);
+		expect(routes.match('/users/u-1')).toBe(loader);
+		expect(routes.match('/tokens/t-9/edit')).toBe(loader);
+		expect(routes.match('/')).toBe(loader);
+		expect(routes.match('/users')).toBeUndefined();
+		expect(routes.match('/users/u-1/more')).toBeUndefined();
+		expect(routes.match('/(app)/users/new')).toBeUndefined();
+		expect(routes.match('/tokens/t-9/edit/')).toBeUndefined();
+	});
+
+	it('prefers a fixed segment to a parameter, whatever the glob order', () => {
+		const fixed = () => Promise.resolve({ default: NewUserPage });
+		const param = () => Promise.resolve({ default: NewUserPage });
+		const routes = drawerRoutes({
+			'/src/routes/users/[id]/+page.svelte': param,
+			'/src/routes/users/new/+page.svelte': fixed
+		});
+		expect(routes.match('/users/new')).toBe(fixed);
+		expect(routes.match('/users/old')).toBe(param);
+	});
+
+	it('takes another base', () => {
+		const routes = drawerRoutes(pages('./routes/(app)/users/new/+page.svelte'), './routes');
+		expect(routes.match('/users/new')).toBe(loader);
+	});
+
+	it('refuses rest parameters, matchers and optional parameters, naming the route', () => {
+		for (const id of [
+			'/src/routes/files/[...path]/+page.svelte',
+			'/src/routes/log/[kind=kind]/+page.svelte',
+			'/src/routes/[[lang]]/about/+page.svelte',
+			'/src/routes/v[n]/+page.svelte'
+		]) {
+			expect(() => drawerRoutes(pages(id)), id).toThrow(id);
+		}
+		expect(() => drawerRoutes(pages('/elsewhere/users/+page.svelte'))).toThrow(
+			'/elsewhere/users/+page.svelte'
+		);
+	});
+});
+
+describe('DrawerHost and FormSheet', () => {
+	it('a data-drawer link opens its page in a sheet, in embed mode', async () => {
+		kit.preload = () => ({ type: 'loaded', status: 200, data: { team: 'Ops' } });
+		const screen = await renderInMain(DrawerHarness, {});
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await expect.element(sheet).toBeVisible();
+		expect(kit.preloads).toEqual(['/users/new']);
+		expect(appPage.state.drawer).toMatchObject({ href: '/users/new', title: 'Add user' });
+		await expect.element(sheet.getByText('Team Ops')).toBeVisible();
+		// Embed mode: the page's own header and back link are the sheet's, and Cancel closes it.
+		await expect
+			.element(sheet.getByRole('link', { name: 'Back to users' }))
+			.not.toBeInTheDocument();
+		await expect.element(sheet.getByRole('heading', { level: 1 })).not.toBeInTheDocument();
+		await expect.element(sheet.getByRole('button', { name: 'Cancel' })).toBeVisible();
+		expect(style(sheet.element()).maxWidth).toBe('480px');
+		await expectNoAxeViolations('component');
+		await sheet.getByRole('button', { name: 'Cancel' }).click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		expect(appPage.state.drawer).toBeUndefined();
+	});
+
+	it('Escape and Close close the sheet and return focus to the link', async () => {
+		const screen = await renderInMain(DrawerHarness, {});
+		const link = screen.getByRole('link', { name: 'Add user' });
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+
+		await link.click();
+		await expect.element(sheet).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(link).toHaveFocus();
+		await vi.waitFor(() => expect(appPage.state.drawer).toBeUndefined());
+
+		await link.click();
+		await sheet.getByRole('button', { name: 'Close' }).click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(link).toHaveFocus();
+		await vi.waitFor(() => expect(appPage.state.drawer).toBeUndefined());
+	});
+
+	it('a modified click, or a link whose page is not loaded, does not open a sheet', async () => {
+		const screen = await renderInMain(DrawerHarness, {});
+		const link = screen.getByRole('link', { name: 'Add user' }).element();
+		// Stops the browser's own navigation after the host has seen the click.
+		link.addEventListener('click', (e) => e.preventDefault());
+		for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey'] as const) {
+			link.dispatchEvent(
+				new MouseEvent('click', { bubbles: true, cancelable: true, [modifier]: true })
+			);
+		}
+		link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 1 }));
+		expect(kit.preloads).toEqual([]);
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+
+		// A page whose load redirects (no access, say) is visited instead.
+		kit.preload = () => ({ type: 'redirect', location: '/login' });
+		link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+		await vi.waitFor(() => expect(kit.gotos).toEqual(['/users/new']));
+		expect(appPage.state.drawer).toBeUndefined();
+	});
+
+	it('savedAs closes the sheet, refreshes the page and toasts the message', async () => {
+		kit.result = { type: 'redirect', status: 303, location: '/users' };
+		const screen = await renderInMain(DrawerHarness, {});
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await sheet.getByRole('textbox', { name: 'Username' }).fill('ada');
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(page.getByText('User added')).toBeVisible();
+		expect(kit.submissions).toEqual([{ username: 'ada', note: '' }]);
+		expect(appPage.state.drawer).toBeUndefined();
+		expect(kit.refreshes).toBe(1);
+	});
+
+	it('a refused save stays in the sheet with the page answer', async () => {
+		kit.result = { type: 'failure', status: 400, data: { message: 'Taken' }, location: '/' };
+		const screen = await renderInMain(DrawerHarness, {});
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await sheet.getByRole('textbox', { name: 'Username' }).fill('ada');
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await vi.waitFor(() => expect(appPage.form).toEqual({ message: 'Taken' }));
+		await expect.element(sheet).toBeVisible();
+		await expect.element(sheet.getByRole('textbox', { name: 'Username' })).toHaveValue('ada');
+		expect(kit.refreshes).toBe(0);
+	});
+
+	for (const [cause, online, result, reason] of [
+		['offline', false, { type: 'error', error: { message: 'Internal Error' } }, OFFLINE],
+		[
+			'a server error',
+			true,
+			{ type: 'error', status: 500, error: { message: 'Internal Error' }, location: '/' },
+			SERVER_ERROR
+		],
+		[
+			'an unreachable server',
+			true,
+			{ type: 'error', error: { message: 'Internal Error' } },
+			SERVER_ERROR
+		]
+	] as [string, boolean, ActionResult, string][]) {
+		it(`a save that fails (${cause}) keeps the sheet open with every value and says why`, async () => {
+			vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+			kit.result = result;
+			const screen = await renderInMain(DrawerHarness, {});
+			await screen.getByRole('link', { name: 'Add user' }).click();
+			const sheet = page.getByRole('dialog', { name: 'Add user' });
+			await sheet.getByRole('textbox', { name: 'Username' }).fill('ada');
+			await sheet.getByRole('textbox', { name: 'Note' }).fill('on call');
+			await sheet.getByRole('button', { name: 'Add user' }).click();
+			const alert = sheet.getByRole('alert');
+			await expect.element(alert).toHaveTextContent(`Couldn't save. ${reason}`);
+			await expect.element(sheet).toBeVisible();
+			await expect.element(sheet.getByRole('textbox', { name: 'Username' })).toHaveValue('ada');
+			await expect.element(sheet.getByRole('textbox', { name: 'Note' })).toHaveValue('on call');
+			expect(kit.refreshes).toBe(0);
+			await expectNoAxeViolations('component');
+
+			// The same button retries; a success clears the alert with the sheet.
+			kit.result = { type: 'success', status: 200, location: '/' };
+			await sheet.getByRole('button', { name: 'Add user' }).click();
+			await expect.element(sheet).not.toBeInTheDocument();
+			await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+		});
+	}
+
+	it('failedSave keeps the open sheet and its values, and toasts when no sheet is open', async () => {
+		const screen = await renderInMain(DrawerHarness, {});
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await sheet.getByRole('textbox', { name: 'Username' }).fill('ada');
+		failedSave('The list moved on.');
+		await expect
+			.element(sheet.getByRole('alert'))
+			.toHaveTextContent("Couldn't save. The list moved on.");
+		await expect.element(sheet.getByRole('textbox', { name: 'Username' })).toHaveValue('ada');
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+
+		// A sheet opened again starts without the old failure.
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		await expect.element(sheet).toBeVisible();
+		await expect.element(sheet.getByRole('alert')).not.toBeInTheDocument();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+
+		failedSave('The list moved on.');
+		await expect.element(page.getByText("Couldn't save. The list moved on.")).toBeVisible();
+	});
+
+	it('without a sheet the page is the no-JS route: its header, and Cancel a link', async () => {
+		const screen = await renderInMain(NewUserPage, { data: { team: 'Ops' } });
+		await expect.element(screen.getByRole('heading', { level: 1, name: 'Add user' })).toBeVisible();
+		await expect.element(screen.getByRole('link', { name: 'Back to users' })).toBeVisible();
+		const cancel = screen.getByRole('link', { name: 'Cancel' });
+		await expect.element(cancel).toHaveAttribute('href', '/users');
+		expect(document.title).toBe('Add user');
+		const form = screen.getByRole('button', { name: 'Add user' }).element().closest('form')!;
+		expect(form.method).toBe('post');
+		expect(form.noValidate).toBe(true);
+	});
+});
+
+describe('ThemeSheet', () => {
+	const root = document.documentElement;
+
+	beforeEach(() => {
+		document.cookie = 'tenantkit_theme=light; Path=/';
+		root.dataset.theme = 'light';
+		// The theme script has run, as it has on every kit page with JavaScript.
+		root.dataset.resolved = 'light';
+	});
+	afterEach(async () => {
+		document.cookie = 'tenantkit_theme=; Path=/; Max-Age=0';
+		delete root.dataset.theme;
+		delete root.dataset.resolved;
+		await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+	});
+
+	it('Light, Dark and Auto rows apply at once; Done is 56 px and closes it', async () => {
+		await cdp().send('Emulation.setEmulatedMedia', {
+			features: [{ name: 'prefers-color-scheme', value: 'dark' }]
+		});
+		const screen = await renderInMain(ThemeSheetHarness, {});
+		const trigger = screen.getByRole('button', { name: 'Change theme' });
+		await trigger.click();
+		const sheet = page.getByRole('dialog', { name: 'Change theme' });
+		await expect.element(sheet).toBeVisible();
+		await expect.element(sheet.getByRole('group', { name: 'Theme' })).toBeVisible();
+		await expect.element(sheet.getByRole('radio', { name: 'Light' })).toBeChecked();
+		for (const [name, description] of [
+			['Light', 'Bright background.'],
+			['Dark', 'Dimmed background, easier at night.'],
+			['Auto', 'Follows your device setting.']
+		]) {
+			await expect
+				.element(sheet.getByRole('radio', { name }))
+				.toHaveAccessibleDescription(description);
+		}
+		await expectNoAxeViolations('component');
+
+		await sheet.getByText('Dark', { exact: true }).click();
+		expect(root.dataset.theme).toBe('dark');
+		expect(root.dataset.resolved).toBe('dark');
+		expect(document.cookie).toContain('tenantkit_theme=dark');
+
+		await sheet.getByText('Light', { exact: true }).click();
+		expect(root.dataset.theme).toBe('light');
+		expect(root.dataset.resolved).toBe('light');
+
+		await sheet.getByText('Auto', { exact: true }).click();
+		expect(root.dataset.theme).toBe('auto');
+		expect(root.dataset.resolved).toBe('dark');
+		expect(document.cookie).toContain('tenantkit_theme=auto');
+
+		const done = sheet.getByRole('button', { name: 'Done' });
+		expect(style(done.element()).height).toBe('56px');
+		await done.click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(trigger).toHaveFocus();
+	});
+
+	it('opens on the stored choice', async () => {
+		document.cookie = 'tenantkit_theme=auto; Path=/';
+		const screen = await renderInMain(ThemeSheetHarness, {});
+		await screen.getByRole('button', { name: 'Change theme' }).click();
+		await expect
+			.element(page.getByRole('dialog').getByRole('radio', { name: 'Auto' }))
+			.toBeChecked();
+	});
+});
+
+describe('SetPasswordForm', () => {
+	const chars = (n: number) => 'p'.repeat(n);
+
+	it('its floor is the API floor, 16 characters', () => {
+		expect(MIN_PASSWORD_LENGTH).toBe(16);
+	});
+
+	it('refuses blank, too short and a mismatch with the fixed sentences, and accepts 16', async () => {
+		const submit = vi.fn<SubmitFunction>();
+		const screen = await renderInMain(SetPasswordForm, {
+			action: '/account?/password',
+			enhance: submit
+		});
+		const form = screen.container.querySelector('form')!;
+		expect(form.noValidate).toBe(true);
+		expect(form.method).toBe('post');
+		expect(form.getAttribute('action')).toBe('/account?/password');
+		const next = screen.getByLabelText('New password');
+		const confirm = screen.getByLabelText('Confirm password');
+		await expect.element(next).toHaveAccessibleDescription('At least 16 characters');
+		const save = screen.getByRole('button', { name: 'Set password' });
+
+		await save.click();
+		await expect.element(next).toHaveAttribute('aria-invalid', 'true');
+		await expect.element(next).toHaveAccessibleDescription(/Use at least 16 characters/);
+
+		await next.fill(chars(15));
+		await confirm.fill(chars(15));
+		await save.click();
+		await expect.element(next).toHaveAttribute('aria-invalid', 'true');
+		await expect.element(next).toHaveAccessibleDescription(/Use at least 16 characters/);
+
+		await next.fill(chars(16));
+		await confirm.fill(chars(17));
+		await save.click();
+		await expect.element(next).not.toHaveAttribute('aria-invalid');
+		await expect.element(confirm).toHaveAttribute('aria-invalid', 'true');
+		await expect.element(confirm).toHaveAccessibleDescription('The passwords do not match');
+		expect(submit).not.toHaveBeenCalled();
+		await expectNoAxeViolations('component');
+
+		await confirm.fill(chars(16));
+		await save.click();
+		await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+		expect(Object.fromEntries(submit.mock.calls[0][0].formData)).toEqual({
+			password: chars(16),
+			confirm: chars(16)
+		});
+		await expect.element(confirm).not.toHaveAttribute('aria-invalid');
+	});
+
+	it('counts characters, not UTF-16 units, as the API does', async () => {
+		const submit = vi.fn<SubmitFunction>();
+		const screen = await renderInMain(SetPasswordForm, { action: '?/password', enhance: submit });
+		// Eight emoji are sixteen UTF-16 units but eight characters.
+		const short = '\u{1F510}'.repeat(8);
+		await screen.getByLabelText('New password').fill(short);
+		await screen.getByLabelText('Confirm password').fill(short);
+		await screen.getByRole('button', { name: 'Set password' }).click();
+		await expect
+			.element(screen.getByLabelText('New password'))
+			.toHaveAccessibleDescription(/Use at least 16 characters/);
+		expect(submit).not.toHaveBeenCalled();
+	});
+
+	it('without enhance it posts natively once the passwords pass', async () => {
+		const screen = await renderInMain(SetPasswordForm, {
+			action: '?/password',
+			minLength: 20,
+			labels: { new: 'Password', confirm: 'Repeat the password' }
+		});
+		const posted: boolean[] = [];
+		const record = (e: SubmitEvent) => {
+			posted.push(!e.defaultPrevented);
+			e.preventDefault();
+		};
+		document.addEventListener('submit', record);
+		try {
+			await screen.getByLabelText('Password', { exact: true }).fill(chars(19));
+			await screen.getByLabelText('Repeat the password').fill(chars(19));
+			await screen.getByRole('button', { name: 'Set password' }).click();
+			await expect
+				.element(screen.getByLabelText('Password', { exact: true }))
+				.toHaveAccessibleDescription(/Use at least 20 characters/);
+			await screen.getByLabelText('Password', { exact: true }).fill(chars(20));
+			await screen.getByLabelText('Repeat the password').fill(chars(20));
+			await screen.getByRole('button', { name: 'Set password' }).click();
+			expect(posted).toEqual([false, true]);
+		} finally {
+			document.removeEventListener('submit', record);
+		}
+	});
+
+	it('shows a server error and a busy state', async () => {
+		const screen = await renderInMain(SetPasswordForm, {
+			action: '?/password',
+			busy: true,
+			error: 'This link is no longer valid.'
+		});
+		await expect
+			.element(screen.getByRole('alert'))
+			.toHaveTextContent('This link is no longer valid.');
+		const save = screen.getByRole('button', { name: /Set password/ });
+		await expect.element(save).toBeDisabled();
+		await expect.element(save.getByRole('status')).toHaveTextContent('Saving');
+		expect(style(save.element()).height).toBe('52px');
+		await expectNoAxeViolations('component');
+	});
+});
+
+describe('SsoSection', () => {
+	it('carries the account screen props: link, busy, linked and error', async () => {
+		const onLinkSso = vi.fn();
+		const screen = await renderInMain(SsoSection, { ssoLinkAvailable: true, onLinkSso });
+		await expect.element(screen.getByRole('heading', { name: 'Single sign-on' })).toBeVisible();
+		await screen.getByRole('button', { name: 'Link single sign-on' }).click();
+		expect(onLinkSso).toHaveBeenCalledOnce();
+		await expectNoAxeViolations('component');
+
+		await screen.rerender({ ssoLinkBusy: true });
+		await expect
+			.element(screen.getByRole('button', { name: /Link single sign-on/ }))
+			.toBeDisabled();
+		await screen.rerender({ ssoLinkBusy: false, ssoLinked: true });
+		await expect
+			.element(screen.getByRole('status'))
+			.toHaveTextContent('Your account is linked to single sign-on.');
+		await screen.rerender({ ssoLinked: false, ssoLinkError: 'This account is already linked.' });
+		await expect
+			.element(screen.getByRole('alert'))
+			.toHaveTextContent('This account is already linked.');
+		await expectNoAxeViolations('component');
+	});
+
+	it('shows nothing unless linking is available and handled', async () => {
+		const screen = await renderInMain(SsoSection, { ssoLinkAvailable: false, onLinkSso: vi.fn() });
+		expect(screen.container.textContent?.trim()).toBe('');
+		await screen.rerender({ ssoLinkAvailable: true, onLinkSso: undefined });
+		expect(screen.container.textContent?.trim()).toBe('');
+	});
+});

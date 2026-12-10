@@ -27,6 +27,25 @@ export * from './components/textarea/index.js';
 export * from './components/toaster/index.js';
 export * from './components/toggle/index.js';
 export * as ToggleGroup from './components/toggle-group/index.js';
+export {
+	drawerRoutes,
+	isEmbed,
+	closeDrawer,
+	savedAs,
+	failedSave,
+	type DrawerLoader,
+	type DrawerRoutes,
+	type DrawerState
+} from './patterns/drawer.js';
+export { default as DrawerHost } from './patterns/DrawerHost.svelte';
+export { default as FormSheet } from './patterns/FormSheet.svelte';
+export { default as FormFrame } from './patterns/FormFrame.svelte';
+export { default as FormCancel } from './patterns/FormCancel.svelte';
+export { default as ThemeSheet } from './patterns/ThemeSheet.svelte';
+export { MIN_PASSWORD_LENGTH, passwordProblem, type PasswordProblem } from './patterns/password.js';
+export { default as SetPasswordForm } from './patterns/SetPasswordForm.svelte';
+export { default as SsoSection, type SsoSectionProps } from './patterns/SsoSection.svelte';
+export { default as SsoOutcome } from './patterns/SsoOutcome.svelte';
 export { default as LoginScreen, type LoginScreenProps } from './screens/LoginScreen.svelte';
 export { default as AccountScreen, type AccountScreenProps } from './screens/AccountScreen.svelte';
 export { default as UsersScreen, type UsersScreenProps } from './screens/UsersScreen.svelte';
