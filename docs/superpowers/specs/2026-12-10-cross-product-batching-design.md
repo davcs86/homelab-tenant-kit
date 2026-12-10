@@ -82,10 +82,12 @@ Per invocation (once per batch), before the first configuration:
 - on the first configuration that has a UI: install Node dependencies, build and pack the kit UI packages once, and
   install Chromium with its system dependencies once.
 
-`scripts/generated-ui-smoke.sh` gains two opt-in environment switches and keeps today's behaviour without them:
+`scripts/generated-ui-smoke.sh` gains three opt-in environment switches and keeps today's behaviour without them:
 `KIT_UI_PACKS=<dir>` uses packages already packed there instead of installing, building and packing the kit UI;
-`KIT_UI_BROWSERS_READY=1` skips `playwright install`. (`PW_CHROMIUM` is not reused for this: it also changes which
-browser the tenant's Playwright runs.) Its git-work-tree refusal is unchanged and still comes first.
+`KIT_UI_BROWSERS=<file>` records the Playwright version whose Chromium is installed and skips `playwright install`
+while the tenant resolves that same version; `KIT_UI_SKIP_CHECK=1` skips `pnpm check` for a `ui/` tree that already
+passed it. (`PW_CHROMIUM` is not reused: it also changes which browser the tenant's Playwright runs.) Its
+git-work-tree refusal is unchanged and still comes first.
 
 The five UI passes (the generated role set and the four edited ones) run from one invocation,
 `generated-ui-smoke.sh <copy> --all-role-sets`: the tenant install and `pnpm check` run once, since `api/acl/roles.yaml`
@@ -96,7 +98,7 @@ single-mode flags remain for running one role set by hand.
 
 ### Isolation inside a batch
 
-- Each configuration gets a fresh directory `<work-dir>/<n>`, removed afterwards.
+- Each configuration is generated into `<work-dir>/tenant`, removed afterwards: one path, as a job has today.
 - `go clean -testcache` before each configuration: the build cache stays warm, no test result is reused. The tenant's
   own command stays `go test -race ./...`.
 - After each configuration: remove the `tenant-api:ci` / `tenant-ui:ci` images and prune BuildKit's cache
@@ -154,7 +156,7 @@ weight, and refusal of a batch count below 1 or above 256.
 `cross-product.yml`:
 
 - `on: workflow_dispatch` only, no inputs. No partial runs exist, so none can go green.
-- `prepare` job: builds the codegen image, uploads it as an artifact (`docker save | zstd`, retention 1 day), and
+- `prepare` job: builds the codegen image, uploads it as an artifact (`docker save | gzip`, retention 1 day), and
   emits the plan for 40 batches (about 20 minutes each; two waves at 20 in parallel).
 - `batch` matrix over the plan, `max-parallel: 20`, `fail-fast: false`, `timeout-minutes: 120`, calling
   `generate.yml` with `first`/`last` and the artifact name.
@@ -201,6 +203,16 @@ expired artifact; a dedicated image job for the pull-request batch; `upgrade-fro
 To verify while building, not assumed: that base images survive `docker builder prune -af` (otherwise prune only
 the build-stage cache by filter), and that one Chromium install per batch matches the Playwright version every
 generated tenant resolves.
+
+## As built
+
+- The steps every configuration runs (`buf lint`, freshness, `gofmt`, `tenantkit check`, the manifest test,
+  `shellcheck`) run before the once-per-key steps, so the key is known before anything long starts; the commands
+  are unchanged.
+- The pull-request batch is indices 207–209: a tenant without a UI, one with, and that one's twin under the other
+  exposure.
+- Base images are pulled into the image store before the first tenant image build, so pruning the build cache after
+  each configuration costs no pull.
 
 ## Verification
 

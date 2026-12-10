@@ -1,7 +1,8 @@
 name: generate
 
-# One generated tenant: built from a testdata configuration or from one of `tenantkit cross-product`, then run through
-# the tenant's own CI steps and smoke test. Called by ci.yml (the covering set) and cross-product.yml (the full product).
+# Generated tenants, each built from a configuration and run through the tenant's own CI steps and smoke test
+# (scripts/generated-tenants.sh): one testdata configuration for ci.yml's covering set, or a range of
+# `tenantkit cross-product` for a batch of cross-product.yml.
 on:
   workflow_call:
     inputs:
@@ -9,8 +10,16 @@ on:
         description: Path of a tenantkit.yaml in this repository (testdata/configs/...)
         type: string
         default: ""
-      index:
-        description: Index into `tenantkit cross-product` (used instead of config when set)
+      first:
+        description: First index into `tenantkit cross-product` (with last, used instead of config)
+        type: string
+        default: ""
+      last:
+        description: Last index into `tenantkit cross-product`, included
+        type: string
+        default: ""
+      codegen-artifact:
+        description: Artifact of this run holding the codegen image (codegen.tar.gz); without it the job builds the image
         type: string
         default: ""
 
@@ -20,6 +29,7 @@ permissions:
 jobs:
   generate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     # For a tenant on PostgreSQL: its go test's server. Its smoke and UI scripts start their own.
     services:
       postgres:
@@ -34,6 +44,9 @@ jobs:
       GOTOOLCHAIN: local
       # Test-only: trust auth, no password, on an ephemeral service reached on loopback, where plaintext is allowed.
       TENANTKIT_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+      CONFIG_FILE: ${{ inputs.config }}
+      FIRST: ${{ inputs.first }}
+      LAST: ${{ inputs.last }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,97 +55,46 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
-      - name: The configuration (a testdata file, or one of tenantkit cross-product)
-        env:
-          CONFIG_FILE: ${{ inputs.config }}
-          CONFIG_INDEX: ${{ inputs.index }}
-        run: |
-          if [ -n "$CONFIG_INDEX" ]; then
-            go -C go run ./cmd/tenantkit cross-product get "$CONFIG_INDEX" > "$RUNNER_TEMP/tenantkit.yaml"
-            echo "CONFIG=$RUNNER_TEMP/tenantkit.yaml" >> "$GITHUB_ENV"
-          else
-            echo "CONFIG=$GITHUB_WORKSPACE/$CONFIG_FILE" >> "$GITHUB_ENV"
-          fi
-      - name: Build the codegen image at the tag the tenant runs
-        run: |
-          kit="$(sed -n 's/^kit: *//p' "$CONFIG")"
-          docker build -f codegen/Dockerfile -t "ghcr.io/davcs86/homelab-tenant-kit/codegen:${kit}" .
-          echo "CODEGEN_IMAGE=ghcr.io/davcs86/homelab-tenant-kit/codegen:${kit}" >> "$GITHUB_ENV"
-      - name: tenantkit new
-        run: go -C go run ./cmd/tenantkit new --config "$CONFIG" --kit-path "$GITHUB_WORKSPACE/go" "$RUNNER_TEMP/tenant"
-      - name: buf lint
-        working-directory: ${{ runner.temp }}/tenant
-        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" "$CODEGEN_IMAGE" lint
-      - name: Generated code is fresh
-        working-directory: ${{ runner.temp }}/tenant
-        run: |
-          git init -q
-          git add --all
-          go tool tenantkit gen
-          git add --intent-to-add --all
-          git diff --exit-code
-      - name: gofmt
-        working-directory: ${{ runner.temp }}/tenant
-        run: |
-          unformatted="$(gofmt -l .)"
-          if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
-      - name: go vet
-        working-directory: ${{ runner.temp }}/tenant
-        run: go vet ./...
-      - name: staticcheck
-        working-directory: ${{ runner.temp }}/tenant
-        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
-      - name: go test
-        working-directory: ${{ runner.temp }}/tenant
-        run: go test -race ./...
-      - name: tenantkit check
-        working-directory: ${{ runner.temp }}/tenant
-        run: go tool tenantkit check
-      - name: Manifest contract test
-        working-directory: ${{ runner.temp }}/tenant
-        run: scripts/platform-manifest-test.sh
-      - name: shellcheck
-        working-directory: ${{ runner.temp }}/tenant
-        run: shellcheck scripts/*.sh
-      - name: Build the image
-        working-directory: ${{ runner.temp }}/tenant
-        # The replace directive points outside the build context, so the kit goes in through vendor/.
-        run: |
-          go mod vendor
-          docker build -f api/Dockerfile --label "org.opencontainers.image.revision=${GITHUB_SHA}" -t tenant-api:ci .
-          rev="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' tenant-api:ci)"
-          test "$rev" = "$GITHUB_SHA"
-      - name: Smoke test
-        working-directory: ${{ runner.temp }}/tenant
-        run: scripts/smoke.sh tenant-api:ci
-      - id: parts
-        run: echo "ui=$(test -d "$RUNNER_TEMP/tenant/ui" && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - if: steps.parts.outputs.ui == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.3
-      - name: "UI: build and exercise it against this checkout's kit packages"
-        if: steps.parts.outputs.ui == 'true'
-        # The script refuses a git work tree; this copy's repository only served the freshness check.
+      - run: corepack enable
+      - id: name
+        name: What this job's logs are called
         run: |
-          rm -rf "$RUNNER_TEMP/tenant/.git"
-          corepack enable
-          scripts/generated-ui-smoke.sh "$RUNNER_TEMP/tenant"
-      - name: "UI: the image builds and runs as uid 10001 on a read-only root"
-        if: steps.parts.outputs.ui == 'true'
-        working-directory: ${{ runner.temp }}/tenant
+          if [ -n "$FIRST" ]; then
+            echo "logs=generated-tenant-logs-$FIRST-$LAST" >> "$GITHUB_OUTPUT"
+          else
+            echo "logs=generated-tenant-logs-$(basename "$CONFIG_FILE" .yaml)" >> "$GITHUB_OUTPUT"
+          fi
+      - id: codegen
+        if: inputs.codegen-artifact != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.codegen-artifact }}
+          path: ${{ runner.temp }}/codegen
+      - name: Load the codegen image this run built
+        if: inputs.codegen-artifact != ''
         run: |
-          docker build -t tenant-ui:ci ui
-          scripts/ui-smoke.sh tenant-ui:ci
-      - name: "UI: a role set whose administrator role is not named admin passes"
-        if: steps.parts.outputs.ui == 'true'
-        run: scripts/generated-ui-smoke.sh "$RUNNER_TEMP/tenant" --renamed-admin
-      - name: "UI: a role set whose member role is not named member passes"
-        if: steps.parts.outputs.ui == 'true'
-        run: scripts/generated-ui-smoke.sh "$RUNNER_TEMP/tenant" --renamed-member
-      - name: "UI: a role set without a member role skips the tests that need one and passes"
-        if: steps.parts.outputs.ui == 'true'
-        run: scripts/generated-ui-smoke.sh "$RUNNER_TEMP/tenant" --without-member
-      - name: "UI: a role set without user administration or scopes skips those tests and passes"
-        if: steps.parts.outputs.ui == 'true'
-        run: scripts/generated-ui-smoke.sh "$RUNNER_TEMP/tenant" --legacy-roles
+          if [ ! -s "$RUNNER_TEMP/codegen/codegen.tar.gz" ]; then
+            echo "::error::the codegen image artifact is gone (it is kept one day): start a fresh run, not a re-run of this one"
+            exit 1
+          fi
+          gunzip -c "$RUNNER_TEMP/codegen/codegen.tar.gz" | docker load
+          rm -rf "$RUNNER_TEMP/codegen"
+      - name: Generate each tenant and run its own CI steps and smoke test
+        run: |
+          if [ -n "$FIRST" ]; then
+            scripts/generated-tenants.sh "$RUNNER_TEMP/generated" --indices "$FIRST" "$LAST"
+          else
+            scripts/generated-tenants.sh "$RUNNER_TEMP/generated" "$GITHUB_WORKSPACE/$CONFIG_FILE"
+          fi
+      - name: The logs of the configurations that failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.name.outputs.logs }}
+          path: ${{ runner.temp }}/generated/state/logs
+          retention-days: 7
+          if-no-files-found: ignore
