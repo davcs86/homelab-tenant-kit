@@ -19,12 +19,13 @@ generate() {
   "$STATE/bin/tenantkit" new --config "$1" --kit-path "$KIT/go" "$2"
 }
 
-# The codegen image at the tag the tenant runs: loaded by the workflow, or built here once.
+# codegen_image <config>: the codegen image at the tag the tenant runs, which `tenantkit new` already generates with:
+# loaded by the workflow, or built here once.
 codegen_image() {
-  local image
-  image="ghcr.io/davcs86/homelab-tenant-kit/codegen:$(sed -n 's/^kit: *//p' tenantkit.yaml)"
-  docker image inspect "$image" >/dev/null 2>&1 || docker build -f "$KIT/codegen/Dockerfile" -t "$image" "$KIT" >&2
-  echo "$image"
+  CODEGEN_IMAGE="ghcr.io/davcs86/homelab-tenant-kit/codegen:$(sed -n 's/^kit: *//p' "$1")"
+  docker image inspect "$CODEGEN_IMAGE" >/dev/null 2>&1 || {
+    step "build the codegen image (once)" docker build -f "$KIT/codegen/Dockerfile" -t "$CODEGEN_IMAGE" "$KIT"
+  }
 }
 
 # The base images of the tenant's Dockerfiles, in the image store: pruning the build cache then costs no pull.
@@ -37,9 +38,8 @@ base_images() {
 
 # Every configuration: the steps that read tenantkit.yaml or the manifest, and the cheap ones.
 steps_always() {
-  local image unformatted
-  image="$(codegen_image)"
-  step "buf lint" docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" "$image" lint
+  local unformatted
+  step "buf lint" docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" "$CODEGEN_IMAGE" lint
   step "generated code is fresh"
   git init -q
   git add --all
@@ -130,6 +130,7 @@ code_key() {
 one() {
   local label="$1" config="$2" dir="$3" key ui_key="" same checked=""
   rm -f "$STATE/result"
+  codegen_image "$config"
   step "generate"
   generate "$config" "$dir"
   cd "$dir"
