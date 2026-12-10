@@ -18,7 +18,8 @@ refused() {
   local name="$1" dir="$2" before out code=0
   shift 2
   before="$(files "$dir")"
-  out="$(env "$@" "$BASH" "$SCRIPT" "$dir" 2>&1)" || code=$?
+  # shellcheck disable=SC2086 # MODE is one flag or nothing
+  out="$(env "$@" "$BASH" "$SCRIPT" "$dir" ${MODE:-} 2>&1)" || code=$?
   [ "$code" -eq 2 ] || { echo "FAIL $name: exit $code, want 2: $out" >&2; exit 1; }
   grep -q "throwaway copy" <<<"$out" || { echo "FAIL $name: unclear refusal: $out" >&2; exit 1; }
   [ "$before" = "$(files "$dir")" ] || { echo "FAIL $name: files changed" >&2; exit 1; }
@@ -29,6 +30,12 @@ refused() {
 tenant "$WORK/repo"
 git -C "$WORK/repo" init -q
 refused "a git work tree" "$WORK/repo"
+# A batch's switches and the every-role-set run change nothing about the refusal: it still comes first.
+mkdir -p "$WORK/packs"
+: >"$WORK/packs/hom3lab-tenant-kit-ui-0.0.0.tgz"
+MODE=--all-role-sets refused "a git work tree, for every role set from a batch" "$WORK/repo" \
+  KIT_UI_PACKS="$WORK/packs" KIT_UI_BROWSERS="$WORK/browsers" KIT_UI_SKIP_CHECK=1
+[ ! -e "$WORK/browsers" ] || { echo "FAIL the refusal wrote the browsers file" >&2; exit 1; }
 
 tenant "$WORK/linked"
 printf 'gitdir: %s/nowhere\n' "$WORK" >"$WORK/linked/.git"
@@ -56,3 +63,8 @@ if [ "$code" -eq 2 ] || grep -q "throwaway copy" <<<"$out"; then
   exit 1
 fi
 echo "PASS proceeds outside any repository"
+
+code=0
+out="$("$BASH" "$SCRIPT" "$WORK/plain" --every-role 2>&1)" || code=$?
+[ "$code" -eq 2 ] && grep -q "all-role-sets" <<<"$out" || { echo "FAIL an unknown flag: exit $code: $out" >&2; exit 1; }
+echo "PASS refuses an unknown flag, naming the ones it takes"
