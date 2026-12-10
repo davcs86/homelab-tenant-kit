@@ -33,8 +33,8 @@ jobs:
       - id: plan
         run: |
           go -C go build -o "$RUNNER_TEMP/tenantkit" ./cmd/tenantkit
-          echo "batches=$("$RUNNER_TEMP/tenantkit" cross-product plan 40)" >> "$GITHUB_OUTPUT"
-          echo "The full cross product: $("$RUNNER_TEMP/tenantkit" cross-product count) configurations in 40 batches." >> "$GITHUB_STEP_SUMMARY"
+          echo "batches=$("$RUNNER_TEMP/tenantkit" cross-product plan 60)" >> "$GITHUB_OUTPUT"
+          echo "The full cross product: $("$RUNNER_TEMP/tenantkit" cross-product count) configurations in 60 batches." >> "$GITHUB_STEP_SUMMARY"
           echo "kit=$("$RUNNER_TEMP/tenantkit" cross-product get 0 | sed -n 's/^kit: *//p')" >> "$GITHUB_OUTPUT"
       - name: Build the codegen image at the tag the tenants run, for every batch
         env:
