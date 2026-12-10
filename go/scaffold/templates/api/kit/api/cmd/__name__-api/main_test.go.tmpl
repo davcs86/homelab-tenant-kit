@@ -632,7 +632,6 @@ func TestServeRefusesAShortInternalToken(t *testing.T) {
 	}
 }
 
-
 // TestServeRefusesServiceKeysWithoutClasses: SERVICE_KEYS (spec 2026-12-09 §6.7, OQ-8) is refused while roles.yaml
 // declares no service_classes, and required once it does; the refusal names the variable, never a key.
 func TestServeRefusesServiceKeysWithoutClasses(t *testing.T) {
