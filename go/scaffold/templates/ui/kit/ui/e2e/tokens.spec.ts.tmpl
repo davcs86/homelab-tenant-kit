@@ -1,14 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { person, signIn, tokenSkipReason } from './env';
+import { origin, ownAddress, person, signIn, tokenSkipReason } from './env';
 
-test('a person creates an access token, sees it once, and revokes it', async ({ page }) => {
+test('a person creates an access token, sees it once, and revokes it', async ({ page, browser }) => {
 	const name = `e2e-${randomBytes(4).toString('hex')}`;
 	await signIn(page, person);
 	await page.getByRole('link', { name: 'Access tokens' }).click();
 	await expect(page).toHaveURL('/account/tokens');
 	const skip = await tokenSkipReason(page);
 	test.skip(skip !== undefined, skip);
+	const sheet = page.getByRole('dialog', { name: 'New access token' });
 	const scopes = page.getByRole('group', { name: 'Scopes' }).getByRole('checkbox');
 	await page.getByLabel('Name').fill(name);
 	await scopes.first().check();
@@ -18,6 +19,9 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	await expect(shown).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
 	const token = await shown.inputValue();
 	expect(JSON.stringify(await page.context().storageState())).not.toContain(token);
+	// The token is shown in the sheet; Done closes it onto the list.
+	await sheet.getByRole('button', { name: 'Done' }).click();
+	await expect(sheet).toBeHidden();
 	await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
 
 	await page.reload();
@@ -25,8 +29,43 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	expect(await page.content()).not.toContain(token);
 
 	await page.getByRole('button', { name: `Revoke ${name}`, exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: `Revoke ${name}?` });
+	const dialog = page.getByRole('alertdialog', { name: `Revoke ${name}?` });
 	await dialog.getByRole('button', { name: 'Revoke', exact: true }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page.getByRole('rowheader', { name, exact: true })).toHaveCount(0);
+
+	// The same without JavaScript: New token is its page, and Revoke asks on the page before it revokes.
+	const plainContext = await browser.newContext({
+		baseURL: origin,
+		javaScriptEnabled: false,
+		extraHTTPHeaders: ownAddress('tokens: without JavaScript')
+	});
+	const plain = await plainContext.newPage();
+	const again = `e2e-${randomBytes(4).toString('hex')}`;
+	await signIn(plain, person);
+	await plain.goto('/account/tokens');
+	await plain.getByRole('link', { name: 'New token', exact: true }).click();
+	await expect(plain).toHaveURL('/account/tokens/new');
+	await plain.getByLabel('Name').fill(again);
+	await plain.getByRole('button', { name: 'Create token' }).click();
+	await expect(plain.getByText('Choose at least one scope')).toBeVisible();
+	await expect(plain.getByLabel('Name')).toHaveValue(again);
+	await plain.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
+	await plain.getByRole('button', { name: 'Create token' }).click();
+	const plainShown = plain.getByLabel('New token');
+	await expect(plainShown).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
+	const plainToken = await plainShown.inputValue();
+	expect(JSON.stringify(await plainContext.storageState())).not.toContain(plainToken);
+	await plain.getByRole('link', { name: 'Done' }).click();
+	await expect(plain).toHaveURL('/account/tokens');
+	expect(await plain.content()).not.toContain(plainToken);
+	await expect(plain.getByRole('rowheader', { name: again, exact: true })).toBeVisible();
+
+	await plain.getByRole('button', { name: `Revoke ${again}`, exact: true }).click();
+	const ask = plain.getByRole('group', { name: `Revoke ${again}?` });
+	await expect(ask).toContainText('Anything using this token loses access at once.');
+	await expect(plain.getByRole('rowheader', { name: again, exact: true })).toBeVisible();
+	await ask.getByRole('button', { name: 'Revoke', exact: true }).click();
+	await expect(plain.getByRole('rowheader', { name: again, exact: true })).toHaveCount(0);
+	await plainContext.close();
 });

@@ -1,7 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { toast } from '../src/lib/index.js';
 import UsersScreen from '../src/lib/screens/UsersScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
+import ToasterHarness from './fixtures/ToasterHarness.svelte';
 import { renderInMain } from './render.js';
 
 const users = [
@@ -312,4 +315,158 @@ describe('UsersScreen', () => {
 			await expect.element(dialog.getByLabelText('Repeat the password')).toHaveValue('');
 		});
 	}
+});
+
+describe('UsersScreen with its pages', () => {
+	const pages = {
+		addUserHref: '/admin/users/new',
+		resetPasswordHref: (id: string) => `/admin/users/${id}/password`
+	};
+
+	it('Add user and Reset password are links that open their pages in a sheet', async () => {
+		const screen = await renderInMain(UsersScreen, { users, roles, ...pages, ...callbacks() });
+		const add = screen.getByRole('link', { name: 'Add user' });
+		await expect.element(add).toHaveAttribute('href', '/admin/users/new');
+		await expect.element(add).toHaveAttribute('data-drawer', 'Add user');
+		const reset = screen.getByRole('link', { name: 'Reset password for test-viewer' });
+		await expect.element(reset).toHaveAttribute('href', '/admin/users/u2/password');
+		await expect.element(reset).toHaveAttribute('data-drawer', 'Reset password for test-viewer');
+		expect(screen.getByRole('button', { name: 'Add user' }).elements()).toHaveLength(0);
+		expect(
+			screen.getByRole('button', { name: 'Reset password for test-viewer' }).elements()
+		).toHaveLength(0);
+		expect(add.element().getBoundingClientRect().height).toBe(48);
+		await expectNoAxeViolations();
+	});
+
+	it('without local accounts there is no Add user and no Reset password link', async () => {
+		const screen = await renderInMain(UsersScreen, {
+			users,
+			roles,
+			localAccounts: false,
+			...pages,
+			...callbacks()
+		});
+		await expect.element(screen.getByRole('button', { name: 'Disable test-admin' })).toBeVisible();
+		for (const name of ['Add user', 'Reset password for test-admin']) {
+			expect(screen.getByRole('link', { name }).elements()).toHaveLength(0);
+		}
+	});
+});
+
+describe('UsersScreen without JavaScript', () => {
+	it('Disable and Enable are forms that post the user to their actions', async () => {
+		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+		const form = (name: string) => screen.getByRole('button', { name }).element().closest('form')!;
+		const disable = form('Disable test-admin');
+		expect(disable.method).toBe('post');
+		expect(disable.getAttribute('action')).toBe('?/disable');
+		expect(Object.fromEntries(new FormData(disable))).toEqual({ id: 'u1' });
+		expect(form('Enable test-viewer').getAttribute('action')).toBe('?/enable');
+
+		await screen.rerender({ formActions: { disable: '/users?/off', enable: '/users?/on' } });
+		expect(form('Disable test-admin').getAttribute('action')).toBe('/users?/off');
+		expect(form('Enable test-viewer').getAttribute('action')).toBe('/users?/on');
+	});
+
+	it('a disable that went through shows with Undo, a form that enables the user', async () => {
+		const screen = await renderInMain(UsersScreen, {
+			users: [{ ...users[0], disabled: true }, users[1]],
+			roles,
+			toggled: { id: 'u1', disabled: true },
+			...callbacks()
+		});
+		await expect
+			.element(screen.getByRole('status'))
+			.toMatchTextContent(/^test-admin disabled\. Undo$/);
+		const undo = screen.getByRole('button', { name: 'Undo' });
+		const form = undo.element().closest('form')!;
+		expect(form.getAttribute('action')).toBe('?/enable');
+		expect(Object.fromEntries(new FormData(form))).toEqual({ id: 'u1' });
+		await expectNoAxeViolations();
+
+		// An answer the users prop no longer shows (the user was enabled since) is not shown.
+		await screen.rerender({ users });
+		await expect.element(screen.getByRole('status')).not.toBeInTheDocument();
+	});
+});
+
+describe('UsersScreen disable and enable', () => {
+	beforeEach(() => {
+		toast.dismiss();
+	});
+
+	it('once the users prop shows a disable, a toast says so with Undo, which enables the user', async () => {
+		await render(ToasterHarness);
+		const cb = callbacks();
+		const screen = render(UsersScreen, { users, roles, ...cb });
+		await (await screen).getByRole('button', { name: 'Disable test-admin' }).click();
+		expect(cb.onDisable).toHaveBeenCalledExactlyOnceWith('u1');
+		expect(cb.onEnable).not.toHaveBeenCalled();
+		const disabled = page.getByRole('listitem').filter({ hasText: 'test-admin disabled.' });
+		await expect.element(disabled).not.toBeInTheDocument();
+
+		await (await screen).rerender({ users: [{ ...users[0], disabled: true }, users[1]] });
+		await expect.element(disabled).toBeVisible();
+		await disabled.getByRole('button', { name: 'Undo' }).click();
+		expect(cb.onEnable).toHaveBeenCalledExactlyOnceWith('u1');
+
+		await (await screen).rerender({ users });
+		const enabled = page.getByRole('listitem').filter({ hasText: 'test-admin enabled.' });
+		await expect.element(enabled).toBeVisible();
+		// An undo's toast offers no further Undo.
+		expect(enabled.getByRole('button', { name: 'Undo' }).elements()).toHaveLength(0);
+	});
+
+	it('a refused disable makes no toast', async () => {
+		await render(ToasterHarness);
+		// A user no other test disables, so no earlier toast can stand in for this one.
+		const last = { id: 'u9', username: 'test-last', roles: ['admin'], disabled: false };
+		const screen = await render(UsersScreen, { users: [last], roles, ...callbacks() });
+		await screen.getByRole('button', { name: 'Disable test-last' }).click();
+		await screen.rerender({ lockedOut: true });
+		await screen.rerender({ users: [{ ...last, disabled: true }] });
+		await expect.element(screen.getByRole('alert')).toMatchTextContent(/would leave no one/);
+		toast('Settled');
+		await expect.element(page.getByRole('listitem').filter({ hasText: 'Settled' })).toBeVisible();
+		expect(page.getByRole('listitem').filter({ hasText: 'test-last' }).elements()).toHaveLength(0);
+	});
+});
+
+describe('UsersScreen sheets', () => {
+	it('the roles sheet: 44 px rows, a 56 px Done, and focus back on Edit roles when it closes', async () => {
+		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+		const edit = screen.getByRole('button', { name: 'Edit roles for test-admin' });
+		await edit.click();
+		const sheet = screen.getByRole('dialog', { name: 'Roles for test-admin' });
+		await expect.element(sheet).toBeVisible();
+		for (const role of roles) {
+			const row = sheet.getByRole('checkbox', { name: role }).element().closest('label')!;
+			expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+		}
+		const done = sheet.getByRole('button', { name: 'Done' });
+		expect(done.element().getBoundingClientRect().height).toBe(56);
+		expect(getComputedStyle(sheet.element()).maxWidth).toBe('480px');
+		await done.click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(edit).toHaveFocus();
+
+		await edit.click();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(edit).toHaveFocus();
+	});
+
+	it('Add user is a sheet with 56 px Create user and Cancel; Cancel closes it and returns focus', async () => {
+		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+		const add = screen.getByRole('button', { name: 'Add user' });
+		await add.click();
+		const sheet = screen.getByRole('dialog', { name: 'Add user' });
+		for (const name of ['Create user', 'Cancel']) {
+			expect(sheet.getByRole('button', { name }).element().getBoundingClientRect().height).toBe(56);
+		}
+		await sheet.getByRole('button', { name: 'Cancel' }).click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(add).toHaveFocus();
+	});
 });

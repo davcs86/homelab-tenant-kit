@@ -1,10 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { [[if .HasLocal]]directoryPerson as who[[else]]person as who[[end]], ownAddress, sessionCookie, signIn } from './env';
+import { [[if .HasLocal]]directoryPerson as who[[else]]person as who[[end]], origin, ownAddress, sessionCookie, signIn } from './env';
 
-test('a person in the directory signs in with the password they have there', async ({ page }) => {
+test('a person in the directory signs in with the password they have there', async ({ page, browser }) => {
 	await signIn(page, who);
 	await expect(page.getByText(`Signed in as ${who.username}`)).toBeVisible();
+
+	// The same without JavaScript: the sign-in form posts to /login.
+	const plainContext = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
+	const plain = await plainContext.newPage();
+	await signIn(plain, who);
+	await expect(plain.getByText(`Signed in as ${who.username}`)).toBeVisible();
+	await plainContext.close();
 });
 
 test.describe(() => {

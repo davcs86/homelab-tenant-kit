@@ -18,20 +18,37 @@
 		onRevoke: (id: string) => void;
 		/** The user is done with the created token; the app clears `created`. */
 		onDismissCreated: () => void;
+		/**
+		 * The New token page: New token becomes a link to it, which opens it in a FormSheet (`data-drawer`) and is
+		 * the page itself without JavaScript. Without it, the screen shows its own new-token form (onCreate).
+		 */
+		newTokenHref?: string;
+		/** Where the screen's own new-token form posts without JavaScript (`name`, `scopes`, `ttl`); `?/create` by default. */
+		createAction?: string;
+		/**
+		 * Where Revoke posts without JavaScript; `?/revoke` by default. It posts `id` and `name` and no `confirmed`,
+		 * and the app answers with `confirmRevoke`; the confirmation posts `confirmed=yes` as well.
+		 */
+		revokeAction?: string;
+		/** The token whose revoke awaits confirmation without JavaScript. */
+		confirmRevoke?: { id: string; name: string };
 	};
 </script>
 
 <script lang="ts">
 	import * as Alert from '../components/alert/index.js';
+	import * as AlertDialog from '../components/alert-dialog/index.js';
 	import { Badge } from '../components/badge/index.js';
 	import { Button } from '../components/button/index.js';
 	import * as Card from '../components/card/index.js';
-	import * as Dialog from '../components/dialog/index.js';
+	import { Checkbox } from '../components/checkbox/index.js';
 	import { Field } from '../components/field/index.js';
 	import { Input } from '../components/input/index.js';
+	import { fieldClass } from '../components/input/field-class.js';
 	import { PageHeader } from '../components/page-header/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import * as Table from '../components/table/index.js';
+	import { cn } from '../utils.js';
 
 	type Token = AccessTokensScreenProps['tokens'][number];
 
@@ -45,7 +62,11 @@
 		revoked = false,
 		onCreate,
 		onRevoke,
-		onDismissCreated
+		onDismissCreated,
+		newTokenHref,
+		createAction = '?/create',
+		revokeAction = '?/revoke',
+		confirmRevoke
 	}: AccessTokensScreenProps = $props();
 
 	const DAY = 24 * 60 * 60;
@@ -91,10 +112,21 @@
 		}
 	}
 
+	// With JavaScript, Revoke asks first in an alert dialog (irreversible: the consequence first); without it, the
+	// post comes back as confirmRevoke and the page asks.
+	function askRevoke(event: SubmitEvent, token: Token) {
+		event.preventDefault();
+		if (!busy) revoking = token;
+	}
+
 	function revoke() {
 		if (!revoking) return;
 		onRevoke(revoking.id);
 	}
+
+	const CONSEQUENCE = 'Anything using this token loses access at once.';
+	const uid = $props.id();
+	const confirmTitle = `${uid}-confirm-revoke`;
 </script>
 
 {#snippet errorAlert(message: string | undefined)}
@@ -105,12 +137,35 @@
 	{/if}
 {/snippet}
 
-<section class="flex flex-col gap-6" aria-busy={busy}>
+<section class="flex flex-col gap-4" aria-busy={busy}>
 	<PageHeader title="Access tokens">
 		{#snippet actions()}
 			{#if busy}<Spinner label="Working" />{/if}
+			{#if newTokenHref}
+				<Button href={newTokenHref} data-drawer="New access token" disabled={busy}>
+					New token
+				</Button>
+			{/if}
 		{/snippet}
 	</PageHeader>
+	{#if confirmRevoke}
+		<Card.Root class="max-w-md" role="group" aria-labelledby={confirmTitle}>
+			<Card.Header>
+				<Card.Title id={confirmTitle}>Revoke {confirmRevoke.name}?</Card.Title>
+				<Card.Description>{CONSEQUENCE}</Card.Description>
+			</Card.Header>
+			<Card.Content class="flex flex-col gap-3.5">
+				{@render errorAlert(revokeError)}
+				<form method="POST" action={revokeAction} class="flex flex-col gap-2 min-[340px]:flex-row">
+					<input type="hidden" name="id" value={confirmRevoke.id} />
+					<input type="hidden" name="name" value={confirmRevoke.name} />
+					<input type="hidden" name="confirmed" value="yes" />
+					<Button type="submit" variant="destructive" class="flex-1">Revoke</Button>
+					<Button href="?" variant="outline" class="flex-1">Cancel</Button>
+				</form>
+			</Card.Content>
+		</Card.Root>
+	{/if}
 	{#if created}
 		<Alert.Root>
 			<Alert.Title>Token {created.name} created</Alert.Title>
@@ -130,55 +185,63 @@
 						</div>
 					{/snippet}
 				</Field>
-				<p aria-live="polite" class="text-sm">{copyResult}</p>
+				<p aria-live="polite" class="text-(length:--font-size-secondary-sm)">{copyResult}</p>
 				<Button class="self-start" onclick={() => onDismissCreated()}>Done</Button>
 			</Alert.Description>
 		</Alert.Root>
 	{/if}
-	<Card.Root class="max-w-md">
-		<Card.Header>
-			<Card.Title>New token</Card.Title>
-		</Card.Header>
-		<Card.Content class="flex flex-col gap-4">
-			{@render errorAlert(createError)}
-			<form class="flex flex-col gap-4" onsubmit={submit}>
-				<Field label="Name">
-					{#snippet children(control)}
-						<Input {...control} name="name" autocomplete="off" required bind:value={name} />
-					{/snippet}
-				</Field>
-				<fieldset class="flex flex-col">
-					<legend class="pb-1 text-sm font-medium">Scopes</legend>
-					{#each scopes as scope (scope)}
-						<label class="flex min-h-11 items-center gap-3">
-							<input
-								type="checkbox"
-								class="size-4 accent-primary"
+	{#if !newTokenHref}
+		<Card.Root class="max-w-md">
+			<Card.Header>
+				<Card.Title>New token</Card.Title>
+			</Card.Header>
+			<Card.Content class="flex flex-col gap-3.5">
+				{@render errorAlert(createError)}
+				<form method="POST" action={createAction} class="flex flex-col gap-3.5" onsubmit={submit}>
+					<Field label="Name">
+						{#snippet children(control)}
+							<Input {...control} name="name" autocomplete="off" required bind:value={name} />
+						{/snippet}
+					</Field>
+					<fieldset class="flex flex-col">
+						<legend class="pb-1 text-(length:--font-size-secondary-sm) font-(--control-weight)">
+							Scopes
+						</legend>
+						{#each scopes as scope (scope)}
+							<Checkbox
+								name="scopes"
 								value={scope}
-								bind:group={chosenScopes}
-							/>
-							{scope}
-						</label>
-					{/each}
-				</fieldset>
-				<Field label="Expires after">
-					{#snippet children(control)}
-						<select
-							{...control}
-							name="ttl"
-							bind:value={ttl}
-							class="h-(--control-height) w-full rounded-lg border border-input bg-background px-3 text-base text-foreground"
-						>
-							{#each LIFETIMES as lifetime (lifetime.seconds)}
-								<option value={lifetime.seconds}>{lifetime.label}</option>
-							{/each}
-						</select>
-					{/snippet}
-				</Field>
-				<Button type="submit" class="self-start" disabled={busy}>Create token</Button>
-			</form>
-		</Card.Content>
-	</Card.Root>
+								checked={chosenScopes.includes(scope)}
+								onchange={(e) => {
+									const on = e.currentTarget.checked;
+									chosenScopes = on
+										? [...chosenScopes, scope]
+										: chosenScopes.filter((s) => s !== scope);
+								}}
+							>
+								{scope}
+							</Checkbox>
+						{/each}
+					</fieldset>
+					<Field label="Expires after">
+						{#snippet children(control)}
+							<select
+								{...control}
+								name="ttl"
+								bind:value={ttl}
+								class={cn(fieldClass, 'h-(--control-height) w-full px-3')}
+							>
+								{#each LIFETIMES as lifetime (lifetime.seconds)}
+									<option value={lifetime.seconds}>{lifetime.label}</option>
+								{/each}
+							</select>
+						{/snippet}
+					</Field>
+					<Button type="submit" class="self-start" disabled={busy}>Create token</Button>
+				</form>
+			</Card.Content>
+		</Card.Root>
+	{/if}
 	{#if tokens.length === 0}
 		<p class="text-muted-foreground">No access tokens.</p>
 	{:else}
@@ -207,15 +270,25 @@
 							<time datetime={token.expiresAt}>{dateFormat.format(new Date(token.expiresAt))}</time>
 						</Table.Cell>
 						<Table.Cell class="text-right">
-							<Button
-								variant="outline"
-								size="sm"
-								disabled={busy}
-								aria-label="Revoke {token.name}"
-								onclick={() => (revoking = token)}
+							<form
+								method="POST"
+								action={revokeAction}
+								class="contents"
+								onsubmit={(e) => askRevoke(e, token)}
 							>
-								Revoke
-							</Button>
+								<input type="hidden" name="id" value={token.id} />
+								<input type="hidden" name="name" value={token.name} />
+								<Button
+									type="submit"
+									variant="outline"
+									size="sm"
+									disabled={busy}
+									aria-label="Revoke {token.name}"
+									aria-haspopup="dialog"
+								>
+									Revoke
+								</Button>
+							</form>
 						</Table.Cell>
 					</Table.Row>
 				{/each}
@@ -224,27 +297,23 @@
 	{/if}
 </section>
 
-<Dialog.Root
+<AlertDialog.Root
 	open={revoking !== null}
 	onOpenChange={(open) => {
 		if (!open) revoking = null;
 	}}
 >
 	{#if revoking}
-		<Dialog.Content>
-			<Dialog.Header>
-				<Dialog.Title>Revoke {revoking.name}?</Dialog.Title>
-				<Dialog.Description>Anything using this token loses access at once.</Dialog.Description>
-			</Dialog.Header>
+		<AlertDialog.Content>
+			<AlertDialog.Header>
+				<AlertDialog.Title>Revoke {revoking.name}?</AlertDialog.Title>
+				<AlertDialog.Description>{CONSEQUENCE}</AlertDialog.Description>
+			</AlertDialog.Header>
 			{@render errorAlert(revokeError)}
-			<Dialog.Footer>
-				<Dialog.Close>
-					{#snippet child({ props })}
-						<Button variant="outline" {...props}>Cancel</Button>
-					{/snippet}
-				</Dialog.Close>
+			<AlertDialog.Footer>
+				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 				<Button variant="destructive" disabled={busy} onclick={revoke}>Revoke</Button>
-			</Dialog.Footer>
-		</Dialog.Content>
+			</AlertDialog.Footer>
+		</AlertDialog.Content>
 	{/if}
-</Dialog.Root>
+</AlertDialog.Root>

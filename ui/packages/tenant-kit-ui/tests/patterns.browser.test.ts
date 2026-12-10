@@ -219,6 +219,26 @@ describe('DrawerHost and FormSheet', () => {
 		});
 	}
 
+	it('a sheet opens without the answer to a submission made before it', async () => {
+		kit.result = { type: 'failure', status: 400, data: { message: 'Taken' }, location: '/' };
+		const screen = await renderInMain(DrawerHarness, {});
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(sheet.getByText('Answer: Taken')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		expect(appPage.form).toEqual({ message: 'Taken' });
+
+		// page.form outlives the sheet; the page opened again does not show it, and does show the next answer.
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		await expect.element(sheet).toBeVisible();
+		await expect.element(sheet.getByText('Answer: Taken')).not.toBeInTheDocument();
+		kit.result = { type: 'failure', status: 400, data: { message: 'Taken again' }, location: '/' };
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(sheet.getByText('Answer: Taken again')).toBeVisible();
+	});
+
 	it('failedSave keeps the open sheet and its values, and toasts when no sheet is open', async () => {
 		const screen = await renderInMain(DrawerHarness, {});
 		await screen.getByRole('link', { name: 'Add user' }).click();

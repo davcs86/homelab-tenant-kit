@@ -33,7 +33,8 @@ async function startAtLogin(page: Page) {
 }
 
 test('the provider signs a person in, with a session token the browser did not hold', async ({
-	page
+	page,
+	browser
 }) => {
 	const planted = { name: sessionCookie, value: 'planted-elsewhere', path: '/', secure: true };
 	await page.context().addCookies([{ ...planted, domain: new URL(origin).hostname }]);
@@ -41,6 +42,13 @@ test('the provider signs a person in, with a session token the browser did not h
 	await ssoSignIn(page, who);
 	await expect(page.getByText(`Signed in as ${who.username}`)).toBeVisible();
 	expect(await session(page)).not.toBe('planted-elsewhere');
+
+	// The same without JavaScript: Sign in with SSO is a form that posts to /auth/login.
+	const plainContext = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
+	const plain = await plainContext.newPage();
+	await ssoSignIn(plain, who);
+	await expect(plain.getByText(`Signed in as ${who.username}`)).toBeVisible();
+	await plainContext.close();
 });
 
 test('a person in none of this tenant\'s role groups is refused, with no session', async ({ page }) => {

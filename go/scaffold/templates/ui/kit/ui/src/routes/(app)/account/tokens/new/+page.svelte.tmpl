@@ -1,0 +1,125 @@
+<script lang="ts">
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
+	import {
+		Alert,
+		Button,
+		Checkbox,
+		Field,
+		FormCancel,
+		FormFrame,
+		Input,
+		PageHeader,
+		RadioGroup,
+		closeDrawer,
+		isEmbed,
+		savedAs
+	} from '@hom3lab/tenant-kit-ui';
+	import { appName } from '../../../../../lib/app.js';
+
+	// New token: in a sheet over Access tokens with JavaScript, this page without it. The created token is shown
+	// here once, with a copy action, and held in this component only: never stored.
+	let { data, form } = $props();
+
+	type Created = { name: string; token: string };
+
+	const embed = isEmbed();
+	const answer = $derived(form?.action === 'create' ? form : undefined);
+	let created = $state<Created>();
+	const shown = $derived(created ?? answer?.created);
+	let copyResult = $state('');
+	let tokenInput = $state<HTMLInputElement | null>(null);
+
+	// A refusal or a failure is handled as on any sheet (savedAs); a created token stays in view, and the list under
+	// the sheet is refreshed.
+	const saved = savedAs('Token created');
+	const submit: SubmitFunction = async (input) => {
+		const after = await saved(input);
+		return async (opts) => {
+			if (opts.result.type === 'success' && opts.result.data?.created) {
+				copyResult = '';
+				created = opts.result.data.created as Created;
+				await refreshAll();
+				return;
+			}
+			if (typeof after === 'function') await after(opts);
+		};
+	};
+
+	async function copy(token: string) {
+		try {
+			await navigator.clipboard.writeText(token);
+			copyResult = 'Copied';
+		} catch {
+			tokenInput?.focus();
+			tokenInput?.select();
+			copyResult = 'Could not copy. The token is selected; copy it by hand.';
+		}
+	}
+
+	function done() {
+		created = undefined;
+		closeDrawer();
+	}
+</script>
+
+<FormFrame documentTitle="New access token · {appName}">
+	{#snippet chrome()}
+		<PageHeader title="New access token" back={{ href: '/account/tokens', label: 'Access tokens' }} />
+	{/snippet}
+	{#if shown}
+		<Alert.Root>
+			<Alert.Title>Token {shown.name} created</Alert.Title>
+			<Alert.Description>Copy the token now. It is not shown again.</Alert.Description>
+		</Alert.Root>
+		<Field label="New token">
+			{#snippet children(control)}
+				<Input {...control} bind:ref={tokenInput} class="font-mono" readonly value={shown.token} />
+			{/snippet}
+		</Field>
+		<Button variant="outline" size="lg" onclick={() => copy(shown.token)}>Copy the token</Button>
+		<p aria-live="polite" class="text-(length:--font-size-secondary-sm)">{copyResult}</p>
+		{#if embed}
+			<Button size="lg" onclick={done}>Done</Button>
+		{:else}
+			<Button size="lg" href="/account/tokens">Done</Button>
+		{/if}
+	{:else}
+		<form
+			method="POST"
+			action="/account/tokens/new?/create"
+			class="flex flex-col gap-3.5"
+			use:enhance={submit}
+		>
+			{#if answer?.message}
+				<Alert.Root variant="destructive">
+					<Alert.Description>{answer.message}</Alert.Description>
+				</Alert.Root>
+			{/if}
+			<Field label="Name">
+				{#snippet children(control)}
+					<Input {...control} name="name" autocomplete="off" required value={answer?.name ?? ''} />
+				{/snippet}
+			</Field>
+			<fieldset class="flex flex-col">
+				<legend class="pb-1 text-(length:--font-size-secondary-sm) font-(--control-weight)">
+					Scopes
+				</legend>
+				{#each data.scopes as scope (scope)}
+					<Checkbox name="scopes" value={scope} checked={answer?.scopes?.includes(scope) ?? false}>
+						{scope}
+					</Checkbox>
+				{/each}
+			</fieldset>
+			<RadioGroup.Root legend="Expires after" name="days" value={String(answer?.days ?? 30)}>
+				{#each data.lifetimes as days (days)}
+					<RadioGroup.Item value={String(days)}>{days} days</RadioGroup.Item>
+				{/each}
+			</RadioGroup.Root>
+			<div class="flex flex-col gap-2 min-[340px]:flex-row">
+				<Button type="submit" size="lg" class="flex-1">Create token</Button>
+				<FormCancel href="/account/tokens" />
+			</div>
+		</form>
+	{/if}
+</FormFrame>

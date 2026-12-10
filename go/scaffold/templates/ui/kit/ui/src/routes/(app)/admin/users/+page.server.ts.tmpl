@@ -35,49 +35,41 @@ const text = (form: FormData, name: string) => {
 	return typeof v === 'string' ? v : '';
 };
 
-/** Runs one admin call for the action and answers with its outcome; the API's own text never reaches the page. */
+type Action = 'disable' | 'enable' | 'assign' | 'revoke';
+
+/**
+ * Runs one admin call for the action and answers with its outcome, naming the action and the user, so the page shows
+ * it with that action, with JavaScript or without; the API's own text never reaches the page.
+ */
 async function attempt(
 	event: RequestEvent,
-	call: (admin: Clients['admin'], form: FormData) => Promise<unknown>
+	action: Action,
+	call: (admin: Clients['admin'], id: string, form: FormData) => Promise<unknown>
 ) {
 	const form = await event.request.formData();
+	const id = text(form, 'id');
 	try {
-		await call(server().api.forRequest(event).admin, form);
+		await call(server().api.forRequest(event).admin, id, form);
 	} catch (err) {
-		if (lastManagerRefused(err)) return fail(409, { lockedOut: true });
+		if (lastManagerRefused(err)) return fail(409, { action, id, lockedOut: true });
 		const e = toHttpError(err);
-		return fail(e.status, { message: e.body.message });
+		return fail(e.status, { action, id, message: e.body.message });
 	}
-	return { ok: true };
+	return { action, id };
 }
 
+// Add user and Reset password are their own pages (new/ and [id]/password/), which open over this one in a sheet.
 export const actions: Actions = {
-	create: (event) =>
-		attempt(event, (admin, form) =>
-			admin.createUser({
-				username: text(form, 'username'),
-				password: text(form, 'password'),
-				roles: form.getAll('roles').filter((r) => typeof r === 'string')
-			})
-		),
 	disable: (event) =>
-		attempt(event, (admin, form) =>
-			admin.setUserDisabled({ userId: text(form, 'id'), disabled: true })
-		),
+		attempt(event, 'disable', (admin, userId) => admin.setUserDisabled({ userId, disabled: true })),
 	enable: (event) =>
-		attempt(event, (admin, form) =>
-			admin.setUserDisabled({ userId: text(form, 'id'), disabled: false })
-		),
+		attempt(event, 'enable', (admin, userId) => admin.setUserDisabled({ userId, disabled: false })),
 	assign: (event) =>
-		attempt(event, (admin, form) =>
-			admin.assignRole({ userId: text(form, 'id'), role: text(form, 'role') })
+		attempt(event, 'assign', (admin, userId, form) =>
+			admin.assignRole({ userId, role: text(form, 'role') })
 		),
 	revoke: (event) =>
-		attempt(event, (admin, form) =>
-			admin.revokeRole({ userId: text(form, 'id'), role: text(form, 'role') })
-		),
-	resetPassword: (event) =>
-		attempt(event, (admin, form) =>
-			admin.resetPassword({ userId: text(form, 'id'), password: text(form, 'password') })
+		attempt(event, 'revoke', (admin, userId, form) =>
+			admin.revokeRole({ userId, role: text(form, 'role') })
 		)
 };

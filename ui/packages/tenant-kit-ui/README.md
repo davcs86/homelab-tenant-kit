@@ -179,19 +179,35 @@ is exported beside it: `LoginScreenProps`, `AccountScreenProps`, `UsersScreenPro
 | `RolesScreen`        | `roles[] { name, permissions[] }` (read-only: roles are defined in code)                                                                                                                                                                                                                       |                                                                                                                                                                     |
 | `AccessTokensScreen` | `tokens[] { id, name, scopes, expiresAt }`, `scopes[]`, `createError?`, `revokeError?`, `busy?`, `created? { name, token }`, `revoked?`                                                                                                                                                        | `onCreate({ name, scopes, ttl })` (`ttl` in seconds), `onRevoke(id)`, `onDismissCreated()`                                                                          |
 
+### Without JavaScript
+
+Every form a screen renders is a real `<form method="POST">`. With JavaScript it calls the screen's callback instead
+of posting, as above; without it, it posts to its action, and the page shows the action's answer through the same
+props. These optional props say where each form posts and carry what comes back:
+
+| Screen               | Optional props                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LoginScreen`        | `action?` (posts `username`, `password`; the page itself by default), `ssoAction?` (Sign in with SSO posts there; without it the button needs `onSso`), `username?` (kept after a refusal; the password is cleared whenever `error` is set)                                                                                                                                                                                                          |
+| `AccountScreen`      | `action?` (Change password posts `current`, `next`, `confirm`), `ssoLinkAction?` (Link single sign-on posts there)                                                                                                                                                                                                                                                                                                                                   |
+| `UsersScreen`        | `addUserHref?` and `resetPasswordHref?(id)` (Add user and Reset password become links, marked `data-drawer`, to the app's own form pages, which `AppShell`'s drawer opens in a FormSheet; without them the screen's own sheets call `onCreate` and `onResetPassword`), `formActions? { disable?, enable? }` (default `?/disable`, `?/enable`; each posts `id`), `toggled? { id, disabled }` (a disable or enable that went through, shown with Undo) |
+| `AccessTokensScreen` | `newTokenHref?` (New token becomes a `data-drawer` link to the app's form page; without it the screen's own form calls `onCreate`), `createAction?` (default `?/create`; posts `name`, `scopes`, `ttl`), `revokeAction?` (default `?/revoke`; posts `id`, `name`, and `confirmed=yes` once confirmed), `confirmRevoke? { id, name }` (asks on the page)                                                                                              |
+
+Disable and Enable are direct (no confirm): once the `users` prop shows the change, a toast says so with Undo. Revoking
+a token cannot be undone, so it asks first, in an alert dialog with JavaScript and on the page without.
+
 ### How screens learn the outcome
 
-A screen never treats a callback's return as success. A form or dialog that submits through a callback keeps its
-input, and the dialog stays open, until the app reports the outcome through props:
+A screen never treats a callback's return as success. A form, sheet or dialog that submits through a callback keeps
+its input, and the sheet or dialog stays open, until the app reports the outcome through props:
 
 - `busy`: a call is in flight; submit buttons are disabled.
 - `error` (Login, Account), or one error prop per action (Users, AccessTokens): the call failed, and every field
   keeps its value. A per-action error shows only with its action: Users shows `createError` in Add user,
-  `resetPasswordError` in Reset password, `assignError` and `revokeError` in the roles dialog, and `disableError`
+  `resetPasswordError` in Reset password, `assignError` and `revokeError` in the roles sheet, and `disableError`
   and `enableError` on the page; AccessTokens shows `createError` with the new-token form and `revokeError` in the
   revoke dialog.
 - `lockedOut` (Users): the last disable or role revocation was refused because no enabled user would be left to
-  manage users. It shows its own message, in the roles dialog when that is open and on the page otherwise.
+  manage users. It shows its own message, in the roles sheet when that is open and on the page otherwise.
 - The success signal for the action: `saved` (Account, change password), `created` and `passwordReset` (Users),
   `revoked` (AccessTokens revoke). Set it to `false` when the call starts and to `true` when it succeeds. The
   change to `true` acts as follows:
@@ -202,11 +218,11 @@ input, and the dialog stays open, until the app reports the outcome through prop
 
   On AccessTokens, a new `created` token empties the new-token name and scopes.
 
-- A dialog's password fields are emptied whenever it closes, for any reason: the success signal, Escape or the
-  close button. Its other fields stay until it next opens, when Add user starts empty.
+- A sheet's password fields are emptied whenever it closes, for any reason: the success signal, Escape, Cancel or
+  the close button. Its other fields stay until it next opens, when Add user starts empty.
 - The users list is the only source of the role checkboxes: a click calls `onAssign` or `onRevoke` and the box
   stays as the `users` prop says until the app passes the updated list.
-- Direct actions (disable, enable, assign, revoke a role) have no form; the updated `users` prop is their outcome.
+- Direct actions (disable, enable, assign, revoke a role) need no confirm; the updated `users` prop is their outcome.
 
 `AccessTokensScreen` shows `created.token` only while the prop holds it, with a copy action, and never stores it.
 Its Done action calls `onDismissCreated()`; the app then clears `created`.
