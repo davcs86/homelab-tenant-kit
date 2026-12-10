@@ -36,6 +36,12 @@ base_images() {
   done
 }
 
+# Every configuration, before its first Go step: the tenant's modules, downloaded with retries on a proxy or checksum
+# database stream reset and verified against its go.sum (go-mod-download.sh).
+mod_download() {
+  step "go mod download, retried, then go mod verify" "$KIT/scripts/go-mod-download.sh" .
+}
+
 # Every configuration: the steps that read tenantkit.yaml or the manifest, and the cheap ones.
 steps_always() {
   local unformatted
@@ -134,6 +140,7 @@ one() {
   step "generate"
   generate "$config" "$dir"
   cd "$dir"
+  mod_download
   steps_always
   key="$(code_key)"
   if [ -f "$STATE/passed/$key" ]; then

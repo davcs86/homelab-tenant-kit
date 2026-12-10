@@ -66,6 +66,8 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
+      - name: Download the modules, retried on a proxy stream reset (go.sum still verifies each one)
+        run: ../scripts/go-mod-download.sh .
       - name: gofmt
         run: |
           unformatted="$(gofmt -l .)"
@@ -175,6 +177,8 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
+      - name: Download the modules, retried on a proxy stream reset (go.sum still verifies each one)
+        run: scripts/go-mod-download.sh go
       - name: Sign-in, groups, a refused write and another CA against the directory image
         run: scripts/ldap-integration-test.sh
 
@@ -214,6 +218,8 @@ jobs:
         run: scripts/reference-tenant-test.sh --quick
       - name: The generated-tenants script's decisions, with its steps replaced
         run: scripts/generated-tenants-test.sh
+      - name: The module download's retries, against a fake go
+        run: scripts/go-mod-download-test.sh
       - name: The release script's decisions, against fake gh, docker and npm
         run: scripts/release-test.sh
       - name: The platform-drift script's decisions, against a fake gh
@@ -352,6 +358,8 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
+      - name: Download the modules, retried on a proxy stream reset (go.sum still verifies each one)
+        run: scripts/go-mod-download.sh go
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.3
