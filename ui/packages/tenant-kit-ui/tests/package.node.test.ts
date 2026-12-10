@@ -38,8 +38,41 @@ const EXPORTED = [
 	'AccountScreen',
 	'UsersScreen',
 	'RolesScreen',
-	'AccessTokensScreen'
+	'AccessTokensScreen',
+	// The design system's primitives (v1.2).
+	'AlertDialog',
+	'Checkbox',
+	'Collapsible',
+	'Progress',
+	'RadioGroup',
+	'Separator',
+	'Sheet',
+	'Switch',
+	'Tabs',
+	'Textarea',
+	'Toggle',
+	'ToggleGroup'
 ];
+
+// The compound primitives and the parts each exposes.
+const PARTS: Record<string, string[]> = {
+	AlertDialog: [
+		'Root',
+		'Trigger',
+		'Content',
+		'Header',
+		'Footer',
+		'Title',
+		'Description',
+		'Action',
+		'Cancel'
+	],
+	Collapsible: ['Root', 'Trigger', 'Content'],
+	RadioGroup: ['Root', 'Item'],
+	Sheet: ['Root', 'Trigger', 'Close', 'Content', 'Header', 'Footer', 'Title', 'Description'],
+	Tabs: ['Root', 'List', 'Trigger', 'Content'],
+	ToggleGroup: ['Root', 'Item']
+};
 
 describe('package', () => {
 	it('the package builds and its exports resolve', async () => {
@@ -77,6 +110,9 @@ describe('package', () => {
 				expect(Object.keys(mod.Dialog)).toEqual(
 					expect.arrayContaining(['Root', 'Content', 'Title'])
 				);
+				for (const [name, parts] of Object.entries(PARTS)) {
+					expect(Object.keys(mod[name]).sort(), name).toEqual([...parts].sort());
+				}
 			} finally {
 				await server.close();
 			}

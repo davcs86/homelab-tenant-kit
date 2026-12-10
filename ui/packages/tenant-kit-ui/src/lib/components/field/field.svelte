@@ -40,11 +40,18 @@
 	});
 </script>
 
-<div data-slot="field" class={cn('flex flex-col gap-2', className)}>
+<!-- The design system's field: the label 6 px above the control; hint and message 12.5 px below it. -->
+<div data-slot="field" class={cn('flex flex-col gap-1.5', className)}>
 	<Label for={id}>{label}</Label>
 	{@render children(control)}
 	{#if hint}
-		<p id={hintId} class="text-sm text-muted-foreground">{hint}</p>
+		<p id={hintId} class="text-(length:--font-size-meta) text-muted-foreground">{hint}</p>
 	{/if}
-	<p id={errorId} aria-live="polite" class="text-sm text-destructive empty:hidden">{error ?? ''}</p>
+	<p
+		id={errorId}
+		aria-live="polite"
+		class="text-(length:--font-size-meta) font-(--control-weight) text-destructive empty:hidden"
+	>
+		{error ?? ''}
+	</p>
 </div>

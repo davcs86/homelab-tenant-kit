@@ -57,6 +57,37 @@
 	}
 }
 
+/* A sheet slides in and its overlay fades in, only when the user allows motion; nothing animates on close. */
+@media (prefers-reduced-motion: no-preference) {
+	[data-slot='sheet-overlay'][data-state='open'] {
+		animation: tenant-kit-fade-in 200ms ease-out;
+	}
+	[data-slot='sheet-content'][data-side='bottom'][data-state='open'] {
+		animation: tenant-kit-sheet-up 200ms ease-out;
+	}
+	[data-slot='sheet-content'][data-side='right'][data-state='open'] {
+		animation: tenant-kit-sheet-left 200ms ease-out;
+	}
+}
+
+@keyframes tenant-kit-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes tenant-kit-sheet-up {
+	from {
+		transform: translateY(100%);
+	}
+}
+
+@keyframes tenant-kit-sheet-left {
+	from {
+		transform: translateX(100%);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*,
 	::before,

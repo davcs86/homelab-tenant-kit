@@ -1,12 +1,13 @@
 <script lang="ts" module>
 	import { type VariantProps, tv } from 'tailwind-variants';
 
+	// The design system's status (1 px border) and error (1.5 px foreground border, with a bold lead: the title).
 	export const alertVariants = tv({
-		base: 'relative grid w-full gap-1 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current',
+		base: 'relative grid w-full gap-0.5 rounded-(--radius-control) bg-background px-3 py-2.5 text-(length:--font-size-secondary-sm) text-foreground has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current',
 		variants: {
 			variant: {
-				default: 'bg-card text-card-foreground',
-				destructive: 'border-destructive bg-card text-destructive'
+				default: 'border border-border',
+				destructive: 'border-[1.5px] border-foreground'
 			}
 		},
 		defaultVariants: { variant: 'default' }

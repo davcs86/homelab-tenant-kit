@@ -1,23 +1,87 @@
-import { describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { FormErrorSummary, Spinner, toast } from '../src/lib/index.js';
 import { expectNoAxeViolations } from './axe.js';
+import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
 import AlertHarness from './fixtures/AlertHarness.svelte';
 import AppShellHarness from './fixtures/AppShellHarness.svelte';
 import BadgesHarness from './fixtures/BadgesHarness.svelte';
 import ButtonsHarness from './fixtures/ButtonsHarness.svelte';
 import CardHarness from './fixtures/CardHarness.svelte';
+import CheckboxHarness from './fixtures/CheckboxHarness.svelte';
+import CollapsibleHarness from './fixtures/CollapsibleHarness.svelte';
 import DialogHarness from './fixtures/DialogHarness.svelte';
 import FieldHarness from './fixtures/FieldHarness.svelte';
 import LabelHarness from './fixtures/LabelHarness.svelte';
 import PageHeaderHarness from './fixtures/PageHeaderHarness.svelte';
+import ProgressHarness from './fixtures/ProgressHarness.svelte';
+import RadioGroupHarness from './fixtures/RadioGroupHarness.svelte';
+import SeparatorHarness from './fixtures/SeparatorHarness.svelte';
+import SheetHarness from './fixtures/SheetHarness.svelte';
+import SizesHarness from './fixtures/SizesHarness.svelte';
+import SwitchHarness from './fixtures/SwitchHarness.svelte';
 import TableHarness from './fixtures/TableHarness.svelte';
+import TabsHarness from './fixtures/TabsHarness.svelte';
+import TextareaHarness from './fixtures/TextareaHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
+import ToggleGroupHarness from './fixtures/ToggleGroupHarness.svelte';
+import ToggleHarness from './fixtures/ToggleHarness.svelte';
 import { renderInMain } from './render.js';
 
 const token = (name: string) =>
 	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const style = (el: Element) => getComputedStyle(el);
+
+/** Every interactive part is a target of at least 44 x 44 px (or the size the design system gives it). */
+function expectTarget(el: Element, name: string, minHeight = 44, minWidth = 44): void {
+	const { width, height } = el.getBoundingClientRect();
+	expect(height, `${name}: height`).toBeGreaterThanOrEqual(minHeight);
+	expect(width, `${name}: width`).toBeGreaterThanOrEqual(minWidth);
+}
+
+/** Runs `check` in the light and the dark theme. */
+async function inBothThemes(check: () => void | Promise<void>): Promise<void> {
+	const root = document.documentElement;
+	try {
+		for (const theme of ['light', 'dark']) {
+			root.dataset.theme = theme;
+			await check();
+		}
+	} finally {
+		delete root.dataset.theme;
+	}
+}
+
+/** Emulates the device's motion preference; '' restores the default. */
+async function motion(value: 'reduce' | 'no-preference' | ''): Promise<void> {
+	await cdp().send('Emulation.setEmulatedMedia', {
+		features: [{ name: 'prefers-reduced-motion', value }]
+	});
+}
+
+/**
+ * The border width the stylesheet gives `el`. Chromium draws a 1.5 px border snapped to whole device pixels, so the
+ * computed width cannot show it; the rule that applies to the element can.
+ */
+function declaredBorderWidths(el: Element): string[] {
+	const rules = (list: CSSRuleList): CSSRule[] =>
+		[...list].flatMap((rule) =>
+			'cssRules' in rule && !(rule instanceof CSSStyleRule)
+				? rules((rule as CSSGroupingRule).cssRules)
+				: [rule]
+		);
+	return [...document.styleSheets]
+		.flatMap((sheet) => rules(sheet.cssRules))
+		.filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+		.filter((rule) => rule.style.borderWidth && el.matches(rule.selectorText))
+		.map((rule) => rule.style.borderWidth);
+}
+
+afterEach(async () => {
+	await motion('');
+});
 
 describe('Button', () => {
 	it('renders each variant from tokens, clicks, and disables', async () => {
@@ -29,7 +93,10 @@ describe('Button', () => {
 		await primary.click();
 		expect(onclick).toHaveBeenCalledOnce();
 		const destructive = screen.getByRole('button', { name: 'Delete' }).element();
-		expect(getComputedStyle(destructive).backgroundColor).toBe(token('--destructive'));
+		// The design system's destructive confirm: a card fill, a 1.5 px destructive border and text.
+		expect(getComputedStyle(destructive).backgroundColor).toBe(token('--card'));
+		expect(getComputedStyle(destructive).borderColor).toBe(token('--destructive'));
+		expect(getComputedStyle(destructive).color).toBe(token('--destructive'));
 		await expect
 			.element(screen.getByRole('link', { name: 'Docs' }))
 			.toHaveAttribute('href', '/docs');
@@ -231,5 +298,465 @@ describe('AppShell', () => {
 		await expectNoAxeViolations('component');
 		await userEvent.keyboard('{Enter}');
 		expect(onSignOut).toHaveBeenCalledOnce();
+	});
+});
+
+describe('the design system sizes of the existing components', () => {
+	it('Button: 48 px controls at 15/600 and radius 12; lg 56 at 16 and radius 14; xl 52; icon 48 x 48; toast 44', async () => {
+		const screen = await renderInMain(SizesHarness, {});
+		const button = (name: string) => screen.getByRole('button', { name }).element();
+		await inBothThemes(() => {
+			for (const name of ['Default', 'Small', 'Secondary', 'Outline', 'Ghost', 'Delete', 'Link']) {
+				expect(style(button(name)).height, name).toBe('48px');
+				expect(style(button(name)).fontSize, name).toBe('15px');
+				expect(style(button(name)).fontWeight, name).toBe('600');
+				expectTarget(button(name), name, 48);
+			}
+			expect(style(button('Default')).borderTopLeftRadius).toBe('12px');
+			expect(style(button('Large')).height).toBe('56px');
+			expect(style(button('Large')).fontSize).toBe('16px');
+			expect(style(button('Large')).borderTopLeftRadius).toBe('14px');
+			expect(style(button('Extra large')).height).toBe('52px');
+			expect(style(button('Edit')).height).toBe('48px');
+			expect(style(button('Edit')).width).toBe('48px');
+			expect(style(button('Undo')).height).toBe('44px');
+			expectTarget(button('Undo'), 'toast');
+		});
+	});
+
+	it('Button: each kept v1.1 variant draws a design system look from tokens', async () => {
+		const screen = await renderInMain(SizesHarness, {});
+		const button = (name: string) => style(screen.getByRole('button', { name }).element());
+		await inBothThemes(() => {
+			expect(button('Default').backgroundColor).toBe(token('--primary'));
+			expect(button('Default').color).toBe(token('--primary-foreground'));
+			for (const name of ['Secondary', 'Outline']) {
+				expect(button(name).backgroundColor, name).toBe(token('--card'));
+				expect(button(name).borderColor, name).toBe(token('--border'));
+				expect(button(name).color, name).toBe(token('--foreground'));
+			}
+			expect(
+				declaredBorderWidths(screen.getByRole('button', { name: 'Delete' }).element())
+			).toContain('1.5px');
+			expect(button('Delete').borderColor).toBe(token('--destructive'));
+			expect(button('Ghost').color).toBe(token('--primary'));
+			expect(button('Link').color).toBe(token('--primary-ink'));
+			expect(button('Undo').color).toBe(token('--toast-link'));
+		});
+	});
+
+	it('Input: 48 px, 16 px text, radius 8; focus turns the border primary and adds a 3 px ring, no outline', async () => {
+		const screen = await renderInMain(LabelHarness, {});
+		const input = screen.getByLabelText('Name').element() as HTMLInputElement;
+		expect(style(input).height).toBe('48px');
+		expect(style(input).fontSize).toBe('16px');
+		expect(style(input).borderTopLeftRadius).toBe('8px');
+		input.focus({ focusVisible: true } as FocusOptions);
+		expect(style(input).outlineStyle).toBe('none');
+		expect(style(input).borderColor).toBe(token('--primary'));
+		expect(style(input).boxShadow).toContain('0px 0px 0px 3px');
+	});
+
+	it('Label 13.5/600; Field hint 12.5/400 and error 12.5/600, 6 px between label and control', async () => {
+		const screen = await renderInMain(FieldHarness, {
+			hint: 'We never share it.',
+			error: 'Enter an email address.'
+		});
+		const label = screen.getByText('Email').element();
+		expect(style(label).fontSize).toBe('13.5px');
+		expect(style(label).fontWeight).toBe('600');
+		const hint = screen.getByText('We never share it.').element();
+		expect(style(hint).fontSize).toBe('12.5px');
+		expect(style(hint).fontWeight).toBe('400');
+		expect(style(hint).color).toBe(token('--muted-foreground'));
+		const error = screen.getByText('Enter an email address.').element();
+		expect(style(error).fontSize).toBe('12.5px');
+		expect(style(error).fontWeight).toBe('600');
+		expect(style(error).color).toBe(token('--destructive'));
+		expect(style(label.parentElement!).rowGap).toBe('6px');
+	});
+
+	it('FormErrorSummary speaks at 13.5 px in a radius 12 box', async () => {
+		const screen = await renderInMain(FormErrorSummary, {
+			errors: [{ message: 'Try again later.' }]
+		});
+		const summary = screen.getByRole('alert').element();
+		expect(style(summary).fontSize).toBe('13.5px');
+		expect(style(summary).borderTopLeftRadius).toBe('12px');
+	});
+
+	it('Card: 1 px border, card fill, 15 px text; radius by tier, 16 by default, 14 summary, 12 item', async () => {
+		const screen = await renderInMain(SizesHarness, {});
+		const card = (id: string) => style(screen.getByTestId(id).element());
+		expect(card('section').borderTopLeftRadius).toBe('16px');
+		expect(card('summary').borderTopLeftRadius).toBe('14px');
+		expect(card('item').borderTopLeftRadius).toBe('12px');
+		expect(card('section').borderTopWidth).toBe('1px');
+		expect(card('section').backgroundColor).toBe(token('--card'));
+		expect(card('section').fontSize).toBe('15px');
+		expect(card('section').boxShadow).toBe('none');
+	});
+
+	it('Badge: 24 px, 12/600, a pill with a border, muted text on the card, never a status colour', async () => {
+		const screen = await renderInMain(BadgesHarness, {});
+		await inBothThemes(() => {
+			for (const name of ['Default', 'Secondary', 'Outline', 'Destructive']) {
+				const badge = style(screen.getByText(name).element());
+				expect(badge.height, name).toBe('24px');
+				expect(badge.fontSize, name).toBe('12px');
+				expect(badge.fontWeight, name).toBe('600');
+				expect(badge.borderTopLeftRadius, name).toBe('99px');
+				expect(badge.color, name).toBe(token('--muted-foreground'));
+				expect(badge.backgroundColor, name).toBe(token('--card'));
+			}
+		});
+	});
+
+	it('Alert: a status has a 1 px border, an error a 1.5 px foreground border; radius 12, 13.5 px', async () => {
+		const screen = await renderInMain(AlertHarness, {});
+		const status = style(screen.getByRole('status').element());
+		expect(status.borderTopWidth).toBe('1px');
+		expect(status.borderColor).toBe(token('--border'));
+		expect(status.borderTopLeftRadius).toBe('12px');
+		expect(status.fontSize).toBe('13.5px');
+		await screen.rerender({ variant: 'destructive' });
+		const alert = style(screen.getByRole('alert').element());
+		expect(declaredBorderWidths(screen.getByRole('alert').element())).toContain('1.5px');
+		expect(alert.borderColor).toBe(token('--foreground'));
+		expect(alert.backgroundColor).toBe(token('--background'));
+	});
+});
+
+describe('AlertDialog', () => {
+	it('is a named alertdialog; Cancel and Escape close it and focus returns to the trigger', async () => {
+		const onconfirm = vi.fn();
+		const screen = await renderInMain(AlertDialogHarness, { onconfirm });
+		const trigger = screen.getByRole('button', { name: 'Revoke' });
+		await trigger.click();
+		const dialog = page.getByRole('alertdialog', { name: 'Revoke this token?' });
+		await expect.element(dialog).toBeVisible();
+		await expect.element(dialog).toHaveAccessibleDescription('Anything using it stops working.');
+		await inBothThemes(() => {
+			for (const name of ['Keep it', 'Revoke token']) {
+				expectTarget(dialog.getByRole('button', { name }).element(), name, 48);
+			}
+		});
+		await expectNoAxeViolations('component');
+		await userEvent.keyboard('{Escape}');
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(trigger).toHaveFocus();
+
+		await trigger.click();
+		await dialog.getByRole('button', { name: 'Keep it' }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(trigger).toHaveFocus();
+		expect(onconfirm).not.toHaveBeenCalled();
+
+		await trigger.click();
+		await dialog.getByRole('button', { name: 'Revoke token' }).click();
+		expect(onconfirm).toHaveBeenCalledOnce();
+	});
+});
+
+describe('Sheet', () => {
+	it('opens from the bottom with the design system anatomy, closes on Escape and returns focus', async () => {
+		const screen = await renderInMain(SheetHarness, {});
+		const trigger = screen.getByRole('button', { name: 'Add a note' });
+		await trigger.click();
+		const sheet = page.getByRole('dialog', { name: 'New note' });
+		await expect.element(sheet).toBeVisible();
+		await expect.element(sheet).toHaveAccessibleDescription('Write it, then save.');
+		const panel = sheet.element();
+		expect(panel.getAttribute('data-side')).toBe('bottom');
+		expect(style(panel).maxWidth).toBe('480px');
+		expect(parseFloat(style(panel).maxHeight)).toBeCloseTo(window.innerHeight * 0.92, 0);
+		expect(style(panel).borderTopLeftRadius).toBe('20px');
+		expect(style(panel).borderBottomLeftRadius).toBe('0px');
+		expect(style(panel).backgroundColor).toBe(token('--card'));
+		expect(style(panel.querySelector('[data-slot="sheet-handle"]')!).width).toBe('36px');
+		expect(panel.querySelector('[data-slot="sheet-handle"]')!.getAttribute('aria-hidden')).toBe(
+			'true'
+		);
+		const title = sheet.getByRole('heading', { name: 'New note' }).element();
+		expect(style(title).fontSize).toBe('18px');
+		expect(style(title).fontWeight).toBe('600');
+		await inBothThemes(() => {
+			expectTarget(sheet.getByRole('button', { name: 'Close' }).element(), 'Close');
+			for (const name of ['Save', 'Cancel']) {
+				expect(style(sheet.getByRole('button', { name }).element()).height, name).toBe('56px');
+			}
+		});
+		await expectNoAxeViolations('component');
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(trigger).toHaveFocus();
+
+		await trigger.click();
+		await sheet.getByRole('button', { name: 'Close' }).click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(trigger).toHaveFocus();
+	});
+
+	it('a right sheet runs the height of the screen', async () => {
+		const screen = await renderInMain(SheetHarness, { side: 'right' });
+		await screen.getByRole('button', { name: 'Add a note' }).click();
+		const panel = page.getByRole('dialog', { name: 'New note' }).element();
+		expect(panel.getAttribute('data-side')).toBe('right');
+		expect(panel.getBoundingClientRect().height).toBe(window.innerHeight);
+		expect(panel.querySelector('[data-slot="sheet-handle"]')).toBeNull();
+		await userEvent.keyboard('{Escape}');
+	});
+
+	it('moves only when the user allows motion', async () => {
+		await motion('no-preference');
+		const screen = await renderInMain(SheetHarness, {});
+		const trigger = screen.getByRole('button', { name: 'Add a note' });
+		await trigger.click();
+		let panel = page.getByRole('dialog', { name: 'New note' });
+		await expect.element(panel).toBeVisible();
+		expect(style(panel.element()).animationName).not.toBe('none');
+		await userEvent.keyboard('{Escape}');
+		await expect.element(panel).not.toBeInTheDocument();
+
+		await motion('reduce');
+		await trigger.click();
+		panel = page.getByRole('dialog', { name: 'New note' });
+		await expect.element(panel).toBeVisible();
+		expect(style(panel.element()).animationName).toBe('none');
+		expect(style(panel.element()).transitionDuration).toBe('0s');
+		const overlay = document.querySelector('[data-slot="sheet-overlay"]')!;
+		expect(style(overlay).animationName).toBe('none');
+		await userEvent.keyboard('{Escape}');
+	});
+});
+
+describe('Checkbox', () => {
+	it('is a native checkbox in a 44 px row whose label is the target; Space toggles it', async () => {
+		const screen = await renderInMain(CheckboxHarness, {});
+		const email = screen.getByRole('checkbox', { name: 'Email me' });
+		const input = email.element() as HTMLInputElement;
+		expect(input.tagName).toBe('INPUT');
+		expect(input.type).toBe('checkbox');
+		expect(style(input).width).toBe('20px');
+		expect(style(input).borderTopLeftRadius).toBe('4px');
+		await inBothThemes(() => {
+			expectTarget(input.closest('label')!, 'checkbox row', 44, 44);
+		});
+		await expect.element(email).not.toBeChecked();
+		await screen.getByText('Email me').click();
+		await expect.element(email).toBeChecked();
+		await expect.element(screen.getByText('on')).toBeVisible();
+		expect(style(input).backgroundColor).toBe(token('--primary'));
+		expect(style(input.parentElement!.querySelector('svg')!).display).not.toBe('none');
+		input.focus();
+		await userEvent.keyboard(' ');
+		await expect.element(email).not.toBeChecked();
+		await expect.element(screen.getByText('off')).toBeVisible();
+
+		const sms = screen.getByRole('checkbox', { name: 'Text me' }).element() as HTMLInputElement;
+		expect(sms.indeterminate).toBe(true);
+		await expect.element(screen.getByRole('checkbox', { name: 'Post' })).toBeVisible();
+		await expectNoAxeViolations('component');
+	});
+
+	it('posts as a plain form field, so a page without JavaScript sends the same', async () => {
+		const screen = await renderInMain(CheckboxHarness, {});
+		await screen.getByText('Email me').click();
+		const form = screen.getByRole('form', { name: 'Notify' }).element() as HTMLFormElement;
+		expect(new FormData(form).getAll('notify')).toEqual(['email']);
+	});
+});
+
+describe('RadioGroup', () => {
+	it('is a fieldset of native radios in 60 px rows; arrows move the choice', async () => {
+		const onValueChange = vi.fn();
+		const screen = await renderInMain(RadioGroupHarness, { onValueChange });
+		const group = screen.getByRole('group', { name: 'Theme' });
+		await expect.element(group).toBeVisible();
+		expect(group.element().tagName).toBe('FIELDSET');
+		const light = screen.getByRole('radio', { name: 'Light' });
+		expect((light.element() as HTMLInputElement).type).toBe('radio');
+		expect((light.element() as HTMLInputElement).name).toBe('theme');
+		await expect.element(light).toBeChecked();
+		await expect.element(light).toHaveAccessibleDescription('Bright background.');
+		await inBothThemes(() => {
+			for (const name of ['Light', 'Dark', 'Auto']) {
+				const row = screen.getByRole('radio', { name }).element().closest('label')!;
+				expectTarget(row, `${name} row`, 60);
+			}
+		});
+		const lightRow = light.element().closest('label')!;
+		expect(style(lightRow).backgroundColor).toBe(token('--accent'));
+		expect(style(lightRow).borderColor).toBe(token('--primary'));
+		expect(style(lightRow).borderTopLeftRadius).toBe('12px');
+
+		(light.element() as HTMLInputElement).focus();
+		await userEvent.keyboard('{ArrowDown}');
+		const dark = screen.getByRole('radio', { name: 'Dark' });
+		await expect.element(dark).toBeChecked();
+		await expect.element(dark).toHaveFocus();
+		await expect.element(screen.getByText('dark', { exact: true })).toBeVisible();
+		expect(onValueChange).toHaveBeenLastCalledWith('dark');
+		await screen.getByText('Auto').click();
+		await expect.element(screen.getByRole('radio', { name: 'Auto' })).toBeChecked();
+		expect(onValueChange).toHaveBeenLastCalledWith('auto');
+		await expectNoAxeViolations('component');
+	});
+});
+
+describe('Switch', () => {
+	it('is a named switch with a 44 x 44 target; Space and a click flip aria-checked', async () => {
+		const screen = await renderInMain(SwitchHarness, {});
+		const toggle = screen.getByRole('switch', { name: 'Reports' });
+		await expect.element(toggle).toHaveAttribute('aria-checked', 'false');
+		await inBothThemes(() => {
+			expectTarget(toggle.element(), 'switch');
+		});
+		await toggle.click();
+		await expect.element(toggle).toHaveAttribute('aria-checked', 'true');
+		await expect.element(screen.getByText('On')).toBeVisible();
+		await userEvent.keyboard(' ');
+		await expect.element(toggle).toHaveAttribute('aria-checked', 'false');
+		await expectNoAxeViolations('component');
+	});
+});
+
+describe('Tabs', () => {
+	it('a segmented track of 44 px tabs; arrows select, the selected tab is the card', async () => {
+		const screen = await renderInMain(TabsHarness, {});
+		const list = screen.getByRole('tablist', { name: 'Measures' });
+		expect(style(list.element()).backgroundColor).toBe(token('--muted'));
+		expect(style(list.element()).borderTopLeftRadius).toBe('12px');
+		const weight = screen.getByRole('tab', { name: 'Weight' });
+		await expect.element(weight).toHaveAttribute('aria-selected', 'true');
+		await inBothThemes(() => {
+			for (const name of ['Weight', 'Length', 'Head']) {
+				expectTarget(screen.getByRole('tab', { name }).element(), name);
+			}
+		});
+		expect(style(weight.element()).backgroundColor).toBe(token('--card'));
+		expect(style(weight.element()).fontWeight).toBe('600');
+		await expect.element(screen.getByRole('tabpanel')).toHaveTextContent('Weight panel');
+		(weight.element() as HTMLElement).focus();
+		await userEvent.keyboard('{ArrowRight}');
+		const length = screen.getByRole('tab', { name: 'Length' });
+		await expect.element(length).toHaveAttribute('aria-selected', 'true');
+		await expect.element(length).toHaveFocus();
+		await expect.element(screen.getByRole('tabpanel')).toHaveTextContent('Length panel');
+		await expectNoAxeViolations('component');
+	});
+});
+
+describe('Toggle and ToggleGroup', () => {
+	it('Toggle: a 44 px chip that exposes aria-pressed', async () => {
+		const screen = await renderInMain(ToggleHarness, {});
+		const bold = screen.getByRole('button', { name: 'Bold' });
+		await expect.element(bold).toHaveAttribute('aria-pressed', 'false');
+		await inBothThemes(() => {
+			expectTarget(bold.element(), 'toggle');
+		});
+		await bold.click();
+		await expect.element(bold).toHaveAttribute('aria-pressed', 'true');
+		await expect.element(screen.getByText('pressed', { exact: true })).toBeVisible();
+		expect(style(bold.element()).backgroundColor).toBe(token('--accent'));
+		expect(style(bold.element()).borderColor).toBe(token('--primary'));
+		await expectNoAxeViolations('component');
+	});
+
+	it('ToggleGroup: 44 px chips, radius 8; a pressed chip has aria-pressed and a leading check', async () => {
+		const screen = await renderInMain(ToggleGroupHarness, {});
+		const chip = (name: string) => screen.getByRole('button', { name });
+		const check = (name: string) => chip(name).element().querySelector('svg');
+		await expect.element(chip('Read')).toHaveAttribute('aria-pressed', 'true');
+		await expect.element(chip('Write')).toHaveAttribute('aria-pressed', 'false');
+		expect(check('Read')).not.toBeNull();
+		expect(check('Read')!.getAttribute('aria-hidden')).toBe('true');
+		expect(check('Write')).toBeNull();
+		await inBothThemes(() => {
+			for (const name of ['Read', 'Write', 'Admin']) {
+				expect(style(chip(name).element()).height, name).toBe('44px');
+				expect(style(chip(name).element()).borderTopLeftRadius, name).toBe('8px');
+				expectTarget(chip(name).element(), name);
+			}
+		});
+		await chip('Write').click();
+		await expect.element(chip('Write')).toHaveAttribute('aria-pressed', 'true');
+		expect(check('Write')).not.toBeNull();
+		await expect.element(screen.getByText('read,write')).toBeVisible();
+		await userEvent.keyboard('{ArrowRight}');
+		await expect.element(chip('Admin')).toHaveFocus();
+		await userEvent.keyboard(' ');
+		await expect.element(chip('Admin')).toHaveAttribute('aria-pressed', 'true');
+		await expectNoAxeViolations('component');
+	});
+});
+
+describe('Collapsible', () => {
+	it('is a native disclosure: a summary of at least 44 px that Enter and Space open and close', async () => {
+		const screen = await renderInMain(CollapsibleHarness, {});
+		const summary = screen.getByText('Details').element().closest('summary')!;
+		const details = summary.closest('details')!;
+		expect(details.open).toBe(false);
+		await inBothThemes(() => {
+			expectTarget(summary, 'summary');
+		});
+		summary.focus();
+		await userEvent.keyboard('{Enter}');
+		expect(details.open).toBe(true);
+		await expect.element(screen.getByText('The hidden part.')).toBeVisible();
+		await expect.element(screen.getByText('open', { exact: true })).toBeVisible();
+		await userEvent.keyboard(' ');
+		expect(details.open).toBe(false);
+		await expectNoAxeViolations('component');
+	});
+
+	it('the chevron turns only when the user allows motion', async () => {
+		await motion('reduce');
+		const screen = await renderInMain(CollapsibleHarness, {});
+		const chevron = screen.getByText('Details').element().closest('summary')!.querySelector('svg')!;
+		expect(style(chevron).transitionDuration).toBe('0s');
+		await motion('no-preference');
+		expect(style(chevron).transitionDuration).not.toBe('0s');
+	});
+});
+
+describe('Progress, Separator and Textarea', () => {
+	it('Progress is a labelled 8 px progressbar, indeterminate without a value', async () => {
+		const screen = await renderInMain(ProgressHarness, {});
+		const upload = screen.getByRole('progressbar', { name: 'Upload' });
+		expect((upload.element() as HTMLProgressElement).value).toBe(30);
+		expect(style(upload.element()).height).toBe('8px');
+		const waiting = screen.getByRole('progressbar', { name: 'Waiting' }).element();
+		expect(waiting.hasAttribute('value')).toBe(false);
+		await expectNoAxeViolations('component');
+	});
+
+	it('Separator is a 1 px border-coloured rule, horizontal or vertical', async () => {
+		const screen = await renderInMain(SeparatorHarness, {});
+		const [horizontal, vertical] = screen.container.querySelectorAll('[data-slot="separator"]');
+		expect(style(horizontal).height).toBe('1px');
+		expect(style(horizontal).backgroundColor).toBe(token('--border'));
+		expect(style(vertical).width).toBe('1px');
+		await expectNoAxeViolations('component');
+	});
+
+	it('Textarea: at least 96 px, 16 px text, radius 8; binds; focus and invalid as an input', async () => {
+		const screen = await renderInMain(TextareaHarness, {});
+		const textarea = screen.getByLabelText('Notes');
+		const el = textarea.element() as HTMLTextAreaElement;
+		expect(el.tagName).toBe('TEXTAREA');
+		expect(parseFloat(style(el).height)).toBeGreaterThanOrEqual(96);
+		expect(style(el).fontSize).toBe('16px');
+		expect(style(el).borderTopLeftRadius).toBe('8px');
+		expect(style(el).resize).toBe('vertical');
+		await textarea.fill('second');
+		await expect.element(screen.getByText('second')).toBeVisible();
+		el.focus({ focusVisible: true } as FocusOptions);
+		expect(style(el).borderColor).toBe(token('--primary'));
+		expect(style(el).outlineStyle).toBe('none');
+		await expectNoAxeViolations('component');
+		el.blur();
+		await screen.rerender({ invalid: true });
+		expect(style(el).borderColor).toBe(token('--destructive'));
 	});
 });
