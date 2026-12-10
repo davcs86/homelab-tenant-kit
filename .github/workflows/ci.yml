@@ -226,14 +226,20 @@ jobs:
     with:
       config: ${{ matrix.config }}
 
-  # Spec 2026-12-09 9.2: a tenant generated at the previous release upgrades to this kit, keeps its tenant-owned files
-  # but the v1.1 adds, and stays green. fetch-depth 0 fetches the release tag.
+  # Spec 2026-12-09 9.2: a tenant generated at an earlier release upgrades to this kit, keeps its tenant-owned files
+  # but the adds that release expects, and stays green, its UI included. api-ui-local-sso is the reference
+  # configuration (spec 6.6). fetch-depth 0 fetches the release tags.
   upgrade-from:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        config: [testdata/configs/api-mcp-sso.yaml, testdata/configs/api-ui-mcp-sso.yaml]
+        include:
+          - {ref: v1.0.0, config: testdata/configs/api-mcp-sso.yaml}
+          - {ref: v1.0.0, config: testdata/configs/api-ui-mcp-sso.yaml}
+          - {ref: v1.1.0, config: testdata/configs/api-mcp-sso.yaml}
+          - {ref: v1.1.0, config: testdata/configs/api-ui-mcp-sso.yaml}
+          - {ref: v1.1.0, config: testdata/configs/api-ui-local-sso.yaml}
     env:
       GOTOOLCHAIN: local
     steps:
@@ -255,7 +261,14 @@ jobs:
           go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
           npm ci --prefix codegen --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/codegen/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: tenantkit upgrade from v1.0.0, then check, go test, the image and its smoke test
+      - run: corepack enable
+      - name: The adds each release expects (v1.1.0 adds none)
+        run: |
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.1.0)" = "(none)"
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.0.0 | wc -l)" -eq 4
+          if scripts/upgrade-from-test.sh --expect-only v0.0.0 2>/dev/null; then exit 1; fi
+      - name: tenantkit upgrade from ${{ matrix.ref }}, then check, go test, the image, its smoke test and the UI
         env:
+          REF: ${{ matrix.ref }}
           CONFIG: ${{ matrix.config }}
-        run: scripts/upgrade-from-test.sh v1.0.0 "$CONFIG"
+        run: scripts/upgrade-from-test.sh "$REF" "$CONFIG"

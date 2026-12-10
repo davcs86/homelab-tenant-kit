@@ -13,7 +13,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// allowedChange is one entry of testdata/v1.0.0/changes.yaml: a file whose v1.0.0 render may differ, and why.
+// allowedChange is one entry of testdata/<release>/changes.yaml: a file whose render at that release may differ, and
+// why.
 type allowedChange struct {
 	Path    string   `yaml:"path"`
 	Configs []string `yaml:"configs"` // empty means every configuration
@@ -23,9 +24,19 @@ type allowedChange struct {
 
 // Every option keeps v1.0.0 behaviour by default (spec 2026-12-09 section 6): each covering configuration renders
 // the bytes it rendered at v1.0.0, apart from the listed changes, and every listed change still happens.
-func TestDefaultsRegenerateV100Unchanged(t *testing.T) {
+func TestDefaultsRegenerateV100Unchanged(t *testing.T) { checkRegeneration(t, "v1.0.0") }
+
+// The same against v1.1.0 (spec 2026-12-09 section 9.2): v1.2 changes a v1.1.0 render only where
+// testdata/v1.1.0/changes.yaml says so.
+func TestDefaultsRegenerateV110Unchanged(t *testing.T) { checkRegeneration(t, "v1.1.0") }
+
+// checkRegeneration holds each configuration with a testdata/<release>/<config>.digests file to the bytes it rendered
+// at release, apart from the changes testdata/<release>/changes.yaml allows, and requires every allowed change to
+// still happen.
+func checkRegeneration(t *testing.T, release string) {
+	t.Helper()
 	root := filepath.Join(kitPath, "..", "testdata")
-	b, err := os.ReadFile(filepath.Join(root, "v1.0.0", "changes.yaml"))
+	b, err := os.ReadFile(filepath.Join(root, release, "changes.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,9 +50,9 @@ func TestDefaultsRegenerateV100Unchanged(t *testing.T) {
 		}
 	}
 	used := make([]bool, len(allowed))
-	digests, err := filepath.Glob(filepath.Join(root, "v1.0.0", "*.digests"))
+	digests, err := filepath.Glob(filepath.Join(root, release, "*.digests"))
 	if err != nil || len(digests) == 0 {
-		t.Fatalf("no v1.0.0 digests: %v", err)
+		t.Fatalf("no %s digests: %v", release, err)
 	}
 	for _, d := range digests {
 		name := strings.TrimSuffix(filepath.Base(d), ".digests")
@@ -71,7 +82,7 @@ func TestDefaultsRegenerateV100Unchanged(t *testing.T) {
 					return a.Path == diff[0] && a.Change == diff[1] && (len(a.Configs) == 0 || slices.Contains(a.Configs, name))
 				})
 				if i < 0 {
-					t.Errorf("%s is %s since v1.0.0 and changes.yaml does not allow it", diff[0], diff[1])
+					t.Errorf("%s is %s since %s and changes.yaml does not allow it", diff[0], diff[1], release)
 					continue
 				}
 				used[i] = true
@@ -103,7 +114,7 @@ func readDigests(p string) (map[string]string, error) {
 	return out, s.Err()
 }
 
-// diffDigests lists [path, modified|added|removed] between the v1.0.0 and the current render, sorted by path.
+// diffDigests lists [path, modified|added|removed] between a release's render and the current one, sorted by path.
 func diffDigests(want, got map[string]string) [][2]string {
 	var out [][2]string
 	for p, w := range want {
