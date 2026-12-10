@@ -26,14 +26,20 @@ var typeClass = map[string]string{
 }
 
 // sameAs maps the only PostgreSQL column descriptions allowed to differ to the SQLite ones they stand for:
-// SQLite has no boolean, and holds users.disabled as 0 or 1 under a CHECK.
-var sameAs = map[string]map[string]string{"users": {"disabled boolean not null default false": "disabled integer not null default 0"}}
+// SQLite has no boolean, and holds users.disabled, tenantkit_role_cleanup.held and tenantkit_cleanup_runner.suspended
+// as 0 or 1 under a CHECK.
+var sameAs = map[string]map[string]string{
+	"users":                    {"disabled boolean not null default false": "disabled integer not null default 0"},
+	"tenantkit_role_cleanup":   {"held boolean not null default false": "held integer not null default 0"},
+	"tenantkit_cleanup_runner": {"suspended boolean not null": "suspended integer not null"},
+}
 
 // dialectOnly are the descriptions only one dialect has, each standing for the other's mechanism: SQLite's
 // 0-or-1 CHECK for PostgreSQL's boolean, and PostgreSQL's lowercase CHECK, with bytewise UNIQUE, for SQLite's
 // NOCASE (asserted by TestUsernameRulePerDialect).
 var dialectOnly = map[string]map[string][]string{
-	"sqlite":   {"users": {"check disabled IN (0, 1)"}},
+	"sqlite": {"users": {"check disabled IN (0, 1)"}, "tenantkit_role_cleanup": {"check held IN (0, 1)"},
+		"tenantkit_cleanup_runner": {"check suspended IN (0, 1)"}},
 	"postgres": {"users": {"check username = lower(username)"}},
 }
 
@@ -85,6 +91,12 @@ func TestKitMigrationsEquivalentAcrossDialects(t *testing.T) {
 		got[driver] = describe(t, db)
 	}
 	sq, pg := got["sqlite"], got["postgres"]
+	// Every kit migration is compared, 0004's directory tables included.
+	for _, table := range []string{"directory_roles", "tenantkit_role_cleanup", "tenantkit_directory_hold", "tenantkit_cleanup_runner"} {
+		if _, ok := sq[table]; !ok {
+			t.Errorf("sqlite has no %s", table)
+		}
+	}
 	if !slices.Equal(slices.Sorted(maps.Keys(sq)), slices.Sorted(maps.Keys(pg))) {
 		t.Fatalf("tables differ: sqlite %v, postgres %v", slices.Sorted(maps.Keys(sq)), slices.Sorted(maps.Keys(pg)))
 	}

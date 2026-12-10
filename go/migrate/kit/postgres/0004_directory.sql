@@ -1,0 +1,32 @@
+-- tenantkit: kit-owned. Directory state (spec 2026-12-09 decision 20, decision 26, §6.8). An identity's LLDAP user id,
+-- recorded at sign-in and at every successful resolution, and the entryUUID it resolved to (for an ldap identity, its
+-- subject); a user's last successful directory check and last sign-in, Unix seconds.
+ALTER TABLE identities ADD COLUMN directory_user_id TEXT COLLATE "C";
+ALTER TABLE identities ADD COLUMN entry_uuid TEXT COLLATE "C";
+ALTER TABLE users ADD COLUMN checked_at BIGINT;
+ALTER TABLE users ADD COLUMN signed_in_at BIGINT;
+
+-- One pending role-loss cleanup per person: the roles lost since the first loss and the union of the role sets held
+-- just before each loss, space-separated; due a day after the latest loss. A run record keeps ran_at for a day.
+CREATE TABLE tenantkit_role_cleanup (
+	user_id    TEXT COLLATE "C" PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+	lost_roles TEXT COLLATE "C" NOT NULL,
+	old_roles  TEXT COLLATE "C" NOT NULL,
+	due_at     BIGINT NOT NULL,
+	failures   INTEGER NOT NULL DEFAULT 0,
+	held       BOOLEAN NOT NULL DEFAULT FALSE,
+	ran_at     BIGINT
+);
+
+-- The people a held periodic pass would have revoked, until the owner applies it.
+CREATE TABLE tenantkit_directory_hold (
+	user_id TEXT COLLATE "C" PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+	held_at BIGINT NOT NULL
+);
+
+-- The cleanup runner's suspension: one row, kept across restarts and recreates.
+CREATE TABLE tenantkit_cleanup_runner (
+	id         INTEGER PRIMARY KEY CHECK (id = 1),
+	suspended  BOOLEAN NOT NULL,
+	changed_at BIGINT NOT NULL
+);
