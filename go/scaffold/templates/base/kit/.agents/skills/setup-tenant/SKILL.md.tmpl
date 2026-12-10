@@ -54,19 +54,46 @@ You need Go, Docker (code generation runs in the kit's codegen image) and, with 
    cd ui && pnpm install
    ```
 
-4. **Names.** The generated contract is an example: an `items` resource with `item:read` and `item:write`, and the
+4. **The palette** (with `ui`): the one visual choice a tenant makes. Ask the owner for the tenant's colours, or keep
+   the kit's neutral default. Write them in `ui/src/routes/layout.css`, after its two imports, as palette tokens
+   only (`--primary`, `--primary-ink`, `--background`, …), each with a light value and the same dark value in all
+   three dark blocks; never a fixed token (sizes, radii, type) or a component class. `.agents/design-system/PALETTE.md`
+   lists the tokens, the contrast pairs and the default, with an example:
+
+   ```css
+   :root {
+   	--primary: oklch(0.53 0.17 38);
+   }
+   :root[data-theme='dark'] {
+   	--primary: oklch(0.78 0.13 55);
+   }
+   :root[data-resolved='dark'] {
+   	--primary: oklch(0.78 0.13 55);
+   }
+   @media (prefers-color-scheme: dark) {
+   	:root:not([data-theme='light']) {
+   		--primary: oklch(0.78 0.13 55);
+   	}
+   }
+   ```
+
+   The kit-owned `ui/e2e/palette.spec.ts`, part of `pnpm test:e2e`, fails naming the token when a pair falls under
+   WCAG AA contrast in either theme or a fixed token is overridden. The rest of the design system is the kit's
+   (`.agents/design-system/`; the `add-screen` skill builds screens on it).
+
+5. **Names.** The generated contract is an example: an `items` resource with `item:read` and `item:write`, and the
    roles `admin` and `member` in `api/acl/roles.yaml`. Rename it to the tenant's own resource now, with the `add-rpc`,
    `add-migration` and `add-role-or-permission` skills, or keep it. Before the first merge `0001_items.sql` may still
    change; after it, never.
 
-5. **First commit.**
+6. **First commit.**
 
    ```sh
    git add --all
    git commit -m "Generate the tenant from tenantkit.yaml"
    ```
 
-6. **The first administrator,** once the platform runs the tenant: with `local` in `identity`, run
+7. **The first administrator,** once the platform runs the tenant: with `local` in `identity`, run
    `<name>-api admin create <username> --role admin` on the running service (the password on stdin). With only `sso`
    or `ldap`, the first person to sign in holding the groups `<name>` and `<name>-admin` is the administrator. No
    migration and no code ever creates a user.

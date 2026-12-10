@@ -8,6 +8,11 @@ in `localStorage`).
 
 Peer dependencies: `svelte` 5 and `@sveltejs/kit` 3. The consuming app needs Tailwind CSS 4 with its Vite plugin.
 
+The package implements the kit's design system, `ui/design-system/` in the kit repository (vendored into a generated
+tenant as `.agents/design-system/`): its rules, the contract of every component below with its sizes
+(`COMPONENTS.md`), the flows they make (`PATTERNS.md`), the palette (`PALETTE.md`) and how a UI proves it follows them
+(`VERIFICATION.md`). A change to a component changes that contract in the same pull request.
+
 ## Styles
 
 The app's CSS entry (for example `src/routes/layout.css`, imported by the root `+layout.svelte`) adds:
@@ -166,6 +171,17 @@ export const handle: Handle = ({ event, resolve }) => {
 | `PageHeader`               | `title`, `description?`, `actions?` snippet; the page's `h1`                                                                  |
 | `AppShell`                 | `appName`, `homeHref?`, `user?`, `nav?` and `actions?` snippets, `onSignOut?`; the skip link and `<main>`                     |
 | `cn`                       | Class-name merging for Tailwind                                                                                               |
+
+The design system's primitives and patterns (v1.2), each specified in `COMPONENTS.md` and `PATTERNS.md`:
+
+| Export                                                                                                                  | Notes                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `Checkbox`, `RadioGroup.*`, `Switch`, `Textarea`, `Toggle`, `ToggleGroup.*`                                             | Native controls where a page must work without JavaScript; chips for filters                          |
+| `Collapsible.*`, `Separator`, `Progress`, `Tabs.*`                                                                      | Disclosure cards, hairlines, an 8 px progress track, a segmented control                              |
+| `Sheet.*`, `AlertDialog.*`                                                                                              | The bottom sheet; the confirm of an irreversible action                                               |
+| `AppShell` with `entries`, `navModel`, `NavEntry`                                                                       | Tabs and a More sheet below 768 px, a 225 px side nav from 768 px, from one entry list                |
+| `FormSheet`, `FormFrame`, `FormCancel`, `DrawerHost`, `drawerRoutes`, `savedAs`, `failedSave`, `isEmbed`, `closeDrawer` | A form page opened in a sheet over the list, and the same page without JavaScript (P1)                |
+| `ThemeSheet`, `SetPasswordForm`, `MIN_PASSWORD_LENGTH`, `passwordProblem`, `SsoSection`, `SsoOutcome`                   | Change theme; a new password and its confirmation (16 characters at least); single sign-on on Account |
 
 ## Screens
 

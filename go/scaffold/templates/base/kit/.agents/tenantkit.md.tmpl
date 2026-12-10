@@ -16,6 +16,7 @@
 | `api/cmd/[[.Name]]-api/` | Entry point wiring: `serve`, `admin <verb>`, `migrate` | kit |
 | `platform-tenant.yml` | Manifest for the edge platform; `tenantkit check` requires the entries your parts need | you |
 | `AGENTS.md` | The repository's own rules for agents | you |
+| `.agents/design-system/` | The design system every UI follows: rules, components, patterns, the palette and the checks; `tenantkit upgrade` replaces it with the pinned kit's | kit |
 | `.agents/skills/` (`.claude/skills` links to it) | Skills for the common tasks: setting up, adding an RPC, a role, a migration, an MCP tool, a screen or a part, identity, the edge manifest, releasing; `tenantkit upgrade` replaces them with the pinned kit's | kit |
 | `api/Dockerfile`, `scripts/`, `.github/workflows/ci.yml`, `buf*.yaml` | Build, smoke test, CI, codegen | kit |
 | `scripts/smoke-contract.sh` | What `scripts/smoke.sh` calls of your contract: a method[[if .HasMCP]], a scope and a tool[[end]]; written with the sample's | you |
@@ -74,7 +75,12 @@
 [[- if .HasUI]]
 - The UI calls the API only from server code, through `server().api` in `ui/src/lib/server/api.ts`: `forRequest(event)`
   carries the signed-in person's session. Every page but `/login` and the health routes needs a session. Screens come
-  from `@hom3lab/tenant-kit-ui` and are restyled through its tokens; the kit's `add-screen` skill shows how.
+  from `@hom3lab/tenant-kit-ui` and are restyled through its palette only, in `ui/src/routes/layout.css`; the kit's
+  `add-screen` skill shows how.
+- Design system: every change to `ui/` follows `.agents/design-system/` (read `AGENTS.md` there first): forms open in
+  sheets over their own pages, sizes and colours come from the kit's components and tokens, and a change is done when
+  `pnpm check` and `pnpm test:e2e` pass (axe in light and dark at 390, 980 and 1280 px, targets, the palette, the shell
+  and the no-js project).
 - `ui/pnpm-lock.yaml` is yours: run `pnpm install` in `ui/` once and commit it; CI and the image install from it
   with `--frozen-lockfile`. `tenantkit upgrade` moves the two kit packages in `ui/package.json` to the kit version.
   An upgrade that renames the session cookie (to `__Host-[[.Name]]_session`, from `__Secure-`) signs everyone out once.

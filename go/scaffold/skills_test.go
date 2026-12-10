@@ -54,6 +54,24 @@ func skills(t *testing.T) map[string]string {
 	return out
 }
 
+// designDocs returns ui/design-system/*.md by path, as tenantkit vendors them into .agents/design-system/.
+func designDocs(t *testing.T) map[string]string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(kitPath, "..", "ui", "design-system", "*.md"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no ui/design-system/*.md: %v", err)
+	}
+	out := map[string]string{}
+	for _, p := range paths {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out["ui/design-system/"+filepath.Base(p)] = string(b)
+	}
+	return out
+}
+
 // sections returns the body under each "## " heading.
 func sections(text string) map[string]string {
 	out := map[string]string{}
@@ -127,7 +145,7 @@ var (
 )
 
 // fenceLanguages are the code fences a skill may open; only sh holds commands.
-var fenceLanguages = []string{"sh", "go", "proto", "sql", "ts", "svelte", "yaml"}
+var fenceLanguages = []string{"sh", "go", "proto", "sql", "ts", "svelte", "yaml", "css"}
 
 // proseSpans are inline spans whose first word reads as a program but which are not commands a skill asks to run.
 var proseSpans = []string{
@@ -575,7 +593,12 @@ func TestEverySkillCommandResolves(t *testing.T) {
 			t.Errorf("%q: cited %t, err %v; want it resolved: %t", cmd, cited, err, ok)
 		}
 	}
-	for name, text := range skills(t) {
+	// The design system's documents are vendored into every tenant beside the skills, so they cite only what resolves.
+	texts := skills(t)
+	for name, text := range designDocs(t) {
+		texts[name] = text
+	}
+	for name, text := range texts {
 		block, inline, problems := skillCommands(text)
 		for _, p := range problems {
 			t.Errorf("%s: %s", name, p)
@@ -641,6 +664,9 @@ func TestNewVendorsTheKitSkills(t *testing.T) {
 	notes := tree[filepath.Join(".agents", "tenantkit.md")].data
 	if !strings.Contains(notes, "`.agents/skills/`") {
 		t.Error(".agents/tenantkit.md does not say where the skills are")
+	}
+	if !strings.Contains(notes, "`.agents/design-system/`") {
+		t.Error(".agents/tenantkit.md does not say where the design system is")
 	}
 	edited := filepath.Join(".agents", "skills", "add-rpc", "SKILL.md")
 	appendTo(t, filepath.Join(dir, edited), "An edit.\n")
