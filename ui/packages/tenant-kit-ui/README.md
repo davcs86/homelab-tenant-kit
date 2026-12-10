@@ -66,7 +66,10 @@ light and dark, never the fixed tokens or component classes:
 A dark override goes in all three dark blocks: the first serves an explicit `dark` choice, the second `auto` once the
 theme script has resolved it, the third `auto` without JavaScript. Keep each text and background pair at WCAG AA
 contrast (4.5:1; 3:1 for a control's border and the focus ring); the package's tests check its default palette.
-`PALETTE_TOKENS` and `FIXED_TOKENS` list the two kinds.
+`PALETTE_TOKENS` and `FIXED_TOKENS` list the two kinds, `CONTRAST_PAIRS` the pairs, and `contrastRatio` measures
+one from sRGB channels. All four also load in Node, without Svelte, from `@hom3lab/tenant-kit-ui/palette`: a
+generated UI's `e2e/palette.spec.ts` uses them to hold the tenant's resolved palette to the same pairs and every
+fixed token to this package's value.
 
 | Palette token                               | Role                                                                             |
 | ------------------------------------------- | -------------------------------------------------------------------------------- |

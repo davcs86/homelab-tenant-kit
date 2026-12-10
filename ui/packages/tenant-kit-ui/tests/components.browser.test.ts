@@ -497,6 +497,43 @@ describe('Sheet', () => {
 		await expect.element(trigger).toHaveFocus();
 	});
 
+	it('puts its actions side by side at equal width from a 340 px screen, and stacks them below it or at 200 % text', async () => {
+		const screen = await renderInMain(SheetHarness, {});
+		await screen.getByRole('button', { name: 'Add a note' }).click();
+		const sheet = page.getByRole('dialog', { name: 'New note' });
+		await expect.element(sheet).toBeVisible();
+		const box = (name: string) =>
+			sheet.getByRole('button', { name }).element().getBoundingClientRect();
+		const root = document.documentElement;
+		try {
+			for (const [width, text, sideBySide] of [
+				[390, '', true],
+				[340, '', true],
+				[339, '', false],
+				[390, '200%', false]
+			] as const) {
+				await page.viewport(width, 844);
+				root.style.fontSize = text;
+				const [save, cancel] = [box('Save'), box('Cancel')];
+				const at = `${width} px, text ${text || '100%'}`;
+				if (sideBySide) {
+					expect(cancel.top, at).toBe(save.top);
+					expect(cancel.width, at).toBe(save.width);
+					expect(cancel.left, at).toBeGreaterThan(save.right);
+				} else {
+					expect(cancel.top, at).toBeGreaterThan(save.bottom);
+					expect(cancel.width, at).toBe(save.width);
+				}
+				const panel = sheet.element();
+				expect(panel.scrollWidth, at).toBe(panel.clientWidth);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+		await userEvent.keyboard('{Escape}');
+	});
+
 	it('a right sheet runs the height of the screen', async () => {
 		const screen = await renderInMain(SheetHarness, { side: 'right' });
 		await screen.getByRole('button', { name: 'Add a note' }).click();

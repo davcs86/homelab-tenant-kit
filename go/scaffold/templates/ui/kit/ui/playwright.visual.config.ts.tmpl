@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test';
 import main from './playwright.config';
 
-// Baselines live in e2e/visual/__screenshots__/<project>/; `pnpm test:visual:update` writes them.
+// Baselines live in e2e/visual/__screenshots__/<project>/; `pnpm test:visual:update` writes them. The design system's
+// three layouts: wide at 1280 px (light, dark), the side navigation at 980 px (desktop-*), the phone at 390 px (phone-*).
 export default defineConfig({
 	testDir: 'e2e/visual',
 	snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{arg}{ext}',
@@ -11,6 +12,8 @@ export default defineConfig({
 	projects: [
 		{ name: 'light', use: { viewport: { width: 1280, height: 800 }, colorScheme: 'light' } },
 		{ name: 'dark', use: { viewport: { width: 1280, height: 800 }, colorScheme: 'dark' } },
+		{ name: 'desktop-light', use: { viewport: { width: 980, height: 800 }, colorScheme: 'light' } },
+		{ name: 'desktop-dark', use: { viewport: { width: 980, height: 800 }, colorScheme: 'dark' } },
 		{ name: 'phone-light', use: { viewport: { width: 390, height: 844 }, colorScheme: 'light' } },
 		{ name: 'phone-dark', use: { viewport: { width: 390, height: 844 }, colorScheme: 'dark' } }
 	]

@@ -19,6 +19,10 @@
 			"types": "./dist/index.d.ts",
 			"svelte": "./dist/index.js"
 		},
+		"./palette": {
+			"types": "./dist/palette.d.ts",
+			"default": "./dist/palette.js"
+		},
 		"./tokens.css": "./dist/tokens.css",
 		"./tailwind.css": "./dist/tailwind.css",
 		"./package.json": "./package.json"

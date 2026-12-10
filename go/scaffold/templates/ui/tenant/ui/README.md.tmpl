@@ -18,9 +18,13 @@ From `ui/`, with Go, Node 24 and pnpm:
 
 - `pnpm check`: types and Svelte.
 - `pnpm test:e2e`: starts the API built from this checkout with fresh accounts and the built UI, then runs the
-  end-to-end tests (Chromium; `pnpm exec playwright install chromium` once).
-- `pnpm test:visual` compares screenshots with `e2e/visual/__screenshots__/`; `pnpm test:visual:update` writes
-  them. Commit the baselines after looking at them.
+  end-to-end tests (Chromium; `pnpm exec playwright install chromium` once). The kit's own include axe on every kit
+  page and sheet at 390, 980 and 1280 px, target and text sizes, and `palette.spec.ts`, which fails if
+  `src/routes/layout.css` overrides a token outside the palette or breaks a contrast pair.
+- `pnpm test:visual` compares screenshots with `e2e/visual/__screenshots__/<project>/` in six projects, each width
+  of the design system in both themes: `light` and `dark` at 1280 px, `desktop-light` and `desktop-dark` at 980 px,
+  `phone-light` and `phone-dark` at 390 px. `pnpm test:visual:update` writes them. Commit the baselines after
+  looking at them.
 
 ## Deployment notes
 

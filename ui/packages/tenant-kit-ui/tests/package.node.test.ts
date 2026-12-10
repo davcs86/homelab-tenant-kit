@@ -22,6 +22,8 @@ const EXPORTED = [
 	'resolvedTheme',
 	'PALETTE_TOKENS',
 	'FIXED_TOKENS',
+	'CONTRAST_PAIRS',
+	'contrastRatio',
 	'Alert',
 	'AppShell',
 	'Badge',
@@ -110,6 +112,8 @@ describe('package', () => {
 			for (const target of [
 				pkg.exports['.'].types,
 				pkg.exports['.'].svelte,
+				pkg.exports['./palette'].types,
+				pkg.exports['./palette'].default,
 				pkg.exports['./tokens.css'],
 				pkg.exports['./tailwind.css']
 			]) {
@@ -140,6 +144,12 @@ describe('package', () => {
 			} finally {
 				await server.close();
 			}
+			// A generated UI's palette.spec.ts imports the palette in Node, where no Svelte compiler runs.
+			const palette = await import(join(pkgDir, pkg.exports['./palette'].default));
+			expect(Object.keys(palette).sort()).toEqual(
+				['CONTRAST_PAIRS', 'FIXED_TOKENS', 'PALETTE_TOKENS', 'contrastRatio'].sort()
+			);
+			expect(palette.CONTRAST_PAIRS.length).toBeGreaterThan(0);
 			const types = readFileSync(join(pkgDir, pkg.exports['.'].types), 'utf8');
 			for (const screen of ['Login', 'Account', 'Users', 'Roles', 'AccessTokens']) {
 				expect(types).toContain(`${screen}Screen`);

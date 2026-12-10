@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { parse, wcagContrast } from 'culori';
+import { converter, parse, wcagContrast } from 'culori';
 import { describe, expect, it } from 'vitest';
+import { CONTRAST_PAIRS, contrastRatio, PALETTE_TOKENS } from '../src/lib/palette.js';
 
 const css = readFileSync(new URL('../src/lib/tokens.css', import.meta.url), 'utf8');
 
@@ -14,35 +15,9 @@ function block(selector: string): Record<string, string> {
 const light = block(':root');
 const themes = { light, dark: { ...light, ...block(":root[data-theme='dark']") } };
 
-// [text, background, minimum ratio]: AA is 4.5 for text, 3 for a control's border.
-const pairs: [string, string, number][] = [
-	['--foreground', '--background', 4.5],
-	['--primary-foreground', '--primary', 4.5],
-	['--muted-foreground', '--background', 4.5],
-	['--destructive', '--background', 4.5],
-	['--destructive-foreground', '--destructive', 4.5],
-	['--card-foreground', '--card', 4.5],
-	['--muted-foreground', '--card', 4.5],
-	['--muted-foreground', '--muted', 4.5],
-	['--secondary-foreground', '--secondary', 4.5],
-	['--accent-foreground', '--accent', 4.5],
-	['--popover-foreground', '--popover', 4.5],
-	['--destructive', '--card', 4.5],
-	['--input', '--background', 3],
-	['--ring', '--background', 3],
-	['--ring', '--card', 3],
-	['--ring', '--popover', 3],
-	// The design system's pairs: the toast is drawn inverted, on --foreground.
-	['--toast-link', '--foreground', 4.5],
-	['--primary-ink', '--background', 4.5],
-	['--primary-ink', '--accent', 4.5],
-	['--primary', '--background', 4.5],
-	['--primary', '--card', 4.5]
-];
-
 describe('colour contrast of the default themes (WCAG AA)', () => {
 	for (const [name, tokens] of Object.entries(themes)) {
-		for (const [fg, bg, min] of pairs) {
+		for (const [fg, bg, min] of CONTRAST_PAIRS) {
 			it(`${name}: ${fg} on ${bg} is at least ${min}:1`, () => {
 				const a = parse(tokens[fg]);
 				const b = parse(tokens[bg]);
@@ -52,6 +27,23 @@ describe('colour contrast of the default themes (WCAG AA)', () => {
 			});
 		}
 	}
+
+	// A generated UI's palette.spec.ts measures the tenant's palette with contrastRatio, on the browser's sRGB values.
+	it('contrastRatio agrees with culori on every pair, and pairs palette tokens only', () => {
+		const rgb = converter('rgb');
+		for (const tokens of Object.values(themes)) {
+			for (const [fg, bg] of CONTRAST_PAIRS) {
+				expect(PALETTE_TOKENS).toContain(fg);
+				expect(PALETTE_TOKENS).toContain(bg);
+				const [a, b] = [rgb(parse(tokens[fg])!), rgb(parse(tokens[bg])!)];
+				expect(contrastRatio([a.r, a.g, a.b], [b.r, b.g, b.b])).toBeCloseTo(wcagContrast(a, b), 10);
+			}
+		}
+		// Either order, and the ends of the scale.
+		expect(contrastRatio([0, 0, 0], [1, 1, 1])).toBeCloseTo(21, 10);
+		expect(contrastRatio([1, 1, 1], [0, 0, 0])).toBeCloseTo(21, 10);
+		expect(contrastRatio([0.4, 0.4, 0.4], [0.4, 0.4, 0.4])).toBe(1);
+	});
 
 	it('the three dark blocks are identical: a dark choice, a resolved dark, and the no-JS media block', () => {
 		const dark = block(":root[data-theme='dark']");

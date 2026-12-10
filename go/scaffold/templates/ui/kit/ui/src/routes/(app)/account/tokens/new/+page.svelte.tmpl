@@ -116,8 +116,8 @@
 					<RadioGroup.Item value={String(days)}>{days} days</RadioGroup.Item>
 				{/each}
 			</RadioGroup.Root>
-			<div class="flex flex-col gap-2 min-[340px]:flex-row">
-				<Button type="submit" size="lg" class="flex-1">Create token</Button>
+			<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+				<Button type="submit" size="lg">Create token</Button>
 				<FormCancel href="/account/tokens" />
 			</div>
 		</form>
