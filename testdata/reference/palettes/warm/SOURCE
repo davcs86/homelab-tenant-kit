@@ -4,9 +4,17 @@ eed11778185941a32cc5f8a5edc2263cc9f6caab (eed1177), for the palette proof (testd
 palette.css holds the colour values of docs/plans/ui-redesign/design-system/tokens/tokens.css at that commit, light
 (:root) and dark (the data-theme/data-resolved block and the prefers-color-scheme block, which hold the same values),
 on the kit's PALETTE_TOKENS token for token. The source sets --overlay once, for both themes, and no
---destructive-foreground, which keeps the kit's value. Each value was checked against the palette table of
+--destructive-foreground, which keeps the kit's value. Each value but one was checked against the palette table of
 docs/plans/ui-redesign/design-system/preset-happybaby/BRAND.md, and the contrast it gives against that file's contrast
 table.
+
+The one override, decided by the owner at gate 3 on 2026-12-10: --input. The source gives it its --border value,
+which is under the kit's 3:1 for a control's outline on --background (CONTRAST_PAIRS):
+  light  oklch(0.9 0.012 60)   1.28:1  ->  oklch(0.65 0.012 60)  3.08:1
+  dark   oklch(0.36 0.015 50)  1.70:1  ->  oklch(0.5 0.015 50)   3.07:1
+Hue and chroma are the source's; the lightness is the nearest to the source's, in steps of 0.01, that reaches 3:1
+(lowered in light, raised in dark), in every block that sets --input. happybabytracker's own port onto the kit
+(Phase 6) has to make the same change to its palette, or another that reaches 3:1.
 
 baselines/<project>/<page>/01-default-frame.png are byte-for-byte copies of the git LFS objects of
 ui/tests/visual/__baselines__/<variant>/<page>/01-default-frame.png at that commit, for the pages sign-in and

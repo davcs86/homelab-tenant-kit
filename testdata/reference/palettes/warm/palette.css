@@ -1,7 +1,9 @@
 /* The warm palette: happybabytracker's preset colour values (SOURCE), light and dark, on the kit's PALETTE_TOKENS,
    token for token, in PALETTE_TOKENS' order. The source defines no --destructive-foreground (it never fills a
    destructive control), so the kit's own value stays. Its --overlay is one value in both themes. A dark value is in
-   all three dark blocks, as the kit's README shows. */
+   all three dark blocks, as the kit's README shows. One override (owner gate 3, 2026-12-10; SOURCE): --input is the
+   source's --border, 1.28:1 and 1.70:1 on --background, so it takes the source's hue and chroma at the nearest
+   lightness, in steps of 0.01, that reaches the kit's 3:1. */
 :root {
 	--background: oklch(0.982 0.008 70);
 	--foreground: oklch(0.24 0.02 50);
@@ -19,7 +21,7 @@
 	--accent-foreground: oklch(0.42 0.12 38);
 	--destructive: oklch(0.46 0.17 27);
 	--border: oklch(0.9 0.012 60);
-	--input: oklch(0.9 0.012 60);
+	--input: oklch(0.65 0.012 60);
 	--ring: oklch(0.53 0.17 38);
 	--overlay: rgba(20, 12, 8, 0.5);
 	--primary-ink: oklch(0.42 0.12 38);
@@ -43,7 +45,7 @@
 	--accent-foreground: oklch(0.84 0.11 55);
 	--destructive: oklch(0.76 0.14 25);
 	--border: oklch(0.36 0.015 50);
-	--input: oklch(0.36 0.015 50);
+	--input: oklch(0.5 0.015 50);
 	--ring: oklch(0.78 0.13 55);
 	--overlay: rgba(20, 12, 8, 0.5);
 	--primary-ink: oklch(0.84 0.11 55);
@@ -67,7 +69,7 @@
 	--accent-foreground: oklch(0.84 0.11 55);
 	--destructive: oklch(0.76 0.14 25);
 	--border: oklch(0.36 0.015 50);
-	--input: oklch(0.36 0.015 50);
+	--input: oklch(0.5 0.015 50);
 	--ring: oklch(0.78 0.13 55);
 	--overlay: rgba(20, 12, 8, 0.5);
 	--primary-ink: oklch(0.84 0.11 55);
@@ -92,7 +94,7 @@
 		--accent-foreground: oklch(0.84 0.11 55);
 		--destructive: oklch(0.76 0.14 25);
 		--border: oklch(0.36 0.015 50);
-		--input: oklch(0.36 0.015 50);
+		--input: oklch(0.5 0.015 50);
 		--ring: oklch(0.78 0.13 55);
 		--overlay: rgba(20, 12, 8, 0.5);
 		--primary-ink: oklch(0.84 0.11 55);

@@ -143,10 +143,12 @@ by at least one pixel.
   suite compares that kit components render: `sign-in` and `set-password`, in all six variants, 12 PNGs. `SOURCE`
   names the repository, the commit and every path. Its error page is left to that product's port (Phase 6), since
   the kit has none. `palette.css` maps the source's colour values onto `PALETTE_TOKENS` token for token. The source
-  has no `--destructive-foreground`, so the kit's value stays. `baselines/app-name` holds the app name the
-  baselines show.
+  has no `--destructive-foreground`, so the kit's value stays. `--input` alone is overridden (owner gate 3, below).
+  `baselines/app-name` holds the app name the baselines show.
 - **What renders.** `e2e/proof.spec.ts` renders the reference's own `reference/sign-in` (`LoginScreen` from props,
-  password only) and `reference/set-password` pages, signed in, with `?app=<app-name>`. Each page renders once per
+  password only) and `reference/set-password` pages, signed in, with `?app=<app-name>`. Under `?app=`,
+  set-password takes its product's layout (owner gate 3, below); without it, both pages render as the kit's
+  baselines show them. Each page renders once per
   baseline. The viewport is that baseline's frame, read from its PNG header (width at byte 16, height at byte 20) as
   the product's `ui/tests/visual/pages.visual.spec.ts` reads it. The capture is that viewport. axe runs on every
   capture and must find nothing.
@@ -170,34 +172,36 @@ by at least one pixel.
 
 ### Listed for the owner (owner gate 3)
 
-These are the results when the proof was added, in the pinned browser. The proof fails on each one until the owner
-decides.
+When the proof was added, it found three differences in the pinned browser:
 
-| Page | Variant | Frame | Differing pixels (threshold 0.2) | Share | Tolerance |
-|---|---|---|---|---|---|
-| `set-password` | `phone-light` | 390 × 800 | 37,112 | 0.1189 | beyond 0.08 |
-| `set-password` | `phone-dark` | 390 × 800 | 37,352 | 0.1197 | beyond 0.08 |
+- `set-password` at 390 px was 0.1189 in `phone-light` (37,112 pixels) and 0.1197 in `phone-dark` (37,352 pixels),
+  both beyond 0.08. The rest were within it.
+- The tenant's `palette.spec.ts` found one pair under its minimum at every width: `--input` on `--background`.
 
-The other ten are within 0.08:
+The owner decided both at gate 3 on 2026-12-10. The tolerance, the baselines and the masks are unchanged.
 
-- `sign-in`: 0.0308 and 0.0309 at 390 px, 0.0141 at 980, and 0.0105 at 1280.
-- `set-password`: 0.0567 and 0.0569 at 980, and 0.0424 and 0.0426 at 1280.
+| What | Product value | Kit's result | Decision (2026-12-10) | Now |
+|---|---|---|---|---|
+| `--input`, light | `oklch(0.9 0.012 60)` (its `--border`) | 1.28:1 on `--background`, under 3:1 | The warm fixture overrides it: the source's hue and chroma, at the nearest lightness (in steps of 0.01) that reaches 3:1, lowered in light | `oklch(0.65 0.012 60)`, 3.08:1 |
+| `--input`, dark | `oklch(0.36 0.015 50)` (its `--border`) | 1.70:1 on `--background`, under 3:1 | The same, raised in dark, in all three dark blocks | `oklch(0.5 0.015 50)`, 3.07:1 |
+| `set-password` at 390 px | The app name and the heading above the card, with a filled, read-only Username field | 0.1189 / 0.1197, beyond 0.08 | The reference's own page mirrors that structure with kit components (`Field`, `Input`, `PageHeader`, `Card`), only under the proof's `?app=`. It keeps the kit's 16-character minimum (OQ-16) and shows the signed-in username. | 0.0368 / 0.0369, within |
 
-axe finds nothing on any of the 12 captures.
+- **The main comparison.** Without `?app=`, the page renders as before. The main comparison of `sign-in`,
+  `set-password` and `login` matches at zero differing pixels.
+- **For happybabytracker's port onto the kit (Phase 6):** its palette has to give `--input` a value at 3:1 on
+  `--background`, this one or another. `SOURCE` records the override.
 
-The set-password difference is one of layout, not palette. The product's page puts the app name and the heading
-("Set your password") above the card, and shows a filled Username field and "At least 12 characters". The
-reference's page puts the heading inside the card and shows the kit's 16-character minimum without a username.
-At 390 px this moves the Set password button 62 px, and the button's two fills alone account for most of the
-differing pixels.
+Results with both decisions applied, identical on two runs (differing pixels at threshold 0.2, share, all within
+0.08):
 
-The tenant's `palette.spec.ts` names one pair under its minimum with this palette, at every width:
+| Page | `phone-light` | `phone-dark` | `desktop-light` | `desktop-dark` | `light` | `dark` |
+|---|---|---|---|---|---|---|
+| `sign-in` | 10,992 / 0.0352 | 10,994 / 0.0352 | 12,368 / 0.0162 | 12,368 / 0.0162 | 12,068 / 0.0121 | 12,068 / 0.0121 |
+| `set-password` | 11,476 / 0.0368 | 11,525 / 0.0369 | 13,124 / 0.0171 | 13,175 / 0.0172 | 12,176 / 0.0122 | 12,225 / 0.0122 |
 
-- `--input` on `--background` is 1.28:1 in light and 1.70:1 in dark, under 3:1.
-
-The source gives `--input` the value of its `--border`, and `BRAND.md`'s contrast table does not list this pair.
-Every other pair passes, every fixed token keeps the kit's value, and `auto` on a dark device resolves to the dark
-palette with and without JavaScript.
+axe finds nothing on any of the 12 captures. `palette.spec.ts` passes all 18 tests (six at each of the three
+widths): every pair is at WCAG AA in both themes, every fixed token keeps the kit's value, and `auto` on a dark device
+resolves to the dark palette with and without JavaScript.
 
 ## Updating the baselines
 
