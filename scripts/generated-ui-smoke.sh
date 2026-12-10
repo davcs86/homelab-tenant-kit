@@ -14,7 +14,6 @@ case "${2:-}" in
   --all-role-sets) MODES=("" --renamed-admin --renamed-member --without-member --legacy-roles) ;;
   *) echo "$USAGE" >&2; exit 2 ;;
 esac
-PACKS="$TENANT/ui/.kit-packages"
 
 # It rewrites ui/package.json and deletes baselines, so it runs only where git positively says "no repository"
 # and no .git entry exists up to /; anything else (git missing, an error) refuses.
@@ -37,29 +36,8 @@ if ! outside_git "$TENANT"; then
   exit 2
 fi
 
-mkdir -p "$PACKS"
-if [ -n "${KIT_UI_PACKS:-}" ]; then
-  cp "$KIT_UI_PACKS"/*.tgz "$PACKS/"
-else
-  (cd "$KIT/ui" && pnpm install --frozen-lockfile && pnpm build)
-  for pkg in tenant-kit-server tenant-kit-ui; do
-    (cd "$KIT/ui/packages/$pkg" && pnpm pack --pack-destination "$PACKS")
-  done
-fi
-
-# Only this copy carries the override; the generated package.json pins the published version.
-node - "$TENANT/ui/package.json" "$PACKS" <<'JS'
-const fs = require('node:fs');
-const [file, packs] = process.argv.slice(2);
-const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
-const overrides = {};
-for (const tgz of fs.readdirSync(packs)) {
-	const name = '@hom3lab/' + tgz.replace(/^hom3lab-/, '').replace(/-\d+\.\d+\.\d+.*\.tgz$/, '');
-	overrides[name] = `file:.kit-packages/${tgz}`;
-}
-pkg.pnpm = { ...pkg.pnpm, overrides };
-fs.writeFileSync(file, JSON.stringify(pkg, null, '\t') + '\n');
-JS
+# This checkout's packages, in this copy only.
+"$BASH" "$KIT/scripts/kit-ui-packages.sh" "$TENANT/ui"
 
 roles="$TENANT/api/acl/roles.yaml"
 

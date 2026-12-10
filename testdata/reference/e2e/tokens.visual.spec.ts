@@ -1,0 +1,73 @@
+import { type Page } from '@playwright/test';
+import { admin, dialog, expect, hydrated, serverDatesAtFixedNow, signIn, test } from './reference';
+
+// /account/tokens: the list with one token, the New access token sheet, a token just created (its value masked)
+// and the Revoke confirmation. Every token of ref-admin's is revoked first and last, so each run starts empty.
+const KEPT = 'ci-deploy';
+const MADE = 'reports-export';
+
+async function revokeAll(page: Page) {
+	await hydrated(page, '/account/tokens');
+	const revoke = page.getByRole('button', { name: /^Revoke / });
+	while ((await revoke.count()) > 0) {
+		const name = (await revoke.first().getAttribute('aria-label'))!.slice('Revoke '.length);
+		const confirm = await dialog(page, () => revoke.first(), `Revoke ${name}?`, 'alertdialog');
+		await confirm.getByRole('button', { name: 'Revoke', exact: true }).click();
+		await expect(page.getByRole('rowheader', { name, exact: true })).toHaveCount(0);
+	}
+}
+
+async function create(page: Page, name: string): Promise<void> {
+	const sheet = await dialog(
+		page,
+		() => page.getByRole('link', { name: 'New token', exact: true }),
+		'New access token'
+	);
+	await sheet.getByLabel('Name').fill(name);
+	await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
+	await sheet.getByRole('button', { name: 'Create token' }).click();
+	await expect(sheet.getByLabel('New token')).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
+}
+
+test('tokens', async ({ page, capture }) => {
+	await signIn(page, admin);
+	await revokeAll(page);
+	try {
+		await create(page, KEPT);
+		await page
+			.getByRole('dialog', { name: 'New access token' })
+			.getByRole('button', { name: 'Done' })
+			.click();
+		await hydrated(page, '/account/tokens');
+		await expect(page.getByRole('rowheader', { name: KEPT, exact: true })).toBeVisible();
+		await serverDatesAtFixedNow(page);
+		await capture('01-list');
+
+		await dialog(
+			page,
+			() => page.getByRole('link', { name: 'New token', exact: true }),
+			'New access token'
+		);
+		await serverDatesAtFixedNow(page);
+		await capture('02-new-token-sheet');
+
+		await page.keyboard.press('Escape');
+		await hydrated(page, '/account/tokens');
+		await create(page, MADE);
+		const sheet = page.getByRole('dialog', { name: 'New access token' });
+		await serverDatesAtFixedNow(page);
+		await capture('03-created', { mask: [sheet.getByLabel('New token')] });
+
+		await hydrated(page, '/account/tokens');
+		await dialog(
+			page,
+			() => page.getByRole('button', { name: `Revoke ${KEPT}`, exact: true }),
+			`Revoke ${KEPT}?`,
+			'alertdialog'
+		);
+		await serverDatesAtFixedNow(page);
+		await capture('04-revoke-confirm');
+	} finally {
+		await revokeAll(page);
+	}
+});
