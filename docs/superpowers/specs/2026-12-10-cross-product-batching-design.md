@@ -24,7 +24,7 @@ Measured on run 48400266430 (per job; 416 jobs, 12 at a time):
 ## Goals
 
 - All 416 configurations still generated and run through the same steps as today, per released commit.
-- One full run takes about 1 h 20 min (estimate: about 26 runner-hours at 20 jobs in parallel), down from over 4 h.
+- One full run takes about 40 minutes (estimate: about 13 runner-hours at 20 jobs in parallel), down from over 4 h.
 - No run on ordinary pushes to `main`.
 - A failing configuration is identifiable from the run page without reading a whole batch log.
 - The batch path is exercised on every pull request, so a release-day run is not the first to find it broken.
@@ -53,11 +53,16 @@ Measured on run 48400266430 (per job; 416 jobs, 12 at a time):
 2. **Batch configurations per runner.** Each job runs many configurations in sequence on a warm Go cache, pnpm store,
    Chromium install and Docker base images. Lossless; trades one-job-per-configuration for a summary table.
 3. **Run only for the released commit.** Manual dispatch instead of every push.
-4. *Rejected:* caching the tenant image (416 distinct images per commit; its `COPY . .` layer almost never hits across
+4. **Run identical code once.** Rendering all 416 configurations shows 208 distinct code trees: the other 208
+   differ only in `exposure`, which changes `tenantkit.yaml` and no other file. The 208 UI configurations hold 11
+   distinct `ui/` trees. Lossless when keyed on content; halves the work that remains after 1 and 2.
+5. *Later, not here:* testing by discipline (the UIs against a mocked API, full-stack runs for a covering set only).
+   Faster still, but it changes what the gate proves and the tests a tenant ships; a project of its own.
+6. *Rejected:* caching the tenant image (416 distinct images per commit; its `COPY . .` layer almost never hits across
    commits). *Rejected:* a BuildKit cache mount in the tenant's Dockerfile (changes a shipped file for CI's sake).
    *Rejected:* running the gate inline as `release.yml`'s first job (every release, and every resume, would wait).
 
-**Chosen (by the owner): 1 + 2 + 3, batched results accepted, 20 jobs in parallel, manual dispatch, tenant Dockerfile
+**Chosen (by the owner): 1 + 2 + 3 + 4, batched results accepted, 20 jobs in parallel, manual dispatch, tenant Dockerfile
 untouched.**
 
 ## Design
@@ -102,13 +107,38 @@ single-mode flags remain for running one role set by hand.
 - The PostgreSQL service is shared by the batch, as each job has one today; tenant tests create and drop their own
   databases.
 
+### Identical code runs once
+
+After a configuration is generated and its code generation has run, the script computes its **code key**: a hash
+of every file in the tenant except `tenantkit.yaml`, together with the `identity` and `external_accounts` lines of
+`tenantkit.yaml` (the only ones a kit script reads when running the tenant's steps). The key is content, not a list
+of choices: a future option that changes any file changes the key by itself.
+
+- Always run, for every configuration: `tenantkit new`, `buf lint`, the generated-code freshness check, `gofmt`,
+  `tenantkit check`, the manifest contract test, `shellcheck`. These are the steps that read `tenantkit.yaml` or
+  the manifest, and they take a few seconds together.
+- Run once per code key within a batch: `go vet`, `staticcheck`, `go test -race`, the image build, the smoke test
+  and every UI step. A configuration whose key already **passed** in this batch skips them and is reported as
+  "same code as #n". A key that failed is not reused: its twin runs in full.
+- The UI-only steps (`pnpm check`, the UI image build and `ui-smoke.sh`) are keyed on the `ui/` tree alone and run
+  once per distinct `ui/` tree within a batch, with the same passed-only rule.
+- Keys live only for the batch. Twins sit one or two indices apart, so nearly all share a batch; one split by a
+  batch boundary simply runs in full.
+- The summary states, per batch and for the run, how many configurations ran in full and how many were skipped as
+  identical, so the reduction is visible and auditable.
+
+To verify while building: that with code generation run (this analysis rendered templates only) twins are still
+identical outside `tenantkit.yaml`, and that none of the once-per-key steps reads `tenantkit.yaml` at run time (in
+the rendered tenant its name appears there only in comments and messages).
+
 ### Failure handling and reporting
 
 - A configuration stops at its first failing step, as a job does today. It does not stop its batch: the script
   records it, continues with the next configuration, and exits non-zero at the end.
 - Each configuration runs under a 20-minute timeout; a timeout is a failure of that configuration.
 - Each configuration's output goes to its own log file and to the job log inside a collapsed group.
-- The job summary gets one table row per configuration: index or file, the choices line, result, seconds. Failing
+- The job summary gets one table row per configuration: index or file, the choices line, result (passed, failed,
+  or same code as #n), seconds. Failing
   rows come first.
 - Logs of failed configurations are uploaded as an artifact (7 days). "Re-run failed jobs" re-runs only the batches
   that failed.
@@ -125,7 +155,7 @@ weight, and refusal of a batch count below 1 or above 256.
 
 - `on: workflow_dispatch` only, no inputs. No partial runs exist, so none can go green.
 - `prepare` job: builds the codegen image, uploads it as an artifact (`docker save | zstd`, retention 1 day), and
-  emits the plan for 40 batches (about 38 minutes each; two waves at 20 in parallel).
+  emits the plan for 40 batches (about 20 minutes each; two waves at 20 in parallel).
 - `batch` matrix over the plan, `max-parallel: 20`, `fail-fast: false`, `timeout-minutes: 120`, calling
   `generate.yml` with `first`/`last` and the artifact name.
 - `cross-product` verdict job as today: green only if `prepare` and every batch succeeded.
@@ -176,4 +206,5 @@ generated tenant resolves.
 
 - Pull request: `ci.yml` green, including the new batch job.
 - After merge: one dispatched full run on `main`; compare its wall time and per-batch durations with the estimate
-  and rebalance the weight or batch count if a batch runs far over 40 minutes.
+  and rebalance the weight or batch count if a batch runs far over 20 minutes. Check the summary's full-run count
+  against the 208 distinct code trees.
