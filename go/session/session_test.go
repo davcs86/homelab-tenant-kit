@@ -286,3 +286,66 @@ func TestAccessTokensListAndRevokeByIDForTheirOwnerOnly(t *testing.T) {
 		t.Fatal("revoked token resolved")
 	}
 }
+
+// TestSessionRoleCheckRunsForDirectoryUsers: WithRoleCheck runs on every session use of a user with a directory
+// identity, with their last sign-in, before the roles are read, and an error refuses the session; a local user's
+// session never runs it (spec 2026-12-09 §6.8, decision 20).
+func TestSessionRoleCheckRunsForDirectoryUsers(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	type call struct {
+		userID   string
+		signedIn time.Time
+	}
+	var calls []call
+	var refuse error
+	internal, err := rpc.InternalTokenAuthenticator(internalToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := NewManager(f.db, internal, time.Hour, WithRoleCheck(func(ctx context.Context, userID string, signedInAt time.Time) error {
+		calls = append(calls, call{userID, signedInAt})
+		// The check may change the roles: the session's principal holds those it leaves.
+		if _, err := f.db.Writer().ExecContext(ctx, `DELETE FROM directory_roles WHERE user_id = $1 AND role = 'editor'`, userID); err != nil {
+			return err
+		}
+		return refuse
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.now = func() time.Time { return f.now }
+	localTok, _, err := m.Create(ctx, f.uid, identity.LocalIssuer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Resolve(ctx, localTok); err != nil || len(calls) != 0 {
+		t.Fatalf("a local user's session: %v, %d checks", err, len(calls))
+	}
+	bo, err := identity.CreateExternal(ctx, f.db, "bo", "https://sso.example.test", "sub-bo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedIn := f.now.Add(-time.Minute)
+	if _, err := f.db.Writer().Exec(`UPDATE users SET signed_in_at = $1 WHERE id = $2`, signedIn.Unix(), bo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Writer().Exec(`INSERT INTO directory_roles (user_id, role) VALUES ($1, 'editor'), ($1, 'reader')`, bo); err != nil {
+		t.Fatal(err)
+	}
+	tok, _, err := m.Create(ctx, bo, "https://sso.example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := m.Resolve(ctx, tok)
+	if err != nil || !slices.Equal(p.Roles, []string{"reader"}) {
+		t.Fatalf("a directory user's session: %v, roles %v; want the roles the check left", err, p.Roles)
+	}
+	if len(calls) != 1 || calls[0].userID != bo || !calls[0].signedIn.Equal(signedIn) {
+		t.Fatalf("checks %+v, want one for bo signed in at %v", calls, signedIn)
+	}
+	refuse = ErrInvalid
+	if _, err := m.Resolve(ctx, tok); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a refused check: %v, want ErrInvalid", err)
+	}
+}

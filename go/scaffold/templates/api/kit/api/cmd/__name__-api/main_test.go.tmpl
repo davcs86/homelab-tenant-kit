@@ -102,7 +102,7 @@ func newServer(t *testing.T) (*httptest.Server, *store.DB) {
 	t.Helper()
 	db, roles := openDB(t)
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	h, err := newHandler(db, roles, service.New(db, log), nil, testInternalToken, "[[.DefaultAuthMode]]", log[[if .HasSSO]],
+	h, err := newHandler(db, roles, service.New(db, log), nil, testInternalToken, "[[.DefaultAuthMode]]", log[[if .Directory]], nil[[end]][[if .HasSSO]],
 		sessionsvc.WithOIDC(sessionsvc.OIDC{Issuer: testIssuer, GroupPrefix: groupPrefix})[[end]])
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestHealthzJoinsTenantChecks(t *testing.T) {
 		{Name: "tenant-ok", Func: func(context.Context) error { return nil }},
 		{Name: "tenant-down", Func: func(context.Context) error { return errors.New("down") }},
 	}
-	h, err := newHandler(db, roles, service.New(db, log), checks, testInternalToken, "[[.DefaultAuthMode]]", log[[if .HasSSO]],
+	h, err := newHandler(db, roles, service.New(db, log), checks, testInternalToken, "[[.DefaultAuthMode]]", log[[if .Directory]], nil[[end]][[if .HasSSO]],
 		sessionsvc.WithOIDC(sessionsvc.OIDC{Issuer: testIssuer, GroupPrefix: groupPrefix})[[end]])
 	if err != nil {
 		t.Fatal(err)

@@ -63,8 +63,16 @@ const (
 )
 [[- if .Directory]]
 
-// cleanupInterval is how often the kit's task tenantkit-cleanup runs the due role-loss cleanups.
-const cleanupInterval = time.Minute
+// The directory's kit tasks and caches (spec 2026-12-09 decision 20, decision 26, OQ-12): tenantkit-cleanup runs the due
+// role-loss cleanups each cleanupInterval; tenantkit-directory re-checks every directory user each directoryInterval;
+// an answer stands for session use for directoryCacheTTL; without a successful check the last roles stand for
+// directoryBound.
+const (
+	cleanupInterval   = time.Minute
+	directoryInterval = 5 * time.Minute
+	directoryCacheTTL = 2 * time.Minute
+	directoryBound    = 24 * time.Hour
+)
 [[- end]]
 
 [[- if .HasMCP]]
@@ -334,9 +342,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			}
 [[- end]]
 			svc := service.New(db, log)
+[[- if .Directory]]
+			// Role refresh: on each session use of a directory user, and in the kit task tenantkit-directory.
+			refresher := &directory.Refresher{DB: db, Directory: dir, Now: time.Now, Log: log, CacheTTL: directoryCacheTTL,
+				Bound: directoryBound}
+[[- end]]
 			// Every setting of the kit's is checked before tenant code runs: tasks.List and listeners.List may refuse
 			// settings of their own, which must not hide the kit's refusal.
-			h, err := newAPIMux(db, roles, svc, s.InternalAPIToken, cfg.AuthMode, log[[if .SignInOptions]], signIn...[[end]])
+			h, err := newAPIMux(db, roles, svc, s.InternalAPIToken, cfg.AuthMode, log[[if .Directory]], refresher.OnSessionUse[[end]][[if .SignInOptions]], signIn...[[end]])
 			if err != nil {
 				return app.Runtime{}, err
 			}
@@ -360,7 +373,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 				return directory.Fresh(ctx, db, dir, userID)
 			}
 			cleanup := &directory.Runner{DB: db, Resolve: fresh, Hook: hooks.RoleLoss, Now: time.Now, Log: log}
-			jobs = append(jobs, app.Task{Name: "tenantkit-cleanup", Run: func(ctx context.Context) error { return cleanup.Run(ctx, cleanupInterval) }})
+			jobs = append(jobs, app.Task{Name: "tenantkit-cleanup", Run: func(ctx context.Context) error { return cleanup.Run(ctx, cleanupInterval) }},
+				app.Task{Name: "tenantkit-directory", Run: func(ctx context.Context) error { return refresher.Run(ctx, directoryInterval) }})
 [[- end]]
 			handleHealthz(h, db, checks)
 			servers := []*http.Server{{Addr: listenAddr, Handler: h, ReadHeaderTimeout: readHeaderTimeout}}[[if .HasMCP]]
@@ -493,9 +507,10 @@ func checkListeners(got []app.Listener) error {
 }
 
 // newHandler serves the tenant's RPCs and the kit's session, admin and access-token services behind one
-// interceptor chain, and /healthz. signIn configures the session service (sessionsvc.WithOIDC, sessionsvc.WithLDAP).
-func newHandler(db *store.DB, roles acl.RoleSet, svc *service.Service, checks []health.Check, internalToken, authMode string, log *slog.Logger, signIn ...sessionsvc.Option) (http.Handler, error) {
-	mux, err := newAPIMux(db, roles, svc, internalToken, authMode, log, signIn...)
+// interceptor chain, and /healthz.[[if .Directory]] roleCheck, when set, re-checks a directory user's roles on each
+// session use.[[end]] signIn configures the session service (sessionsvc.WithOIDC, sessionsvc.WithLDAP).
+func newHandler(db *store.DB, roles acl.RoleSet, svc *service.Service, checks []health.Check, internalToken, authMode string, log *slog.Logger[[if .Directory]], roleCheck session.RoleCheck[[end]], signIn ...sessionsvc.Option) (http.Handler, error) {
+	mux, err := newAPIMux(db, roles, svc, internalToken, authMode, log[[if .Directory]], roleCheck[[end]], signIn...)
 	if err != nil {
 		return nil, err
 	}
@@ -510,12 +525,12 @@ func handleHealthz(mux *http.ServeMux, db *store.DB, checks []health.Check) {
 
 // newAPIMux is newHandler without /healthz: serve builds it, checking the kit's settings, before tasks.List returns
 // the checks /healthz runs.
-func newAPIMux(db *store.DB, roles acl.RoleSet, svc *service.Service, internalToken, authMode string, log *slog.Logger, signIn ...sessionsvc.Option) (*http.ServeMux, error) {
+func newAPIMux(db *store.DB, roles acl.RoleSet, svc *service.Service, internalToken, authMode string, log *slog.Logger[[if .Directory]], roleCheck session.RoleCheck[[end]], signIn ...sessionsvc.Option) (*http.ServeMux, error) {
 	internal, err := rpc.InternalTokenAuthenticator(internalToken)
 	if err != nil {
 		return nil, fmt.Errorf("config: INTERNAL_API_TOKEN: %w", err)
 	}
-	sessions, err := session.NewManager(db, internal, sessionTTL)
+	sessions, err := session.NewManager(db, internal, sessionTTL[[if .Directory]], session.WithRoleCheck(roleCheck)[[end]])
 	if err != nil {
 		return nil, err
 	}

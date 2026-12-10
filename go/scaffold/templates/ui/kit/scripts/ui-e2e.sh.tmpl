@@ -88,9 +88,31 @@ set -a
 . "$DIRECTORY/directory.env"
 set +a
 [[- end]]
+[[- if and .Directory .HasSSO]]
+# tenantkit.yaml's directory: role refresh checks every single sign-on person against the directory, so each one the
+# tests sign in as is there as the platform keeps them, under the platform's hidden sso-sub attribute.
+bash "$DIRECTORY_SH" attribute "$DIRECTORY"
+# uuid prints a random subject in the platform's form, which sso-sub holds.
+uuid() {
+  local h
+  h="$(random 16)"
+  printf '%s-%s-%s-%s-%s\n' "${h:0:8}" "${h:8:4}" "${h:12:4}" "${h:16:4}" "${h:20:12}"
+}
+# sso_person puts single sign-on person $1 with subject $2 in the directory: in sso_people, the tenant's group and the
+# group of role $3 if given, the groups the stub provider gives them.
+sso_person() {
+  bash "$DIRECTORY_SH" person "$DIRECTORY" "$1" sso_people [[.Name]] ${3:+"[[.Name]]-$3"} >/dev/null
+  bash "$DIRECTORY_SH" set-sub "$DIRECTORY" "$1" "$2"
+}
+[[- end]]
 [[- if .HasLDAP]]
+[[- if .Directory]]
+# person puts $1 in the directory, in the tenant's group, sso_people (role refresh revokes anyone outside it) and the
+# group of role $2 if given, and prints its password.
+[[- else]]
 # person puts $1 in the directory, in the tenant's group and the group of role $2 if given, and prints its password.
-person() { bash "$DIRECTORY_SH" person "$DIRECTORY" "$1" [[.Name]] ${2:+"[[.Name]]-$2"}; }
+[[- end]]
+person() { bash "$DIRECTORY_SH" person "$DIRECTORY" "$1" [[.Name]][[if .Directory]] sso_people[[end]] ${2:+"[[.Name]]-$2"}; }
 [[- if eq .ExternalAccounts "existing"]]
 # external_accounts existing admits only accounts made beforehand; the directory's subject is the entryUUID.
 create_external() { "$WORK/api" admin create-external "$1" --issuer ldap --subject "$(bash "$DIRECTORY_SH" uuid "$DIRECTORY" "$1")" >/dev/null; }
@@ -149,8 +171,15 @@ create_external "$E2E_MEMBER_USERNAME"
 [[- else]]
 # E2E_USERNAME becomes the only administrator at its first sign-in, through its group; the member's role, if the
 # tenant has one without user administration, comes from its group too.
+[[- if .Directory]]
+E2E_SUBJECT="$(uuid)"
+E2E_MEMBER_SUBJECT="$(uuid)"
+sso_person "$E2E_USERNAME" "$E2E_SUBJECT" "$E2E_PERSON_ROLE"
+sso_person "$E2E_MEMBER_USERNAME" "$E2E_MEMBER_SUBJECT" "$E2E_MEMBER_ROLE"
+[[- else]]
 E2E_SUBJECT="sub-$(random 6)"
 E2E_MEMBER_SUBJECT="sub-$(random 6)"
+[[- end]]
 export E2E_USERNAME E2E_SUBJECT E2E_MEMBER_USERNAME E2E_MEMBER_SUBJECT
 "$WORK/api" admin create-external "$E2E_MEMBER_USERNAME" --issuer "$E2E_OIDC_ISSUER" --subject "$E2E_MEMBER_SUBJECT" >/dev/null
 [[- if eq .ExternalAccounts "existing"]]
@@ -162,7 +191,13 @@ export E2E_USERNAME E2E_SUBJECT E2E_MEMBER_USERNAME E2E_MEMBER_SUBJECT
 [[- if and .HasSSO (eq .ExternalAccounts "existing")]]
 # The one SSO person tests sign in as, made beforehand: external_accounts existing admits no one else.
 E2E_SSO_USERNAME="e2e-$(random 4)"
+[[- if .Directory]]
+E2E_SSO_SUBJECT="$(uuid)"
+# The tests sign this person in with the group of the member role only (sso.spec.ts).
+sso_person "$E2E_SSO_USERNAME" "$E2E_SSO_SUBJECT" "$E2E_MEMBER_ROLE"
+[[- else]]
 E2E_SSO_SUBJECT="sub-$(random 6)"
+[[- end]]
 export E2E_SSO_USERNAME E2E_SSO_SUBJECT
 "$WORK/api" admin create-external "$E2E_SSO_USERNAME" --issuer "$E2E_OIDC_ISSUER" --subject "$E2E_SSO_SUBJECT" >/dev/null
 [[- end]]

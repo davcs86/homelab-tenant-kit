@@ -45,11 +45,60 @@ func Persons(ctx context.Context, db *store.DB, userID string) ([]ldap.Person, e
 	return out, nil
 }
 
+// ErrUnresolved is a person never resolved whom the directory does not find: nothing is decided (decision 20), and the
+// last roles stand within the 24-hour bound.
+var ErrUnresolved = errors.New("directory: the person was never resolved and the directory does not find them")
+
+// answer is what the directory says of a user's identities: the entry one of them resolved to, and which.
+type answer struct {
+	found    bool
+	entry    ldap.Answer
+	identity ldap.Person
+}
+
+// ask resolves each of persons, the directory identities of one user (decision 20). An entry found is the answer, and
+// two identities resolving to different entries decide nothing. When none is found, the absence counts only for a
+// person once resolved (a stored entryUUID, or an ldap identity, whose subject is its entryUUID) and only when probe
+// passes; otherwise it is ErrUnresolved, or probe's error.
+func ask(ctx context.Context, d Directory, persons []ldap.Person, probe func(context.Context) error) (answer, error) {
+	if len(persons) == 0 {
+		return answer{}, ErrNoDirectoryIdentity
+	}
+	var out answer
+	once := false
+	for _, p := range persons {
+		a, err := d.Resolve(ctx, p)
+		switch {
+		case err != nil:
+			return answer{}, err
+		case !a.Found:
+		case !out.found:
+			out = answer{found: true, entry: a, identity: p}
+		case out.entry.EntryUUID != a.EntryUUID:
+			return answer{}, ErrIdentitiesDisagree
+		}
+		once = once || p.EntryUUID != "" || p.Issuer == ldap.Issuer
+	}
+	if err := ctx.Err(); err != nil {
+		return answer{}, err
+	}
+	if out.found {
+		return out, nil
+	}
+	if !once {
+		return answer{}, ErrUnresolved
+	}
+	if err := probe(ctx); err != nil {
+		return answer{}, err
+	}
+	return out, nil
+}
+
 // Fresh is the cleanup runner's fresh check (decision 26): the role set the directory confirms for userID now. It needs
-// a passing sanity probe first, so an absence counts; then each directory identity is resolved. No entry, or one out of
-// sso_people or the tenant's group, confirms no role; otherwise the entry's roles. A failing probe, a directory that
-// cannot answer, an ambiguous answer and identities resolving to different entries are each an error that decides
-// nothing.
+// a passing sanity probe first; then the user's identities are resolved as ask does. No entry for a person once
+// resolved, or one out of sso_people or the tenant's group, confirms no role; otherwise the entry's roles. A failing
+// probe, a directory that cannot answer, an ambiguous answer, identities resolving to different entries and a person
+// never resolved and not found are each an error that decides nothing.
 func Fresh(ctx context.Context, db *store.DB, d Directory, userID string) ([]string, error) {
 	persons, err := Persons(ctx, db, userID)
 	if err != nil {
@@ -61,30 +110,18 @@ func Fresh(ctx context.Context, db *store.DB, d Directory, userID string) ([]str
 	if err := d.Probe(ctx); err != nil {
 		return nil, err
 	}
-	var found *ldap.Answer
-	for _, p := range persons {
-		a, err := d.Resolve(ctx, p)
-		switch {
-		case err != nil:
-			return nil, err
-		case !a.Found:
-		case found == nil:
-			found = &a
-		case found.EntryUUID != a.EntryUUID:
-			return nil, ErrIdentitiesDisagree
-		}
-	}
-	if err := ctx.Err(); err != nil {
+	a, err := ask(ctx, d, persons, func(context.Context) error { return nil })
+	if err != nil {
 		return nil, err
 	}
-	return Roles(found), nil
+	return a.roles(), nil
 }
 
-// Roles is the role set an answer confirms (decision 20): none for no entry, or one out of sso_people or the tenant's
+// roles is the role set an answer confirms (decision 20): none for no entry, or one out of sso_people or the tenant's
 // group; otherwise the roles its groups grant.
-func Roles(a *ldap.Answer) []string {
-	if a == nil || !a.Found || !a.InPeople || !a.InTenant {
+func (a answer) roles() []string {
+	if !a.found || !a.entry.InPeople || !a.entry.InTenant {
 		return nil
 	}
-	return a.Roles
+	return a.entry.Roles
 }

@@ -64,19 +64,35 @@ type Manager struct {
 	internal *rpc.InternalToken
 	ttl      time.Duration
 	now      func() time.Time
+	check    RoleCheck
 }
+
+// RoleCheck re-checks, on a session's use, the roles of a user with a directory identity, given their last sign-in
+// (zero when none is recorded); an error refuses the session.
+type RoleCheck func(ctx context.Context, userID string, signedInAt time.Time) error
+
+// Option configures NewManager.
+type Option func(*Manager)
+
+// WithRoleCheck has every use of a directory user's session run check before the roles are read (tenantkit.yaml's
+// directory, spec 2026-12-09 §6.8).
+func WithRoleCheck(check RoleCheck) Option { return func(m *Manager) { m.check = check } }
 
 var _ rpc.Authenticator = (*Manager)(nil)
 
 // NewManager returns a manager whose sessions last ttl.
-func NewManager(db *store.DB, internal *rpc.InternalToken, ttl time.Duration) (*Manager, error) {
+func NewManager(db *store.DB, internal *rpc.InternalToken, ttl time.Duration, opts ...Option) (*Manager, error) {
 	if db == nil || internal == nil {
 		return nil, errors.New("session: a manager needs a database and the internal token")
 	}
 	if ttl <= 0 {
 		return nil, errors.New("session: the session lifetime must be positive")
 	}
-	return &Manager{db: db, internal: internal, ttl: ttl, now: time.Now}, nil
+	m := &Manager{db: db, internal: internal, ttl: ttl, now: time.Now}
+	for _, o := range opts {
+		o(m)
+	}
+	return m, nil
 }
 
 // Create starts a session for an enabled user and returns its token, which is not stored, and when it
@@ -111,9 +127,12 @@ func (m *Manager) Resolve(ctx context.Context, token string) (principal.Principa
 	}
 	var p principal.Principal
 	var expires int64
-	var disabled bool
-	err := m.db.Reader().QueryRowContext(ctx, `SELECT u.id, u.username, u.disabled, s.expires_at
-		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1`, hashOf(token)).Scan(&p.UserID, &p.Username, &disabled, &expires)
+	var disabled, directory bool
+	var signedIn sql.NullInt64
+	err := m.db.Reader().QueryRowContext(ctx, `SELECT u.id, u.username, u.disabled, s.expires_at, u.signed_in_at,
+		EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.issuer <> 'local')
+		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1`, hashOf(token)).
+		Scan(&p.UserID, &p.Username, &disabled, &expires, &signedIn, &directory)
 	if errors.Is(err, sql.ErrNoRows) {
 		return principal.Principal{}, ErrInvalid
 	}
@@ -122,6 +141,15 @@ func (m *Manager) Resolve(ctx context.Context, token string) (principal.Principa
 	}
 	if disabled || m.now().Unix() >= expires {
 		return principal.Principal{}, ErrInvalid
+	}
+	if m.check != nil && directory {
+		var at time.Time
+		if signedIn.Valid {
+			at = time.Unix(signedIn.Int64, 0)
+		}
+		if err := m.check(ctx, p.UserID, at); err != nil {
+			return principal.Principal{}, err
+		}
 	}
 	if p.Roles, err = acl.UserRoles(ctx, m.db, p.UserID); err != nil {
 		return principal.Principal{}, err
