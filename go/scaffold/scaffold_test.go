@@ -789,6 +789,37 @@ func TestVendoredCopiesMatchKit(t *testing.T) {
 			t.Errorf("the generated %s, after its header, differs from the kit's", src)
 		}
 	}
+	// The design system's documents (ui/design-system/*.md), vendored into .agents/design-system/ (OQ-13).
+	docs, err := filepath.Glob(filepath.Join(repo, "ui", "design-system", "*.md"))
+	if err != nil || len(docs) == 0 {
+		t.Fatalf("no ui/design-system/*.md: %v", err)
+	}
+	vendoredDocs := map[string]bool{}
+	for _, doc := range docs {
+		p := ".agents/design-system/" + filepath.Base(doc)
+		vendoredDocs[p] = true
+		want, err := os.ReadFile(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(files, func(f File) bool { return f.Path == p })
+		if i < 0 {
+			t.Errorf("%s is not generated", p)
+			continue
+		}
+		header, got, _ := bytes.Cut(files[i].Data, []byte("\n"))
+		if string(header) != "<!-- "+Header+" -->" || files[i].Owner != Kit {
+			t.Errorf("%s is not a kit-owned file with the header", p)
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("the generated %s, after its header, differs from ui/design-system/%s", p, filepath.Base(doc))
+		}
+	}
+	for _, f := range files {
+		if strings.HasPrefix(f.Path, ".agents/design-system/") && !vendoredDocs[f.Path] {
+			t.Errorf("%s is generated but is not a document of ui/design-system/", f.Path)
+		}
+	}
 	codegen, err := os.ReadFile(filepath.Join(repo, "codegen", "Dockerfile"))
 	if err != nil {
 		t.Fatal(err)

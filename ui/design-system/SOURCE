@@ -1,0 +1,97 @@
+The documents in this directory are adapted from the core layer of the happybabytracker design system, version
+1.0 (2026-11-24), read with git show at this commit. Only its generic rules are carried, each owner decision with its
+date and wording; SECTIONS.md maps every heading below to the section here that carries it, and
+ui/packages/tenant-kit-ui/tests/design-docs.node.test.ts holds that map to this list. Re-read the source by its
+commit, never its working tree; to adopt a newer version, replace this file's commit, blobs and headings, and the
+documents and SECTIONS.md with it, in one pull request.
+
+repository: github.com/davcs86/happybabytracker
+commit: eed11778185941a32cc5f8a5edc2263cc9f6caab
+
+files (path, then git blob at the commit):
+DESIGN docs/plans/ui-redesign/design-system/DESIGN.md 2dca2a08fe69726e88b9b8365eb5ea30d860922d
+COMPONENTS docs/plans/ui-redesign/design-system/components/COMPONENTS.md 3b597ee6d8edbd4238372fe39fd4c65b02ce642c
+PATTERNS docs/plans/ui-redesign/design-system/patterns/PATTERNS.md 48d78d18fbbc06b10b126f546f6ac36e2996d79f
+VERIFICATION docs/plans/ui-redesign/design-system/VERIFICATION.md ac2b33059dabfbcde428c65e680508fb65faad04
+README docs/plans/ui-redesign/design-system/README.md c32060890e4c3855b9c568edc52a9831ba699a1b
+AGENTS AGENTS.md 5406cba154eaa45e97a1ab7817f6c452e9a06632
+
+headings (git show <commit>:<path>, lines starting with # outside code fences):
+DESIGN: # Design system: core rules
+DESIGN: ## 0. Layers and files
+DESIGN: ## 1. Principles
+DESIGN: ## 2. Platform and layout
+DESIGN: ### 2.1 Wide two-column (≥ 1280 px) <!-- wide:v1 -->
+DESIGN: ## 3. Navigation
+DESIGN: ### 3.1 Primary
+DESIGN: ### 3.2 Global header (every screen except print layouts)
+DESIGN: ### 3.3 Title line
+DESIGN: ### 3.4 Pages outside the shell
+DESIGN: ## 4. Forms and sheets
+DESIGN: ### 4.1 Drawer first, page as the no-JS route *(owner decision)*
+DESIGN: ### 4.2 Sheet anatomy
+DESIGN: ### 4.3 Validation and failure
+DESIGN: ### 4.4 Choices
+DESIGN: ### 4.5 Destructive actions
+DESIGN: ## 5. Components and sizes (summary; the contract is `components/COMPONENTS.md`)
+DESIGN: ## 6. Lists, cards and disclosure
+DESIGN: ## 7. Theming
+DESIGN: ## 8. Feedback and states
+DESIGN: ### 8.1 Feedback components
+DESIGN: ### 8.2 Write outcomes (fixed wording)
+DESIGN: ### 8.3 Page states
+DESIGN: ### 8.4 Authentication outcomes
+DESIGN: ### 8.5 Module off
+DESIGN: ### 8.6 Last-guardian and access rules
+DESIGN: ## 9. Copy and voice
+DESIGN: ## 10. Accessibility contract
+DESIGN: ## 11. Data, units and time (product-neutral rules)
+DESIGN: ## 12. Verification matrix (the definition of done)
+DESIGN: ## 13. Prototype-only things that MUST NOT ship
+COMPONENTS: # Components: contract and mapping
+COMPONENTS: ## 1. Button
+COMPONENTS: ## 2. Input, Select, Textarea, Label, field message
+COMPONENTS: ## 3. Checkbox, RadioGroup, Switch
+COMPONENTS: ## 4. ToggleGroup chip (filters and multi-select)
+COMPONENTS: ## 5. Card and Collapsible (visit card)
+COMPONENTS: ## 6. Badge
+COMPONENTS: ## 7. Tabs (measure tabs on Growth)
+COMPONENTS: ## 8. Alert, status, Toast
+COMPONENTS: ## 9. Sheet (bottom drawer)
+COMPONENTS: ### Drawer-first routing
+COMPONENTS: ## 10. Navigation components
+COMPONENTS: ## 11. Tracker chip and avatar
+COMPONENTS: ## 12. Charts (Growth)
+COMPONENTS: ## 13. Print (PDF export)
+PATTERNS: # Patterns: flows and states (product-neutral)
+PATTERNS: ## P1. Record form (add/edit) in a Drawer, page as the fallback
+PATTERNS: ## P2. Destructive action
+PATTERNS: ## P3. Toast outcomes
+PATTERNS: ## P4. Filters and selection
+PATTERNS: ## P5. Lists and time
+PATTERNS: ## P6. Page states (every page)
+PATTERNS: ## P7. Authentication
+PATTERNS: ## P8. Theme
+PATTERNS: ## P9. Switch child
+PATTERNS: ## P10. Access and roles
+PATTERNS: ## P11. Reference data and charts
+PATTERNS: ## P12. Export (PDF)
+PATTERNS: ## P13. Notification settings
+PATTERNS: ## P14. Admin
+VERIFICATION: # Verification: how to prove an implementation matches the design
+VERIFICATION: ## 1. Static: tokens and contrast
+VERIFICATION: ## 2. Accessibility and layout, per state
+VERIFICATION: ## 3. Pixel baselines
+VERIFICATION: ## 4. Not covered (state this in release notes)
+VERIFICATION: ## 5. Running the capture on a new project
+README: # Design system: core rules + brand preset
+README: ## Using it for a new product
+README: ## Decisions recorded (the "why" lives next to each rule in DESIGN.md)
+README: ## Versioning
+AGENTS: # AGENTS.md — UI design rules
+AGENTS: ## Sources, in order of authority
+AGENTS: ## Rules
+AGENTS: ## Done means
+
+Not carried: the preset layer (preset-happybaby/BRAND.md, tokens/, icons/), the page specs, prototypes and
+screenshots, which stay the product's own; the kit's palette and tokens are its own (PALETTE.md).

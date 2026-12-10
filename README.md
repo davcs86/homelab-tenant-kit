@@ -21,6 +21,7 @@ Shared libraries and tooling for the small Go services that run on the homelab e
 | `codegen/Dockerfile` | The codegen image: buf and every plugin, pinned once (`protoc-gen-es` by `codegen/package-lock.json`) |
 | `go/cmd/tenantkit/`, `go/scaffold/` | The scaffolder: `tenantkit new`, `add`, `check`, `upgrade`, `gen`; templates under `go/scaffold/templates/`, the edge manifest schema vendored under `go/scaffold/edgeschema/` |
 | `ui/packages/tenant-kit-server/` | `@hom3lab/tenant-kit-server`, the SvelteKit server side of a tenant UI: environment, origin check, session cookie, the typed Connect client, sign-in and health routes; its generated code is committed under `src/gen/` |
+| `ui/design-system/` | The design system every tenant UI follows (spec 6.6), adapted from the source design system its `SOURCE` names: rules (`DESIGN.md`), the components `@hom3lab/tenant-kit-ui` exports with their sizes (`COMPONENTS.md`), flows (`PATTERNS.md`), the palette, a tenant's only visual input (`PALETTE.md`), the checks (`VERIFICATION.md`) and the rules for a UI change (`AGENTS.md`); `SECTIONS.md` maps every source section to the one that carries it. `tenantkit` vendors the documents into a tenant's `.agents/design-system/` as kit-owned files, from copies under `go/scaffold/templates/base/kit/.agents/design-system/` that a test holds equal; the `add-screen` skill teaches them. `ui/packages/tenant-kit-ui/tests/design-docs.node.test.ts` holds every component they name to an export and every export to a mention, keeps tenant domain words out and checks the section map |
 | `testdata/configs/` | The covering set of `tenantkit.yaml` files that CI generates tenants from |
 | `testdata/session-tokens.json` | Valid and invalid session tokens; `go/session` and `tenant-kit-server` are both tested against it |
 | `scripts/generated-ui-smoke.sh` | Kit CI only: builds and tests a throwaway generated copy's UI against this checkout's packed UI packages (it rewrites that copy's `ui/package.json`); `--legacy-roles` first strips user administration and scopes from its `roles.yaml` and requires those tests to skip, and `--all-role-sets` runs the generated role set and each edited one from one install; refuses a git work tree, as `scripts/generated-ui-smoke-test.sh` checks |
@@ -232,6 +233,22 @@ sign-in (web or MCP) whose groups give no role is refused, and it first clears t
 Where nobody signs in with a password (`identity: [sso]`, or `AUTH_MODE=oidc`), the lock-out guard counts directory
 users only, and the admin CLI refuses `create` and `reset-password`, naming why. `admin link` keeps the user's local password, sessions and access tokens, and changes no row but
 `identities`: until the user next signs in through the issuer they hold no role.
+
+## Accessible names changed on purpose
+
+Accessible names are the end-to-end tests' selectors (`ui/design-system/DESIGN.md` §10): a tenant's own tests may find
+the kit's pages by them. Each change since v1.1:
+
+- **The account menu is gone from the design system's shell.** With `entries`, `AppShell` has no "Account menu for
+  {user}" button: Account, Access tokens and Sign out are entries of the Primary navigation (Sign out last, in More on a
+  phone). A shell given v1.1's `user` and `nav` keeps the menu.
+- **Add user and Reset password for {user} are links,** not buttons, where the routes give the screen `addUserHref` and
+  `resetPasswordHref`: their names are kept; they open their sheets, "Add user" and "Reset password for {user}", or
+  their pages without JavaScript.
+- **New token is a link,** where the routes give the screen `newTokenHref` (the generated routes do): the link keeps
+  the name "New token" and opens the token's own page, in a sheet named "New access token" with JavaScript, in place
+  of v1.1's form card titled "New token" on Access tokens.
+- **The revoke confirmation is an alert dialog** (`alertdialog`), named "Revoke {token}?" as before.
 
 ## Code generation
 
