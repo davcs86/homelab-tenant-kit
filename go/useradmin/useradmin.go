@@ -81,6 +81,8 @@ type Admin struct {
 	noLocalSignIn bool
 	// roleLoss is the tenant's role-loss hook, which a disable runs; nil runs none.
 	roleLoss directory.Hook
+	// signInChanges is told of a change a sign-in makes to a holder's roles; nil tells nothing.
+	signInChanges identity.RoleChange
 }
 
 // Option configures New.
@@ -92,6 +94,11 @@ func WithoutLocalSignIn() Option { return func(a *Admin) { a.noLocalSignIn = tru
 
 // WithRoleLossHook has a disable run h, the tenant's role-loss hook, inside its transaction (spec 2026-12-09 decision 26).
 func WithRoleLossHook(h directory.Hook) Option { return func(a *Admin) { a.roleLoss = h } }
+
+// WithSignInChanges has Admit and Withdraw tell f, inside their transaction, of a change they make to a holder's roles:
+// with tenantkit.yaml's directory, directory.SignIn ends the person's sessions and records the delayed cleanup of a
+// loss (spec 2026-12-09 decision 20, §6.8).
+func WithSignInChanges(f identity.RoleChange) Option { return func(a *Admin) { a.signInChanges = f } }
 
 // New returns the operations over db; a nil log discards the audit lines.
 func New(db *store.DB, roles acl.RoleSet, log *slog.Logger, opts ...Option) *Admin {
@@ -215,7 +222,7 @@ func (a *Admin) Admit(ctx context.Context, res identity.Result, groupPrefix stri
 		}
 	}()
 	adm, err = identity.Admit(ctx, a.db, identity.Admission{Result: res, Roles: a.roles.GroupRoles(groupPrefix, res.Groups),
-		Accounts: accounts, Record: record, DirectoryUserID: directoryUserID(res, record)})
+		Accounts: accounts, Record: record, DirectoryUserID: directoryUserID(res, record), Changes: a.signInChanges})
 	return adm, err
 }
 
@@ -231,7 +238,7 @@ func directoryUserID(res identity.Result, record bool) string {
 // Withdraw clears the directory roles of the user holding res's identity, which its source says is no longer in the
 // tenant; a change is audited, and with nothing to clear nothing is written or audited.
 func (a *Admin) Withdraw(ctx context.Context, res identity.Result) error {
-	id, err := identity.Withdraw(ctx, a.db, res)
+	id, err := identity.WithdrawWith(ctx, a.db, res, a.signInChanges)
 	if id != "" {
 		a.Audit(ctx, Actor{Kind: ActorIssuer}, "WithdrawRoles", id, err)
 	}
