@@ -16,32 +16,35 @@
   reason: "Phase 5a Task 6: G15: the image job sets up Go, which the smokes need to read the manifest's mem_limit with go tool tenantkit (TestSmokeUsesManifestMemLimit)"
 - path: tenantkit.sum
   change: modified
-  reason: "Phase 5a Task 6: G15: records the digests of scripts/smoke.sh, .github/workflows/ci.yml and, with a UI, scripts/ui-smoke.sh (TestSmokeUsesManifestMemLimit); Phase 5a Task 7: G13 §6.7: records the digests of main.go and main_test.go above (TestServeRefusesServiceKeysWithoutClasses, TestConnectRefusesServiceKey)"
+  reason: "Phase 5a Task 6: G15: records the digests of scripts/smoke.sh, .github/workflows/ci.yml and, with a UI, scripts/ui-smoke.sh (TestSmokeUsesManifestMemLimit); Phase 5a Task 7: G13 §6.7: records the digests of main.go and main_test.go above (TestServeRefusesServiceKeysWithoutClasses, TestConnectRefusesServiceKey); Phase 5a Task 11: §6.9 :496-500 and decision 26: records the digest of main.go above (TestDisableRunsTheHookInItsTransaction)"
 - path: scripts/ui-smoke.sh
   configs: [api-ui-local, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-local-repos, api-ui-local-sso, api-ui-mcp-ldap, api-ui-mcp-local, api-ui-mcp-local-ports, api-ui-mcp-postgres, api-ui-mcp-sso, api-ui-mcp-sso-existing]
   change: modified
   reason: "Phase 5a Task 6: G15, OQ-15: the UI smoke runs at the manifest's ui mem_limit, read with go tool tenantkit manifest mem-limit ui (TestSmokeUsesManifestMemLimit; 128m unchanged for a default manifest)"
 - path: api/cmd/reports-api/main.go
   change: modified
-  reason: "Phase 5a Task 7: G13 §6.7: SERVICE_KEYS read at serve and handed to tenant listeners and tasks through app.Deps with the kit's authorizer; the Connect chain's authenticators are unchanged (TestServeRefusesServiceKeysWithoutClasses; TestConnectRefusesServiceKey)"
+  reason: "Phase 5a Task 7: G13 §6.7: SERVICE_KEYS read at serve and handed to tenant listeners and tasks through app.Deps with the kit's authorizer; the Connect chain's authenticators are unchanged (TestServeRefusesServiceKeysWithoutClasses; TestConnectRefusesServiceKey); Phase 5a Task 11: §6.9 :496-500 and decision 26: the role-loss hook, a no-op until the tenant writes one, runs on disable from the RPCs and the CLI, and with directory serve adds the kit task tenantkit-cleanup (TestDisableRunsTheHookInItsTransaction; TestUpgradeAddsRoleLossHookOnce)"
 - path: api/cmd/reports-api/main_test.go
   change: modified
   reason: "Phase 5a Task 7: G13 §6.7: gains TestServeRefusesServiceKeysWithoutClasses and TestConnectRefusesServiceKey; every serve test passes testServiceKeys, a SERVICE_KEYS roles.yaml's service_classes accept (empty without classes), so the generated tests pass for a tenant that declares classes"
 - path: api/cmd/field-notes-api/main.go
   change: modified
-  reason: "Phase 5a Task 7: G13 §6.7: SERVICE_KEYS read at serve and handed to tenant listeners and tasks through app.Deps with the kit's authorizer; the Connect chain's authenticators are unchanged (TestServeRefusesServiceKeysWithoutClasses; TestConnectRefusesServiceKey)"
+  reason: "Phase 5a Task 7: G13 §6.7: SERVICE_KEYS read at serve and handed to tenant listeners and tasks through app.Deps with the kit's authorizer; the Connect chain's authenticators are unchanged (TestServeRefusesServiceKeysWithoutClasses; TestConnectRefusesServiceKey); Phase 5a Task 11: §6.9 :496-500 and decision 26: the role-loss hook, a no-op until the tenant writes one, runs on disable from the RPCs and the CLI, and with directory serve adds the kit task tenantkit-cleanup (TestDisableRunsTheHookInItsTransaction; TestUpgradeAddsRoleLossHookOnce)"
 - path: api/cmd/field-notes-api/main_test.go
   change: modified
   reason: "Phase 5a Task 7: G13 §6.7: gains TestServeRefusesServiceKeysWithoutClasses and TestConnectRefusesServiceKey; every serve test passes testServiceKeys, a SERVICE_KEYS roles.yaml's service_classes accept (empty without classes), so the generated tests pass for a tenant that declares classes"
 - path: api/cmd/hooks-api/main.go
   change: modified
-  reason: "Phase 5a Task 7: G13 §6.7: SERVICE_KEYS read at serve and handed to tenant listeners and tasks through app.Deps with the kit's authorizer; the Connect chain's authenticators are unchanged (TestServeRefusesServiceKeysWithoutClasses; TestConnectRefusesServiceKey)"
+  reason: "Phase 5a Task 7: G13 §6.7: SERVICE_KEYS read at serve and handed to tenant listeners and tasks through app.Deps with the kit's authorizer; the Connect chain's authenticators are unchanged (TestServeRefusesServiceKeysWithoutClasses; TestConnectRefusesServiceKey); Phase 5a Task 11: §6.9 :496-500 and decision 26: the role-loss hook, a no-op until the tenant writes one, runs on disable from the RPCs and the CLI, and with directory serve adds the kit task tenantkit-cleanup (TestDisableRunsTheHookInItsTransaction; TestUpgradeAddsRoleLossHookOnce)"
 - path: api/cmd/hooks-api/main_test.go
   change: modified
   reason: "Phase 5a Task 7: G13 §6.7: gains TestServeRefusesServiceKeysWithoutClasses and TestConnectRefusesServiceKey; every serve test passes testServiceKeys, a SERVICE_KEYS roles.yaml's service_classes accept (empty without classes), so the generated tests pass for a tenant that declares classes"
 - path: api/cmd/ledger-api/main.go
   change: modified
-  reason: "Phase 5a Task 7: G13 §6.7: SERVICE_KEYS read at serve and handed to tenant listeners and tasks through app.Deps with the kit's authorizer; the Connect chain's authenticators are unchanged (TestServeRefusesServiceKeysWithoutClasses; TestConnectRefusesServiceKey)"
+  reason: "Phase 5a Task 7: G13 §6.7: SERVICE_KEYS read at serve and handed to tenant listeners and tasks through app.Deps with the kit's authorizer; the Connect chain's authenticators are unchanged (TestServeRefusesServiceKeysWithoutClasses; TestConnectRefusesServiceKey); Phase 5a Task 11: §6.9 :496-500 and decision 26: the role-loss hook, a no-op until the tenant writes one, runs on disable from the RPCs and the CLI, and with directory serve adds the kit task tenantkit-cleanup (TestDisableRunsTheHookInItsTransaction; TestUpgradeAddsRoleLossHookOnce)"
 - path: api/cmd/ledger-api/main_test.go
   change: modified
   reason: "Phase 5a Task 7: G13 §6.7: gains TestServeRefusesServiceKeysWithoutClasses and TestConnectRefusesServiceKey; every serve test passes testServiceKeys, a SERVICE_KEYS roles.yaml's service_classes accept (empty without classes), so the generated tests pass for a tenant that declares classes"
+- path: api/internal/hooks/roleloss.go
+  change: added
+  reason: "Phase 5a Task 11: §6.9 :496-500 and decision 26: the tenant-owned role-loss hook, a no-op until the tenant writes one, written once and never rewritten (TestDisableRunsTheHookInItsTransaction; TestUpgradeAddsRoleLossHookOnce, TestUpgradeKeepsAnExistingHook)"

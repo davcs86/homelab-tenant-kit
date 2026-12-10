@@ -18,7 +18,8 @@ import ([[if not .Postgres]]
 	"[[.KitModule]]/acl"
 	"[[.KitModule]]/admincli"
 	"[[.KitModule]]/app"
-	"[[.KitModule]]/config"
+	"[[.KitModule]]/config"[[if .Directory]]
+	"[[.KitModule]]/directory"[[end]]
 	identityv1 "[[.KitModule]]/gen/tenantkit/identity/v1"
 	"[[.KitModule]]/gen/tenantkit/identity/v1/identityv1connect"
 	"[[.KitModule]]/health"
@@ -34,7 +35,8 @@ import ([[if not .Postgres]]
 	"[[.KitModule]]/store"[[if .Postgres]]
 	_ "[[.KitModule]]/store/postgres" // registers the postgres driver[[end]]
 
-	aclfiles "[[.ModulePath]]/api/acl"[[if not .Postgres]]
+	aclfiles "[[.ModulePath]]/api/acl"
+	"[[.ModulePath]]/api/internal/hooks"[[if not .Postgres]]
 	"[[.ModulePath]]/api/internal/legacy"[[end]]
 	"[[.ModulePath]]/api/internal/listeners"
 	"[[.ModulePath]]/api/internal/service"
@@ -59,6 +61,11 @@ const (
 	readHeaderTimeout = 10 * time.Second
 	sessionTTL        = 12 * time.Hour
 )
+[[- if .Directory]]
+
+// cleanupInterval is how often the kit's task tenantkit-cleanup runs the due role-loss cleanups.
+const cleanupInterval = time.Minute
+[[- end]]
 
 [[- if .HasMCP]]
 [[- if .BindMCP]]
@@ -270,7 +277,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if err := config.Load(getenv, &ls); err != nil {
 				return app.Runtime{}, err
 			}
-			if _, err := ldap.NewDirectory(ls, "[[.Name]]", roles); err != nil {
+			dir, err := ldap.NewDirectory(ls, "[[.Name]]", roles)
+			if err != nil {
 				return app.Runtime{}, err
 			}
 [[- if .HasLDAP]]
@@ -345,6 +353,15 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if err != nil {
 				return app.Runtime{}, err
 			}
+[[- if .Directory]]
+			// The kit's task: a role lost in the directory is cleaned up a day later, after a fresh check (spec 2026-12-09
+			// decision 26).
+			fresh := func(ctx context.Context, userID string) ([]string, error) {
+				return directory.Fresh(ctx, db, dir, userID)
+			}
+			cleanup := &directory.Runner{DB: db, Resolve: fresh, Hook: hooks.RoleLoss, Now: time.Now, Log: log}
+			jobs = append(jobs, app.Task{Name: "tenantkit-cleanup", Run: func(ctx context.Context) error { return cleanup.Run(ctx, cleanupInterval) }})
+[[- end]]
 			handleHealthz(h, db, checks)
 			servers := []*http.Server{{Addr: listenAddr, Handler: h, ReadHeaderTimeout: readHeaderTimeout}}[[if .HasMCP]]
 			servers = append(servers, &http.Server{
@@ -380,7 +397,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 				return err
 			}
 			return admincli.Run(ctx, admincli.Env{DB: db, Roles: roles, Stdin: stdin, Stdout: stdout, Stderr: stderr,
-				Sources: identitySources, AuthMode: cfg.AuthMode}, args)
+				Sources: identitySources, AuthMode: cfg.AuthMode, RoleLoss: hooks.RoleLoss}, args)
 		},
 [[- if .Postgres]]
 		Migrate: open,
@@ -506,7 +523,7 @@ func newAPIMux(db *store.DB, roles acl.RoleSet, svc *service.Service, internalTo
 	if err != nil {
 		return nil, err
 	}
-	admin, err := adminsvc.New(db, roles, authMode, log[[if not .HasLocal]], adminsvc.WithoutLocalSource()[[end]])
+	admin, err := adminsvc.New(db, roles, authMode, log, adminsvc.WithRoleLossHook(hooks.RoleLoss)[[if not .HasLocal]], adminsvc.WithoutLocalSource()[[end]])
 	if err != nil {
 		return nil, err
 	}

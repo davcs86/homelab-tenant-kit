@@ -373,11 +373,12 @@ jobs:
           npm ci --prefix codegen --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/codegen/node_modules/.bin" >> "$GITHUB_PATH"
       - run: corepack enable
-      - name: The adds each release expects (v1.1.0 and v1.2.0 add none)
+      - name: The adds each release expects (v1.1.0 and v1.2.0 add only v1.3.0's role-loss hook)
         run: |
-          test "$(scripts/upgrade-from-test.sh --expect-only v1.2.0)" = "(none)"
-          test "$(scripts/upgrade-from-test.sh --expect-only v1.1.0)" = "(none)"
-          test "$(scripts/upgrade-from-test.sh --expect-only v1.0.0 | wc -l)" -eq 4
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.2.0)" = "api/internal/hooks/roleloss.go"
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.1.0)" = "api/internal/hooks/roleloss.go"
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.0.0 | wc -l)" -eq 5
+          scripts/upgrade-from-test.sh --expect-only v1.0.0 | grep -qx api/internal/hooks/roleloss.go
           if scripts/upgrade-from-test.sh --expect-only v0.0.0 2>/dev/null; then exit 1; fi
       - name: tenantkit upgrade from ${{ matrix.ref }}, then check, go test, the image, its smoke test and the UI
         env:

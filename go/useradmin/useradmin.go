@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/directory"
 	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
@@ -77,6 +79,8 @@ type Admin struct {
 	log   *slog.Logger
 	// noLocalSignIn: nobody signs in with a password, so a local user's assigned roles manage nothing.
 	noLocalSignIn bool
+	// roleLoss is the tenant's role-loss hook, which a disable runs; nil runs none.
+	roleLoss directory.Hook
 }
 
 // Option configures New.
@@ -85,6 +89,9 @@ type Option func(*Admin)
 // WithoutLocalSignIn is for a service where password sign-in is off (AUTH_MODE oidc, or no local source): the
 // lock-out guard then counts only directory users, by the roles their last sign-in recorded.
 func WithoutLocalSignIn() Option { return func(a *Admin) { a.noLocalSignIn = true } }
+
+// WithRoleLossHook has a disable run h, the tenant's role-loss hook, inside its transaction (spec 2026-12-09 decision 26).
+func WithRoleLossHook(h directory.Hook) Option { return func(a *Admin) { a.roleLoss = h } }
 
 // New returns the operations over db; a nil log discards the audit lines.
 func New(db *store.DB, roles acl.RoleSet, log *slog.Logger, opts ...Option) *Admin {
@@ -252,8 +259,11 @@ func (a *Admin) LinkSignedIn(ctx context.Context, userID string, res identity.Re
 	})
 }
 
-// SetDisabled disables or enables a user; disabling also deletes the user's sessions and access tokens.
-// It returns ErrLastManager, changing nothing, when the change would leave no manager.
+// SetDisabled disables or enables a user; disabling also deletes the user's sessions and access tokens, and runs the
+// cleanup of every role the user loses (spec 2026-12-09 decision 26): in the same transaction, the role-loss hook with
+// the user's current roles joined with a pending cleanup's old set as the old roles and none as the new, and the
+// pending cleanup is deleted. A hook error aborts the disable. It returns ErrLastManager, changing nothing, when the
+// change would leave no manager.
 func (a *Admin) SetDisabled(ctx context.Context, actor Actor, userID string, disabled bool) (err error) {
 	defer func() { a.Audit(ctx, actor, "SetUserDisabled", userID, err) }()
 	return a.guarded(ctx, func(tx *sql.Tx) error {
@@ -266,11 +276,33 @@ func (a *Admin) SetDisabled(ctx context.Context, actor Actor, userID string, dis
 		} else if n == 0 {
 			return identity.ErrNoUser
 		}
-		if disabled {
-			return identity.RevokeAll(ctx, tx, userID)
+		if !disabled {
+			return nil
 		}
-		return nil
+		if err := identity.RevokeAll(ctx, tx, userID); err != nil {
+			return err
+		}
+		return a.cleanUp(ctx, tx, userID)
 	})
+}
+
+// cleanUp runs, inside tx, the cleanup of a user who loses every role: the hook with the current roles joined with the
+// pending record's old set, and the pending record deleted.
+func (a *Admin) cleanUp(ctx context.Context, tx *sql.Tx, userID string) error {
+	current, err := acl.UserRolesTx(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	pending, err := directory.Take(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	if a.roleLoss == nil {
+		return nil
+	}
+	old := slices.Concat(current, pending)
+	slices.Sort(old)
+	return a.roleLoss(ctx, tx, userID, slices.Compact(old), nil)
 }
 
 // RevokeRole removes a role from a user; removing a role the user lacks is not an error. It returns

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/directory"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/sessionsvc"
@@ -53,6 +54,8 @@ type Env struct {
 	// Sources are the identity sources compiled in and AuthMode is AUTH_MODE; unset, password sign-in is assumed on.
 	Sources  []string
 	AuthMode string
+	// RoleLoss is the tenant's role-loss hook, which disable runs inside its transaction (spec 2026-12-09 decision 26).
+	RoleLoss directory.Hook
 }
 
 // errNoLocalSignIn refuses a local password where nobody signs in with one.
@@ -84,6 +87,9 @@ func ops(env Env) *useradmin.Admin {
 	var opts []useradmin.Option
 	if !env.localSignIn() {
 		opts = append(opts, useradmin.WithoutLocalSignIn())
+	}
+	if env.RoleLoss != nil {
+		opts = append(opts, useradmin.WithRoleLossHook(env.RoleLoss))
 	}
 	return useradmin.New(env.DB, env.Roles, slog.New(slog.NewJSONHandler(w, nil)), opts...)
 }

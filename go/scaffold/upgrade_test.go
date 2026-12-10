@@ -208,3 +208,83 @@ func TestCompareVersions(t *testing.T) {
 		}
 	}
 }
+
+// roleLossHook is the tenant-owned role-loss hook v1.3.0 added (spec 2026-12-09 §6.9).
+const roleLossHook = "api/internal/hooks/roleloss.go"
+
+// TestUpgradeAddsRoleLossHookOnce: a tenant from before v1.3.0 gains the no-op role-loss hook, the bytes a new tenant
+// gets; an edit the tenant then makes survives the next upgrade, and a tenant that moved it gets nothing back.
+func TestUpgradeAddsRoleLossHookOnce(t *testing.T) {
+	for _, from := range []string{"v1.0.0", "v1.1.0", "v1.2.0"} {
+		t.Run(from, func(t *testing.T) {
+			moves := map[string]string{roleLossHook: ""}
+			if from == "v1.0.0" {
+				for _, p := range v110TenantFiles {
+					moves[p] = ""
+				}
+			}
+			dir := tenantAt(t, from, moves)
+			if err := Upgrade(context.Background(), dir, "v1.3.0"); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(roleLossHook)))
+			if err != nil {
+				t.Fatalf("upgrade from %s did not add the hook: %v", from, err)
+			}
+			want, err := os.ReadFile(filepath.Join(newRepo(t, baseConfig), filepath.FromSlash(roleLossHook)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != string(want) {
+				t.Fatalf("the added hook differs from a new tenant's:\n%s", got)
+			}
+			edited := append(got, []byte("\n// the tenant's edit\n")...)
+			if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(roleLossHook)), edited, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := Upgrade(context.Background(), dir, "v1.3.1"); err != nil {
+				t.Fatal(err)
+			}
+			if again, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(roleLossHook))); err != nil || string(again) != string(edited) {
+				t.Fatalf("a second upgrade rewrote the hook: %v\n%s", err, again)
+			}
+		})
+	}
+	// A v1.3.0 tenant that moved the hook into a file of its own does not get the default back.
+	dir := tenantAt(t, "v1.3.0", map[string]string{roleLossHook: "api/internal/hooks/cleanup.go"})
+	if err := Upgrade(context.Background(), dir, "v1.3.1"); err != nil {
+		t.Fatal(err)
+	}
+	if exists(t, dir, roleLossHook) {
+		t.Fatal("upgrade from v1.3.0 re-created the hook the tenant moved")
+	}
+}
+
+// TestUpgradeKeepsAnExistingHook: a hook the tenant already holds at that path, from any release, is never rewritten.
+func TestUpgradeKeepsAnExistingHook(t *testing.T) {
+	const own = `// Package hooks is the tenant's.
+package hooks
+
+import (
+	"context"
+	"database/sql"
+)
+
+// RoleLoss deletes nothing yet.
+func RoleLoss(ctx context.Context, tx *sql.Tx, userID string, oldRoles, newRoles []string) error { return nil }
+`
+	for _, from := range []string{"v1.2.0", "v1.3.0"} {
+		t.Run(from, func(t *testing.T) {
+			dir := tenantAt(t, from, nil)
+			if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(roleLossHook)), []byte(own), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := Upgrade(context.Background(), dir, "v1.3.1"); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(roleLossHook))); err != nil || string(got) != own {
+				t.Fatalf("upgrade from %s rewrote the tenant's hook: %v\n%s", from, err, got)
+			}
+		})
+	}
+}
