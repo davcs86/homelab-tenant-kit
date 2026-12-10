@@ -47,6 +47,14 @@ type Config struct {
 	StoreOptions StoreOptions `yaml:"store_options"`
 	// Audit says what a refused sign-in's audit line holds (spec 2026-12-09 §6.7, G14).
 	Audit Audit `yaml:"audit"`
+	// Directory re-reads directory users' roles from the platform's directory (spec 2026-12-09 §6.8, G16, decision 20).
+	Directory Directory `yaml:"directory"`
+}
+
+// Directory is directory: ldap builds the client of the platform's LDAP directory in every AUTH_MODE, separate from the
+// ldap sign-in source, and asks the manifest for the directory.
+type Directory struct {
+	LDAP bool `yaml:"ldap"`
 }
 
 // Audit is audit: usernames is plain (the default: the username tried, quoted and bounded) or hashed (its keyed hash,
@@ -273,6 +281,13 @@ func (c Config) validate() error {
 	case c.Audit.Hashed() && !c.hasSource("local") && !c.hasSource("ldap"):
 		errs = append(errs, errors.New("audit.usernames hashed needs local or ldap among identity: only a password sign-in writes the audit line it hashes"))
 	}
+	switch {
+	case c.Directory.LDAP && !c.hasDirectorySource():
+		errs = append(errs, errors.New("directory.ldap needs sso or ldap among identity: roles are re-read from their groups"))
+	case c.Directory.LDAP && slices.Contains(c.Parts, "mcp"):
+		// An MCP principal takes its roles from its token's groups on every call (OQ-11).
+		errs = append(errs, errors.New("directory.ldap with the mcp part "+notAvailable))
+	}
 	return errors.Join(errs...)
 }
 
@@ -386,6 +401,10 @@ func (c Config) hasSource(source string) bool { return slices.Contains(c.Identit
 func (c Config) hasDirectorySource() bool {
 	return slices.ContainsFunc(c.Identity, func(s string) bool { return slices.Contains(directorySources, s) })
 }
+
+// usesDirectory reports whether the API reads the platform's directory: through the ldap sign-in source or for
+// directory.ldap.
+func (c Config) usesDirectory() bool { return c.hasSource("ldap") || c.Directory.LDAP }
 
 // roleProblems names each role the edge platform would refuse as a directory group when a directory source is
 // configured: the platform's role pattern is the tenant-name pattern, at most 32 characters.

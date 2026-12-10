@@ -54,7 +54,7 @@ type Source struct {
 	url, bindDN, bindPassword               string
 	tls                                     *tls.Config
 	people, groups, service                 *goldap.DN
-	peopleBase                              string
+	peopleBase, groupsBase                  string
 	tenant                                  string
 	slots                                   chan struct{}
 	queueTimeout                            time.Duration
@@ -116,7 +116,8 @@ func New(s Settings, tenant string) (*Source, error) {
 	if src.people, err = goldap.ParseDN(src.peopleBase); err != nil {
 		return nil, errors.New("config: LDAP_BASE_DN is not a distinguished name such as dc=example,dc=test")
 	}
-	if src.groups, err = goldap.ParseDN("ou=groups," + s.BaseDN); err != nil {
+	src.groupsBase = "ou=groups," + s.BaseDN
+	if src.groups, err = goldap.ParseDN(src.groupsBase); err != nil {
 		return nil, errors.New("config: LDAP_BASE_DN is not a distinguished name such as dc=example,dc=test")
 	}
 	return src, nil
@@ -366,19 +367,23 @@ func personFilter(name string) string {
 // groupNames returns the cn of each memberOf value naming an entry directly under ou=groups, and whether one is the
 // tenant's access group (the group named after it); without it the person holds none of the tenant's groups.
 func (s *Source) groupNames(memberOf []string) (names []string, access bool) {
-	names = []string{}
+	names = s.groupCNs(memberOf)
+	if !slices.Contains(names, s.tenant) {
+		return []string{}, false
+	}
+	return names, true
+}
+
+// groupCNs returns the cn of each memberOf value naming an entry directly under ou=groups.
+func (s *Source) groupCNs(memberOf []string) []string {
+	names := []string{}
 	for _, v := range memberOf {
 		dn, err := goldap.ParseDN(v)
 		if err != nil || len(dn.RDNs) != len(s.groups.RDNs)+1 || !s.groups.AncestorOfFold(dn) ||
 			len(dn.RDNs[0].Attributes) != 1 || !strings.EqualFold(dn.RDNs[0].Attributes[0].Type, "cn") {
 			continue
 		}
-		cn := dn.RDNs[0].Attributes[0].Value
-		access = access || cn == s.tenant
-		names = append(names, cn)
+		names = append(names, dn.RDNs[0].Attributes[0].Value)
 	}
-	if !access {
-		return []string{}, false
-	}
-	return names, true
+	return names
 }

@@ -2,10 +2,13 @@ package identity_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
@@ -347,5 +350,74 @@ func TestAdmitRecordsDirectoryRolesOnlyWhenAsked(t *testing.T) {
 	}
 	if got := roles(); strings.Join(got, ",") != "reader" {
 		t.Fatalf("after a sign-in without the editor group: %v", got)
+	}
+}
+
+// TestAdmitRecordsDirectoryUserIDAndSignInTime: a sign-in through a directory source (Record) records, in the transaction
+// that admits the person, the LLDAP user id it was given on the identity and the time on the user (spec 2026-12-09
+// decision 20, §6.8). An admission that records nothing (MCP), and a refusal, leave both as they were.
+func TestAdmitRecordsDirectoryUserIDAndSignInTime(t *testing.T) {
+	db, roles := kittest.Open(t)
+	ctx := context.Background()
+	recorded := func(userID string) (directoryUserID string, signedInAt int64) {
+		t.Helper()
+		var id sql.NullString
+		var at sql.NullInt64
+		if err := db.Reader().QueryRowContext(ctx, `SELECT i.directory_user_id, u.signed_in_at FROM identities i
+			JOIN users u ON u.id = i.user_id WHERE i.user_id = $1`, userID).Scan(&id, &at); err != nil {
+			t.Fatal(err)
+		}
+		return id.String, at.Int64
+	}
+	res := identity.Result{Issuer: extIssuer, Subject: "s1", Username: "ana"}
+	before := time.Now().Unix()
+	a, err := identity.Admit(ctx, db, identity.Admission{Result: res, Roles: []string{"reader"}, Record: true, DirectoryUserID: "ana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, at := recorded(a.ID); id != "ana" || at < before || at > time.Now().Unix() {
+		t.Fatalf("after the first sign-in: directory user id %q, signed in at %d; want ana, now", id, at)
+	}
+	// The user id is the directory's at the latest sign-in.
+	if _, err := db.Writer().ExecContext(ctx, `UPDATE users SET signed_in_at = 1 WHERE id = $1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := identity.Admit(ctx, db, identity.Admission{Result: res, Roles: []string{"reader"}, Record: true, DirectoryUserID: "ana.renamed"}); err != nil {
+		t.Fatal(err)
+	}
+	if id, at := recorded(a.ID); id != "ana.renamed" || at < before {
+		t.Fatalf("after a second sign-in: directory user id %q, signed in at %d", id, at)
+	}
+	if _, err := db.Writer().ExecContext(ctx, `UPDATE users SET signed_in_at = 1 WHERE id = $1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	// An admission that records nothing, and a refusal for no role group, record no sign-in.
+	if _, err := identity.Admit(ctx, db, identity.Admission{Result: res, Roles: []string{"reader"}, DirectoryUserID: "mcp"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := identity.Admit(ctx, db, identity.Admission{Result: res, Record: true, DirectoryUserID: "refused"}); !errors.Is(err, identity.ErrNoRole) {
+		t.Fatalf("err %v, want ErrNoRole", err)
+	}
+	if id, at := recorded(a.ID); id != "ana.renamed" || at != 1 {
+		t.Fatalf("after admissions that record nothing: directory user id %q, signed in at %d", id, at)
+	}
+	// A user created by an admission that records nothing has neither.
+	m, err := identity.Admit(ctx, db, identity.Admission{Result: identity.Result{Issuer: extIssuer, Subject: "s2", Username: "ben"},
+		Roles: []string{"reader"}, DirectoryUserID: "ben"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, at := recorded(m.ID); id != "" || at != 0 {
+		t.Fatalf("a user created without recording: directory user id %q, signed in at %d", id, at)
+	}
+	// A sign-in through the kit's admission records the folded username the source gave as the user id.
+	admin := useradmin.New(db, roles, slog.New(slog.DiscardHandler))
+	c, err := admin.Admit(ctx, identity.Result{Issuer: extIssuer, Subject: "s3", Username: "Carol", Groups: []string{"ref-reader"}}, "ref-",
+		identity.ProvisionAccounts, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, at := recorded(c.ID); id != "carol" || at < before {
+		t.Fatalf("through useradmin: directory user id %q, signed in at %d; want carol, now", id, at)
 	}
 }

@@ -207,8 +207,18 @@ func (a *Admin) Admit(ctx context.Context, res identity.Result, groupPrefix stri
 			a.Audit(ctx, Actor{Kind: ActorIssuer}, "ProvisionUser", adm.ID, err)
 		}
 	}()
-	return identity.Admit(ctx, a.db, identity.Admission{Result: res, Roles: a.roles.GroupRoles(groupPrefix, res.Groups),
-		Accounts: accounts, Record: record})
+	adm, err = identity.Admit(ctx, a.db, identity.Admission{Result: res, Roles: a.roles.GroupRoles(groupPrefix, res.Groups),
+		Accounts: accounts, Record: record, DirectoryUserID: directoryUserID(res, record)})
+	return adm, err
+}
+
+// directoryUserID is the LLDAP user id a recorded sign-in gives (spec 2026-12-09 decision 20): the username the source
+// proved, folded, which is the folded preferred_username for single sign-on and the uid for ldap.
+func directoryUserID(res identity.Result, record bool) string {
+	if !record {
+		return ""
+	}
+	return identity.FoldUsername(res.Username)
 }
 
 // Withdraw clears the directory roles of the user holding res's identity, which its source says is no longer in the
@@ -232,6 +242,10 @@ func (a *Admin) LinkSignedIn(ctx context.Context, userID string, res identity.Re
 	}
 	return a.guarded(ctx, func(tx *sql.Tx) error {
 		if err := identity.Link(ctx, tx, userID, res.Issuer, res.Subject); err != nil {
+			return err
+		}
+		// Linking is a sign-in through the provider: it starts the user's session.
+		if err := identity.RecordSignIn(ctx, tx, userID, res.Issuer, res.Subject, directoryUserID(res, true), time.Now()); err != nil {
 			return err
 		}
 		return acl.SetDirectoryRoles(ctx, tx, userID, roles)

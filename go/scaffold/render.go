@@ -129,6 +129,9 @@ type data struct {
 	// schema defines ldap, so the manifest asks for the directory.
 	LDAPImage string
 	LDAPKey   bool
+	// Directory is tenantkit.yaml's directory.ldap: serve builds the directory's client in every AUTH_MODE.
+	// UsesDirectory is set with the ldap source or Directory: serve reads LDAP_*, and the scripts start a test directory.
+	Directory, UsesDirectory bool
 	// RoleGroups is set for an SSO tenant when the vendored platform schema defines top-level roles and groups
 	// on OIDC clients; RoleList for a tenant with a directory source when it defines top-level roles. Roles are
 	// the generated role set's names, which the manifest's roles then lists.
@@ -228,7 +231,9 @@ func newData(cfg Config) data {
 		AuthModes:       authModes(cfg),
 		DefaultAuthMode: defaultAuthMode(cfg),
 		LDAPImage:       lldapImage,
-		LDAPKey:         cfg.hasSource("ldap") && schemaHasLDAP(),
+		LDAPKey:         cfg.usesDirectory() && schemaHasLDAP(),
+		Directory:       cfg.Directory.LDAP,
+		UsesDirectory:   cfg.usesDirectory(),
 		RoleGroups:      cfg.hasSource("sso") && schemaHasRoleGroups(),
 		RoleList:        cfg.hasDirectorySource() && schemaHasRoles(),
 		Roles:           generatedRoles(),
@@ -370,10 +375,11 @@ func templateFiles(dir string) func(Config) ([]File, error) {
 	}
 }
 
-// apiFiles renders templates/api and, with ldap among identity, templates/api-ldap: the test directory's script.
+// apiFiles renders templates/api and, with ldap among identity or directory.ldap, templates/api-ldap: the test
+// directory's script.
 func apiFiles(cfg Config) ([]File, error) {
 	files, err := templateFiles("api")(cfg)
-	if err != nil || !cfg.hasSource("ldap") {
+	if err != nil || !cfg.usesDirectory() {
 		return files, err
 	}
 	ldap, err := templateFiles("api-ldap")(cfg)

@@ -23,7 +23,7 @@ import ([[if not .Postgres]]
 	"[[.KitModule]]/gen/tenantkit/identity/v1/identityv1connect"
 	"[[.KitModule]]/health"
 	"[[.KitModule]]/identity"
-	"[[.KitModule]]/identity/adminsvc"[[if .HasLDAP]]
+	"[[.KitModule]]/identity/adminsvc"[[if .UsesDirectory]]
 	"[[.KitModule]]/identity/ldap"[[end]][[if .HasLocal]]
 	"[[.KitModule]]/identity/local"[[end]]
 	"[[.KitModule]]/identity/sessionsvc"[[if not .Postgres]]
@@ -263,7 +263,27 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			// Refused sign-ins are audited with the username's keyed hash, never the username.
 			signIn = append(signIn, sessionsvc.WithAuditKey([]byte(s.AuditKey)))
 [[- end]]
+[[- if .Directory]]
+			// tenantkit.yaml's directory: serve builds the directory's client in every AUTH_MODE (spec 2026-12-09 §6.8), so
+			// its settings are refused here, at start-up, never at a sign-in or a check.
+			var ls ldap.Settings
+			if err := config.Load(getenv, &ls); err != nil {
+				return app.Runtime{}, err
+			}
+			if _, err := ldap.NewDirectory(ls, "[[.Name]]", roles); err != nil {
+				return app.Runtime{}, err
+			}
 [[- if .HasLDAP]]
+			// Password sign-in asks the directory too.
+			if cfg.AuthMode != sessionsvc.AuthModeOIDC {
+				source, err := ldap.New(ls, "[[.Name]]")
+				if err != nil {
+					return app.Runtime{}, err
+				}
+				signIn = append(signIn, sessionsvc.WithLDAP(sessionsvc.LDAP{Source: source, GroupPrefix: groupPrefix, Accounts: accounts}))
+			}
+[[- end]]
+[[- else if .HasLDAP]]
 			// Password sign-in asks the directory; its settings are refused here, at start-up, never at a sign-in.
 			if cfg.AuthMode != sessionsvc.AuthModeOIDC {
 				var ls ldap.Settings

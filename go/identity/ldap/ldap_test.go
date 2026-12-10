@@ -52,7 +52,8 @@ func (d *dir) person(uid string, groups ...string) string {
 func newDir(t *testing.T, srv *ldaptest.Server) *dir {
 	t.Helper()
 	d := &dir{srv: srv, svcDN: dn("svc-ref"), svcPass: rand.Text(), people: map[string]string{}}
-	srv.Add(ldaptest.Entry{DN: d.svcDN, Password: d.svcPass, Reader: true, Attrs: map[string][]string{"uid": {"svc-ref"}}})
+	srv.Add(ldaptest.Entry{DN: d.svcDN, Password: d.svcPass, Reader: true, Attrs: map[string][]string{"uid": {"svc-ref"},
+		"objectClass": {"person"}}})
 	d.settings = Settings{URL: srv.URL, BaseDN: base, BindDN: d.svcDN, BindPassword: d.svcPass}
 	t.Cleanup(func() { srv.WaitClosed(t) })
 	return d
