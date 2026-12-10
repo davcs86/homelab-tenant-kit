@@ -1,10 +1,10 @@
 name: cross-product
 
-# Every commit pushed to main; release.sh verify refuses a commit without a green run. Capped at 12 jobs so pull
-# requests keep runners; one run at a time, and a newer push replaces a pending run, never the running one.
+# Dispatched by hand on main for a commit about to be released: release.sh verify refuses a commit without a green
+# run of this workflow dispatched on main. It takes no input, so no run covers less than the whole product. One run at
+# a time; 20 jobs at once, which holds pull requests' runners back while it lasts.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,13 +14,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Spec 6.12: every configuration `tenantkit cross-product` lists, generated and run. A matrix holds 256 jobs, so
-  # the list is split in two, run one after the other; a count past 512 stops the plan rather than leaving one unrun.
-  cross-product-plan:
+  # Spec 6.12: every configuration `tenantkit cross-product` lists, generated and run, in the batches
+  # `tenantkit cross-product plan` splits them into. The codegen image every batch needs is built here, once.
+  prepare:
     runs-on: ubuntu-24.04
     outputs:
-      first: ${{ steps.plan.outputs.first }}
-      second: ${{ steps.plan.outputs.second }}
+      batches: ${{ steps.plan.outputs.batches }}
+    env:
+      GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,44 +31,41 @@ jobs:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
       - id: plan
-        env:
-          GOTOOLCHAIN: local
         run: |
-          n="$(go -C go run ./cmd/tenantkit cross-product count)"
-          if [ "$n" -lt 257 ] || [ "$n" -gt 512 ]; then
-            echo "::error::$n configurations: the two 256-job shards no longer fit; change the plan in cross-product.yml"
-            exit 1
-          fi
-          echo "first=$(seq 0 255 | jq -s -c .)" >> "$GITHUB_OUTPUT"
-          echo "second=$(seq 256 $((n - 1)) | jq -s -c .)" >> "$GITHUB_OUTPUT"
-          echo "The full cross product: $n configurations." >> "$GITHUB_STEP_SUMMARY"
+          go -C go build -o "$RUNNER_TEMP/tenantkit" ./cmd/tenantkit
+          echo "batches=$("$RUNNER_TEMP/tenantkit" cross-product plan 40)" >> "$GITHUB_OUTPUT"
+          echo "The full cross product: $("$RUNNER_TEMP/tenantkit" cross-product count) configurations in 40 batches." >> "$GITHUB_STEP_SUMMARY"
+          echo "kit=$("$RUNNER_TEMP/tenantkit" cross-product get 0 | sed -n 's/^kit: *//p')" >> "$GITHUB_OUTPUT"
+      - name: Build the codegen image at the tag the tenants run, for every batch
+        env:
+          KIT: ${{ steps.plan.outputs.kit }}
+        run: |
+          docker build -f codegen/Dockerfile -t "ghcr.io/davcs86/homelab-tenant-kit/codegen:${KIT}" .
+          docker save "ghcr.io/davcs86/homelab-tenant-kit/codegen:${KIT}" | gzip -1 > "$RUNNER_TEMP/codegen.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: codegen-image
+          path: ${{ runner.temp }}/codegen.tar.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
 
-  cross-product-first:
-    needs: cross-product-plan
+  batch:
+    needs: prepare
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 20
       matrix:
-        index: ${{ fromJSON(needs.cross-product-plan.outputs.first) }}
+        batch: ${{ fromJSON(needs.prepare.outputs.batches) }}
     uses: ./.github/workflows/generate.yml
     with:
-      index: ${{ matrix.index }}
+      first: ${{ format('{0}', matrix.batch.first) }}
+      last: ${{ format('{0}', matrix.batch.last) }}
+      codegen-artifact: codegen-image
 
-  cross-product-second:
-    needs: [cross-product-plan, cross-product-first]
-    if: ${{ !cancelled() && needs.cross-product-plan.result == 'success' }}
-    strategy:
-      fail-fast: false
-      max-parallel: 12
-      matrix:
-        index: ${{ fromJSON(needs.cross-product-plan.outputs.second) }}
-    uses: ./.github/workflows/generate.yml
-    with:
-      index: ${{ matrix.index }}
-
-  # The run's verdict release.sh verify reads: green only when the plan and both shards all succeeded.
+  # The run's verdict release.sh verify reads: green only when the plan and every batch succeeded.
   cross-product:
-    needs: [cross-product-plan, cross-product-first, cross-product-second]
+    needs: [prepare, batch]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:

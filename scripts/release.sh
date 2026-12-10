@@ -79,8 +79,14 @@ case "${1:-}" in
     version="$2"
     [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "version $version is not vX.Y.Z or vX.Y.Z-<suffix>"
     [ "${GITHUB_REF:-}" = refs/heads/main ] || fail "a release runs on main, not ${GITHUB_REF:-an unknown ref}"
-    for workflow in ci cross-product; do
-      green="$(gh api "repos/${repo}/actions/workflows/${workflow}.yml/runs?head_sha=${sha}&branch=main&event=push&status=success" --jq .total_count)"
+    # ci.yml runs on the push; cross-product.yml only when dispatched on main, for a commit about to be released.
+    for workflow in ci:push cross-product:workflow_dispatch; do
+      event="${workflow#*:}"
+      workflow="${workflow%%:*}"
+      green="$(gh api "repos/${repo}/actions/workflows/${workflow}.yml/runs?head_sha=${sha}&branch=main&event=${event}&status=success" --jq .total_count)"
+      if [ "$green" = 0 ] && [ "$workflow" = cross-product ]; then
+        fail "no successful cross-product run on main for $sha: dispatch cross-product.yml on main and wait for it"
+      fi
       [ "$green" != 0 ] || fail "no successful $workflow run on main for $sha"
     done
     for tag in "$version" "go/$version"; do

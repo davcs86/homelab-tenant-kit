@@ -62,7 +62,7 @@ func TestCrossProduct(t *testing.T) {
 	}
 }
 
-// crossProductSize is the release gate's size; the gate itself stops outside 257-512 (cross-product.yml).
+// crossProductSize is the release gate's size; cross-product.yml runs it in the batches CrossProductPlan lists.
 const crossProductSize = 416
 
 // The release gate generates one tenant per document, by index: the order must not change between two calls.
@@ -92,5 +92,57 @@ func TestCrossProductIsOrderedAndComplete(t *testing.T) {
 		if strings.Contains(string(b), "testpart") || strings.Contains(string(b), "otherpart") {
 			t.Fatalf("a test-only part is in the cross product:\n%s", b)
 		}
+	}
+}
+
+// The plan's batches cover every document once, in order, at about equal weight.
+func TestCrossProductPlan(t *testing.T) {
+	docs, err := CrossProduct(testParts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	weight := func(b Batch) int {
+		w := 0
+		for _, doc := range docs[b.First : b.Last+1] {
+			w++
+			if strings.Contains(string(doc), ", ui]") {
+				w += crossProductUIWeight - 1
+			}
+		}
+		return w
+	}
+	for _, n := range []int{1, 2, 7, 40, 256} {
+		plan, err := CrossProductPlan(docs, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(plan) != n {
+			t.Errorf("%d batches asked, %d planned", n, len(plan))
+		}
+		next, total := 0, 0
+		for _, b := range plan {
+			if b.First != next || b.Last < b.First {
+				t.Fatalf("%d batches: batch %+v does not continue at %d", n, b, next)
+			}
+			next = b.Last + 1
+			total += weight(b)
+		}
+		if next != len(docs) {
+			t.Fatalf("%d batches end at %d of %d documents", n, next, len(docs))
+		}
+		for _, b := range plan {
+			if d := weight(b)*n - total; d > crossProductUIWeight*n || -d > crossProductUIWeight*n {
+				t.Errorf("%d batches: batch %+v weighs %d, the mean is %d", n, b, weight(b), total/n)
+			}
+		}
+	}
+	for _, n := range []int{-1, 0, 257} {
+		if _, err := CrossProductPlan(docs, n); err == nil {
+			t.Errorf("a plan of %d batches is accepted", n)
+		}
+	}
+	few, err := CrossProductPlan(docs[:3], 40)
+	if err != nil || !slices.Equal(few, []Batch{{0, 0}, {1, 1}, {2, 2}}) {
+		t.Errorf("3 documents in 40 batches: %v, %v", few, err)
 	}
 }
