@@ -5,13 +5,16 @@
 
 <script lang="ts">
 	import { Badge } from '../components/badge/index.js';
+	import * as Collapsible from '../components/collapsible/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
 	import * as Table from '../components/table/index.js';
 
 	let { roles }: RolesScreenProps = $props();
+
+	const count = (n: number) => (n === 1 ? '1 permission' : `${n} permissions`);
 </script>
 
-<section class="flex flex-col gap-6">
+<section class="flex flex-col gap-4">
 	<PageHeader title="Roles" description="Roles are defined in code; this list is read-only." />
 	{#if roles.length === 0}
 		<p class="text-muted-foreground">No roles are defined.</p>
@@ -27,13 +30,22 @@
 			<Table.Body>
 				{#each roles as role (role.name)}
 					<Table.Row>
-						<Table.Head scope="row" class="font-medium text-foreground">{role.name}</Table.Head>
+						<Table.Head scope="row" class="align-top font-medium text-foreground">
+							{role.name}
+						</Table.Head>
 						<Table.Cell>
-							<ul class="flex flex-wrap gap-1">
-								{#each role.permissions as permission (permission)}
-									<li><Badge variant="outline">{permission}</Badge></li>
-								{/each}
-							</ul>
+							<!-- One collapsible per role (COMPONENTS §5), open at first so the list reads at a glance; a
+							 native details element, so it folds without JavaScript. -->
+							<Collapsible.Root open class="min-w-48">
+								<Collapsible.Trigger>{count(role.permissions.length)}</Collapsible.Trigger>
+								<Collapsible.Content>
+									<ul class="flex flex-wrap gap-1">
+										{#each role.permissions as permission (permission)}
+											<li><Badge variant="outline">{permission}</Badge></li>
+										{/each}
+									</ul>
+								</Collapsible.Content>
+							</Collapsible.Root>
 						</Table.Cell>
 					</Table.Row>
 				{/each}

@@ -328,11 +328,12 @@ func apiFiles(cfg Config) ([]File, error) {
 	return append(files, ldap...), err
 }
 
-// uiFiles renders templates/ui and, with sso among identity, templates/ui-sso: the relying party's routes; with ldap,
+// uiFiles renders templates/ui and, with local among identity, templates/ui-local: the pages that give a user a
+// password (Add user, Reset password); with sso, templates/ui-sso: the relying party's routes; with ldap,
 // templates/ui-ldap: the end-to-end tests of sign-in through the directory.
 func uiFiles(cfg Config) ([]File, error) {
 	files, err := templateFiles("ui")(cfg)
-	for _, extra := range []string{"sso", "ldap"} {
+	for _, extra := range []string{"local", "sso", "ldap"} {
 		if err != nil || !cfg.hasSource(extra) {
 			continue
 		}

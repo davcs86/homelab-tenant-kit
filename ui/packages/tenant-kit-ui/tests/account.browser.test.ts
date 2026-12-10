@@ -125,3 +125,54 @@ describe('AccountScreen single sign-on', () => {
 		await expectNoAxeViolations();
 	});
 });
+
+describe('AccountScreen without JavaScript', () => {
+	it('Change password posts current, next and confirm to its action', async () => {
+		const screen = await renderInMain(AccountScreen, {
+			user,
+			action: '?/change',
+			onChangePassword: () => {}
+		});
+		await screen.getByLabelText('Current password').fill('old-pass');
+		await screen.getByLabelText('New password').fill('new-pass-1');
+		await screen.getByLabelText('Repeat the new password').fill('new-pass-1');
+		const form = screen.getByRole('button', { name: 'Change password' }).element().closest('form')!;
+		expect(form.method).toBe('post');
+		expect(form.getAttribute('action')).toBe('?/change');
+		expect(Object.fromEntries(new FormData(form))).toEqual({
+			username: 'test-user',
+			current: 'old-pass',
+			next: 'new-pass-1',
+			confirm: 'new-pass-1'
+		});
+	});
+
+	it('with ssoLinkAction Link single sign-on posts there; with onLinkSso it reports instead', async () => {
+		const onLinkSso = vi.fn();
+		const screen = await renderInMain(AccountScreen, {
+			user,
+			onChangePassword: () => {},
+			ssoLinkAvailable: true,
+			ssoLinkAction: '/auth/link',
+			onLinkSso
+		});
+		const button = screen.getByRole('button', { name: 'Link single sign-on' });
+		const form = button.element().closest('form')!;
+		expect(form.method).toBe('post');
+		expect(form.getAttribute('action')).toBe('/auth/link');
+		await button.click();
+		expect(onLinkSso).toHaveBeenCalledOnce();
+		await expectNoAxeViolations();
+	});
+
+	it('the page header has the account hairline, and the controls are 48 px', async () => {
+		const screen = await renderInMain(AccountScreen, { user, onChangePassword: () => {} });
+		const header = screen.getByRole('heading', { level: 1 }).element().closest('header')!;
+		expect(getComputedStyle(header).borderBottomWidth).toBe('1px');
+		for (const label of ['Current password', 'New password', 'Repeat the new password']) {
+			expect(screen.getByLabelText(label).element().getBoundingClientRect().height).toBe(48);
+		}
+		const button = screen.getByRole('button', { name: 'Change password' }).element();
+		expect(button.getBoundingClientRect().height).toBe(48);
+	});
+});

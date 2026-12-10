@@ -10,7 +10,7 @@
 	} from '../../../../../../src/lib/index.js';
 
 	// A form page as a tenant writes it: the same page is the no-JS route and, in embed mode, the sheet's body.
-	let { data }: { data: { team: string } } = $props();
+	let { data, form }: { data: { team: string }; form?: { message?: string } | null } = $props();
 </script>
 
 <FormFrame documentTitle="Add user">
@@ -20,6 +20,7 @@
 	{/snippet}
 	<form method="POST" action="?/create" novalidate use:enhance={savedAs('User added')}>
 		<p>Team {data.team}</p>
+		{#if form?.message}<p>Answer: {form.message}</p>{/if}
 		<Field label="Username">
 			{#snippet children(control)}
 				<Input {...control} name="username" />

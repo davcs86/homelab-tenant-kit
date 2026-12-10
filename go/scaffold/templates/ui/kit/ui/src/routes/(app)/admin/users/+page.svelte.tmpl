@@ -4,38 +4,36 @@
 	import { UsersScreen } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
-	type Action = 'create' | 'disable' | 'enable' | 'assign' | 'revoke' | 'resetPassword';
+	type Action = 'disable' | 'enable' | 'assign' | 'revoke';
 
-	let { data } = $props();
+	// With JavaScript the callbacks post the actions; without it Disable and Enable post their forms and the answer
+	// comes back as form. A sheet's answer reaches form too, so only this page's own actions are read from it.
+	let { data, form } = $props();
 	let busy = $state(false);
-	let created = $state(false);
-	let passwordReset = $state(false);
 	let lockedOut = $state(false);
 	let errors = $state<Partial<Record<Action, string>>>({});
 
-	async function send(action: Action, fields: Record<string, string | string[]>) {
+	const answer = $derived(
+		form?.action === 'disable' || form?.action === 'enable' ? form : undefined
+	);
+
+	async function send(action: Action, fields: Record<string, string>) {
 		busy = true;
 		lockedOut = false;
 		errors = {};
-		if (action === 'create') created = false;
-		if (action === 'resetPassword') passwordReset = false;
 		try {
 			const body = new FormData();
-			for (const [name, value] of Object.entries(fields)) {
-				for (const v of [value].flat()) body.append(name, v);
-			}
+			for (const [name, value] of Object.entries(fields)) body.set(name, value);
 			const res = await fetch(`?/${action}`, {
 				method: 'POST',
 				body,
 				headers: { 'x-sveltekit-action': 'true' }
 			});
-			const result = deserialize<{ ok: boolean }, { message?: string; lockedOut?: boolean }>(
+			const result = deserialize<{ id: string }, { message?: string; lockedOut?: boolean }>(
 				await res.text()
 			);
 			if (result.type === 'success') {
 				await invalidateAll();
-				if (action === 'create') created = true;
-				if (action === 'resetPassword') passwordReset = true;
 			} else if (result.type === 'failure') {
 				if (result.data?.lockedOut) lockedOut = true;
 				else errors = { [action]: result.data?.message ?? 'The change failed' };
@@ -52,24 +50,28 @@
 
 <svelte:head><title>Users · {appName}</title></svelte:head>
 
+<!-- [[if .HasLocal]]Add user and Reset password open their pages in a sheet (addUserHref, resetPasswordHref), so the
+screen's own sheets and callbacks for them are unused.[[else]]Every user signs in through [[if .HasSSO]]single sign-on[[else]]the directory[[end]]: there is no
+user to create and no password to reset here.[[end]] -->
 <UsersScreen
 	users={data.users}
 	roles={data.roles}[[if or .HasSSO (not .HasLocal)]]
 	localAccounts={data.localAccounts}[[end]]
 	{busy}
-	{created}
-	{passwordReset}
-	{lockedOut}
-	createError={errors.create}
-	disableError={errors.disable}
-	enableError={errors.enable}
+	lockedOut={lockedOut || answer?.lockedOut === true}
+	disableError={errors.disable ?? (answer?.action === 'disable' ? answer.message : undefined)}
+	enableError={errors.enable ?? (answer?.action === 'enable' ? answer.message : undefined)}
 	assignError={errors.assign}
 	revokeError={errors.revoke}
-	resetPasswordError={errors.resetPassword}
-	onCreate={(user) => send('create', user)}
+	toggled={answer && !answer.message && !answer.lockedOut
+		? { id: answer.id, disabled: answer.action === 'disable' }
+		: undefined}[[if .HasLocal]]
+	addUserHref="/admin/users/new"
+	resetPasswordHref={(id) => `/admin/users/${id}/password`}[[end]]
+	onCreate={() => {}}
 	onDisable={(id) => send('disable', { id })}
 	onEnable={(id) => send('enable', { id })}
 	onAssign={(grant) => send('assign', grant)}
 	onRevoke={(grant) => send('revoke', grant)}
-	onResetPassword={(reset) => send('resetPassword', reset)}
+	onResetPassword={() => {}}
 />

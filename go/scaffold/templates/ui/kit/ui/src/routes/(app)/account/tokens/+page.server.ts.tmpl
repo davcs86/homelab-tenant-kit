@@ -13,47 +13,34 @@ export const load: PageServerLoad = async (event) => {
 				name,
 				scopes,
 				expiresAt: expiresAt ? timestampDate(expiresAt).toISOString() : ''
-			})),
-			scopes: res.grantableScopes
+			}))
 		};
 	} catch (err) {
 		throw toHttpError(err);
 	}
 };
 
-const failure = (err: unknown) => {
-	const e = toHttpError(err);
-	return fail(e.status, { message: e.body.message });
+const text = (form: FormData, name: string) => {
+	const v = form.get(name);
+	return typeof v === 'string' ? v : '';
 };
 
+// New token is its own page (new/+page.server.ts), which opens over this one in a sheet.
 export const actions: Actions = {
-	// The token goes back once, in this answer; it is never stored here.
-	create: async (event) => {
-		const form = await event.request.formData();
-		const name = form.get('name');
-		const ttl = Number(form.get('ttl'));
-		const scopes = form.getAll('scopes').filter((s) => typeof s === 'string');
-		if (typeof name !== 'string' || !name || !Number.isSafeInteger(ttl) || ttl <= 0) {
-			return fail(400, { message: 'Enter a name and choose a lifetime' });
-		}
-		if (scopes.length === 0) return fail(400, { message: 'Choose at least one scope' });
-		try {
-			const res = await server()
-				.api.forRequest(event)
-				.accessTokens.createToken({ name, scopes, ttl: { seconds: BigInt(ttl) } });
-			return { created: { name, token: res.token } };
-		} catch (err) {
-			return failure(err);
-		}
-	},
+	// Revoking cannot be undone, so it is confirmed first: with JavaScript in a dialog, which posts confirmed=yes;
+	// without it, a post without confirmed comes back asking, naming the token.
 	revoke: async (event) => {
-		const id = (await event.request.formData()).get('id');
-		if (typeof id !== 'string' || !id) return fail(400, { message: 'No token was chosen' });
+		const form = await event.request.formData();
+		const id = text(form, 'id');
+		const confirm = { id, name: text(form, 'name') || id };
+		if (!id) return fail(400, { action: 'revoke' as const, message: 'No token was chosen' });
+		if (form.get('confirmed') !== 'yes') return { action: 'revoke' as const, confirm };
 		try {
 			await server().api.forRequest(event).accessTokens.revokeToken({ id });
 		} catch (err) {
-			return failure(err);
+			const e = toHttpError(err);
+			return fail(e.status, { action: 'revoke' as const, message: e.body.message, confirm });
 		}
-		return { revoked: true };
+		return { action: 'revoke' as const, revoked: true };
 	}
 };

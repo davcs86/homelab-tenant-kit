@@ -3,7 +3,7 @@
 		users: { id: string; username: string; roles: string[]; disabled: boolean }[];
 		/** Every role a user can be given. */
 		roles: string[];
-		/** Each error shows with its action: create and reset in their dialogs, assign and revoke in the roles dialog. */
+		/** Each error shows with its action: create and reset in their sheets, assign and revoke in the roles sheet. */
 		createError?: string;
 		disableError?: string;
 		enableError?: string;
@@ -25,6 +25,17 @@
 		onAssign: (grant: { id: string; role: string }) => void;
 		onRevoke: (grant: { id: string; role: string }) => void;
 		onResetPassword: (reset: { id: string; password: string }) => void;
+		/**
+		 * The Add user page: Add user becomes a link to it, which opens it in a FormSheet (`data-drawer`) and is
+		 * the page itself without JavaScript. Without it, Add user opens the screen's own sheet (onCreate).
+		 */
+		addUserHref?: string;
+		/** Each user's Reset password page, as addUserHref; without it, the screen's own sheet (onResetPassword). */
+		resetPasswordHref?: (id: string) => string;
+		/** Where Disable and Enable post without JavaScript (`id`); `?/disable` and `?/enable` by default. */
+		formActions?: { disable?: string; enable?: string };
+		/** A disable or enable that went through without JavaScript: shown with Undo, as a toast is with it. */
+		toggled?: { id: string; disabled: boolean };
 	};
 </script>
 
@@ -32,12 +43,14 @@
 	import * as Alert from '../components/alert/index.js';
 	import { Badge } from '../components/badge/index.js';
 	import { Button } from '../components/button/index.js';
-	import * as Dialog from '../components/dialog/index.js';
+	import { Checkbox } from '../components/checkbox/index.js';
 	import { Field } from '../components/field/index.js';
 	import { Input } from '../components/input/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
+	import * as Sheet from '../components/sheet/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import * as Table from '../components/table/index.js';
+	import { toast } from '../components/toaster/toast.js';
 
 	type User = UsersScreenProps['users'][number];
 
@@ -60,14 +73,16 @@
 		onEnable,
 		onAssign,
 		onRevoke,
-		onResetPassword
+		onResetPassword,
+		addUserHref,
+		resetPasswordHref,
+		formActions = {},
+		toggled
 	}: UsersScreenProps = $props();
 
 	const MISMATCH = 'The two passwords do not match.';
 	const LOCKED_OUT =
 		'That change would leave no one able to manage users. Give another user that permission first.';
-	const checkboxRow = 'flex min-h-11 items-center gap-3';
-	const checkbox = 'size-4 accent-primary';
 
 	let rolesForId = $state<string | null>(null);
 	const rolesFor = $derived(users.find((u) => u.id === rolesForId) ?? null);
@@ -95,7 +110,7 @@
 		if (passwordReset) resetFor = null;
 	});
 
-	// Passwords leave state whenever their dialog closes: success, Escape or the close button.
+	// Passwords leave state whenever their sheet closes: success, Escape or the close button.
 	$effect(() => {
 		if (!creating) newPassword = newRepeat = '';
 	});
@@ -134,11 +149,50 @@
 		onResetPassword({ id: resetFor.id, password: resetPassword });
 	}
 
-	function toggleRole(box: HTMLInputElement, user: User, role: string) {
-		const has = user.roles.includes(role);
-		// The users prop is the only source of truth; a box shows a role only once the app confirms it.
-		box.checked = has;
-		(has ? onRevoke : onAssign)({ id: user.id, role });
+	// The users prop is the only source of truth: the click is cancelled, so a box shows a role only once the app
+	// confirms it, and the change is reported.
+	function toggleRole(event: MouseEvent, user: User, role: string) {
+		event.preventDefault();
+		if (busy) return;
+		(user.roles.includes(role) ? onRevoke : onAssign)({ id: user.id, role });
+	}
+
+	// Disable and Enable are direct (P2): no confirm; once the users prop shows the change, a toast says so with
+	// Undo, which makes the opposite change. An undo's own toast offers no further Undo.
+	let pending = $state<{ id: string; disabled: boolean; undo: boolean } | null>(null);
+
+	function setDisabled(user: User, disabled: boolean, undo = false) {
+		pending = { id: user.id, disabled, undo };
+		(disabled ? onDisable : onEnable)(user.id);
+	}
+
+	const said = (username: string, disabled: boolean) =>
+		`${username} ${disabled ? 'disabled' : 'enabled'}.`;
+
+	$effect(() => {
+		if (!pending) return;
+		const p = pending;
+		const user = users.find((u) => u.id === p.id);
+		if (!user || user.disabled !== p.disabled) return;
+		pending = null;
+		toast.dismiss();
+		if (p.undo) toast(said(user.username, p.disabled));
+		else
+			toast(said(user.username, p.disabled), {
+				action: { label: 'Undo', onClick: () => setDisabled(user, !p.disabled, true) }
+			});
+	});
+
+	// A refused change makes no toast.
+	$effect(() => {
+		if (lockedOut || disableError || enableError) pending = null;
+	});
+
+	const toggledUser = $derived(toggled ? users.find((u) => u.id === toggled.id) : undefined);
+
+	function direct(event: SubmitEvent, user: User, disabled: boolean) {
+		event.preventDefault();
+		if (!busy) setDisabled(user, disabled);
 	}
 </script>
 
@@ -150,13 +204,41 @@
 	{/each}
 {/snippet}
 
-<section class="flex flex-col gap-6" aria-busy={busy}>
+{#snippet toggleForm(user: User, disabled: boolean, label: string, name: string)}
+	<form
+		method="POST"
+		action={disabled ? (formActions.disable ?? '?/disable') : (formActions.enable ?? '?/enable')}
+		class="contents"
+		onsubmit={(e) => direct(e, user, disabled)}
+	>
+		<input type="hidden" name="id" value={user.id} />
+		<Button type="submit" variant="outline" size="sm" disabled={busy} aria-label={name}>
+			{label}
+		</Button>
+	</form>
+{/snippet}
+
+<section class="flex flex-col gap-4" aria-busy={busy}>
 	<PageHeader title="Users">
 		{#snippet actions()}
 			{#if busy}<Spinner label="Working" />{/if}
-			{#if localAccounts}<Button disabled={busy} onclick={openCreate}>Add user</Button>{/if}
+			{#if localAccounts}
+				{#if addUserHref}
+					<Button href={addUserHref} data-drawer="Add user" disabled={busy}>Add user</Button>
+				{:else}
+					<Button disabled={busy} onclick={openCreate}>Add user</Button>
+				{/if}
+			{/if}
 		{/snippet}
 	</PageHeader>
+	{#if toggled && toggledUser && toggledUser.disabled === toggled.disabled}
+		<Alert.Root class="flex items-center gap-3">
+			<Alert.Description class="flex-1">
+				{said(toggledUser.username, toggled.disabled)}
+			</Alert.Description>
+			{@render toggleForm(toggledUser, !toggled.disabled, 'Undo', 'Undo')}
+		</Alert.Root>
+	{/if}
 	{@render errorAlert([
 		disableError,
 		enableError,
@@ -199,40 +281,38 @@
 										size="sm"
 										disabled={busy}
 										aria-label="Edit roles for {user.username}"
+										aria-haspopup="dialog"
 										onclick={() => (rolesForId = user.id)}
 									>
 										Roles
 									</Button>
-									<Button
-										variant="ghost"
-										size="sm"
-										disabled={busy}
-										aria-label="Reset password for {user.username}"
-										onclick={() => openReset(user)}
-									>
-										Reset password
-									</Button>
+									{#if resetPasswordHref}
+										<Button
+											variant="ghost"
+											size="sm"
+											href={resetPasswordHref(user.id)}
+											data-drawer="Reset password for {user.username}"
+											disabled={busy}
+											aria-label="Reset password for {user.username}"
+										>
+											Reset password
+										</Button>
+									{:else}
+										<Button
+											variant="ghost"
+											size="sm"
+											disabled={busy}
+											aria-label="Reset password for {user.username}"
+											onclick={() => openReset(user)}
+										>
+											Reset password
+										</Button>
+									{/if}
 								{/if}
 								{#if user.disabled}
-									<Button
-										variant="outline"
-										size="sm"
-										disabled={busy}
-										aria-label="Enable {user.username}"
-										onclick={() => onEnable(user.id)}
-									>
-										Enable
-									</Button>
+									{@render toggleForm(user, false, 'Enable', `Enable ${user.username}`)}
 								{:else}
-									<Button
-										variant="outline"
-										size="sm"
-										disabled={busy}
-										aria-label="Disable {user.username}"
-										onclick={() => onDisable(user.id)}
-									>
-										Disable
-									</Button>
+									{@render toggleForm(user, true, 'Disable', `Disable ${user.username}`)}
 								{/if}
 							</div>
 						</Table.Cell>
@@ -243,13 +323,14 @@
 	{/if}
 </section>
 
-<Dialog.Root bind:open={creating}>
-	<Dialog.Content>
-		<Dialog.Header>
-			<Dialog.Title>Add user</Dialog.Title>
-		</Dialog.Header>
+<Sheet.Root bind:open={creating}>
+	<Sheet.Content>
+		<Sheet.Header>
+			<Sheet.Title>Add user</Sheet.Title>
+			<Sheet.Description class="sr-only">Fill in the form, then save.</Sheet.Description>
+		</Sheet.Header>
 		{@render errorAlert([createError])}
-		<form class="flex flex-col gap-4" onsubmit={submitCreate}>
+		<form class="flex flex-col gap-3.5" onsubmit={submitCreate}>
 			<Field label="Username">
 				{#snippet children(control)}
 					<Input
@@ -279,7 +360,7 @@
 				{#snippet children(control)}
 					<Input
 						{...control}
-						name="repeat-password"
+						name="confirm"
 						type="password"
 						autocomplete="new-password"
 						required
@@ -288,22 +369,36 @@
 				{/snippet}
 			</Field>
 			<fieldset class="flex flex-col">
-				<legend class="pb-1 text-sm font-medium">Roles</legend>
+				<legend class="pb-1 text-(length:--font-size-secondary-sm) font-(--control-weight)">
+					Roles
+				</legend>
 				{#each roles as role (role)}
-					<label class={checkboxRow}>
-						<input type="checkbox" class={checkbox} value={role} bind:group={newRoles} />
+					<Checkbox
+						name="roles"
+						value={role}
+						checked={newRoles.includes(role)}
+						onchange={(e) => {
+							const on = e.currentTarget.checked;
+							newRoles = on ? [...newRoles, role] : newRoles.filter((r) => r !== role);
+						}}
+					>
 						{role}
-					</label>
+					</Checkbox>
 				{/each}
 			</fieldset>
-			<Dialog.Footer>
-				<Button type="submit" disabled={busy}>Create user</Button>
-			</Dialog.Footer>
+			<Sheet.Footer>
+				<Button type="submit" size="lg" disabled={busy}>Create user</Button>
+				<Sheet.Close>
+					{#snippet child({ props })}
+						<Button variant="outline" size="lg" {...props}>Cancel</Button>
+					{/snippet}
+				</Sheet.Close>
+			</Sheet.Footer>
 		</form>
-	</Dialog.Content>
-</Dialog.Root>
+	</Sheet.Content>
+</Sheet.Root>
 
-<Dialog.Root
+<Sheet.Root
 	open={rolesFor !== null}
 	onOpenChange={(open) => {
 		if (!open) rolesForId = null;
@@ -311,49 +406,56 @@
 >
 	{#if rolesFor}
 		{@const user = rolesFor}
-		<Dialog.Content>
-			<Dialog.Header>
-				<Dialog.Title>Roles for {user.username}</Dialog.Title>
-				<Dialog.Description>Each change is saved when you make it.</Dialog.Description>
-			</Dialog.Header>
+		<Sheet.Content>
+			<Sheet.Header>
+				<Sheet.Title>Roles for {user.username}</Sheet.Title>
+				<Sheet.Description>Each change is saved when you make it.</Sheet.Description>
+			</Sheet.Header>
 			{@render errorAlert([assignError, revokeError, lockedOut ? LOCKED_OUT : undefined])}
 			<fieldset class="flex flex-col">
 				<legend class="sr-only">Roles</legend>
 				{#each roles as role (role)}
-					<label class={checkboxRow}>
-						<input
-							type="checkbox"
-							class={checkbox}
-							checked={user.roles.includes(role)}
-							disabled={busy}
-							onchange={(e) => toggleRole(e.currentTarget, user, role)}
-						/>
+					<Checkbox
+						checked={user.roles.includes(role)}
+						disabled={busy}
+						onclick={(e) => toggleRole(e, user, role)}
+					>
 						{role}
-					</label>
+					</Checkbox>
 				{/each}
 			</fieldset>
-		</Dialog.Content>
+			<Sheet.Footer>
+				<Sheet.Close>
+					{#snippet child({ props })}
+						<Button size="lg" {...props}>Done</Button>
+					{/snippet}
+				</Sheet.Close>
+			</Sheet.Footer>
+		</Sheet.Content>
 	{/if}
-</Dialog.Root>
+</Sheet.Root>
 
-<Dialog.Root
+<Sheet.Root
 	open={resetFor !== null}
 	onOpenChange={(open) => {
 		if (!open) resetFor = null;
 	}}
 >
 	{#if resetFor}
-		<Dialog.Content>
-			<Dialog.Header>
-				<Dialog.Title>Reset password for {resetFor.username}</Dialog.Title>
-			</Dialog.Header>
+		<Sheet.Content>
+			<Sheet.Header>
+				<Sheet.Title>Reset password for {resetFor.username}</Sheet.Title>
+				<Sheet.Description class="sr-only">
+					Enter the new password twice, then save.
+				</Sheet.Description>
+			</Sheet.Header>
 			{@render errorAlert([resetPasswordError])}
-			<form class="flex flex-col gap-4" onsubmit={submitReset}>
+			<form class="flex flex-col gap-3.5" onsubmit={submitReset}>
 				<Field label="New password">
 					{#snippet children(control)}
 						<Input
 							{...control}
-							name="new-password"
+							name="password"
 							type="password"
 							autocomplete="new-password"
 							required
@@ -365,7 +467,7 @@
 					{#snippet children(control)}
 						<Input
 							{...control}
-							name="repeat-password"
+							name="confirm"
 							type="password"
 							autocomplete="new-password"
 							required
@@ -373,10 +475,15 @@
 						/>
 					{/snippet}
 				</Field>
-				<Dialog.Footer>
-					<Button type="submit" disabled={busy}>Reset password</Button>
-				</Dialog.Footer>
+				<Sheet.Footer>
+					<Button type="submit" size="lg" disabled={busy}>Reset password</Button>
+					<Sheet.Close>
+						{#snippet child({ props })}
+							<Button variant="outline" size="lg" {...props}>Cancel</Button>
+						{/snippet}
+					</Sheet.Close>
+				</Sheet.Footer>
 			</form>
-		</Dialog.Content>
+		</Sheet.Content>
 	{/if}
-</Dialog.Root>
+</Sheet.Root>

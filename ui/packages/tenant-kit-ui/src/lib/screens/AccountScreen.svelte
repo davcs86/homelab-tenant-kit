@@ -5,15 +5,19 @@
 		saved?: boolean;
 		busy?: boolean;
 		onChangePassword: (change: { current: string; next: string }) => void;
-		/** Off when the person has no password here: the password card is not shown. */
+		/** Off when the person has no password here: the password section is not shown. */
 		passwordChange?: boolean;
-		/** Shows the card that links this account to single sign-on; onLinkSso starts it. */
+		/** Shows the section that links this account to single sign-on; onLinkSso starts it. */
 		ssoLinkAvailable?: boolean;
 		ssoLinkBusy?: boolean;
 		/** The link just succeeded. */
 		ssoLinked?: boolean;
 		ssoLinkError?: string;
 		onLinkSso?: () => void;
+		/** Where Change password posts without JavaScript (`current`, `next`, `confirm`); the page itself by default. */
+		action?: string;
+		/** Where Link single sign-on posts without JavaScript. */
+		ssoLinkAction?: string;
 	};
 </script>
 
@@ -26,7 +30,9 @@
 	import { Input } from '../components/input/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
 	import { Spinner } from '../components/spinner/index.js';
+	import SsoSection from '../patterns/SsoSection.svelte';
 
+	// A settings page (DESIGN §4.2): its sections edit in place, so Change password is a section here, not a sheet.
 	let {
 		user,
 		error,
@@ -38,8 +44,12 @@
 		ssoLinkBusy = false,
 		ssoLinked = false,
 		ssoLinkError,
-		onLinkSso
+		onLinkSso,
+		action,
+		ssoLinkAction
 	}: AccountScreenProps = $props();
+
+	const MISMATCH = 'The two new passwords do not match.';
 
 	let current = $state('');
 	let next = $state('');
@@ -60,8 +70,8 @@
 	}
 </script>
 
-<section class="flex flex-col gap-6">
-	<PageHeader title="Account" description="Signed in as {user.username}" />
+<section class="flex flex-col gap-4">
+	<PageHeader title="Account" description="Signed in as {user.username}" rule />
 	<Card.Root class="max-w-md">
 		<Card.Header>
 			<Card.Title>Roles</Card.Title>
@@ -78,44 +88,20 @@
 			{/if}
 		</Card.Content>
 	</Card.Root>
-	{#if ssoLinkAvailable && onLinkSso}
-		<Card.Root class="max-w-md">
-			<Card.Header>
-				<Card.Title>Single sign-on</Card.Title>
-				<Card.Description>
-					Link this account to your single sign-on account. You will be asked to sign in there
-					again; from then on your roles come from your groups there.
-				</Card.Description>
-			</Card.Header>
-			<Card.Content class="flex flex-col gap-4">
-				{#if ssoLinked}
-					<Alert.Root>
-						<Alert.Description>Your account is linked to single sign-on.</Alert.Description>
-					</Alert.Root>
-				{/if}
-				{#if ssoLinkError}
-					<Alert.Root variant="destructive">
-						<Alert.Description>{ssoLinkError}</Alert.Description>
-					</Alert.Root>
-				{/if}
-				<Button
-					variant="outline"
-					class="self-start"
-					disabled={ssoLinkBusy}
-					onclick={() => onLinkSso()}
-				>
-					{#if ssoLinkBusy}<Spinner label="Linking" />{/if}
-					Link single sign-on
-				</Button>
-			</Card.Content>
-		</Card.Root>
-	{/if}
+	<SsoSection
+		{ssoLinkAvailable}
+		{ssoLinkBusy}
+		{ssoLinked}
+		{ssoLinkError}
+		{onLinkSso}
+		{ssoLinkAction}
+	/>
 	{#if passwordChange}
 		<Card.Root class="max-w-md">
 			<Card.Header>
 				<Card.Title>Change password</Card.Title>
 			</Card.Header>
-			<Card.Content class="flex flex-col gap-4">
+			<Card.Content class="flex flex-col gap-3.5">
 				{#if saved}
 					<Alert.Root>
 						<Alert.Description>Your password has been changed.</Alert.Description>
@@ -126,7 +112,13 @@
 						<Alert.Description>{error}</Alert.Description>
 					</Alert.Root>
 				{/if}
-				<form class="flex flex-col gap-4" onsubmit={submit} aria-busy={busy}>
+				<form
+					method="POST"
+					{action}
+					class="flex flex-col gap-3.5"
+					onsubmit={submit}
+					aria-busy={busy}
+				>
 					<!-- Lets password managers file the new password under the right account. -->
 					<input
 						type="text"
@@ -140,7 +132,7 @@
 						{#snippet children(control)}
 							<Input
 								{...control}
-								name="current-password"
+								name="current"
 								type="password"
 								autocomplete="current-password"
 								required
@@ -152,7 +144,7 @@
 						{#snippet children(control)}
 							<Input
 								{...control}
-								name="new-password"
+								name="next"
 								type="password"
 								autocomplete="new-password"
 								required
@@ -160,14 +152,11 @@
 							/>
 						{/snippet}
 					</Field>
-					<Field
-						label="Repeat the new password"
-						error={mismatch ? 'The two new passwords do not match.' : undefined}
-					>
+					<Field label="Repeat the new password" error={mismatch ? MISMATCH : undefined}>
 						{#snippet children(control)}
 							<Input
 								{...control}
-								name="confirm-password"
+								name="confirm"
 								type="password"
 								autocomplete="new-password"
 								required

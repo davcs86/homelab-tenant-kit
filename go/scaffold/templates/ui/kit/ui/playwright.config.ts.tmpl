@@ -22,7 +22,12 @@ export default defineConfig({
 		launchOptions: executablePath ? { executablePath } : {}
 	},
 	projects: [
-		{ name: 'api-up', testIgnore: ['visual/**', 'api-down.spec.ts'[[if .HasLDAP]], 'directory-down.spec.ts'[[end]]] },
+		{
+			name: 'api-up',
+			testIgnore: ['visual/**', 'api-down.spec.ts', 'nojs.spec.ts'[[if .HasLDAP]], 'directory-down.spec.ts'[[end]]]
+		},
+		// Every kit form posts and answers without JavaScript.
+		{ name: 'no-js', testMatch: 'nojs.spec.ts', use: { javaScriptEnabled: false } },
 [[- if .HasLDAP]]
 		{ name: 'directory-down', testMatch: 'directory-down.spec.ts' },
 [[- end]]

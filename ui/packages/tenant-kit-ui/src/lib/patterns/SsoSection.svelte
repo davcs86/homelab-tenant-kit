@@ -8,6 +8,8 @@
 		ssoLinked?: boolean;
 		ssoLinkError?: string;
 		onLinkSso?: () => void;
+		/** Where Link single sign-on posts without JavaScript; with JavaScript, onLinkSso is called instead. */
+		ssoLinkAction?: string;
 	};
 </script>
 
@@ -22,11 +24,31 @@
 		ssoLinkBusy = false,
 		ssoLinked = false,
 		ssoLinkError,
-		onLinkSso
+		onLinkSso,
+		ssoLinkAction
 	}: SsoSectionProps = $props();
+
+	function link(event: SubmitEvent) {
+		if (!onLinkSso) return;
+		event.preventDefault();
+		if (!ssoLinkBusy) onLinkSso();
+	}
 </script>
 
-{#if ssoLinkAvailable && onLinkSso}
+{#snippet button(type: 'submit' | 'button')}
+	<Button
+		{type}
+		variant="outline"
+		class="self-start"
+		disabled={ssoLinkBusy}
+		onclick={type === 'button' ? () => onLinkSso?.() : undefined}
+	>
+		{#if ssoLinkBusy}<Spinner label="Linking" />{/if}
+		Link single sign-on
+	</Button>
+{/snippet}
+
+{#if ssoLinkAvailable && (onLinkSso || ssoLinkAction)}
 	<Card.Root class="max-w-md">
 		<Card.Header>
 			<Card.Title>Single sign-on</Card.Title>
@@ -37,15 +59,13 @@
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-4">
 			<SsoOutcome {ssoLinked} {ssoLinkError} />
-			<Button
-				variant="outline"
-				class="self-start"
-				disabled={ssoLinkBusy}
-				onclick={() => onLinkSso()}
-			>
-				{#if ssoLinkBusy}<Spinner label="Linking" />{/if}
-				Link single sign-on
-			</Button>
+			{#if ssoLinkAction}
+				<form method="POST" action={ssoLinkAction} class="flex flex-col" onsubmit={link}>
+					{@render button('submit')}
+				</form>
+			{:else}
+				{@render button('button')}
+			{/if}
 		</Card.Content>
 	</Card.Root>
 {/if}

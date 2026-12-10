@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import AccessTokensScreen from '../src/lib/screens/AccessTokensScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
 import { renderInMain } from './render.js';
@@ -59,7 +60,7 @@ describe('AccessTokensScreen', () => {
 			onDismissCreated: () => {}
 		});
 		await screen.getByRole('button', { name: 'Revoke ci' }).click();
-		const dialog = screen.getByRole('dialog', { name: 'Revoke ci?' });
+		const dialog = screen.getByRole('alertdialog', { name: 'Revoke ci?' });
 		await expectNoAxeViolations();
 		expect(onRevoke).not.toHaveBeenCalled();
 		await dialog.getByRole('button', { name: 'Revoke' }).click();
@@ -151,7 +152,7 @@ describe('AccessTokensScreen', () => {
 			Node.DOCUMENT_POSITION_FOLLOWING
 		);
 		await screen.getByRole('button', { name: 'Revoke ci' }).click();
-		const dialog = screen.getByRole('dialog', { name: 'Revoke ci?' });
+		const dialog = screen.getByRole('alertdialog', { name: 'Revoke ci?' });
 		expect(dialog.getByRole('alert').elements()).toHaveLength(0);
 		await screen.rerender({ createError: undefined, revokeError: 'Revoke failed.' });
 		await expect.element(dialog.getByRole('alert')).toHaveTextContent('Revoke failed.');
@@ -190,7 +191,7 @@ describe('AccessTokensScreen', () => {
 			onDismissCreated: () => {}
 		});
 		await screen.getByRole('button', { name: 'Revoke ci' }).click();
-		const dialog = screen.getByRole('dialog', { name: 'Revoke ci?' });
+		const dialog = screen.getByRole('alertdialog', { name: 'Revoke ci?' });
 		await dialog.getByRole('button', { name: 'Revoke' }).click();
 		await screen.rerender({ revokeError: 'The token could not be revoked.' });
 		await expect.element(dialog).toBeVisible();
@@ -215,5 +216,116 @@ describe('AccessTokensScreen', () => {
 		await screen.getByRole('button', { name: 'Done' }).click();
 		expect(onDismissCreated).toHaveBeenCalledOnce();
 		await expect.element(screen.getByLabelText('New token')).toHaveValue('tok-1');
+	});
+});
+
+describe('AccessTokensScreen with its New token page', () => {
+	it('New token is a link that opens its page in a sheet, and the screen has no form of its own', async () => {
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens,
+			scopes,
+			newTokenHref: '/account/tokens/new',
+			onCreate: () => {},
+			onRevoke: () => {},
+			onDismissCreated: () => {}
+		});
+		const link = screen.getByRole('link', { name: 'New token' });
+		await expect.element(link).toHaveAttribute('href', '/account/tokens/new');
+		await expect.element(link).toHaveAttribute('data-drawer', 'New access token');
+		expect(link.element().getBoundingClientRect().height).toBe(48);
+		expect(screen.getByRole('button', { name: 'Create token' }).elements()).toHaveLength(0);
+		expect(screen.getByRole('group', { name: 'Scopes' }).elements()).toHaveLength(0);
+		await expectNoAxeViolations();
+	});
+});
+
+describe('AccessTokensScreen revoke', () => {
+	it('Revoke is an alert dialog, the consequence first; Cancel closes it and returns focus', async () => {
+		const onRevoke = vi.fn();
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens,
+			scopes,
+			onCreate: () => {},
+			onRevoke,
+			onDismissCreated: () => {}
+		});
+		const revoke = screen.getByRole('button', { name: 'Revoke ci' });
+		await revoke.click();
+		const dialog = screen.getByRole('alertdialog', { name: 'Revoke ci?' });
+		await expect
+			.element(dialog)
+			.toHaveAccessibleDescription('Anything using this token loses access at once.');
+		for (const name of ['Cancel', 'Revoke']) {
+			const box = dialog
+				.getByRole('button', { name, exact: true })
+				.element()
+				.getBoundingClientRect();
+			expect(box.height).toBe(48);
+		}
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(revoke).toHaveFocus();
+		expect(onRevoke).not.toHaveBeenCalled();
+
+		await revoke.click();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(revoke).toHaveFocus();
+	});
+
+	it('without JavaScript Revoke posts the token, and confirmRevoke asks on the page', async () => {
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens,
+			scopes,
+			onCreate: () => {},
+			onRevoke: () => {},
+			onDismissCreated: () => {}
+		});
+		const row = screen.getByRole('button', { name: 'Revoke ci' }).element().closest('form')!;
+		expect(row.method).toBe('post');
+		expect(row.getAttribute('action')).toBe('?/revoke');
+		expect(Object.fromEntries(new FormData(row))).toEqual({ id: 't1', name: 'ci' });
+
+		await screen.rerender({
+			confirmRevoke: { id: 't1', name: 'ci' },
+			revokeError: 'Revoke failed.'
+		});
+		const ask = screen.getByRole('group', { name: 'Revoke ci?' });
+		await expect
+			.element(ask)
+			.toMatchTextContent(/Anything using this token loses access at once\./);
+		await expect.element(ask.getByRole('alert')).toHaveTextContent('Revoke failed.');
+		const confirm = ask
+			.getByRole('button', { name: 'Revoke', exact: true })
+			.element()
+			.closest('form')!;
+		expect(confirm.getAttribute('action')).toBe('?/revoke');
+		expect(Object.fromEntries(new FormData(confirm))).toEqual({
+			id: 't1',
+			name: 'ci',
+			confirmed: 'yes'
+		});
+		await expect.element(ask.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '?');
+		await expectNoAxeViolations();
+	});
+
+	it("the screen's own form posts name, scopes and lifetime without JavaScript", async () => {
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens,
+			scopes,
+			onCreate: () => {},
+			onRevoke: () => {},
+			onDismissCreated: () => {}
+		});
+		await screen.getByLabelText('Name').fill('deploy');
+		await screen.getByRole('checkbox', { name: 'report:write' }).click();
+		const form = screen.getByRole('button', { name: 'Create token' }).element().closest('form')!;
+		expect(form.method).toBe('post');
+		expect(form.getAttribute('action')).toBe('?/create');
+		expect([...new FormData(form).entries()]).toEqual([
+			['name', 'deploy'],
+			['scopes', 'report:write'],
+			['ttl', String(30 * DAY)]
+		]);
 	});
 });

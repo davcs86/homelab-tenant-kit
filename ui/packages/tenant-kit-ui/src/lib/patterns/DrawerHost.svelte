@@ -11,6 +11,9 @@
 	const drawer = $derived(drawerOf(page.state));
 	const pathname = (href: string) => new URL(href, location.href).pathname;
 	let trigger: HTMLElement | null = null;
+	// The answer to a submission made before this sheet opened (page.form outlives the sheet that got it): the page
+	// in the sheet starts without it, and gets each answer that comes after.
+	let earlier = $state.raw<unknown>(null);
 
 	async function onclick(e: MouseEvent) {
 		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
@@ -30,6 +33,7 @@
 			return;
 		}
 		const state: DrawerState = { href, title: a.dataset.drawer ?? '', data: result.data };
+		earlier = page.form;
 		await goto(href, { state: { drawer: state }, shallow: true });
 	}
 
@@ -46,7 +50,10 @@
 {#if drawer}
 	{#await routes.match(pathname(drawer.href))?.() then loaded}
 		<FormSheet title={drawer.title} open onClose={closeDrawer}>
-			{#if loaded}<loaded.default data={drawer.data} form={page.form} />{/if}
+			{#if loaded}<loaded.default
+					data={drawer.data}
+					form={page.form === earlier ? null : page.form}
+				/>{/if}
 		</FormSheet>
 	{/await}
 {/if}

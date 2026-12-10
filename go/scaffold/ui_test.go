@@ -23,7 +23,7 @@ var uiPaths = []string{
 	"ui/src/lib/server/api.ts", "ui/src/routes/login/+page.svelte", "ui/src/routes/logout/+server.ts",
 	"ui/src/routes/(app)/account/+page.svelte", "ui/src/routes/healthz/+server.ts",
 	"ui/src/routes/healthz/api/+server.ts", "ui/playwright.config.ts", "ui/playwright.visual.config.ts",
-	"ui/e2e/auth.spec.ts", "ui/e2e/theme.spec.ts", "ui/e2e/report-skips.ts", "ui/package.json", "ui/src/app.html", "ui/src/routes/(app)/+page.svelte",
+	"ui/e2e/auth.spec.ts", "ui/e2e/theme.spec.ts", "ui/e2e/nojs.spec.ts", "ui/e2e/report-skips.ts", "ui/package.json", "ui/src/app.html", "ui/src/routes/(app)/+page.svelte",
 	"ui/src/lib/gen/reports/v1/reports_pb.ts", "ui/README.md", "scripts/ui-e2e.sh", "scripts/ui-smoke.sh",
 }
 
@@ -32,7 +32,16 @@ var adminPages = []string{
 	"ui/src/routes/(app)/admin/users/+page.server.ts", "ui/src/routes/(app)/admin/users/+page.svelte",
 	"ui/src/routes/(app)/admin/roles/+page.server.ts", "ui/src/routes/(app)/admin/roles/+page.svelte",
 	"ui/src/routes/(app)/account/tokens/+page.server.ts", "ui/src/routes/(app)/account/tokens/+page.svelte",
+	"ui/src/routes/(app)/account/tokens/new/+page.server.ts", "ui/src/routes/(app)/account/tokens/new/+page.svelte",
 	"ui/e2e/admin.spec.ts", "ui/e2e/tokens.spec.ts",
+}
+
+// passwordPages are the kit-owned pages that give a local user a password, which open in a sheet over the users
+// page: rendered with local among identity only.
+var passwordPages = []string{
+	"ui/src/routes/(app)/admin/users/new/+page.server.ts", "ui/src/routes/(app)/admin/users/new/+page.svelte",
+	"ui/src/routes/(app)/admin/users/[id]/password/+page.server.ts",
+	"ui/src/routes/(app)/admin/users/[id]/password/+page.svelte",
 }
 
 func manifestOf(t *testing.T, dir string) map[string]any {
@@ -51,7 +60,7 @@ func manifestOf(t *testing.T, dir string) map[string]any {
 func TestUIPartGeneratesTheUI(t *testing.T) {
 	dir := newRepo(t, uiConfig)
 	tree := snapshot(t, dir)
-	for _, p := range slices.Concat(uiPaths, adminPages) {
+	for _, p := range slices.Concat(uiPaths, adminPages, passwordPages) {
 		if _, ok := tree[filepath.FromSlash(p)]; !ok {
 			t.Errorf("parts [api, ui] did not generate %s", p)
 		}
@@ -418,5 +427,34 @@ func TestUpgradeAddsTheAdminPages(t *testing.T) {
 		if err != nil || !bytes.Contains(b, []byte(Header)) {
 			t.Errorf("upgrade did not write %s as a kit file: %v", p, err)
 		}
+	}
+}
+
+// TestPasswordPagesNeedLocalIdentity: Add user and Reset password are rendered with local among identity, and only
+// then; the users page links to them only then, and every UI posts its forms without JavaScript (the no-js project).
+func TestPasswordPagesNeedLocalIdentity(t *testing.T) {
+	for name, config := range map[string]string{
+		"local":     uiConfig,
+		"local+sso": strings.Replace(uiConfig, "identity: [local]", "identity: [local, sso]", 1),
+		"sso":       strings.Replace(uiConfig, "identity: [local]", "identity: [sso]", 1),
+		"ldap":      strings.Replace(uiConfig, "identity: [local]", "identity: [ldap]", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := rendered(t, config)
+			local := strings.HasPrefix(name, "local")
+			for _, p := range passwordPages {
+				if (files[p] != nil) != local {
+					t.Errorf("%s rendered: %t, want %t", p, files[p] != nil, local)
+				}
+			}
+			users := string(files["ui/src/routes/(app)/admin/users/+page.svelte"])
+			if strings.Contains(users, `addUserHref="/admin/users/new"`) != local {
+				t.Errorf("the users page links to Add user: %t, want %t", !local, local)
+			}
+			if !strings.Contains(string(files["ui/playwright.config.ts"]), "name: 'no-js'") ||
+				!strings.Contains(string(files["scripts/ui-e2e.sh"]), "--project no-js") {
+				t.Error("the no-js project is not run by scripts/ui-e2e.sh")
+			}
+		})
 	}
 }

@@ -1,0 +1,46 @@
+import { fail } from '@sveltejs/kit';
+import { toHttpError } from '@hom3lab/tenant-kit-server';
+import { server } from '../../../../../lib/server/api.js';
+import type { Actions, PageServerLoad } from './$types';
+
+/** The lifetimes a token can have, in days. */
+const LIFETIMES = [7, 30, 90, 365];
+
+export const load: PageServerLoad = async (event) => {
+	try {
+		const res = await server().api.forRequest(event).accessTokens.listTokens({});
+		return { scopes: res.grantableScopes, lifetimes: LIFETIMES };
+	} catch (err) {
+		throw toHttpError(err);
+	}
+};
+
+export const actions: Actions = {
+	// The token goes back once, in this answer, and the page shows it once; it is never stored here. A refusal
+	// keeps the name, the scopes and the lifetime.
+	create: async (event) => {
+		const form = await event.request.formData();
+		const name = form.get('name');
+		const days = Number(form.get('days'));
+		const scopes = form.getAll('scopes').filter((s) => typeof s === 'string');
+		const kept = {
+			action: 'create' as const,
+			name: typeof name === 'string' ? name : '',
+			scopes,
+			days: LIFETIMES.includes(days) ? days : undefined
+		};
+		if (typeof name !== 'string' || !name || kept.days === undefined) {
+			return fail(400, { ...kept, message: 'Enter a name and choose a lifetime' });
+		}
+		if (scopes.length === 0) return fail(400, { ...kept, message: 'Choose at least one scope' });
+		try {
+			const res = await server()
+				.api.forRequest(event)
+				.accessTokens.createToken({ name, scopes, ttl: { seconds: BigInt(days * 24 * 60 * 60) } });
+			return { action: 'create' as const, created: { name, token: res.token } };
+		} catch (err) {
+			const e = toHttpError(err);
+			return fail(e.status, { ...kept, message: e.body.message });
+		}
+	}
+};

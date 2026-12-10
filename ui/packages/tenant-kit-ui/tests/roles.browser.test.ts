@@ -33,3 +33,25 @@ describe('RolesScreen', () => {
 		await expectNoAxeViolations();
 	});
 });
+
+describe('RolesScreen collapsibles', () => {
+	it('each role is a collapsible of its permissions, open at first, that folds without JavaScript', async () => {
+		const screen = await renderInMain(RolesScreen, {
+			roles: [
+				{ name: 'admin', permissions: ['report:read', 'report:write'] },
+				{ name: 'viewer', permissions: ['report:read'] }
+			]
+		});
+		const details = [...document.querySelectorAll('details')];
+		expect(details).toHaveLength(2);
+		expect(details.every((d) => d.open)).toBe(true);
+		const summaries = details.map((d) => d.querySelector('summary')!);
+		expect(summaries.map((s) => s.textContent?.trim())).toEqual(['2 permissions', '1 permission']);
+		expect(summaries[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+		await expect.element(screen.getByText('report:write')).toBeVisible();
+		summaries[0].click();
+		await expect.element(screen.getByText('report:write')).not.toBeVisible();
+		expect(details[0].open).toBe(false);
+		await expectNoAxeViolations();
+	});
+});

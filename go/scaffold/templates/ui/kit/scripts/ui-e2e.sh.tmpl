@@ -192,7 +192,7 @@ if [ "${1:-}" = visual ]; then
   pnpm exec playwright test -c playwright.visual.config.ts --trace off "$@"
   exit
 fi
-pnpm exec playwright test --project api-up --trace off "$@"
+pnpm exec playwright test --project api-up --project no-js --trace off "$@"
 # Arguments select tests; the [[if .HasLDAP]]directory-down and [[end]]api-down project[[if .HasLDAP]]s run[[else]] runs[[end]] only in a full run.
 [ "$#" -eq 0 ] || exit 0
 [[- if .HasLDAP]]

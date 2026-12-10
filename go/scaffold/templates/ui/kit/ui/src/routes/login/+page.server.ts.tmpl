@@ -52,13 +52,17 @@ const DIRECTORY_ANSWERS: Record<number, string> = {
 export const actions: Actions = {
 	default: async (event) => {
 [[- if .HasSSO]]
-		if (!server().offer.password) return fail(403, { message: 'Sign in with single sign-on' });
+		if (!server().offer.password) return fail(403, { message: 'Sign in with single sign-on', username: '' });
 [[- end]]
 		const form = await event.request.formData();
 		const username = form.get('username');
 		const password = form.get('password');
+		// Without JavaScript the page renders this answer: the username is kept, the password never sent back.
 		if (typeof username !== 'string' || !username || typeof password !== 'string' || !password) {
-			return fail(400, { message: 'Enter your username and password' });
+			return fail(400, {
+				message: 'Enter your username and password',
+				username: typeof username === 'string' ? username : ''
+			});
 		}
 		const previous = sessionCookie.read(event.cookies, appName);
 		try {
@@ -69,7 +73,7 @@ export const actions: Actions = {
 				err.status === 401
 					? 'The username or password is not right'
 					: [[if .HasLDAP]](DIRECTORY_ANSWERS[err.status] ?? err.body.message)[[else]]err.body.message[[end]];
-			return fail(err.status, { message });
+			return fail(err.status, { message, username });
 		}
 		// Only a successful sign-in replaces the browser's session; ending the old one is best effort.
 		if (previous !== undefined) {

@@ -5,8 +5,9 @@
 	import { LoginScreen } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 
-	[[if .HasSSO]]let { data } = $props();
-	[[end]]let busy = $state(false);
+	// With JavaScript the callbacks post the action; without it the forms post and the answer comes back as form.
+	let { [[if .HasSSO]]data[[end]][[if and .HasSSO .HasPassword]], [[end]][[if .HasPassword]]form[[end]] } = $props();
+	let busy = $state(false);
 	let error = $state<string>();
 [[- if .HasPassword]]
 
@@ -54,12 +55,21 @@
 <LoginScreen
 	{appName}
 	{busy}
-	error={error ?? data.message}
+	error={error ?? [[if .HasPassword]]form?.message ?? [[end]]data.message}[[if .HasPassword]]
+	username={form?.username}[[end]]
 	passwordAvailable={data.offer.password}
 	ssoAvailable={data.offer.sso}
 	onSubmit={[[if .HasPassword]]signIn[[else]]() => {}[[end]]}
 	onSso={signInWithSso}
+	ssoAction="/auth/login"
 />
 [[- else -]]
-<LoginScreen {appName} {busy} {error} ssoAvailable={false} onSubmit={signIn} />
+<LoginScreen
+	{appName}
+	{busy}
+	error={error ?? form?.message}
+	username={form?.username}
+	ssoAvailable={false}
+	onSubmit={signIn}
+/>
 [[- end]]

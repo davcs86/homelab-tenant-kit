@@ -46,6 +46,8 @@ export const actions: Actions = {
 		if (typeof current !== 'string' || !current || typeof next !== 'string' || !next) {
 			return fail(400, { message: 'Enter your current and your new password' });
 		}
+		// The page checks this with JavaScript; without it the form posts the repeat too.
+		if (form.get('confirm') !== next) return fail(400, { message: 'The two new passwords do not match.' });
 		try {
 			await server()
 				.api.forRequest(event)
