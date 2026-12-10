@@ -6,7 +6,7 @@ const lib = new URL('../src/lib/', import.meta.url).pathname;
 const PALETTE =
 	'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
 
-// Each pattern is a way to state a colour, radius or font without a token.
+// Each pattern is a way to state a colour, radius, shadow or font without a token.
 const FORBIDDEN: [string, RegExp][] = [
 	['hex colour', /(?<![\w&])#[0-9a-fA-F]{3,8}\b(?![\w-])/],
 	['colour function', /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/],
@@ -19,6 +19,8 @@ const FORBIDDEN: [string, RegExp][] = [
 	['arbitrary colour', /-\[(?:#|rgb|hsl|oklch|oklab|color)/],
 	['arbitrary radius', /\brounded(?:-\w+)?-\[/],
 	['arbitrary font', /\bfont-\[/],
+	['arbitrary shadow', /\bshadow-\[/],
+	['arbitrary font size', /\btext-\[(?:length:)?[\d.]/],
 	['inline style', /\bstyle=/]
 ];
 
@@ -57,6 +59,8 @@ describe('tokens only', () => {
 			'class="dark:bg-muted"',
 			'class="rounded-[3px]"',
 			'class="font-[\'Inter\']"',
+			'class="shadow-[0_8px_24px_var(--border)]"',
+			'class="text-[15px]"',
 			'<div style="color: red">'
 		];
 		for (const sample of samples) {

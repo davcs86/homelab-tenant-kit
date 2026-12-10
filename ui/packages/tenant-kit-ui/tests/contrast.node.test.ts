@@ -31,7 +31,13 @@ const pairs: [string, string, number][] = [
 	['--input', '--background', 3],
 	['--ring', '--background', 3],
 	['--ring', '--card', 3],
-	['--ring', '--popover', 3]
+	['--ring', '--popover', 3],
+	// The design system's pairs: the toast is drawn inverted, on --foreground.
+	['--toast-link', '--foreground', 4.5],
+	['--primary-ink', '--background', 4.5],
+	['--primary-ink', '--accent', 4.5],
+	['--primary', '--background', 4.5],
+	['--primary', '--card', 4.5]
 ];
 
 describe('colour contrast of the default themes (WCAG AA)', () => {
@@ -47,7 +53,9 @@ describe('colour contrast of the default themes (WCAG AA)', () => {
 		}
 	}
 
-	it('the prefers-color-scheme block repeats the dark block exactly', () => {
-		expect(block(":root:not([data-theme='light'])")).toEqual(block(":root[data-theme='dark']"));
+	it('the three dark blocks are identical: a dark choice, a resolved dark, and the no-JS media block', () => {
+		const dark = block(":root[data-theme='dark']");
+		expect(block(":root[data-resolved='dark']")).toEqual(dark);
+		expect(block(":root:not([data-theme='light'])")).toEqual(dark);
 	});
 });
