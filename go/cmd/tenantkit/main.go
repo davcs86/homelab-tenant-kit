@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -21,7 +22,7 @@ const usage = `usage: tenantkit <command>
   check [--manifest]                                 kit-owned files match tenantkit.yaml; or validate platform-tenant.yml
   upgrade                                            move to this tenantkit's kit version and rewrite kit-owned files
   gen                                                regenerate gen/ from proto/ (TENANTKIT_CODEGEN=local: buf on PATH)
-  cross-product count | get <index>                  the release gate's configurations: how many, or one as tenantkit.yaml`
+  cross-product count | get <index> | plan <batches> the release gate's configurations: how many, one, or their batches`
 
 var errUsage = errors.New("tenantkit: invalid arguments; see usage")
 
@@ -132,6 +133,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			}
 			_, err = stdout.Write(docs[i])
 			return err
+		case fs.Arg(0) == "plan" && fs.NArg() == 2:
+			n, err := strconv.Atoi(fs.Arg(1))
+			if err != nil {
+				return errUsage
+			}
+			plan, err := scaffold.CrossProductPlan(docs, n)
+			if err != nil {
+				return fmt.Errorf("tenantkit: %w", err)
+			}
+			return json.NewEncoder(stdout).Encode(plan)
 		}
 		return errUsage
 	default:

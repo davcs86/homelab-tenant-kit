@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Exercises generated-tenants.sh's decisions with its steps replaced and a fake docker and go: what runs for which
+# configuration, what a failure, a timeout or a container left running does, and what the summary says.
+set -euo pipefail
+
+SCRIPT="$(cd "$(dirname "$0")" && pwd)/generated-tenants.sh"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/bin" "$WORK/configs"
+export CALLS="$WORK/calls" FAKE_CONTAINERS="$WORK/containers"
+
+cat >"$WORK/bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+case "$1" in
+  ps) cat "$FAKE_CONTAINERS" 2>/dev/null || true ;;
+  rm) shift 2; echo "docker rm $*" >>"$CALLS"; : >"$FAKE_CONTAINERS" ;;
+esac
+FAKE
+printf '#!/usr/bin/env bash\n' >"$WORK/bin/go"
+chmod +x "$WORK/bin/docker" "$WORK/bin/go"
+
+# A tenant is its configuration's "files:" line, one word per file; "does:" says what its code steps do.
+cat >"$WORK/hooks.sh" <<'HOOKS'
+batch_setup() { :; }
+generate() {
+  local f
+  mkdir -p "$2"
+  cp "$1" "$2/tenantkit.yaml"
+  for f in $(sed -n 's/^# files: //p' "$1"); do mkdir -p "$2/$(dirname "$f")"; echo "$f" >"$2/$f"; done
+}
+steps_always() { echo "always $(sed -n 's/^name: //p' tenantkit.yaml)" >>"$CALLS"; }
+steps_code() {
+  local name does
+  name="$(sed -n 's/^name: //p' tenantkit.yaml)"
+  does="$(sed -n 's/^# does: //p' tenantkit.yaml)"
+  echo "code $name" >>"$CALLS"
+  case "$does" in
+    fail) echo "boom"; return 1 ;;
+    hang) sleep 30 ;;
+    leak) echo "container-of-$name" >>"$FAKE_CONTAINERS" ;;
+  esac
+}
+steps_ui() { echo "ui $(sed -n 's/^name: //p' tenantkit.yaml) checked=${1:-}" >>"$CALLS"; }
+steps_ui_only() { echo "ui-only $(sed -n 's/^name: //p' tenantkit.yaml)" >>"$CALLS"; }
+HOOKS
+
+# config <name> <files> [does] [exposure]: writes a configuration and prints its path.
+config() {
+  printf 'name: %s\nexposure: %s\nidentity: [local]\n# files: %s\n# does: %s\n' "$1" "${4:-private}" "$2" "${3:-}" >"$WORK/configs/$1.yaml"
+  echo "$WORK/configs/$1.yaml"
+}
+
+# run <want-exit> <configs...>: the script's exit must be want-exit; its output is in $WORK/out.
+run() {
+  local want="$1" code=0
+  shift
+  : >"$CALLS"
+  : >"$FAKE_CONTAINERS"
+  rm -f "$WORK/summary.md"
+  echo service >"$FAKE_CONTAINERS"
+  env PATH="$WORK/bin:$PATH" GENERATED_TENANTS_HOOKS="$WORK/hooks.sh" GENERATED_TENANT_TIMEOUT=2s \
+    GITHUB_STEP_SUMMARY="$WORK/summary.md" GITHUB_SHA=1 "$BASH" "$SCRIPT" "$WORK/run" "$@" >"$WORK/out" 2>&1 || code=$?
+  [ "$code" -eq "$want" ] || { echo "FAIL exit $code, want $want:" >&2; cat "$WORK/out" >&2; exit 1; }
+}
+calls() { grep -c -x -- "$1" "$CALLS" || true; }
+check() {
+  local name="$1"
+  shift
+  "$@" || { echo "FAIL $name" >&2; cat "$WORK/out" "$CALLS" >&2; exit 1; }
+  echo "PASS $name"
+}
+row() { grep -q -- "^| $1 | .* | $2 | [0-9]* |\$" "$WORK/summary.md"; }
+
+run 0 "$(config a api/a.go)" "$(config b api/b.go)"
+check "two tenants pass, each with every step" test "$(calls 'code a')$(calls 'code b')$(calls 'always a')$(calls 'always b')" = 1111
+check "each has a passed row" eval 'row a passed && row b passed'
+check "the work directory keeps no tenant and no passing log" eval '[ ! -e "$WORK/run/tenant" ] && [ -z "$(ls "$WORK/run/state/logs")" ]'
+
+run 1 "$(config a api/a.go)" "$(config b api/b.go fail)" "$(config c api/c.go)"
+check "a failing tenant does not stop the next, and fails the run" test "$(calls 'code c')" = 1
+check "its row says failed and comes first" eval 'row b failed && [ "$(sed -n 5p "$WORK/summary.md" | cut -d" " -f2)" = b ]'
+check "its log is kept" grep -q boom "$WORK/run/state/logs/b.log"
+
+run 0 "$(config a 'api/x.go ui/page')" "$(config b 'api/x.go ui/page' '' public)"
+check "the same files under another exposure skip the code steps" test "$(calls 'code a')$(calls 'code b')$(calls 'ui b checked=')" = 100
+check "but run the steps every tenant runs" test "$(calls 'always b')" = 1
+check "and say whose code it is" row b "same code as a"
+
+run 1 "$(config a api/x.go fail)" "$(config b api/x.go fail public)"
+check "code that failed is not reused: its twin runs in full" test "$(calls 'code b')" = 1
+
+printf 'name: c\nexposure: private\nidentity: [sso]\n# files: api/x.go\n# does: \n' >"$WORK/configs/c.yaml"
+run 0 "$(config a api/x.go)" "$WORK/configs/c.yaml"
+check "another identity line is another key" test "$(calls 'code c')" = 1
+
+run 0 "$(config a 'api/a.go ui/page')" "$(config b 'api/b.go ui/page')" "$(config c 'api/c.go ui/other')"
+check "the UI-only steps run once per ui/ tree" test "$(calls 'ui-only a')$(calls 'ui-only b')$(calls 'ui-only c')" = 101
+check "the role sets still run for each, the later one already checked" test "$(calls 'ui a checked=')$(calls 'ui b checked=1')$(calls 'ui c checked=')" = 111
+
+run 1 "$(config a api/a.go hang)" "$(config b api/b.go)"
+check "a tenant past the timeout fails and the next runs" eval 'row a failed && row b passed'
+check "its log says so" grep -q "timed out" "$WORK/run/state/logs/a.log"
+
+run 1 "$(config a api/a.go leak)" "$(config b api/b.go)"
+check "a container left running fails its tenant and is removed" eval 'row a failed && row b passed && [ "$(calls "docker rm container-of-a")" = 1 ]'
+check "a container that ran before is not touched" eval '! grep -q "docker rm.*service" "$CALLS"'
+
+code=0
+"$BASH" "$SCRIPT" "$WORK/run" >/dev/null 2>&1 || code=$?
+check "no configuration is a usage error" test "$code" -eq 2
+code=0
+env PATH="$WORK/bin:$PATH" GENERATED_TENANTS_HOOKS="$WORK/hooks.sh" "$BASH" "$SCRIPT" "$WORK/run" --indices 3 1 >/dev/null 2>&1 || code=$?
+check "a range that runs backwards is a usage error" test "$code" -eq 2
