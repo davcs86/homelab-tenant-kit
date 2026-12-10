@@ -8,3 +8,16 @@
   configs: [api-ldap-postgres-existing, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-mcp-ldap]
   change: modified
   reason: "Phase 5a Task 3: §6.8 :463-465 probe: records the digest of scripts/directory.sh above (TestPlatformDirectoryReadsHiddenSSOSub)"
+- path: scripts/smoke.sh
+  change: modified
+  reason: "Phase 5a Task 6: G15: the smoke runs at the manifest's mem_limit, read with go tool tenantkit manifest mem-limit api; a read that fails stops it before any container (TestSmokeUsesManifestMemLimit, TestManifestMemLimit; generated smoke at 96m unchanged for a default manifest)"
+- path: .github/workflows/ci.yml
+  change: modified
+  reason: "Phase 5a Task 6: G15: the image job sets up Go, which the smokes need to read the manifest's mem_limit with go tool tenantkit (TestSmokeUsesManifestMemLimit)"
+- path: tenantkit.sum
+  change: modified
+  reason: "Phase 5a Task 6: G15: records the digests of scripts/smoke.sh, .github/workflows/ci.yml and, with a UI, scripts/ui-smoke.sh (TestSmokeUsesManifestMemLimit)"
+- path: scripts/ui-smoke.sh
+  configs: [api-ui-local, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-local-repos, api-ui-local-sso, api-ui-mcp-ldap, api-ui-mcp-local, api-ui-mcp-local-ports, api-ui-mcp-postgres, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "Phase 5a Task 6: G15, OQ-15: the UI smoke runs at the manifest's ui mem_limit, read with go tool tenantkit manifest mem-limit ui (TestSmokeUsesManifestMemLimit; 128m unchanged for a default manifest)"

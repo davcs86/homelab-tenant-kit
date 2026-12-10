@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -268,9 +269,78 @@ func missing(want, have any, at string) []string {
 		}
 		return out
 	default:
+		if tenantSized[at] {
+			if ok, pattern := isSize(have); !ok {
+				return []string{fmt.Sprintf("%s, a size the platform schema accepts (%s; %v by default)", at, pattern, want)}
+			}
+			return nil
+		}
 		if !reflect.DeepEqual(want, have) {
 			return []string{fmt.Sprintf("%s = %v", at, want)}
 		}
 		return nil
 	}
+}
+
+// tenantSized are the paths of a part's snippet whose value is the tenant's to size (spec 2026-12-09 G15, OQ-16): check
+// takes any size the platform schema accepts there, where every other scalar must equal the snippet's.
+var tenantSized = map[string]bool{"services.ui.mem_limit": true}
+
+// memLimitPattern is the platform schema's pattern for a service's mem_limit, nil when the schema has none.
+func memLimitPattern() *regexp.Regexp {
+	var s struct {
+		Defs struct {
+			Service struct {
+				Properties struct {
+					MemLimit struct {
+						Pattern string `json:"pattern"`
+					} `json:"mem_limit"`
+				} `json:"properties"`
+			} `json:"service"`
+		} `json:"$defs"`
+	}
+	if json.Unmarshal(vendoredSchema(), &s) != nil || s.Defs.Service.Properties.MemLimit.Pattern == "" {
+		return nil
+	}
+	re, err := regexp.Compile(s.Defs.Service.Properties.MemLimit.Pattern)
+	if err != nil {
+		return nil
+	}
+	return re
+}
+
+// isSize reports whether have is a string the platform schema's mem_limit pattern accepts, and names that pattern.
+// Without a pattern in the schema any non-empty string is a size.
+func isSize(have any) (ok bool, pattern string) {
+	s, isString := have.(string)
+	re := memLimitPattern()
+	if re == nil {
+		return isString && s != "", "a non-empty string"
+	}
+	return isString && re.MatchString(s), re.String()
+}
+
+// ManifestMemLimit returns services.<service>.mem_limit of dir's platform-tenant.yml, the limit the edge runs the
+// service at, refusing one that is missing or that the platform schema would refuse. The smokes run at it.
+func ManifestMemLimit(dir, service string) (string, error) {
+	b, err := os.ReadFile(filepath.Join(dir, ManifestFile))
+	if err != nil {
+		return "", fmt.Errorf("scaffold: %w", err)
+	}
+	var m struct {
+		Services map[string]struct {
+			MemLimit any `yaml:"mem_limit"`
+		} `yaml:"services"`
+	}
+	if err := yaml.Unmarshal(b, &m); err != nil {
+		return "", fmt.Errorf("%s: %w", ManifestFile, err)
+	}
+	have := m.Services[service].MemLimit
+	if have == nil {
+		return "", fmt.Errorf("%s: services.%s.mem_limit is missing", ManifestFile, service)
+	}
+	if ok, pattern := isSize(have); !ok {
+		return "", fmt.Errorf("%s: services.%s.mem_limit is not a size the platform schema accepts (%s)", ManifestFile, service, pattern)
+	}
+	return have.(string), nil
 }

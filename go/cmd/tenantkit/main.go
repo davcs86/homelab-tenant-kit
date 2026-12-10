@@ -22,6 +22,7 @@ const usage = `usage: tenantkit <command>
   check [--manifest]                                 kit-owned files match tenantkit.yaml; or validate platform-tenant.yml
   upgrade                                            move to this tenantkit's kit version and rewrite kit-owned files
   gen                                                regenerate gen/ from proto/ (TENANTKIT_CODEGEN=local: buf on PATH)
+  manifest mem-limit <service>                       print services.<service>.mem_limit of platform-tenant.yml
   cross-product count | get <index> | plan <batches> the release gate's configurations: how many, one, or their batches`
 
 var errUsage = errors.New("tenantkit: invalid arguments; see usage")
@@ -114,6 +115,18 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return errUsage
 		}
 		return inRoot(func(root string) error { return scaffold.Gen(ctx, root) })
+	case "manifest":
+		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 2 || fs.Arg(0) != "mem-limit" {
+			return errUsage
+		}
+		return inRoot(func(root string) error {
+			limit, err := scaffold.ManifestMemLimit(root, fs.Arg(1))
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(stdout, limit)
+			return nil
+		})
 	case "cross-product":
 		if err := fs.Parse(args[1:]); err != nil || fs.NArg() == 0 {
 			return errUsage
