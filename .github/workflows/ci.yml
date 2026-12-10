@@ -210,6 +210,8 @@ jobs:
         run: echo "configs=$(ls testdata/configs/*.yaml | jq -R -s -c 'split("\n")[:-1]')" >> "$GITHUB_OUTPUT"
       - name: The generated-UI smoke script refuses a git work tree
         run: scripts/generated-ui-smoke-test.sh
+      - name: The reference tenant script refuses each bad argument before it builds anything
+        run: scripts/reference-tenant-test.sh --quick
       - name: The generated-tenants script's decisions, with its steps replaced
         run: scripts/generated-tenants-test.sh
       - name: The release script's decisions, against fake gh, docker and npm
@@ -227,6 +229,50 @@ jobs:
     uses: ./.github/workflows/generate.yml
     with:
       config: ${{ matrix.config }}
+
+  # Spec 2026-12-09 6.6: the reference tenant (testdata/reference/README.md). api-ui-local-sso with tenant-owned
+  # demonstration pages; every state compared with its kit-owned baseline at zero differing pixels, and checked by axe,
+  # in the Chromium of the pinned Playwright image. The self-test then moves one palette token and requires the
+  # comparison to fail. Baselines are written by hand (--update), never here.
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GOTOOLCHAIN: local
+      TENANTKIT_CODEGEN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+      - name: Install buf and the plugins tenantkit generates with (the codegen image's versions)
+        run: |
+          go install github.com/bufbuild/buf/cmd/buf@v1.75.0
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
+          npm ci --prefix codegen --ignore-scripts --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/codegen/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: corepack enable
+      - name: The reference tenant matches its baselines, and fails with a palette token moved
+        env:
+          REFERENCE_WORK: ${{ runner.temp }}/reference
+        run: |
+          mkdir -p "$REFERENCE_WORK"
+          scripts/reference-tenant-test.sh
+      - name: On failure, the actual and diff images
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-tenant-results
+          path: ${{ runner.temp }}/reference/run/results
+          retention-days: 7
+          if-no-files-found: ignore
 
   # The codegen image as cross-product.yml hands it to its batches, for generate-batch.
   batch-image:
