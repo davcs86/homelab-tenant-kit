@@ -18,16 +18,30 @@ sed "s|\[\[\.LDAPImage\]\]|${image}|" "$KIT/go/scaffold/templates/api-ldap/kit/s
 if grep -q '\[\[' "$WORK/directory.sh"; then echo "directory.sh.tmpl holds another directive" >&2; exit 1; fi
 
 bash "$WORK/directory.sh" start "$WORK/directory" ref
+# The platform's hidden sso-sub attribute (homelab-platform v0.3.0 scripts/sso_sync.py:313-314).
+bash "$WORK/directory.sh" attribute "$WORK/directory"
 : >"$WORK/directory/people"
 chmod 600 "$WORK/directory/people"
-for spec in "ana ref ref-editor" "bob ref" "carol ref-editor"; do
+# ana may sign in with single sign-on (sso_people) and has an sso-sub; bob has an sso-sub but is not in sso_people;
+# carol has neither.
+for spec in "ana ref ref-editor sso_people" "bob ref" "carol ref-editor"; do
   read -r uid groups <<<"$spec"
   # shellcheck disable=SC2086 # the groups are words
   echo "$uid=$(bash "$WORK/directory.sh" person "$WORK/directory" "$uid" $groups)" >>"$WORK/directory/people"
 done
+for uid in ana bob; do
+  sub="$(cat /proc/sys/kernel/random/uuid)"
+  bash "$WORK/directory.sh" set-sub "$WORK/directory" "$uid" "$sub"
+  echo "$uid.sso-sub=$sub" >>"$WORK/directory/people"
+done
 
-out="$(cd "$KIT/go" && TENANTKIT_TEST_LDAP="$WORK/directory" go test -count=1 -v -run '^TestPlatformDirectory$' ./identity/ldap 2>&1)" ||
-  { echo "$out"; exit 1; }
+tests=(TestPlatformDirectory TestPlatformDirectoryReadsHiddenSSOSub)
+out="$(cd "$KIT/go" && TENANTKIT_TEST_LDAP="$WORK/directory" go test -count=1 -v \
+  -run "^($(IFS='|'; echo "${tests[*]}"))\$" ./identity/ldap 2>&1)" || { echo "$out"; exit 1; }
 echo "$out"
 if grep -q -e '--- SKIP' -e 'no tests to run' <<<"$out"; then echo "the directory test did not run" >&2; exit 1; fi
+for t in "${tests[@]}"; do
+  grep -q -- "^--- PASS: $t " <<<"$out" || { echo "$t did not pass" >&2; exit 1; }
+done
 echo "PASS the LDAP source against the platform's directory image"
+echo "PASS the read-only bind account reads the hidden sso-sub, entryUUID and sso_people"
