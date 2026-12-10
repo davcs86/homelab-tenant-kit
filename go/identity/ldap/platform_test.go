@@ -40,7 +40,8 @@ func readPairs(t *testing.T, path string) map[string]string {
 }
 
 // TestPlatformDirectory runs the source against the platform's pinned directory image, which
-// scripts/ldap-integration-test.sh starts and fills: ana in ref and ref-editor, bob in ref, carol in ref-editor.
+// scripts/ldap-integration-test.sh starts and fills: ana in ref, ref-editor and sso_people (the platform's group of
+// people who may sign in with single sign-on), bob in ref, carol in ref-editor.
 func TestPlatformDirectory(t *testing.T) {
 	dir := os.Getenv("TENANTKIT_TEST_LDAP")
 	if dir == "" {
@@ -60,7 +61,7 @@ func TestPlatformDirectory(t *testing.T) {
 		res, err := src.Authenticate(ctx, "ana", people["ana"])
 		slices.Sort(res.Groups)
 		if err != nil || res.Issuer != Issuer || res.Subject == "" || res.Username != "ana" ||
-			!slices.Equal(res.Groups, []string{"ref", "ref-editor"}) {
+			!slices.Equal(res.Groups, []string{"ref", "ref-editor", "sso_people"}) {
 			t.Fatalf("%+v, %v", res, err)
 		}
 		again, err := src.Authenticate(ctx, "ANA", people["ana"])

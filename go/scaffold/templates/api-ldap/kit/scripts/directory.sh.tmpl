@@ -8,13 +8,19 @@ HELP='usage:
   directory.sh start <dir> <tenant> [<docker run option> ...]  writes <dir>/directory.env (LDAP_*, DIRECTORY_CONTAINER)
   directory.sh person <dir> <uid> [<group> ...]                prints the new password of the person it adds
   directory.sh uuid <dir> <uid>                                 prints the entryUUID of the person, their subject at ldap
+  directory.sh attribute <dir>                                  adds the hidden, read-only sso-sub attribute, as the platform does
+  directory.sh set-sub <dir> <uid> <value>                      writes the person'"'"'s sso-sub, as the platform does
   directory.sh stop <dir>
 Without options the LDAPS port is published on 127.0.0.1; options (ports to publish, a network) replace that, and a
-container sharing the directory'"'"'s network reaches it as ldaps://localhost:6360.'
+container sharing the directory'"'"'s network reaches it as ldaps://localhost:6360. start also creates sso_people, the
+platform'"'"'s group of people who may sign in with single sign-on.'
 case "${1:-}" in -h | --help) echo "$HELP"; exit 0 ;; esac
 
 IMAGE="[[.LDAPImage]]"
 BASE_DN="dc=example,dc=test"
+# The platform's names (homelab-platform scripts/sso_sync.py SUB_ATTRIBUTE and PEOPLE_GROUP).
+SUB_ATTRIBUTE="sso-sub"
+PEOPLE_GROUP="sso_people"
 
 die() { echo "directory.sh: $*" >&2; exit 1; }
 random() { head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
@@ -22,7 +28,7 @@ random() { head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 name() { case "$1" in "" | *[!a-z0-9_-]*) die "name ${1@Q} must be [a-z0-9_-]+" ;; esac; }
 
 CMD="${1:-}"
-DIR="${2:?usage: directory.sh start|person|uuid|stop <dir> ...}"
+DIR="${2:?usage: directory.sh start|person|uuid|attribute|set-sub|stop <dir> ...}"
 
 # call POSTs stdin to the directory's HTTP API from inside its container; its port is never published. The token goes
 # in by environment, never on a command line.
@@ -117,6 +123,7 @@ start() {
   chmod 600 "$DIR/token"
   [ -s "$DIR/token" ] || die "the administrator could not sign in"
   ensure_group "$tenant" >/dev/null
+  ensure_group "$PEOPLE_GROUP" >/dev/null
   # The tenant's service account: it may read every person and group, and change nothing.
   local bind
   bind="$(new_person "svc-$tenant" lldap_strict_readonly)"
@@ -145,6 +152,25 @@ case "$CMD" in
     [ -n "$uuid" ] || die "no uuid for $uid"
     printf '%s\n' "$uuid"
     ;;
+  attribute)
+    CONTAINER="$(cat "$DIR/container")"
+    # As the platform creates it (sso_sync.py ensure): a single STRING, not visible or editable to people in lldap.
+    gql 'mutation($n: String!){addUserAttribute(name: $n, attributeType: STRING, isList: false, isVisible: false, isEditable: false){ok}}' \
+      "{\"n\":\"$SUB_ATTRIBUTE\"}" >/dev/null
+    gql '{schema{userSchema{attributes{name attributeType isList isVisible isEditable}}}}' '{}' |
+      grep -q "{\"name\":\"$SUB_ATTRIBUTE\",\"attributeType\":\"STRING\",\"isList\":false,\"isVisible\":false,\"isEditable\":false}" ||
+      die "$SUB_ATTRIBUTE is not a single hidden read-only STRING"
+    ;;
+  set-sub)
+    CONTAINER="$(cat "$DIR/container")"
+    uid="${3:?usage: directory.sh set-sub <dir> <uid> <value>}"
+    value="${4:?usage: directory.sh set-sub <dir> <uid> <value>}"
+    name "$uid"
+    # The platform writes the person's OIDC subject, a UUID; the value goes into JSON unescaped and is never printed.
+    case "$value" in *[!0-9a-f-]*) die "the value must be a lower-case UUID" ;; esac
+    gql 'mutation($u: UpdateUserInput!){updateUser(user: $u){ok}}' \
+      "{\"u\":{\"id\":\"$uid\",\"insertAttributes\":[{\"name\":\"$SUB_ATTRIBUTE\",\"value\":[\"$value\"]}]}}" >/dev/null
+    ;;
   stop) [ ! -f "$DIR/container" ] || docker rm -f "$(cat "$DIR/container")" >/dev/null 2>&1 || true ;;
-  *) die "usage: directory.sh start|person|uuid|stop <dir> ..." ;;
+  *) die "usage: directory.sh start|person|uuid|attribute|set-sub|stop <dir> ..." ;;
 esac
