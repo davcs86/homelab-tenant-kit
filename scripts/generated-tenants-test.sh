@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercises generated-tenants.sh's decisions with its steps replaced and a fake docker and go: what runs for which
-# configuration, what a failure, a timeout or a container left running does, and what the summary says.
+# configuration, the tenant's retried module download before its Go steps, what a failure, a timeout or a container
+# left running does, and what the summary says.
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/generated-tenants.sh"
@@ -16,7 +17,18 @@ case "$1" in
   rm) shift 2; echo "docker rm $*" >>"$CALLS"; : >"$FAKE_CONTAINERS" ;;
 esac
 FAKE
-printf '#!/usr/bin/env bash\n' >"$WORK/bin/go"
+# The fake go records a tenant's module commands as "go <args> <tenant>"; a tenant whose "does:" is modfail fails
+# every `go mod download`, as a proxy that keeps resetting its streams would.
+cat >"$WORK/bin/go" <<'FAKE'
+#!/usr/bin/env bash
+[ "${1:-}" = -C ] && [ -f "$2/tenantkit.yaml" ] || exit 0
+name="$(sed -n 's/^name: //p' "$2/tenantkit.yaml")"
+echo "go ${*:3} $name" >>"$CALLS"
+if [ "${*:3}" = "mod download" ] && grep -q '^# does: modfail$' "$2/tenantkit.yaml"; then
+  echo "stream error: stream ID 1; INTERNAL_ERROR" >&2
+  exit 1
+fi
+FAKE
 chmod +x "$WORK/bin/docker" "$WORK/bin/go"
 
 # A tenant is its configuration's "files:" line, one word per file; "does:" says what its code steps do.
@@ -58,7 +70,7 @@ run() {
   : >"$FAKE_CONTAINERS"
   rm -f "$WORK/summary.md"
   echo service >"$FAKE_CONTAINERS"
-  env PATH="$WORK/bin:$PATH" GENERATED_TENANTS_HOOKS="$WORK/hooks.sh" GENERATED_TENANT_TIMEOUT=2s \
+  env PATH="$WORK/bin:$PATH" GENERATED_TENANTS_HOOKS="$WORK/hooks.sh" GENERATED_TENANT_TIMEOUT=2s GO_MOD_DOWNLOAD_WAITS=0,0,0 \
     GITHUB_STEP_SUMMARY="$WORK/summary.md" GITHUB_SHA=1 "$BASH" "$SCRIPT" "$WORK/run" "$@" >"$WORK/out" 2>&1 || code=$?
   [ "$code" -eq "$want" ] || { echo "FAIL exit $code, want $want:" >&2; cat "$WORK/out" >&2; exit 1; }
 }
@@ -74,6 +86,8 @@ row() { grep -q -- "^| $1 | .* | $2 | [0-9]* |\$" "$WORK/summary.md"; }
 run 0 "$(config a api/a.go)" "$(config b api/b.go)"
 check "two tenants pass, each with every step" test "$(calls 'code a')$(calls 'code b')$(calls 'always a')$(calls 'always b')" = 1111
 check "each has a passed row" eval 'row a passed && row b passed'
+check "each tenant's modules are downloaded and verified" test "$(calls 'go mod download a')$(calls 'go mod verify a')$(calls 'go mod download b')$(calls 'go mod verify b')" = 1111
+check "before its first Go step" eval '[ "$(grep -n -x "go mod verify a" "$CALLS" | cut -d: -f1)" -lt "$(grep -n -x "always a" "$CALLS" | cut -d: -f1)" ]'
 check "the work directory keeps no tenant and no passing log" eval '[ ! -e "$WORK/run/tenant" ] && [ -z "$(ls "$WORK/run/state/logs")" ]'
 
 run 1 "$(config a api/a.go)" "$(config b api/b.go fail)" "$(config c api/c.go)"
@@ -81,9 +95,14 @@ check "a failing tenant does not stop the next, and fails the run" test "$(calls
 check "its row says failed and comes first" eval 'row b failed && [ "$(sed -n 5p "$WORK/summary.md" | cut -d" " -f2)" = b ]'
 check "its log is kept" grep -q boom "$WORK/run/state/logs/b.log"
 
+run 1 "$(config a api/a.go modfail)" "$(config b api/b.go)"
+check "a tenant whose modules cannot be downloaded fails after four tries, before its Go steps" \
+  eval 'row a failed && [ "$(calls "go mod download a")$(calls "always a")$(calls "code a")" = 400 ]'
+check "and the next runs" eval 'row b passed && [ "$(calls "code b")" = 1 ]'
+
 run 0 "$(config a 'api/x.go ui/page')" "$(config b 'api/x.go ui/page' '' public)"
 check "the same files under another exposure skip the code steps" test "$(calls 'code a')$(calls 'code b')$(calls 'ui b checked=')" = 100
-check "but run the steps every tenant runs" test "$(calls 'always b')" = 1
+check "but run the steps every tenant runs" test "$(calls 'always b')$(calls 'go mod download b')" = 11
 check "and say whose code it is" row b "same code as a"
 
 run 1 "$(config a api/x.go fail)" "$(config b api/x.go fail public)"

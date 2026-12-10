@@ -55,6 +55,8 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
+      - name: Download the modules, retried on a proxy stream reset (go.sum still verifies each one)
+        run: scripts/go-mod-download.sh go
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.3

@@ -15,8 +15,10 @@ REVISION="${GITHUB_SHA:-$(git -C "$KIT" rev-parse HEAD)}"
 # --- The steps, each run inside the tenant's directory. A test replaces them (GENERATED_TENANTS_HOOKS). ---
 
 # generate <config> <dir>: the tenant, from this checkout's kit.
+# Its last step is the tenant's `go mod tidy`, which looks every module up on sum.golang.org: a network fault there is
+# retried on a fresh directory, anything else is not (retry-on-go-network.sh).
 generate() {
-  "$STATE/bin/tenantkit" new --config "$1" --kit-path "$KIT/go" "$2"
+  "$KIT/scripts/retry-on-go-network.sh" --clean "$2" -- "$STATE/bin/tenantkit" new --config "$1" --kit-path "$KIT/go" "$2"
 }
 
 # codegen_image <config>: the codegen image at the tag the tenant runs, which `tenantkit new` already generates with:
@@ -34,6 +36,12 @@ base_images() {
   for image in $(sed -n 's/^FROM \([^ ]*\).*/\1/p' api/Dockerfile ui/Dockerfile 2>/dev/null | sort -u); do
     docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image"
   done
+}
+
+# Every configuration, before its first Go step: the tenant's modules, downloaded with retries on a proxy or checksum
+# database stream reset and verified against its go.sum (go-mod-download.sh).
+mod_download() {
+  step "go mod download, retried, then go mod verify" "$KIT/scripts/go-mod-download.sh" .
 }
 
 # Every configuration: the steps that read tenantkit.yaml or the manifest, and the cheap ones.
@@ -134,6 +142,7 @@ one() {
   step "generate"
   generate "$config" "$dir"
   cd "$dir"
+  mod_download
   steps_always
   key="$(code_key)"
   if [ -f "$STATE/passed/$key" ]; then
