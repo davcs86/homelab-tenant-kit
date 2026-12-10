@@ -82,6 +82,13 @@ Per invocation (once per batch), before the first configuration:
 `KIT_UI_BROWSERS_READY=1` skips `playwright install`. (`PW_CHROMIUM` is not reused for this: it also changes which
 browser the tenant's Playwright runs.) Its git-work-tree refusal is unchanged and still comes first.
 
+The five UI passes (the generated role set and the four edited ones) run from one invocation,
+`generated-ui-smoke.sh <copy> --all-role-sets`: the tenant install and `pnpm check` run once, since `api/acl/roles.yaml`
+is no input to either, then each role set in turn runs the end-to-end tests, the skipped-test comparison and the
+visual pass exactly as its own step does today. The role sets stay sequential: `roles.yaml` is embedded in the API
+binary, so each needs its own build and API process, and the tenant's `ui-e2e.sh` binds a fixed API port. The
+single-mode flags remain for running one role set by hand.
+
 ### Isolation inside a batch
 
 - Each configuration gets a fresh directory `<work-dir>/<n>`, removed afterwards.
