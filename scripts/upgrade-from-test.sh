@@ -1,9 +1,31 @@
 #!/usr/bin/env bash
 # Spec 2026-12-09 9.2: a tenant the kit at <git-ref> generates (from a <config> it accepts) upgrades with this checkout's
-# kit, keeps its tenant-owned files but v1.1's four adds, and stays green. Needs git, docker and the scaffold tests' PATH.
+# kit, keeps its tenant-owned files but the adds <git-ref> expects, and stays green; with a UI part, a copy outside git
+# also passes generated-ui-smoke.sh. Needs git, docker and the scaffold tests' PATH, and Node and pnpm for a UI.
+# --expect-only <git-ref> prints the tenant-owned files an upgrade from <git-ref> must add, or "(none)", and runs nothing.
 set -euo pipefail
-[ $# -eq 2 ] || { echo "usage: $0 <git-ref> <tenantkit.yaml>" >&2; exit 2; }
+usage="usage: $0 <git-ref> <tenantkit.yaml> | $0 --expect-only <git-ref>"
+
+# expected_adds <git-ref>: the tenant-owned files this kit adds to a tenant <git-ref> generated, each written only
+# when absent. A ref missing from the table is refused, so a new release cannot be tested against a guess.
+expected_adds() {
+  case "$1" in
+    v1.0.0) printf '%s\n' api/internal/legacy/import.go api/internal/listeners/listeners.go api/internal/tasks/tasks.go \
+      scripts/smoke-contract.sh ;;
+    v1.1.0) ;;
+    *) echo "upgrade-from-test.sh: no expected adds for $1; add the ref to expected_adds" >&2; return 2 ;;
+  esac
+}
+
+if [ "${1:-}" = --expect-only ]; then
+  [ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
+  adds=$(expected_adds "$2") || exit 2
+  echo "${adds:-(none)}"
+  exit 0
+fi
+[ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
 ref=$1 config=$(realpath "$2")
+adds=$(expected_adds "$ref") || exit 2
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 work=$(mktemp -d "${TMPDIR:-/tmp}/tenantkit-upgrade-from-XXXXXX")
 wt=$work/kit tenant=$work/tenant image="tenantkit-upgrade-from:${work##*-}"
@@ -15,8 +37,6 @@ cleanup() {
 }
 trap cleanup EXIT
 export TENANTKIT_CODEGEN=local PATH="$work/bin:$PATH"
-# The tenant-owned files kit v1.1 adds, each written only when absent.
-added=(api/internal/legacy/import.go api/internal/listeners/listeners.go api/internal/tasks/tasks.go scripts/smoke-contract.sh)
 
 # tenantOwned <kit go dir>: the paths that kit renders as tenant-owned for the configuration, and tenantkit.yaml.
 tenantOwned() {
@@ -40,12 +60,13 @@ kit=$(go -C "$root/go" list -m)
 echo "== tenant-owned files"
 (cd "$tenant" && sha256sum --quiet -c "$work/before.sha256") || { echo "upgrade changed tenant-owned files" >&2; exit 1; }
 new=$(comm -13 "$work/before.list" <(tenantOwned "$root/go"))
-if [ "$new" != "$(printf '%s\n' "${added[@]}")" ]; then
-  printf 'upgrade added tenant-owned files:\n%s\nwant:\n%s\n' "$new" "$(printf '%s\n' "${added[@]}")" >&2
+if [ "$new" != "$adds" ]; then
+  printf 'upgrade added tenant-owned files:\n%s\nwant:\n%s\n' "${new:-(none)}" "${adds:-(none)}" >&2
   exit 1
 fi
+mapfile -t added < <(printf '%s' "$adds" | sed '/^$/d')
 for f in "${added[@]}"; do [ -f "$tenant/$f" ] || { echo "upgrade did not write $f" >&2; exit 1; }; done
-echo "unchanged: ${#before[@]} tenant-owned files; added: ${added[*]}"
+echo "unchanged: ${#before[@]} tenant-owned files; added: ${added[*]:-(none)}"
 
 echo "== the upgraded tenant"
 cd "$tenant"
@@ -54,4 +75,12 @@ go test -race ./...
 go mod vendor
 docker build -q -f api/Dockerfile -t "$image" . >/dev/null
 scripts/smoke.sh "$image"
+
+if [ -d ui ]; then
+  echo "== the upgraded tenant's UI, on a copy outside git"
+  ui=$work/ui-tenant
+  mkdir "$ui"
+  tar -C "$tenant" --exclude=./.git --exclude=./vendor -cf - . | tar -C "$ui" -xf -
+  "$root/scripts/generated-ui-smoke.sh" "$ui"
+fi
 echo "upgrade from $ref: green"
