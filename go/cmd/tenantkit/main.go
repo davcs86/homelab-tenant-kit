@@ -22,8 +22,7 @@ const usage = `usage: tenantkit <command>
   check [--manifest]                                 kit-owned files match tenantkit.yaml; or validate platform-tenant.yml
   upgrade                                            move to this tenantkit's kit version and rewrite kit-owned files
   gen                                                regenerate gen/ from proto/ (TENANTKIT_CODEGEN=local: buf on PATH)
-  cross-product count | get <index> | plan <batches> the release gate's configurations: how many, one as tenantkit.yaml,
-                                                     or their index ranges as JSON, one per job`
+  cross-product count | get <index> | plan <batches> the release gate's configurations: how many, one, or their batches`
 
 var errUsage = errors.New("tenantkit: invalid arguments; see usage")
 
