@@ -156,12 +156,16 @@
 			</Card.Header>
 			<Card.Content class="flex flex-col gap-3.5">
 				{@render errorAlert(revokeError)}
-				<form method="POST" action={revokeAction} class="flex flex-col gap-2 min-[340px]:flex-row">
+				<form
+					method="POST"
+					action={revokeAction}
+					class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2"
+				>
 					<input type="hidden" name="id" value={confirmRevoke.id} />
 					<input type="hidden" name="name" value={confirmRevoke.name} />
 					<input type="hidden" name="confirmed" value="yes" />
-					<Button type="submit" variant="destructive" class="flex-1">Revoke</Button>
-					<Button href="?" variant="outline" class="flex-1">Cancel</Button>
+					<Button type="submit" variant="destructive">Revoke</Button>
+					<Button href="?" variant="outline">Cancel</Button>
 				</form>
 			</Card.Content>
 		</Card.Root>

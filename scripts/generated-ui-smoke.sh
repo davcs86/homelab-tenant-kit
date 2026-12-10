@@ -65,7 +65,7 @@ roles="$TENANT/api/acl/roles.yaml"
 
 # role_set <mode>: the end-to-end and visual tests under the generated role set, or the one the mode edits it into.
 role_set() {
-  local MODE="$1" LEGACY="" E2E_LOG skipped expected first project page
+  local MODE="$1" LEGACY="" E2E_LOG skipped expected first project page views view theme
   [ "$MODE" != --legacy-roles ] || LEGACY=1
   # Each mode starts from the generated role set, whatever ran before it.
   cp "$roles" "$roles.generated"
@@ -92,20 +92,30 @@ role_set() {
   rm -f "$E2E_LOG"
   expected=""
   if [ -n "$LEGACY" ]; then
-    expected="$(sort <<'EOF'
-a11y.spec.ts › light theme › /admin/users passes axe
-a11y.spec.ts › light theme › /admin/roles passes axe
-a11y.spec.ts › dark theme › /admin/users passes axe
-a11y.spec.ts › dark theme › /admin/roles passes axe
+    # The kit's views (e2e/views.ts) that need user administration, then the one that needs a token: a11y.spec.ts
+    # checks each in both themes, targets.spec.ts at a phone's width. With local passwords there are also the pages
+    # and sheets that give a user a password, and the roles sheet.
+    views=("/admin/users" "/admin/roles")
+    if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
+      views+=("/admin/users/new" "/admin/users/[id]/password" "the Add user sheet" "the Reset password sheet" "the Roles sheet")
+    fi
+    views+=("the Revoke token dialog")
+    expected="$(
+      for view in "${views[@]}"; do
+        for theme in light dark; do echo "a11y.spec.ts › $theme theme › $view passes axe at 390, 980 and 1280 px"; done
+        echo "targets.spec.ts › $view at 390 px: targets 44 × 44 px, text 12 px, no horizontal scroll at 100 and 200 % text"
+      done
+      cat <<'EOF'
 admin.spec.ts › an administrator creates, promotes, disables and enables a user
 admin.spec.ts › disabling the last administrator shows the lock-out and changes nothing
 tokens.spec.ts › a person creates an access token, sees it once, and revokes it
 EOF
-)"
+    )"
     # Without local passwords there is no user to create, so that test does not exist.
     if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
       expected="$(grep -v 'creates, promotes' <<<"$expected")"
     fi
+    expected="$(sort <<<"$expected")"
   fi
   # Without a role that lacks user administration, the tests that need one skip: single sign-on's, and, where no
   # local account can be the member, the admin test's.
@@ -146,7 +156,7 @@ EOF
 
   # No baselines ship with the kit: writing them once proves the visual configuration runs.
   bash ../scripts/ui-e2e.sh visual --update-snapshots
-  for project in light dark phone-light phone-dark; do
+  for project in light dark desktop-light desktop-dark phone-light phone-dark; do
     for page in login home account; do
       [ -s "e2e/visual/__screenshots__/$project/$page.png" ] || { echo "no $project/$page.png baseline" >&2; exit 1; }
     done

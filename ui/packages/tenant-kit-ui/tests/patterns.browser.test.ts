@@ -479,6 +479,26 @@ describe('SsoSection', () => {
 		await expectNoAxeViolations('component');
 	});
 
+	it('wraps Link single sign-on inside its card at 200 % text on a narrow phone, rather than scroll sideways', async () => {
+		const screen = await renderInMain(SsoSection, { ssoLinkAvailable: true, onLinkSso: vi.fn() });
+		const button = screen.getByRole('button', { name: 'Link single sign-on' }).element();
+		const card = button.closest('[data-slot="card"]')!;
+		const root = document.documentElement;
+		try {
+			// 320 px, the narrowest screen WCAG reflows to: the label is wider than the card at 200 %.
+			await page.viewport(320, 844);
+			root.style.fontSize = '200%';
+			expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(
+				card.getBoundingClientRect().right
+			);
+			expect(document.scrollingElement!.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+			expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(48);
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('shows nothing unless linking is available and handled', async () => {
 		const screen = await renderInMain(SsoSection, { ssoLinkAvailable: false, onLinkSso: vi.fn() });
 		expect(screen.container.textContent?.trim()).toBe('');

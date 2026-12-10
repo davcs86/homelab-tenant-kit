@@ -39,7 +39,7 @@
 	<Button
 		{type}
 		variant="outline"
-		class="self-start"
+		class="max-w-full self-start text-center whitespace-normal"
 		disabled={ssoLinkBusy}
 		onclick={type === 'button' ? () => onLinkSso?.() : undefined}
 	>

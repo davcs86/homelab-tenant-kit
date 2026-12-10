@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -23,7 +24,9 @@ var uiPaths = []string{
 	"ui/src/lib/server/api.ts", "ui/src/routes/login/+page.svelte", "ui/src/routes/logout/+server.ts",
 	"ui/src/routes/(app)/account/+page.svelte", "ui/src/routes/healthz/+server.ts",
 	"ui/src/routes/healthz/api/+server.ts", "ui/playwright.config.ts", "ui/playwright.visual.config.ts",
-	"ui/e2e/auth.spec.ts", "ui/e2e/theme.spec.ts", "ui/e2e/nojs.spec.ts", "ui/e2e/report-skips.ts", "ui/package.json", "ui/src/app.html", "ui/src/routes/(app)/+page.svelte",
+	"ui/e2e/auth.spec.ts", "ui/e2e/theme.spec.ts", "ui/e2e/nojs.spec.ts", "ui/e2e/report-skips.ts",
+	"ui/e2e/a11y.spec.ts", "ui/e2e/views.ts", "ui/e2e/palette.spec.ts", "ui/e2e/targets.spec.ts", "ui/e2e/shell.spec.ts",
+	"ui/e2e/visual/pages.visual.spec.ts", "ui/package.json", "ui/src/app.html", "ui/src/routes/(app)/+page.svelte",
 	"ui/src/lib/gen/reports/v1/reports_pb.ts", "ui/README.md", "scripts/ui-e2e.sh", "scripts/ui-smoke.sh",
 }
 
@@ -432,6 +435,65 @@ func TestUpgradeAddsTheAdminPages(t *testing.T) {
 
 // TestPasswordPagesNeedLocalIdentity: Add user and Reset password are rendered with local among identity, and only
 // then; the users page links to them only then, and every UI posts its forms without JavaScript (the no-js project).
+// visualProjects are the design system's three widths in both themes (OQ-12): v1.1's four keep their names and sizes.
+var visualProjects = []string{"light", "dark", "desktop-light", "desktop-dark", "phone-light", "phone-dark"}
+
+// TestKitViewsAndVisualProjects: the views a11y.spec.ts and targets.spec.ts visit name the password pages and sheets
+// exactly where they render; the visual configuration has the six projects, which generated-ui-smoke.sh expects
+// baselines for and a new tenant's README names.
+func TestKitViewsAndVisualProjects(t *testing.T) {
+	projectName := regexp.MustCompile(`name: '([^']+)', use: \{ viewport: \{ width: (\d+)`)
+	for name, config := range map[string]string{
+		"local":     uiConfig,
+		"local+sso": strings.Replace(uiConfig, "identity: [local]", "identity: [local, sso]", 1),
+		"sso":       strings.Replace(uiConfig, "identity: [local]", "identity: [sso]", 1),
+		"ldap":      strings.Replace(uiConfig, "identity: [local]", "identity: [ldap]", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := rendered(t, config)
+			local := strings.HasPrefix(name, "local")
+			views := string(files["ui/e2e/views.ts"])
+			for _, title := range []string{"/admin/users/new", "/admin/users/[id]/password", "the Add user sheet",
+				"the Reset password sheet", "the Roles sheet"} {
+				if strings.Contains(views, "title: '"+title+"'") != local {
+					t.Errorf("views.ts lists %s: %t, want %t", title, !local, local)
+				}
+			}
+			for _, title := range []string{"/login", "/account/tokens/new", "/admin/roles", "the More sheet",
+				"the Change theme sheet", "the New access token sheet", "the Revoke token dialog"} {
+				if !strings.Contains(views, "title: '"+title+"'") {
+					t.Errorf("views.ts does not list %s", title)
+				}
+			}
+			var got []string
+			widths := map[string]string{}
+			for _, m := range projectName.FindAllStringSubmatch(string(files["ui/playwright.visual.config.ts"]), -1) {
+				got = append(got, m[1])
+				widths[m[1]] = m[2]
+			}
+			if !slices.Equal(got, visualProjects) {
+				t.Errorf("visual projects %v, want %v", got, visualProjects)
+			}
+			for project, width := range map[string]string{"light": "1280", "dark": "1280", "desktop-light": "980",
+				"desktop-dark": "980", "phone-light": "390", "phone-dark": "390"} {
+				if widths[project] != width {
+					t.Errorf("visual project %s is %s px wide, want %s", project, widths[project], width)
+				}
+			}
+			readme := string(files["ui/README.md"])
+			for _, project := range visualProjects {
+				if !strings.Contains(readme, "`"+project+"`") {
+					t.Errorf("ui/README.md does not name the visual project %s", project)
+				}
+			}
+		})
+	}
+	smoke := read(t, filepath.Join(kitPath, ".."), "scripts/generated-ui-smoke.sh")
+	if want := "for project in " + strings.Join(visualProjects, " ") + "; do"; !strings.Contains(smoke, want) {
+		t.Errorf("generated-ui-smoke.sh does not check the baselines of every visual project: want %q", want)
+	}
+}
+
 func TestPasswordPagesNeedLocalIdentity(t *testing.T) {
 	for name, config := range map[string]string{
 		"local":     uiConfig,
