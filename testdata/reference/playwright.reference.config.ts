@@ -12,6 +12,10 @@ function required(name: string): string {
 
 // The share of pixels that may differ: 0 for the kit's own baselines. Each pixel is compared exactly (threshold 0).
 const tolerance = Number(process.env.REFERENCE_TOLERANCE ?? '0');
+// A palette proof (README, "The palette proof") compares another product's baselines as that product does: its
+// tolerance as maxDiffPixelRatio and Playwright's default per-pixel threshold (0.2), no threshold of ours. Owner
+// decision 2026-12-10, after happybabytracker eed1177 ui/tests/visual/matched.ts:3-7 and pages.visual.spec.ts:41.
+const proof = process.env.REFERENCE_PROOF === '1';
 
 // The design system's three layouts (DESIGN §2, §12): the phone, the side navigation and the wide layout.
 const PHONE = { width: 390, height: 844 };
@@ -20,7 +24,7 @@ const WIDE = { width: 1280, height: 800 };
 
 export default defineConfig({
 	testDir: 'e2e/reference',
-	testMatch: '*.visual.spec.ts',
+	testMatch: proof ? 'proof.spec.ts' : '*.visual.spec.ts',
 	outputDir: required('REFERENCE_RESULTS'),
 	snapshotPathTemplate: `${required('REFERENCE_BASELINES')}/{projectName}/{arg}{ext}`,
 	// Only --update writes baselines; a comparison never does, and a missing baseline fails it.
@@ -32,13 +36,15 @@ export default defineConfig({
 	reporter: [['list']],
 	expect: {
 		timeout: 15_000,
-		toHaveScreenshot: {
-			threshold: 0,
-			...(tolerance > 0 ? { maxDiffPixelRatio: tolerance } : { maxDiffPixels: 0 }),
-			animations: 'disabled',
-			caret: 'hide',
-			scale: 'css'
-		}
+		toHaveScreenshot: proof
+			? { maxDiffPixelRatio: tolerance, animations: 'disabled', caret: 'hide', scale: 'css' }
+			: {
+					threshold: 0,
+					...(tolerance > 0 ? { maxDiffPixelRatio: tolerance } : { maxDiffPixels: 0 }),
+					animations: 'disabled',
+					caret: 'hide',
+					scale: 'css'
+				}
 	},
 	use: {
 		baseURL: required('REFERENCE_ORIGIN'),

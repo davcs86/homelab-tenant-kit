@@ -273,6 +273,26 @@ jobs:
           path: ${{ runner.temp }}/reference/run/results
           retention-days: 7
           if-no-files-found: ignore
+      # Spec 6.6, decision 11: a second palette renders its product's own sign-in and set-password baselines at that
+      # product's frame sizes and tolerance (maxDiffPixelRatio 0.08 at Playwright's default per-pixel threshold, owner
+      # decision 2026-12-10), with axe and the tenant's palette.spec.ts on it. A page beyond the tolerance is listed
+      # for the owner, never tolerated up (testdata/reference/README.md, "The palette proof"). It reuses the copy the
+      # self-test built.
+      - name: The warm palette renders its product's sign-in and set-password baselines within its tolerance
+        id: palette-proof
+        env:
+          REFERENCE_WORK: ${{ runner.temp }}/reference
+        run: >-
+          scripts/reference-tenant.sh --palette testdata/reference/palettes/warm/palette.css
+          --baselines testdata/reference/palettes/warm/baselines --tolerance 0.08 --pages sign-in,set-password
+      - name: The palette proof's actual, expected and diff images
+        if: always() && steps.palette-proof.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-palette-proof-results
+          path: ${{ runner.temp }}/reference/run/results
+          retention-days: 7
+          if-no-files-found: ignore
 
   # The codegen image as cross-product.yml hands it to its batches, for generate-batch.
   batch-image:

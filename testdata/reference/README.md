@@ -31,8 +31,12 @@ scripts/reference-tenant-test.sh --quick    # its argument refusals only (the co
 | `--update` | Writes the baselines of the selected pages afresh instead of comparing. Run by hand, never by CI (it refuses when `CI` is set). Look at every image it writes before committing it. |
 | `--palette <css>` | Replaces the copy's palette block (`ui/src/routes/layout.css` after its `@import` lines) with `<css>`. |
 | `--baselines <dir>` | Compares with (or writes) `<dir>/<project>/<page>/<NN-state>.png` instead of `baselines/`. |
-| `--tolerance <ratio>` | Lets that share of each image's pixels differ (`maxDiffPixelRatio`); 0 by default. Each pixel is still compared exactly. Not for the kit's own baselines. |
+| `--tolerance <ratio>` | Lets that share of each image's pixels differ (`maxDiffPixelRatio`); 0 by default. Each pixel is still compared exactly, except in a palette proof (below). Not for the kit's own baselines. |
 | `--pages <list>` | Only these pages: the names of `e2e/<page>.visual.spec.ts`. |
+
+`--palette` together with `--baselines` is a palette proof, described in its own section below. `--palette` alone,
+as the self-test uses it, is an ordinary comparison with the kit's baselines, every pixel compared exactly. With
+`--palette`, the tenant's own `e2e/palette.spec.ts` also runs on the palette.
 
 `REFERENCE_WORK=<dir>` builds the copy in `<dir>` and keeps it. The next run with the same `<dir>` reuses the copy
 and rebuilds only the UI. On a failure the actual and diff images are in `<dir>/run/results`. The CI job uploads
@@ -56,6 +60,9 @@ them as an artefact.
 - `e2e/*.visual.spec.ts`: one spec per page, with `e2e/reference.ts`, their helpers (`capture`, `signIn`, the masks).
   `playwright.reference.config.ts` holds the six projects. Both are copied into the generated copy's `ui/`, never
   into a tenant.
+- `e2e/proof.spec.ts` and `playwright.palette.config.ts`: the palette proof's capture and the run of the tenant's
+  `palette.spec.ts` (below). They are copied into the copy's `ui/` in the same way.
+- `palettes/warm/`: the palette proof's fixture: `palette.css`, `SOURCE`, and `baselines/` with its `app-name`.
 - `baselines/<project>/<page>/<NN-state>.png`: kit-owned, in git without LFS. Their total is held to 10,000,000 bytes
   (OQ-4). The script prints the total and fails above it.
 
@@ -116,6 +123,81 @@ device (`colorScheme`); no theme cookie is set.
 That is 40 states in every project and 41 at phone width: 242 PNGs. The gallery's alert dialog and sheet are not
 captured on their own, because `tokens/04-revoke-confirm` (an AlertDialog) and `theme/01-sheet`,
 `users/02-add-user-sheet` and `records/03-add-sheet` (Sheets) show them.
+
+## The palette proof
+
+Spec §6.6 and decision 11 say that the kit UI differs from the design system it was built from only in the palette.
+The proof renders the kit's components with another product's palette and compares them with that product's own
+baselines, as that product compares them (OQ-5, confirmed by the owner):
+
+```sh
+scripts/reference-tenant.sh --palette testdata/reference/palettes/warm/palette.css \
+  --baselines testdata/reference/palettes/warm/baselines --tolerance 0.08 --pages sign-in,set-password
+```
+
+The `reference` CI job runs it after the self-test, on the copy the self-test built. It always uploads
+`reference-palette-proof-results`, which holds the actual, expected and diff images of every capture that differs
+by at least one pixel.
+
+- **The fixture.** `palettes/warm/` holds happybabytracker's palette, and its baselines of the two pages its own
+  suite compares that kit components render: `sign-in` and `set-password`, in all six variants, 12 PNGs. `SOURCE`
+  names the repository, the commit and every path. Its error page is left to that product's port (Phase 6), since
+  the kit has none. `palette.css` maps the source's colour values onto `PALETTE_TOKENS` token for token. The source
+  has no `--destructive-foreground`, so the kit's value stays. `baselines/app-name` holds the app name the
+  baselines show.
+- **What renders.** `e2e/proof.spec.ts` renders the reference's own `reference/sign-in` (`LoginScreen` from props,
+  password only) and `reference/set-password` pages, signed in, with `?app=<app-name>`. Each page renders once per
+  baseline. The viewport is that baseline's frame, read from its PNG header (width at byte 16, height at byte 20) as
+  the product's `ui/tests/visual/pages.visual.spec.ts` reads it. The capture is that viewport. axe runs on every
+  capture and must find nothing.
+- **How it compares.** These are the product's own semantics, not the kit's. Each capture is compared with
+  `maxDiffPixelRatio: <--tolerance>`, and the per-pixel `threshold` is left at Playwright's default (0.2), as
+  happybabytracker `eed1177` compares these pages: `ui/tests/visual/matched.ts:3-7` sets 0.08, and
+  `ui/tests/visual/pages.visual.spec.ts:41` passes `maxDiffPixelRatio: tolerance` and sets no `threshold`. The owner
+  chose on 2026-12-10 to match that product's tolerance exactly. This applies only to a palette proof
+  (`--palette` with `--baselines`, which then requires `--tolerance` and refuses `--update`). The kit's own
+  comparison is unchanged: all 242 states at `threshold: 0` with zero differing pixels
+  (`playwright.reference.config.ts`).
+- **What it reports.** For each baseline, the script prints its frame, the number and share of pixels that differ at
+  that threshold (measured by the same comparison with no pixel allowed, which decides nothing), and whether the
+  share is `within` the tolerance or `BEYOND` it.
+- **The palette's own checks.** With any `--palette`, the tenant's kit-owned `e2e/palette.spec.ts` runs on the
+  palette (`playwright.palette.config.ts`), at 390, 980 and 1280 px, in both themes at each width. Every fixed token
+  must keep the kit's value, and every pair of `CONTRAST_PAIRS` must be at WCAG AA.
+- **A page beyond the tolerance** is listed for the owner (owner gate 3), with its page, variant, ratio and diff
+  image. It is never tolerated up. The tolerance is not raised, no baseline is changed, and nothing is masked to
+  hide it.
+
+### Listed for the owner (owner gate 3)
+
+These are the results when the proof was added, in the pinned browser. The proof fails on each one until the owner
+decides.
+
+| Page | Variant | Frame | Differing pixels (threshold 0.2) | Share | Tolerance |
+|---|---|---|---|---|---|
+| `set-password` | `phone-light` | 390 × 800 | 37,112 | 0.1189 | beyond 0.08 |
+| `set-password` | `phone-dark` | 390 × 800 | 37,352 | 0.1197 | beyond 0.08 |
+
+The other ten are within 0.08:
+
+- `sign-in`: 0.0308 and 0.0309 at 390 px, 0.0141 at 980, and 0.0105 at 1280.
+- `set-password`: 0.0567 and 0.0569 at 980, and 0.0424 and 0.0426 at 1280.
+
+axe finds nothing on any of the 12 captures.
+
+The set-password difference is one of layout, not palette. The product's page puts the app name and the heading
+("Set your password") above the card, and shows a filled Username field and "At least 12 characters". The
+reference's page puts the heading inside the card and shows the kit's 16-character minimum without a username.
+At 390 px this moves the Set password button 62 px, and the button's two fills alone account for most of the
+differing pixels.
+
+The tenant's `palette.spec.ts` names one pair under its minimum with this palette, at every width:
+
+- `--input` on `--background` is 1.28:1 in light and 1.70:1 in dark, under 3:1.
+
+The source gives `--input` the value of its `--border`, and `BRAND.md`'s contrast table does not list this pair.
+Every other pair passes, every fixed token keeps the kit's value, and `auto` on a dark device resolves to the dark
+palette with and without JavaScript.
 
 ## Updating the baselines
 

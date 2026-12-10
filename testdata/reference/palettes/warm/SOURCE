@@ -1,0 +1,22 @@
+The warm palette and its baselines are happybabytracker's, from github.com/davcs86/happybabytracker at commit
+eed11778185941a32cc5f8a5edc2263cc9f6caab (eed1177), for the palette proof (testdata/reference/README.md).
+
+palette.css holds the colour values of docs/plans/ui-redesign/design-system/tokens/tokens.css at that commit, light
+(:root) and dark (the data-theme/data-resolved block and the prefers-color-scheme block, which hold the same values),
+on the kit's PALETTE_TOKENS token for token. The source sets --overlay once, for both themes, and no
+--destructive-foreground, which keeps the kit's value. Each value was checked against the palette table of
+docs/plans/ui-redesign/design-system/preset-happybaby/BRAND.md, and the contrast it gives against that file's contrast
+table.
+
+baselines/<project>/<page>/01-default-frame.png are byte-for-byte copies of the git LFS objects of
+ui/tests/visual/__baselines__/<variant>/<page>/01-default-frame.png at that commit, for the pages sign-in and
+set-password; each file's SHA-256 is the oid of its LFS pointer there. The variants keep their names, except the
+1280 px pair, which takes the names the kit's projects give it: wide-light is light and wide-dark is dark. Each
+baseline's frame (the viewport it is compared in) is the size in its PNG header, as ui/tests/visual/pages.visual.spec.ts
+reads it there. That product compares these pages at the share of pixels ui/tests/visual/matched.ts:3-7 allows (0.08),
+as maxDiffPixelRatio with Playwright's default per-pixel threshold (pages.visual.spec.ts:41).
+
+baselines/app-name is the app name those baselines show.
+
+Replace these files only with the same files from a later commit of that repository, all together, and update this
+file to name it.
