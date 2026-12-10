@@ -70,7 +70,9 @@ const EXPORTED = [
 	'passwordProblem',
 	'SetPasswordForm',
 	'SsoSection',
-	'SsoOutcome'
+	'SsoOutcome',
+	// The design system's shell (v1.2).
+	'navModel'
 ];
 
 // The compound primitives and the parts each exposes.

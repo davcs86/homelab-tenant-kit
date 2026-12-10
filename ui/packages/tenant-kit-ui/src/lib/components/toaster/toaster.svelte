@@ -1,23 +1,29 @@
 <script lang="ts">
 	import { Toaster as Sonner, type ToasterProps } from 'svelte-sonner';
+	import { buttonVariants } from '../button/index.js';
+	import { TOAST_MS } from './toast.js';
 
+	// The design system's toast (COMPONENTS §8): bottom centre, 84 px up in both layouts (clear of the phone's tab
+	// bar), on the inverted surface, for 6 s.
 	let { ...restProps }: ToasterProps = $props();
+
+	const OFFSET = { bottom: 84, left: 12, right: 12 };
 </script>
 
 <Sonner
 	position="bottom-center"
+	offset={OFFSET}
+	mobileOffset={OFFSET}
+	duration={TOAST_MS}
 	class="toaster group"
 	toastOptions={{
 		unstyled: true,
 		classes: {
 			toast:
-				'flex w-full items-center gap-3 rounded-xl border bg-popover px-4 py-3 text-sm text-popover-foreground',
+				'flex w-full items-center gap-3 rounded-(--radius-control) bg-foreground py-1.5 pr-1.5 pl-4 text-(length:--font-size-secondary) text-background shadow-(--shadow-menu)',
 			title: 'font-medium',
-			description: 'text-muted-foreground',
-			error: 'border-destructive text-destructive',
-			actionButton:
-				'ml-auto min-h-11 rounded-lg bg-primary px-3 font-medium text-primary-foreground',
-			cancelButton: 'min-h-11 rounded-lg bg-secondary px-3 font-medium text-secondary-foreground'
+			actionButton: buttonVariants({ variant: 'toast', class: 'ml-auto' }),
+			cancelButton: buttonVariants({ variant: 'toast' })
 		}
 	}}
 	{...restProps}

@@ -3,7 +3,16 @@
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import type { Snippet } from 'svelte';
+	import { page } from '$app/state';
 	import { buttonVariants } from '../button/index.js';
+	import { Toaster } from '../toaster/index.js';
+	import DrawerHost from '../../patterns/DrawerHost.svelte';
+	import ThemeSheet from '../../patterns/ThemeSheet.svelte';
+	import type { DrawerRoutes } from '../../patterns/drawer.js';
+	import { getTheme, type Theme } from '../../theme.js';
+	import MoreSheet from './MoreSheet.svelte';
+	import { ACTION_ICON, MORE_ICON } from './icons.js';
+	import { navKey, navModel, type NavEntry, type NavItem } from './nav.js';
 
 	let {
 		appName,
@@ -12,17 +21,69 @@
 		nav,
 		actions,
 		onSignOut,
+		entries,
+		header,
+		drawer,
+		theme,
+		signOutAction = '/logout',
 		children
 	}: {
 		appName: string;
 		homeHref?: string;
-		/** The signed-in user; null hides the user menu. */
+		/** The signed-in user; null hides the user menu. Without `entries` only. */
 		user?: { username: string } | null;
+		/** The header's links. Without `entries` only. */
 		nav?: Snippet;
+		/** Controls at the right of the header row. */
 		actions?: Snippet;
+		/** Called on Sign out instead of posting the sign-out form. */
 		onSignOut?: () => void;
+		/** The design system's shell: tabs and a More sheet below 768 px, a side nav from 768 px. */
+		entries?: NavEntry[];
+		/** The left of the header row, for the app's own control; the app name by default. */
+		header?: Snippet;
+		/** The pages a `data-drawer` link opens in a sheet. */
+		drawer?: DrawerRoutes;
+		/** The stored theme, which More shows beside Change theme until the page reads it. */
+		theme?: Theme;
+		/** Where the Sign out form posts. */
+		signOutAction?: string;
 		children: Snippet;
 	} = $props();
+
+	const model = $derived(navModel(entries ?? [], page.url.pathname));
+	let moreOpen = $state(false);
+	let themeOpen = $state(false);
+	let chosen = $state<Theme | null>(null);
+	// Light, Dark or Auto.
+	const themeNote = $derived.by(() => {
+		const t = chosen ?? theme ?? 'auto';
+		return t[0].toUpperCase() + t.slice(1);
+	});
+
+	// A sheet closes when the page changes under it.
+	$effect(() => {
+		void page.url.pathname;
+		moreOpen = themeOpen = false;
+	});
+	// The note follows the stored choice: read on load and whenever the theme sheet closes.
+	$effect(() => {
+		if (!themeOpen) chosen = getTheme();
+	});
+
+	function openTheme() {
+		moreOpen = false;
+		themeOpen = true;
+	}
+
+	function signOut(e: MouseEvent) {
+		if (!onSignOut) return;
+		e.preventDefault();
+		onSignOut();
+	}
+
+	const SIDE_ENTRY =
+		'flex min-h-11 w-full items-center gap-2.5 rounded-(--radius-compact) px-2.5 text-left text-(length:--font-size-secondary) font-semibold hover:bg-accent aria-[current=page]:bg-background aria-[current=page]:text-primary';
 </script>
 
 <a
@@ -31,41 +92,168 @@
 >
 	Skip to content
 </a>
-<div data-slot="app-shell" class="flex min-h-screen flex-col bg-background text-foreground">
-	<header class="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-		<a href={homeHref} class="mr-4 text-base font-heading">{appName}</a>
-		{#if nav}
-			<nav aria-label="Main" class="flex flex-wrap items-center gap-1">{@render nav()}</nav>
+{#if entries}
+	{#snippet sideEntry(item: NavItem)}
+		{@const Icon = item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]}
+		{#snippet content()}
+			{#if Icon}<Icon aria-hidden="true" class="size-4.5 shrink-0" />{:else}<span
+					aria-hidden="true"
+					class="size-4.5 shrink-0"
+				></span>{/if}{item.label}
+		{/snippet}
+		{#if item.kind === 'link'}
+			<a
+				data-entry
+				href={item.href}
+				aria-current={item.current ? 'page' : undefined}
+				class={SIDE_ENTRY}
+			>
+				{@render content()}
+			</a>
+		{:else if item.kind === 'theme'}
+			<button data-entry type="button" class={SIDE_ENTRY} onclick={() => (themeOpen = true)}>
+				{@render content()}
+			</button>
+		{:else}
+			<form method="POST" action={signOutAction} class="contents">
+				<button data-entry type="submit" class={SIDE_ENTRY} onclick={signOut}>
+					{@render content()}
+				</button>
+			</form>
 		{/if}
-		<div class="ml-auto flex items-center gap-1">
-			{#if actions}{@render actions()}{/if}
-			{#if user}
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger class={buttonVariants({ variant: 'ghost' })}>
-						<span class="sr-only">Account menu for</span>
-						{user.username}
-						<ChevronDownIcon aria-hidden="true" />
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Portal>
-						<DropdownMenu.Content
-							align="end"
-							sideOffset={4}
-							class="z-50 min-w-48 rounded-lg border bg-popover p-1 text-sm text-popover-foreground"
-						>
-							<DropdownMenu.Item
-								class="flex min-h-11 cursor-default items-center gap-2 rounded-md px-3 -outline-offset-2 select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-								onSelect={() => onSignOut?.()}
-							>
-								<LogOutIcon aria-hidden="true" class="size-4" />
-								Sign out
-							</DropdownMenu.Item>
-						</DropdownMenu.Content>
-					</DropdownMenu.Portal>
-				</DropdownMenu.Root>
+	{/snippet}
+
+	<div
+		data-slot="app-shell"
+		class="flex min-h-dvh flex-col bg-background text-foreground md:flex-row"
+	>
+		<nav
+			aria-label="Primary"
+			class="sticky top-0 hidden h-dvh w-56.25 shrink-0 flex-col gap-1 overflow-y-auto border-r bg-card px-3 py-5 md:flex"
+		>
+			<a href={homeHref} class="flex min-h-11 items-center px-2.5 pb-3.5 text-base font-bold">
+				{appName}
+			</a>
+			{#each model.tabs as item (navKey(item))}
+				{@render sideEntry(item)}
+			{/each}
+			{#if model.tabs.length > 0}<hr class="my-1.5 border-border" />{/if}
+			{#each model.more as item (navKey(item))}
+				{@render sideEntry(item)}
+			{/each}
+		</nav>
+
+		<main
+			id="main"
+			tabindex="-1"
+			class="min-w-0 flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:pb-7"
+		>
+			<header data-slot="app-shell-header" class="flex min-h-12 items-center gap-2">
+				{#if header}
+					{@render header()}
+				{:else}
+					<a href={homeHref} class="flex min-h-11 items-center text-base font-bold md:hidden">
+						{appName}
+					</a>
+				{/if}
+				{#if actions}<div class="ml-auto flex shrink-0 items-center gap-2">
+						{@render actions()}
+					</div>{/if}
+			</header>
+			{@render children()}
+			<noscript>
+				<nav aria-label="More" class="mt-6 grid gap-1 border-t pt-4 md:hidden">
+					{#each model.more as item (navKey(item))}
+						{#if item.kind === 'link'}
+							<a href={item.href} class="flex min-h-11 items-center font-semibold">{item.label}</a>
+						{:else if item.kind === 'signout'}
+							<form method="POST" action={signOutAction}>
+								<button type="submit" class="min-h-11 font-semibold">{item.label}</button>
+							</form>
+						{/if}
+					{/each}
+				</nav>
+			</noscript>
+		</main>
+
+		<nav
+			aria-label="Primary"
+			class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t bg-card px-1.5 pt-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden"
+		>
+			{#each model.tabs as item (item.href)}
+				{@const Icon = item.icon}
+				<a
+					href={item.href}
+					aria-current={item.current ? 'page' : undefined}
+					class="flex min-h-13 flex-col items-center justify-center gap-0.5 text-(length:--font-size-meta-sm) font-semibold {item.current
+						? 'text-primary'
+						: 'text-muted-foreground'}"
+				>
+					{#if Icon}<Icon aria-hidden="true" class="size-5.5" />{:else}<span
+							aria-hidden="true"
+							class="size-5.5 shrink-0"
+						></span>{/if}{item.label}
+				</a>
+			{/each}
+			<button
+				type="button"
+				aria-haspopup="dialog"
+				class="flex min-h-13 flex-col items-center justify-center gap-0.5 text-(length:--font-size-meta-sm) font-semibold text-muted-foreground"
+				onclick={() => (moreOpen = true)}
+			>
+				<MORE_ICON aria-hidden="true" class="size-5.5" />More
+			</button>
+		</nav>
+	</div>
+
+	<MoreSheet
+		bind:open={moreOpen}
+		items={model.more}
+		{themeNote}
+		{signOutAction}
+		ontheme={openTheme}
+		onsignout={signOut}
+	/>
+	<ThemeSheet bind:open={themeOpen} />
+	{#if drawer}<DrawerHost routes={drawer} />{/if}
+	<Toaster />
+{:else}
+	<div data-slot="app-shell" class="flex min-h-screen flex-col bg-background text-foreground">
+		<header class="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+			<a href={homeHref} class="mr-4 text-base font-heading">{appName}</a>
+			{#if nav}
+				<nav aria-label="Main" class="flex flex-wrap items-center gap-1">{@render nav()}</nav>
 			{/if}
-		</div>
-	</header>
-	<main id="main" tabindex="-1" class="mx-auto w-full max-w-5xl flex-1 px-4 py-6 outline-none">
-		{@render children()}
-	</main>
-</div>
+			<div class="ml-auto flex items-center gap-1">
+				{#if actions}{@render actions()}{/if}
+				{#if user}
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger class={buttonVariants({ variant: 'ghost' })}>
+							<span class="sr-only">Account menu for</span>
+							{user.username}
+							<ChevronDownIcon aria-hidden="true" />
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Portal>
+							<DropdownMenu.Content
+								align="end"
+								sideOffset={4}
+								class="z-50 min-w-48 rounded-lg border bg-popover p-1 text-sm text-popover-foreground"
+							>
+								<DropdownMenu.Item
+									class="flex min-h-11 cursor-default items-center gap-2 rounded-md px-3 -outline-offset-2 select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+									onSelect={() => onSignOut?.()}
+								>
+									<LogOutIcon aria-hidden="true" class="size-4" />
+									Sign out
+								</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.Portal>
+					</DropdownMenu.Root>
+				{/if}
+			</div>
+		</header>
+		<main id="main" tabindex="-1" class="mx-auto w-full max-w-5xl flex-1 px-4 py-6 outline-none">
+			{@render children()}
+		</main>
+	</div>
+{/if}

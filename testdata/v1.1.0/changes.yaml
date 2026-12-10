@@ -9,6 +9,12 @@
 - path: ui/e2e/theme.spec.ts
   change: added
   reason: "Phase 4 Task 2: §6 head: the kit screens are rebuilt on the design system (6.6): the kit-owned end-to-end test of theme resolution before first paint, with and without JavaScript (theme.spec.ts itself; TestUIPartGeneratesTheUI requires it in every UI configuration)"
+- path: ui/src/routes/(app)/+layout.svelte
+  change: modified
+  reason: "Phase 4 Task 5: §6 head: the kit screens are rebuilt on the design system (6.6): the layout gives AppShell the kit's entries, then the app's nav.ts entries unchanged, for the design system's shell (a tab bar and More sheet below 768 px, a 225 px side nav from 768 px, Change theme and Sign out last) and the kit's own form pages for its drawer (kit-ui shell.browser.test.ts; admin.spec.ts: the Users link leads to /admin/users, and without the permission there is no Users or Roles link; tokens.spec.ts: the Access tokens link; auth.spec.ts: signing out; a11y.spec.ts on every page; Task 7's shell.spec.ts)"
+- path: ui/e2e/auth.spec.ts
+  change: modified
+  reason: "Phase 4 Task 5: §6 head: the kit screens are rebuilt on the design system (6.6): Sign out is the last entry of the Primary navigation, not an item of the removed account menu (\"Account menu for {user}\"), so the sign-out test clicks it there; every assertion is kept (auth.spec.ts: signing out returns to /login and removes the session cookie)"
 - path: tenantkit.sum
   change: modified
-  reason: "Phase 4 Task 2: §6 head: the kit screens are rebuilt on the design system (6.6): records the digests of ui/src/hooks.server.ts and ui/e2e/theme.spec.ts above (theme.spec.ts)"
+  reason: "Phase 4 Task 2: §6 head: the kit screens are rebuilt on the design system (6.6): records the digests of ui/src/hooks.server.ts and ui/e2e/theme.spec.ts above (theme.spec.ts); Phase 4 Task 5: §6 head: the kit screens are rebuilt on the design system (6.6): records the digests of ui/src/routes/(app)/+layout.svelte and ui/e2e/auth.spec.ts above (kit-ui shell.browser.test.ts, auth.spec.ts, admin.spec.ts)"
