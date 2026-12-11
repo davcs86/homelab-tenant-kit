@@ -85,3 +85,27 @@ func verifyPassword(ctx context.Context, password, encoded string) (bool, error)
 	}
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
+
+// ErrNotKitHash refuses a stored hash that is not an argon2id PHC string with the kit's own parameters.
+var ErrNotKitHash = errors.New("local: not an argon2id PHC string with the kit's parameters (m=19456, t=2, p=1)")
+
+// CheckHash reports whether encoded is a password hash the kit writes: argon2id at this version, m=19456, t=2, p=1,
+// a salt of at least 8 bytes and a key of 16 to 64 (spec 2026-12-09 §6.3: an import carries hashes byte for byte, and
+// its Check holds each to these parameters). It derives nothing.
+func CheckHash(encoded string) error {
+	parts := strings.Split(encoded, "$")
+	if len(parts) != 6 || parts[0] != "" || parts[1] != "argon2id" ||
+		parts[2] != fmt.Sprintf("v=%d", argon2.Version) ||
+		parts[3] != fmt.Sprintf("m=%d,t=%d,p=%d", argonMemory, argonTime, argonThreads) {
+		return ErrNotKitHash
+	}
+	salt, err := b64.DecodeString(parts[4])
+	if err != nil || len(salt) < 8 {
+		return ErrNotKitHash
+	}
+	key, err := b64.DecodeString(parts[5])
+	if err != nil || len(key) < 16 || len(key) > 64 {
+		return ErrNotKitHash
+	}
+	return nil
+}

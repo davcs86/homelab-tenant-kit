@@ -190,6 +190,24 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	if err != nil {
 		return err
 	}
+[[- if and .Directory (not .Postgres)]]
+	// tenantkit.yaml's directory: the import's pre-flight resolves every enabled imported directory user before the
+	// marker (spec 2026-12-09 §6.3, §7.2). serve and migrate --import-check --directory need the directory's settings;
+	// migrate --import runs it only with them, so the rehearsal, with no network and no settings, skips it.
+	importDirectory := func(required bool) (importer.Directory, error) {
+		return importer.PreFlightDirectory(getenv, required, func() (importer.Directory, error) {
+			var settings ldap.Settings
+			if err := config.Load(getenv, &settings); err != nil {
+				return nil, err
+			}
+			dir, err := ldap.NewDirectory(settings, "[[.Name]]", roles)
+			if err != nil {
+				return nil, err
+			}
+			return dir, nil
+		})
+	}
+[[- end]]
 	var db *store.DB[[if not .Postgres]]
 	var lock *importer.Lock[[end]]
 	defer func() {
@@ -289,6 +307,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if err != nil {
 				return app.Runtime{}, err
 			}
+[[- if not .Postgres]]
+			// The import's directory pre-flight, before the marker.
+			imp.Directory = dir
+[[- end]]
 			// A role change found at sign-in is applied as a refresh applies it: the sessions end and a loss records its
 			// delayed cleanup (spec 2026-12-09 decision 20, §6.8).
 			signIn = append(signIn, sessionsvc.WithSignInChanges(directory.SignIn))
@@ -451,6 +473,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		// --import-status reads DATA_DIR only and writes nothing; --import-check and --import hold the import lock,
 		// and --import stops before any task or listener.
 		MigrateArgs: func(ctx context.Context, args []string) error {
+[[- if .Directory]]
+			// --import-check --directory adds the directory pre-flight: app.Run admits --directory in that pair only.
+			withDirectory := slices.Equal(args, []string{"--import-check", app.MigrateDirectoryFlag})
+			if withDirectory {
+				args = args[:1]
+			}
+[[- end]]
 			if len(args) != 1 {
 				return fmt.Errorf("migrate %v: give one of %v, alone", args, app.MigrateFlags)
 			}
@@ -469,6 +498,20 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if cfg.ImportFrom == "" {
 				return fmt.Errorf("config: migrate %s needs IMPORT_FROM", args[0])
 			}
+[[- if .Directory]]
+			if args[0] == "--import" || withDirectory {
+				dir, err := importDirectory(withDirectory)
+				if err != nil {
+					return err
+				}
+				if dir == nil {
+					if _, err := fmt.Fprintln(stdout, "directory pre-flight: skipped, no directory settings (LDAP_URL)"); err != nil {
+						return err
+					}
+				}
+				imp.Directory = dir
+			}
+[[- end]]
 			l, err := importer.TakeLock(cfg.DataDir)
 			if err != nil {
 				return err

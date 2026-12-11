@@ -1110,6 +1110,32 @@ func TestNoImportWithoutImportFrom(t *testing.T) {
 	}
 }
 
+[[- if .Directory]]
+
+// TestImportCheckDirectoryFlag: migrate --import-check --directory needs the directory's settings, naming LDAP_URL;
+// migrate --import without them (the rehearsal, with no network) skips the pre-flight and says so; --directory goes
+// with --import-check only (spec 2026-12-09 §7.2, OQ-21).
+func TestImportCheckDirectoryFlag(t *testing.T) {
+	ctx := context.Background()
+	data, from := t.TempDir(), t.TempDir()
+	importertest.Legacy(t, filepath.Join(from, "[[.Name]].db"), 2)
+	getenv := func(k string) string { return map[string]string{"DATA_DIR": data, "IMPORT_FROM": from}[k] }
+	if err := run(ctx, []string{"migrate", "--import-check", "--directory"}, getenv, nil, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "LDAP_URL") {
+		t.Fatalf("--import-check --directory without the directory's settings: err %v, want a refusal naming LDAP_URL", err)
+	}
+	for _, args := range [][]string{{"--directory"}, {"--import", "--directory"}} {
+		if err := run(ctx, append([]string{"migrate"}, args...), getenv, nil, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "--directory") {
+			t.Fatalf("migrate %v: err %v, want a refusal naming --directory", args, err)
+		}
+	}
+	var out strings.Builder
+	err := run(ctx, []string{"migrate", "--import"}, getenv, nil, &out, io.Discard)
+	if !strings.HasPrefix(out.String(), "directory pre-flight: skipped, no directory settings (LDAP_URL)\n") {
+		t.Fatalf("migrate --import without the directory's settings printed %q (err %v); want the pre-flight skipped", out.String(), err)
+	}
+}
+[[- end]]
+
 // TestImportFromAnUnknownSourceRefuses: a file no importer knows refuses, with no_importer from the stub
 // (importer.NoSource) or source_unknown from a real importer's Identify; while pending, admin and migrate refuse but
 // --import-status answers; serve then answers only /healthz, 503 with the code, on the kit's listeners.

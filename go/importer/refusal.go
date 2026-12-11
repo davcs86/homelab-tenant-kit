@@ -18,16 +18,25 @@ const (
 	CodeCheckFailed   = "check_failed"
 	CodeCrashedTwice  = "crashed_twice"
 	CodeNoImporter    = "no_importer"
+	// CodeDirectoryUnavailable is a directory that could not answer the pre-flight: the next start tries again.
+	CodeDirectoryUnavailable = "directory_unavailable"
+	// CodeDirectoryMismatch is an imported directory user the directory does not give the role the source implied.
+	CodeDirectoryMismatch = "directory_mismatch"
 )
 
 // codes maps each code to whether the next start tries the import again.
 var codes = map[string]bool{
 	CodeSourceMissing: false, CodeSourceChanged: false, CodeSourceUnknown: false, CodeIntegrity: false,
 	CodeLowDisk: true, CodeCheckFailed: false, CodeCrashedTwice: false, CodeNoImporter: false,
+	CodeDirectoryUnavailable: true, CodeDirectoryMismatch: false,
 }
 
-// Refusal is a refused import. The process stays up and serves only Handler; the code is all it reports.
-type Refusal struct{ Code string }
+// Refusal is a refused import. The process stays up and serves only Handler; the code is all it reports. Counts, when
+// set, are counts the log line carries beside the code, never an id or a name.
+type Refusal struct {
+	Code   string
+	Counts Counts
+}
 
 func (r *Refusal) Error() string { return "importer: the import is refused: " + r.Code }
 

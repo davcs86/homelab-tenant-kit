@@ -130,6 +130,10 @@ type Spec struct {
 // MigrateFlags are the flags migrate accepts; any other argument is refused before MigrateArgs runs.
 var MigrateFlags = []string{"--import-status", "--import-check", "--import"}
 
+// MigrateDirectoryFlag adds the directory pre-flight to --import-check, and goes with it only, as the pair
+// --import-check --directory (spec 2026-12-09 §7.2, OQ-21): alone, it is refused, never run as a flag of its own.
+const MigrateDirectoryFlag = "--directory"
+
 // Run dispatches the subcommand in spec.Args (serve, admin or migrate) and returns when it is
 // done, or for serve, once ctx ends or SIGINT or SIGTERM arrives and the servers have stopped.
 func Run(ctx context.Context, spec Spec) error {
@@ -174,10 +178,15 @@ func Run(ctx context.Context, spec Spec) error {
 	return nil
 }
 
-// migrateArgs refuses arguments outside MigrateFlags, or any argument without a handler, before running anything.
+// migrateArgs refuses arguments outside MigrateFlags and the pair --import-check --directory, or any argument without a
+// handler, before running anything.
 func migrateArgs(ctx context.Context, handler func(context.Context, []string) error, args []string) error {
+	pair := slices.Equal(args, []string{"--import-check", MigrateDirectoryFlag})
 	for _, a := range args {
-		if !slices.Contains(MigrateFlags, a) {
+		if a == MigrateDirectoryFlag && !pair {
+			return fmt.Errorf("migrate: %s goes only with --import-check, as migrate --import-check %s", a, a)
+		}
+		if !slices.Contains(MigrateFlags, a) && a != MigrateDirectoryFlag {
 			return fmt.Errorf("migrate: unknown argument %q; the flags are %v", a, MigrateFlags)
 		}
 	}

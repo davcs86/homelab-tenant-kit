@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs go/identity/ldap, and role refresh through it, against the platform's pinned directory image (render.go's lldapImage), started and filled by
-# the generated tenants' scripts/directory.sh. Needs Go, bash, openssl and a Docker daemon.
+# Runs go/identity/ldap, and role refresh and the import's pre-flight through it, against the platform's pinned
+# directory image (render.go's lldapImage), started and filled by the generated tenants' scripts/directory.sh. Needs Go,
+# bash, openssl and a Docker daemon.
 set -euo pipefail
 
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,7 +36,8 @@ for uid in ana bob; do
   echo "$uid.sso-sub=$sub" >>"$WORK/directory/people"
 done
 
-tests=(TestPlatformDirectory TestPlatformDirectoryReadsHiddenSSOSub TestPlatformDirectoryResolves TestPlatformRefreshSeesARemoval)
+tests=(TestPlatformDirectory TestPlatformDirectoryReadsHiddenSSOSub TestPlatformDirectoryResolves TestPlatformRefreshSeesARemoval
+  TestPlatformImportPreFlight)
 out="$(cd "$KIT/go" && TENANTKIT_TEST_LDAP="$WORK/directory" go test -count=1 -v \
   -run "^($(IFS='|'; echo "${tests[*]}"))\$" ./identity/ldap 2>&1)" || { echo "$out"; exit 1; }
 echo "$out"
@@ -47,3 +49,4 @@ echo "PASS the LDAP source against the platform's directory image"
 echo "PASS the read-only bind account reads the hidden sso-sub, entryUUID and sso_people"
 echo "PASS the directory resolves people by entryUUID, sso-sub and user id, and its sanity probe holds"
 echo "PASS one role-refresh pass revokes a person removed from the directory, and only with a passing probe"
+echo "PASS the import's directory pre-flight records who passes and refuses, by id only, who does not"

@@ -159,3 +159,32 @@ func TestCheckRequiresLDAPWithDirectory(t *testing.T) {
 		t.Errorf("problems %v lack %q", problems, want)
 	}
 }
+
+// TestImportPreFlightRenderedWithDirectoryOnly: with directory.ldap and a SQLite store, serve's import runs the
+// directory pre-flight before the marker and migrate accepts --import-check --directory (spec 2026-12-09 §6.3, §7.2,
+// OQ-21), with its generated test; without directory, or with postgres (no import), main.go has none of it.
+func TestImportPreFlightRenderedWithDirectoryOnly(t *testing.T) {
+	wants := []string{"importer.PreFlightDirectory(getenv, required,", "imp.Directory = dir",
+		`withDirectory := slices.Equal(args, []string{"--import-check", app.MigrateDirectoryFlag})`}
+	for name, c := range map[string]struct {
+		config string
+		want   bool
+	}{
+		"directory, sqlite":   {directoryBase + "directory: {ldap: true}\n", true},
+		"no directory":        {directoryBase, false},
+		"directory, postgres": {strings.Replace(directoryBase, "store: sqlite", "store: postgres", 1) + "directory: {ldap: true}\n", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := rendered(t, c.config)
+			main := string(files["api/cmd/reports-api/main.go"])
+			for _, w := range wants {
+				if strings.Contains(main, w) != c.want {
+					t.Errorf("main.go has %q: %t, want %t", w, !c.want, c.want)
+				}
+			}
+			if got := strings.Contains(string(files["api/cmd/reports-api/main_test.go"]), "func TestImportCheckDirectoryFlag(t *testing.T) {"); got != c.want {
+				t.Errorf("main_test.go has TestImportCheckDirectoryFlag: %t, want %t", got, c.want)
+			}
+		})
+	}
+}

@@ -20,9 +20,12 @@ import (
 )
 
 // Settings locate an import: DataDir is DATA_DIR, From is IMPORT_FROM, the source's directory, and File the source's
-// file name there (IMPORT_FILE, else the kit's). An empty From means no import.
+// file name there (IMPORT_FILE, else the kit's). An empty From means no import. Directory, when set, adds the directory
+// pre-flight (DirectoryPreFlight) over the source's users: Run's before the marker, CheckOnly's after the source's
+// checks; the source must then be a UserSource.
 type Settings struct {
 	DataDir, From, File string
+	Directory           Directory
 }
 
 // SourceID is how a tenant's importer recognised its source: Kind is schema_version or sqlite_master_sha256.
@@ -107,7 +110,11 @@ func Run(ctx context.Context, db *store.DB, s Settings, src Source, log *slog.Lo
 	}
 	out, err := run(ctx, db, s, src, log)
 	if r := (*Refusal)(nil); errors.As(err, &r) {
-		log.Error("import refused", slog.String("reason", r.Code))
+		attrs := []any{slog.String("reason", r.Code)}
+		if r.Counts != nil {
+			attrs = append(attrs, slog.Any("counts", r.Counts))
+		}
+		log.Error("import refused", attrs...)
 	} else if err == nil && out.Counts != nil {
 		log.Info("import complete: marker written", slog.Any("counts", out.Counts))
 	}
@@ -233,7 +240,7 @@ func attempt(ctx context.Context, db *store.DB, s Settings, path string, src Sou
 		return Outcome{}, err
 	}
 	defer closeSrc()
-	return commit(ctx, db, src, srcDB, sid, id)
+	return commit(ctx, db, s, src, srcDB, sid, id)
 }
 
 // copyStep refuses a missing or empty source, or too little room for it, then copies it into the scratch directory.
@@ -276,8 +283,9 @@ func openCopy(ctx context.Context, path string, src Source) (*sql.DB, SourceID, 
 	return r, sid, closeAll, nil
 }
 
-// commit runs Import and Check in one transaction and writes the marker, ending the attempt, only if both pass.
-func commit(ctx context.Context, db *store.DB, src Source, srcDB *sql.DB, sid SourceID, id source) (Outcome, error) {
+// commit runs Import and Check in one transaction, then with s.Directory the directory pre-flight, and writes the
+// marker, ending the attempt, only if all pass.
+func commit(ctx context.Context, db *store.DB, s Settings, src Source, srcDB *sql.DB, sid SourceID, id source) (Outcome, error) {
 	tx, err := db.Writer().BeginTx(ctx, nil)
 	if err != nil {
 		return Outcome{}, wrap(err)
@@ -293,6 +301,13 @@ func commit(ctx context.Context, db *store.DB, src Source, srcDB *sql.DB, sid So
 	}
 	if len(problems) > 0 {
 		return out, &Refusal{Code: CodeCheckFailed}
+	}
+	if s.Directory != nil {
+		problems, err := directoryStep(ctx, tx, s.Directory, src, srcDB)
+		out.Problems = problems
+		if err != nil {
+			return out, err
+		}
 	}
 	if out.Counts == nil {
 		out.Counts = Counts{}
@@ -340,7 +355,24 @@ func CheckOnly(ctx context.Context, s Settings, src Source, out io.Writer) error
 	if len(problems) > 0 {
 		return &Refusal{Code: CodeCheckFailed}
 	}
-	return nil
+	if s.Directory == nil {
+		return nil
+	}
+	// migrate --import-check --directory: then the directory's checks, which write nothing.
+	problems, err = directoryStep(ctx, nil, s.Directory, src, srcDB)
+	var counts Counts
+	if r := (*Refusal)(nil); errors.As(err, &r) {
+		counts = r.Counts
+	} else if err != nil {
+		return err
+	}
+	if _, e := fmt.Fprintln(out, "directory pre-flight"); e != nil {
+		return e
+	}
+	if e := (Outcome{Counts: counts, Problems: problems}).Print(out); e != nil {
+		return e
+	}
+	return err
 }
 
 // RefuseWhilePending returns ErrPending while dataDir's kitFile holds an import's attempt row. It opens the file
