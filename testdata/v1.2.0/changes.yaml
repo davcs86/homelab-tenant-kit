@@ -16,7 +16,7 @@
   reason: "Phase 5a Task 6: G15: the image job sets up Go, which the smokes need to read the manifest's mem_limit with go tool tenantkit (TestSmokeUsesManifestMemLimit)"
 - path: tenantkit.sum
   change: modified
-  reason: "Phase 5a Task 6: G15: records the digests of scripts/smoke.sh, .github/workflows/ci.yml and, with a UI, scripts/ui-smoke.sh (TestSmokeUsesManifestMemLimit); Phase 5a Task 7: G13 §6.7: records the digests of main.go and main_test.go above (TestServeRefusesServiceKeysWithoutClasses, TestConnectRefusesServiceKey); Phase 5a Task 11: §6.9 :496-500 and decision 26: records the digest of main.go above (TestDisableRunsTheHookInItsTransaction); Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: records the digests of the users page, its server, the layout, the relink page and the end-to-end files above (admin.spec.ts)"
+  reason: "Phase 5a Task 6: G15: records the digests of scripts/smoke.sh, .github/workflows/ci.yml and, with a UI, scripts/ui-smoke.sh (TestSmokeUsesManifestMemLimit); Phase 5a Task 7: G13 §6.7: records the digests of main.go and main_test.go above (TestServeRefusesServiceKeysWithoutClasses, TestConnectRefusesServiceKey); Phase 5a Task 11: §6.9 :496-500 and decision 26: records the digest of main.go above (TestDisableRunsTheHookInItsTransaction); Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: records the digests of the users page, its server, the layout, the relink page and the end-to-end files above (admin.spec.ts); Phase 5a Task 16: §2 goal 4: records the digests of the vendored skills and design-system documents above (TestNewVendorsTheKitSkills)"
 - path: scripts/ui-smoke.sh
   configs: [api-ui-local, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-local-repos, api-ui-local-sso, api-ui-mcp-ldap, api-ui-mcp-local, api-ui-mcp-local-ports, api-ui-mcp-postgres, api-ui-mcp-sso, api-ui-mcp-sso-existing]
   change: modified
@@ -84,3 +84,24 @@
   configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
   change: modified
   reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, links three people to the stub provider with admin create-external, holding no role, for views.ts and admin.spec.ts (admin.spec.ts)"
+- path: .agents/skills/configure-identity/SKILL.md
+  change: modified
+  reason: "Phase 5a Task 16: §2 goal 4: the vendored configure-identity skill documents v1.3's directory option: role refresh, its cap, the 24-hour bound and limits, the role-loss hook and delayed cleanup, unlink and relink, where the directory's verbs run, and audit hashing (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites, the new admin verbs and migrate --import-check --directory included)"
+- path: .agents/skills/setup-tenant/SKILL.md
+  change: modified
+  reason: "Phase 5a Task 16: §2 goal 4: the vendored setup-tenant skill documents v1.3's optional keys (bind, store_options, audit, directory, the ui screen switches), SMOKE_ENV for bind and SERVICE_KEYS, and smoke memory (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites, the new admin verbs and migrate --import-check --directory included)"
+- path: .agents/skills/platform-manifest/SKILL.md
+  change: modified
+  reason: "Phase 5a Task 16: §2 goal 4: the vendored platform-manifest skill documents v1.3's manifest entries: SERVICE_KEYS as an object setting passed with {json: ...}, audit_key, bind variables, AUTH_MODE for an admin CLI service and the UI's own mem_limit (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites, the new admin verbs and migrate --import-check --directory included)"
+- path: .agents/skills/add-role-or-permission/SKILL.md
+  change: modified
+  reason: "Phase 5a Task 16: §2 goal 4: the vendored add-role-or-permission skill documents v1.3's service_classes and SERVICE_KEYS, the three places a key goes, and the AUDIT_KEY counterpart (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites, the new admin verbs and migrate --import-check --directory included)"
+- path: .agents/design-system/COMPONENTS.md
+  change: modified
+  reason: "Phase 5a Task 16: §6.6: the vendored design-system document follows ui/design-system/ on the UsersScreen row: Change single sign-on and Unlink for a single sign-on user (Phase 5a Task 14) (TestVendoredCopiesMatchKit; users.browser.test.ts and admin.spec.ts test the screens)"
+- path: .agents/design-system/DESIGN.md
+  change: modified
+  reason: "Phase 5a Task 16: §6.6: the vendored design-system document follows ui/design-system/ on the kit form pages and destructive actions: Change single sign-on in FormFrame, Unlink single sign-on asking first (Phase 5a Task 14) (TestVendoredCopiesMatchKit; users.browser.test.ts and admin.spec.ts test the screens)"
+- path: .agents/design-system/PATTERNS.md
+  change: modified
+  reason: "Phase 5a Task 16: §6.6: the vendored design-system document follows ui/design-system/ on the P2 and user administration: Unlink single sign-on asks first, and a tenant may switch the screens off (Phase 5a Task 14) (TestVendoredCopiesMatchKit; users.browser.test.ts and admin.spec.ts test the screens)"

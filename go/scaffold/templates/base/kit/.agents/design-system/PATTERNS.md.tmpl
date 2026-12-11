@@ -44,8 +44,8 @@ consequence sentence first, then a destructive button (same word as the trigger)
 high-impact (delete a subject) adds a second step: list consequences, then type the name and tick the box. Reversible
 changes use Undo in a toast instead of a confirm. After confirm: toast "Removed" (+ Undo if reversible). Last-manager
 and access rules are enforced by the server and stated in the UI where they apply (DESIGN 8.6). In the kit: Disable and
-Enable a user are direct, with Undo; Revoke an access token asks first, in an `AlertDialog` with JS and on the page
-without.
+Enable a user are direct, with Undo; Revoke an access token and Unlink single sign-on for a user ask first, in an
+`AlertDialog` with JS and on the page without.
 
 ## P3. Toast outcomes
 
@@ -131,5 +131,6 @@ names or any count. List with a status filter (ToggleGroup chips, links without 
 ("One-time link"), with a note to copy it now and hand it over by a trusted channel, and it states how long it lasts
 (in the source: reset 1 hour, invite 72 hours, single use). "Disable" is a destructive confirm (P2); a member who is
 the only active manager of any subject cannot be disabled and the server says why. In the kit, user administration
-lives inside the app at `/admin/users` and `/admin/roles` (`UsersScreen`, `RolesScreen`), for the roles that grant it;
+lives inside the app at `/admin/users` and `/admin/roles` (`UsersScreen`, `RolesScreen`), for the roles that grant it
+(a tenant may switch these screens off); with single sign-on a user's identity is unlinked or changed there too;
 an access token is shown once with a copy action (`AccessTokensScreen`).

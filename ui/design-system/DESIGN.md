@@ -133,7 +133,7 @@ Column map, a worked example (left = main, right = context). A tenant keeps its 
 | Subject settings | name, start date, time zone + Save                | optional details, thresholds     |
 | Access           | people with access                                | add a person                     |
 
-In the kit, the form pages (New token, Add user, Reset password) sit in `FormFrame`: 448 px, and the 920 px block at
+In the kit, the form pages (New token, Add user, Reset password, Change single sign-on) sit in `FormFrame`: 448 px, and the 920 px block at
 ≥ 1280.
 
 Known imbalances (accepted, not bugs): a page whose right column is much shorter, or empty when an optional section is
@@ -270,8 +270,8 @@ name."). Deleting a subject is two steps (consequence list, then type the name +
 for reversible edits (role change, remove, add, mark/unmark, disable/enable) and, by owner decision of 2026-11-26, for
 deleting an entry of the seven daily [categories] (a client-held re-POST); not for any other permanent deletion. The
 generic rule: Undo for a permanent deletion only where an owner decided it, and then by re-posting what the client
-still holds. In the kit: Disable and Enable are direct with Undo; revoking an access token asks first
-(`AlertDialog`).
+still holds. In the kit: Disable and Enable are direct with Undo; revoking an access token and unlinking a user's
+single sign-on ask first (`AlertDialog`).
 
 ## 5. Components and sizes (summary; the contract is `COMPONENTS.md`)
 

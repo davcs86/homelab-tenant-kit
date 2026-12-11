@@ -111,6 +111,11 @@ Left out, each key keeps the tenant kit v1.0.0 generated. Changing one in an exi
 | `mcp: {max_connections, advertised_scopes, wire, server_name}` | 0 (no cap), none, `connect`, none | The MCP listener's cap, the scopes it advertises and its wire profile; each needs the `mcp` part, and the `add-mcp-tool` skill describes them. | `go tool tenantkit check`, `scripts/smoke.sh <image>` |
 | `image.repositories: {api, ui}` | `<registry>/<name>-api`, `<registry>/<name>-ui` | The repository CI pushes the image to and the manifest names: a host and path, no tag or digest. `ui` needs the part; `image.registry` stays required. | `go tool tenantkit check`, `scripts/platform-manifest-test.sh` |
 | `backup` | `true` | `false` leaves the SQLite `backup` entry out of the manifest; refused with `store: postgres`. | `scripts/platform-manifest-test.sh` |
+| `bind: {<listener>: <VARIABLE>}` | none: every listener on all interfaces | Names, per listener (`api`, `mcp` or a `listeners` name), the variable holding its bind address: unset or empty means all interfaces, as before; an IP address, or `<IP>:<port>` with the listener's own port, binds there; a host name, or another port, stops `serve`, naming the variable, never its value. An entry `{env: <VARIABLE>, when_unset: off}` (a tenant listener only) leaves that listener unstarted while the variable is unset, logged once; `when_unset: all` is the plain entry without the manifest needing the variable. The manifest passes each variable to the API (`go tool tenantkit check` names it) and `scripts/smoke-contract.sh`'s default `SMOKE_ENV` binds each listener that starts unset to `0.0.0.0:<port>`. The kit's own variables (`DATA_DIR`, `AUTH_MODE`, `SERVICE_KEYS`, `AUDIT_KEY`, `LDAP_*`, `DATABASE_*` and the rest) cannot be named. | `go test -race ./...`, `scripts/smoke.sh <image>` |
+| `store_options: {secure_delete: true}` | off | SQLite overwrites deleted content instead of leaving it in free pages until reused; refused with `store: postgres`. | `go test -race ./...` |
+| `audit: {usernames: hashed}` | `plain` | Refused sign-ins are audited with a keyed hash of the username, never the username (the `configure-identity` skill); needs `local` or `ldap`. The manifest gains the secret `audit_key` and `AUDIT_KEY`. | `go tool tenantkit check`, `go test -race ./...` |
+| `directory: {ldap: true}` | off | Role refresh from the platform's directory, the delayed role-loss cleanup and the directory's admin verbs (the `configure-identity` skill); needs `sso` or `ldap`, refused with `mcp`. | `go tool tenantkit check`, `go test -race ./...` |
+| `ui: {user_screens, token_screen}` | both `true` | `false` leaves out the kit's users and roles screens (with their Add user, Reset password and Change single sign-on pages), or its access-token screen: their routes, navigation entries and end-to-end tests are not generated, and `go tool tenantkit upgrade` removes them. The API's RPCs and the admin CLI stay. Needs the `ui` part. | `cd ui && pnpm test:e2e` (`shell.spec.ts` checks their pages answer 404) |
 
 ## Listeners, tasks and health checks
 
@@ -139,9 +144,16 @@ sample service, set its variables to your own:
 - With `mcp`: `SMOKE_MCP_SCOPE`, a scope in `api/acl/roles.yaml` for that person's access token, and `SMOKE_MCP_TOOL`
   and `SMOKE_MCP_TOOL_ARGS`, a tool the token may call and arguments it succeeds with: a JSON object on one line. The
   smoke adds the argument `smokeUnknown` to them and expects the tool to refuse it.
-- `SMOKE_ENV` (default none): settings of your own that `serve` needs to start, a bash array of `NAME=value`
+- `SMOKE_ENV` (default none, or with `bind` the bind address of each listener that starts while its variable is
+  unset, `<VARIABLE>=0.0.0.0:<port>`): settings of your own that `serve` needs to start, a bash array of `NAME=value`
   entries, such as `SMOKE_ENV=(REGION=eu)`. The smoke passes each with `-e` to every container it runs from the
-  API image. A contract written before `SMOKE_ENV` existed sets none, and the smoke runs as before.
+  API image. A contract written before `SMOKE_ENV` existed sets none, and the smoke runs as before. When
+  `api/acl/roles.yaml` declares `service_classes`, `serve` needs `SERVICE_KEYS`: add a throwaway one here (the
+  `add-role-or-permission` skill).
+
+The smoke runs the API image at the `mem_limit` that `platform-tenant.yml` gives the service `api` (and
+`scripts/ui-smoke.sh` the UI's at the `ui` one), read with tenantkit's manifest subcommand; a manifest it cannot read
+stops it before any container starts. `go tool tenantkit check` accepts a tenant's own `ui` `mem_limit`.
 
 `scripts/smoke.sh <image>` stops before it starts a container when the file is missing, a variable is empty or an
 entry of `SMOKE_ENV` is not `NAME=value`.

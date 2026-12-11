@@ -85,6 +85,11 @@
   with `--frozen-lockfile`. `tenantkit upgrade` moves the two kit packages in `ui/package.json` to the kit version.
   An upgrade that renames the session cookie (to `__Host-[[.Name]]_session`, from `__Secure-`) signs everyone out once.
 - `pnpm test:visual:update` in `ui/` writes the visual baselines to `ui/e2e/visual/__screenshots__/`; commit them.
+[[- if not (and .UserScreens .TokenScreen)]]
+- `tenantkit.yaml`'s `ui` switches leave out[[if not .UserScreens]] the kit's users and roles screens (`/admin/...`)[[end]][[if not (or .UserScreens .TokenScreen)]] and[[end]][[if not .TokenScreen]] the
+  access-token screen (`/account/tokens`)[[end]]: no route, navigation entry or end-to-end test; the admin CLI[[if not .TokenScreen]] and the
+  API's RPCs[[end]] still do that work.
+[[- end]]
 [[- end]]
 [[- if .HasMCP]]
 - RPCs marked `option (tenantkit.auth.v1.mcp_tool)` are MCP tools, served on `/mcp` by the API's second listener
@@ -128,9 +133,10 @@
   Connect relying party (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `SESSION_SEAL_KEY`; redirect URI
   `<origin>/auth/callback`) and hands the person it proved to `CreateOIDCSession`; the API trusts its `OIDC_ISSUER` only.
 [[- end]]
-- Roles come from the provider's groups `[[.Name]]-<role>` only, re-read at every sign-in through it: after a group
+- Roles come from the provider's groups `[[.Name]]-<role>` only, re-read at every sign-in through it[[if .Directory]] and by the
+  role refresh below[[else]]: after a group
   is added or removed, every session and personal access token of that person keeps the roles of their last sign-in
-  until they sign in again or are disabled here; nothing syncs in the background. A sign-in that finds no role group
+  until they sign in again or are disabled here; nothing syncs in the background[[end]]. A sign-in that finds no role group
   is refused and clears the roles recorded before; one that carries no `groups` at all (ID token and userinfo) is
   refused without asking the API, and changes nothing. Disabling a user here refuses their sign-in whatever their groups.
   The provider also admits only people in the group `[[.Name]]`; the kit does nothing about that group.
@@ -174,8 +180,8 @@
   every sign-in, before the person is bound as. Someone outside the group `[[.Name]]` gets the wrong-password answer,
   right password or not, and an account linked to them loses its roles (an entry without `memberOf` counts as outside,
   which suits the platform's directory only); someone in it without a role group is refused
-  and the roles recorded before are cleared. Sessions are never refreshed from the directory: a group change, or the
-  person's removal, reaches their sessions and access tokens at their next sign-in attempt, or when disabled here. Every role in
+  and the roles recorded before are cleared.[[if .Directory]] The role refresh below also re-reads them.[[else]] Sessions are never refreshed from the directory: a group change, or the
+  person's removal, reaches their sessions and access tokens at their next sign-in attempt, or when disabled here.[[end]] Every role in
   `api/acl/roles.yaml` must be a valid group name (`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, at most 32 characters).
 - A directory that cannot answer (down, a TLS failure, the service account refused, a failed read) refuses sign-in with
   "sign-in is unavailable", not the wrong-password answer; nothing is recorded or cleared, sessions run to their expiry,
@@ -199,6 +205,31 @@
 [[- end]]
 - `scripts/directory.sh` starts a throwaway directory from the platform's image for `scripts/smoke.sh`[[if .HasUI]] and
   `scripts/ui-e2e.sh`[[end]]; never point it at a real one.
+[[- end]]
+[[- if .Directory]]
+- Role refresh (`tenantkit.yaml`'s `directory`): the API re-reads each directory user's roles from the platform's
+  directory on session use (cached 2 minutes) and every 5 minutes in the kit task `tenantkit-directory`, resolving
+  them by `entryUUID`, `sso-sub` or the recorded directory user id, never by username. A person out of `sso_people`,
+  the group `[[.Name]]` or every role group loses their roles and sessions; a pass that would revoke more than
+  max(2, 10% of directory users) is held for `[[.Name]]-api admin held-pass apply`; without a successful check the last
+  roles stand 24 hours from the last successful check. `[[.Name]]-api admin recheck`, `held-pass` and `pending-cleanup`
+  run only where the directory's settings are, in the running API container. The `configure-identity` skill has the
+  rules and limits.
+- `api/internal/hooks/roleloss.go` is yours: the kit calls `RoleLoss` a day after a confirmed loss (task
+  `tenantkit-cleanup`), and at once on disable and on unlinking a user's last single sign-on or directory identity.
+[[- if not .Postgres]]
+- The one-time import's directory pre-flight resolves every enabled imported directory user before the marker;
+  `[[.Name]]-api migrate --import-check --directory` runs it beforehand. Refusals: `directory_unavailable` (retried),
+  `directory_mismatch`.
+[[- end]]
+[[- end]]
+[[- if .AuditHashed]]
+- Refused sign-ins are audited with `username_hmac`, an HMAC of the username keyed by `AUDIT_KEY` (the generated secret
+  `audit_key`), never the username (`tenantkit.yaml`'s `audit: {usernames: hashed}`).
+[[- end]]
+[[- if .AllBinds]]
+- Bind addresses (`tenantkit.yaml`'s `bind`):[[range .AllBinds]] `[[.Bind]]` for [[.Name]] ([[.Port]]);[[end]] unset or empty means all
+  interfaces, an IP address or `<IP>:<port>` binds there, and anything else stops `serve`, naming the variable.
 [[- end]]
 [[- if .Postgres]]
 - The store is PostgreSQL. The API connects through `DATABASE_URL`, the connection string: a secret, declared in
