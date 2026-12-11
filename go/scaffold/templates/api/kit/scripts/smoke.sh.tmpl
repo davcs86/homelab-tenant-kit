@@ -292,7 +292,7 @@ pass "the administrator signs in"
 
 # Holding [[.Name]] and [[.Name]]-${ROLE} in the directory, the first sign-in makes an administrator.
 DPERSON="$PERSON"
-secret="$(directory person "$DPERSON" [[.Name]] "[[.Name]]-${ROLE}")" || fail "directory" "could not add ${DPERSON}"
+secret="$(directory person "$DPERSON" [[.Name]] "[[.Name]]-${ROLE}"[[if .Directory]] sso_people[[end]])" || fail "directory" "could not add ${DPERSON}"
 [[- if eq .ExternalAccounts "existing"]]
 create_external "$DPERSON"
 [[- end]]
@@ -326,7 +326,7 @@ pass "with external_accounts existing, a person nobody created is refused"
 [[- end]]
 [[- if and .HasLDAP .HasLocal]]
 DPERSON="d${PERSON}"
-secret="$(directory person "$DPERSON" [[.Name]] "[[.Name]]-${ROLE}")" || fail "directory" "could not add ${DPERSON}"
+secret="$(directory person "$DPERSON" [[.Name]] "[[.Name]]-${ROLE}"[[if .Directory]] sso_people[[end]])" || fail "directory" "could not add ${DPERSON}"
 [[- if eq .ExternalAccounts "existing"]]
 create_external "$DPERSON"
 [[- end]]

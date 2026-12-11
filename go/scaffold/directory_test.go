@@ -71,7 +71,8 @@ func TestDirectoryIsRenderedOnlyWhenSet(t *testing.T) {
 		if strings.HasPrefix(path, ".agents/") || strings.HasSuffix(path, ".md") {
 			continue
 		}
-		if strings.Contains(string(b), "NewDirectory") || strings.Contains(string(b), "LDAP_URL") || strings.Contains(string(b), "tenantkit-cleanup") {
+		if strings.Contains(string(b), "NewDirectory") || strings.Contains(string(b), "LDAP_URL") || strings.Contains(string(b), "tenantkit-cleanup") ||
+			strings.Contains(string(b), "WithRoleCheck") {
 			t.Errorf("%s names the directory without directory.ldap", path)
 		}
 	}
@@ -87,6 +88,10 @@ func TestDirectoryIsRenderedOnlyWhenSet(t *testing.T) {
 			// The directory serve builds is the cleanup runner's (Phase 5a Task 11, decision 26).
 			`return directory.Fresh(ctx, db, dir, userID)`,
 			`app.Task{Name: "tenantkit-cleanup"`,
+			// Role refresh on session use and in the kit task (Phase 5a Task 12, decision 20).
+			`session.NewManager(db, internal, sessionTTL, session.WithRoleCheck(roleCheck))`,
+			`refresher.OnSessionUse`,
+			`app.Task{Name: "tenantkit-directory"`,
 		},
 		"api/cmd/reports-api/main_test.go": {"func TestServeBuildsTheDirectoryUnderOIDC(t *testing.T) {", "func ldapEnv(k string) string {",
 			"func TestServeRefusesADirectoryOutsideTheTransportRule(t *testing.T) {"},

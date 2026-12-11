@@ -279,9 +279,10 @@ func (d *fakeDirectory) Probe(ctx context.Context) error {
 }
 
 // TestRunnerPostponesWhenUnreachableOrProbeFails: the fresh check (Fresh) decides only with a passing probe; a failing
-// probe, an unreachable or ambiguous directory, a cancelled pass and two identities answering with different entries
-// each postpone the record untouched: no hook, no failure counted, nothing held. With a passing probe an absence, and
-// an entry out of sso_people or the tenant's group, confirm the loss of every role.
+// probe, an unreachable or ambiguous directory, a cancelled pass, two identities answering with different entries and
+// the absence of a person never resolved each postpone the record untouched: no hook, no failure counted, nothing
+// held. With a passing probe the absence of a once-resolved person, and an entry out of sso_people or the tenant's
+// group, confirm the loss of every role.
 func TestRunnerPostponesWhenUnreachableOrProbeFails(t *testing.T) {
 	member := ldap.Answer{Found: true, EntryUUID: "e-1", UID: "ana", InPeople: true, InTenant: true, Roles: []string{"reader"}}
 	for name, c := range map[string]struct {
@@ -293,6 +294,7 @@ func TestRunnerPostponesWhenUnreachableOrProbeFails(t *testing.T) {
 		"unreachable":                       {dir: fakeDirectory{err: &ldap.UnavailableError{Reason: "dial"}}},
 		"ambiguous":                         {dir: fakeDirectory{err: &ldap.UnavailableError{Reason: "ambiguous"}}},
 		"cancelled":                         {dir: fakeDirectory{answers: map[string]ldap.Answer{}}, cancel: true},
+		"absent, never resolved":            {dir: fakeDirectory{answers: map[string]ldap.Answer{}}},
 		"identities with different entries": {dir: fakeDirectory{answers: map[string]ldap.Answer{"sub-ana": member, "e-2": {Found: true, EntryUUID: "e-2", InPeople: true, InTenant: true}}}, second: true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -336,6 +338,8 @@ func TestRunnerPostponesWhenUnreachableOrProbeFails(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			db, _ := kittest.Open(t)
 			ana := person(t, db, "ana")
+			// Once resolved: the entry it was resolved to is stored.
+			exec(t, db, `UPDATE identities SET entry_uuid = 'e-1' WHERE user_id = $1`, ana)
 			record(t, db, ana, []string{"editor"}, []string{"editor", "reader"}, t0)
 			h := &hooks{}
 			now := t0.Add(25 * time.Hour)
