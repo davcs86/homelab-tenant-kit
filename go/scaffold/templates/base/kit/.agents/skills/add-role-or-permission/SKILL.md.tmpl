@@ -58,16 +58,16 @@ service_classes:
   `app.Deps.ServiceKeys`: it calls `ServiceKeys.Authenticate(name, key)`, which compares SHA-256 digests in constant
   time, an unknown name included, then `Deps.Authorizer.Allow` with a permission. No Connect listener accepts a
   service key: the contract's RPCs stay with sessions, access tokens and the internal caller.
-- Put `SERVICE_KEYS` in three places, or the step that lacks it fails: the manifest's `api` env as an object setting
-  (the `platform-manifest` skill); `SMOKE_ENV` in `scripts/smoke-contract.sh`, a throwaway key per class, such as
-  `SMOKE_ENV=('SERVICE_KEYS={"smoke": {"key": "<32 or more random characters>", "class": "app"}}')`; and, with `ui`, the
-  environment `pnpm test:e2e` starts the API in (`scripts/ui-e2e.sh` passes its own environment on). The generated Go
-  tests make their own. Limit of this kit version: the generated CI workflow's end-to-end step, which is the kit's,
-  sets no `SERVICE_KEYS`, so a tenant with `ui` and `service_classes` fails that step until the kit passes one; export
-  it yourself to run the tests locally.
-- With `audit: {usernames: hashed}`, `AUDIT_KEY` is needed the same way, but the kit's files carry it: the manifest
-  skeleton declares `audit_key`, and the smoke and end-to-end scripts make a throwaway key. A tenant that turns it on
-  later merges the manifest entries `go tool tenantkit check` names.
+- Put `SERVICE_KEYS` in the manifest's `api` env, as an object setting (the `platform-manifest` skill): that is the
+  one place a tenant sets it. The kit's smoke (`scripts/smoke.sh`) and, with `ui`, its end-to-end script
+  (`scripts/ui-e2e.sh`, which `pnpm test:e2e` and the generated CI workflow's end-to-end step run) read the classes
+  from `api/acl/roles.yaml` when they run, with tenantkit's roles subcommand, and give the API they start a throwaway
+  key of each class, under the class's name; they print no key. A `SERVICE_KEYS` entry in `SMOKE_ENV`
+  (`scripts/smoke-contract.sh`), or a `SERVICE_KEYS` in the environment `scripts/ui-e2e.sh` runs in, is used instead,
+  for a test of your listener that needs a key it knows. The generated Go tests make their own.
+- With `audit: {usernames: hashed}`, `AUDIT_KEY` is needed too, and the kit's files carry it the same way: the
+  manifest skeleton declares `audit_key`, and the smoke and end-to-end scripts make a throwaway key. A tenant that
+  turns it on later merges the manifest entries `go tool tenantkit check` names.
 
 ## Steps
 

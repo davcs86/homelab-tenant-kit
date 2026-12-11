@@ -8,11 +8,14 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/scaffold"
 )
 
@@ -23,9 +26,13 @@ const usage = `usage: tenantkit <command>
   upgrade                                            move to this tenantkit's kit version and rewrite kit-owned files
   gen                                                regenerate gen/ from proto/ (TENANTKIT_CODEGEN=local: buf on PATH)
   manifest mem-limit <service>                       print services.<service>.mem_limit of platform-tenant.yml
+  roles service-classes                              print the service_classes api/acl/roles.yaml declares, one a line
   cross-product count | get <index> | plan <batches> the release gate's configurations: how many, one, or their batches`
 
 var errUsage = errors.New("tenantkit: invalid arguments; see usage")
+
+// rolesFile is the tenant's role set, as the API embeds it.
+const rolesFile = "api/acl/roles.yaml"
 
 func main() {
 	if err := run(context.Background(), os.Args[1:], os.Stdout, os.Stderr); err != nil {
@@ -125,6 +132,21 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 				return err
 			}
 			fmt.Fprintln(stdout, limit)
+			return nil
+		})
+	case "roles":
+		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 1 || fs.Arg(0) != "service-classes" {
+			return errUsage
+		}
+		// The kit's smoke and end-to-end scripts give the API a throwaway SERVICE_KEYS entry for each class.
+		return inRoot(func(root string) error {
+			roles, err := acl.LoadRoles(os.DirFS(root), rolesFile)
+			if err != nil {
+				return err
+			}
+			for _, class := range slices.Sorted(maps.Keys(roles.ServiceClasses())) {
+				fmt.Fprintln(stdout, class)
+			}
 			return nil
 		})
 	case "cross-product":

@@ -95,8 +95,10 @@ unset), `store_options: {secure_delete: true}` (SQLite only), `audit: {usernames
 with an HMAC of the username keyed by `AUDIT_KEY`), `directory: {ldap: true}` (below) and `ui: {user_screens,
 token_screen}` (`false` leaves out the kit's user and role screens, or its token screen); `api/acl/roles.yaml` may
 declare `service_classes`, whose callers authenticate to the tenant's own listeners with `SERVICE_KEYS` (never to a
-Connect listener). The `setup-tenant`, `configure-identity`, `platform-manifest` and `add-role-or-permission` skills
-describe each. Two more tenant-owned files,
+Connect listener): the tenant passes it in the manifest only, and `scripts/smoke.sh` and `scripts/ui-e2e.sh` give the
+API they start a throwaway key of each class, read from `roles.yaml` when they run
+(`tenantkit roles service-classes` lists them), unless `SMOKE_ENV` or the environment gives one. The `setup-tenant`,
+`configure-identity`, `platform-manifest` and `add-role-or-permission` skills describe each. Two more tenant-owned files,
 `api/internal/tasks/tasks.go` (background tasks and health checks joining `/healthz`) and
 `api/internal/legacy/import.go` (the one-time import from `IMPORT_FROM`, with `<name>-api migrate --import-status`,
 `--import-check` and `--import`), are written once with a default that does nothing, by `new` and, when absent, by

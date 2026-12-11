@@ -23,9 +23,11 @@ esac
 [[- end]]
 # The tenant's own settings, as -e NAME=value for every docker run of the API image; an entry's value is never printed.
 TENANT_ENV=()
+OWN_SERVICE_KEYS=""
 for v in "${SMOKE_ENV[@]}"; do
   case "${v%%=*}" in
   "$v" | "" | [!A-Za-z_]* | *[!A-Za-z0-9_]*) echo "FAIL contract: SMOKE_ENV in ${CONTRACT} has an entry that is not NAME=value" >&2; exit 1 ;;
+  SERVICE_KEYS) OWN_SERVICE_KEYS=1 ;;
   esac
   TENANT_ENV+=(-e "$v")
 done
@@ -63,6 +65,18 @@ SSO_ENV=(-e "OIDC_ISSUER=${ISSUER}"[[if .HasMCP]] -e "MCP_OAUTH_ISSUER=${ISSUER}
 MEMORY="$(cd "$(dirname "$0")/.." && go tool tenantkit manifest mem-limit api)" ||
   { echo "FAIL manifest: services.api.mem_limit could not be read from platform-tenant.yml" >&2; exit 1; }
 HARDENED=(--read-only --cap-drop ALL --security-opt no-new-privileges --memory "$MEMORY")
+# serve needs SERVICE_KEYS while api/acl/roles.yaml declares service_classes: unless SMOKE_ENV gives its own, every
+# serve gets a throwaway key of each class, under the class's name. No key is printed.
+SERVICE_ENV=()
+if [ -z "$OWN_SERVICE_KEYS" ]; then
+  CLASSES="$(cd "$(dirname "$0")/.." && go tool tenantkit roles service-classes)" ||
+    { echo "FAIL roles: the service classes could not be read from api/acl/roles.yaml" >&2; exit 1; }
+  KEYS=""
+  for class in $CLASSES; do
+    KEYS+="${KEYS:+,}\"${class}\":{\"key\":\"$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')\",\"class\":\"${class}\"}"
+  done
+  [ -z "$KEYS" ] || SERVICE_ENV=(-e "SERVICE_KEYS={${KEYS}}")
+fi
 [[- if .UsesDirectory]]
 DIRECTORY="$(mktemp -d)"
 # The CA of the test directory's certificate, where the API reads it.
@@ -127,7 +141,7 @@ base64 -d <<<"H4sIAAAAAAACAwsO9MksSVVIyy/KTSxRMGZgYmBkZHBQUGBgYGAEYiYGBADxWdD4hA
 chmod 755 "$LEGACY"
 chmod 644 "${LEGACY}/[[.Name]].db"
 if out="$(docker run --rm --network none "${HARDENED[@]}" -v "${LEGACY}:/data:ro" -e INTERNAL_API_TOKEN="$TOKEN" \
-  [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" 2>&1)"; then
+  [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]]"${SERVICE_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" 2>&1)"; then
   fail "legacy data" "serve started on a legacy file under the kit's name"
 fi
 grep -q "/data/[[.Name]].db has tables and no tenantkit_schema_version" <<<"$out" || fail "legacy data" "the refusal does not name the file: ${out}"
@@ -144,7 +158,7 @@ UNUSED_LDAP_ENV=(-e LDAP_URL=ldap://localhost:3890 -e "LDAP_BASE_DN=dc=smoke,dc=
 [[- end]]
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "${IMPORT_VOLUME}:/data" -v "${LEGACY}:/legacy:ro" -e IMPORT_FROM=/legacy \
   -p "127.0.0.1:${PORT}:[[.APIPort]]" [[if .HasMCP]]-p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" [[end]]-e INTERNAL_API_TOKEN="$TOKEN" \
-  [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .UsesDirectory]]"${UNUSED_LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .UsesDirectory]]"${UNUSED_LDAP_ENV[@]}" [[end]]"${SERVICE_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 status=""
 for _ in $(seq 1 30); do
   status="$(curl -sS -o "$IMPORT_OUT" -w '%{http_code}' "http://127.0.0.1:${PORT}/healthz" 2>/dev/null)" && break
@@ -201,7 +215,7 @@ set +a
 pass "the test directory answers"
 [[- end]]
 docker run -d --name "$NAME" "${HARDENED[@]}" --network "container:${DATABASE}" -e DATABASE_URL \
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .UsesDirectory]]"${LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .UsesDirectory]]"${LDAP_ENV[@]}" [[end]]"${SERVICE_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- else -]]
 docker volume create "$VOLUME" >/dev/null
 [[- if .UsesDirectory]]
@@ -214,11 +228,11 @@ set -a
 set +a
 pass "the test directory answers"
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data --network "container:${DIRECTORY_CONTAINER}" \
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${LDAP_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${LDAP_ENV[@]}" "${SERVICE_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- else]]
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "$VOLUME":/data -p "127.0.0.1:${PORT}:[[.APIPort]]" \[[if .HasMCP]]
   -p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" \[[end]]
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]]"${SERVICE_ENV[@]}" "${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- end]]
 [[- end]]
 wait_healthy "serve answers /healthz on a read-only root"
