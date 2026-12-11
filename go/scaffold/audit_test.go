@@ -57,9 +57,17 @@ func TestAuditKeyIsRenderedOnlyWhenHashed(t *testing.T) {
 		t.Error("audit.usernames plain renders differently from no audit")
 	}
 	for path, b := range plain {
+		// The vendored skills describe every option, identically in every tenant (TestVendoredCopiesMatchKit), as in
+		// TestDirectoryIsRenderedOnlyWhenSet; the code, scripts, manifest and .agents/tenantkit.md name the key only with it.
+		if strings.HasPrefix(path, ".agents/skills/") {
+			continue
+		}
 		if strings.Contains(string(b), "AUDIT_KEY") || strings.Contains(string(b), "audit_key") || strings.Contains(string(b), "WithAuditKey") {
 			t.Errorf("%s names the audit key without audit.usernames hashed", path)
 		}
+	}
+	if s := string(plain[".agents/skills/configure-identity/SKILL.md"]); !strings.Contains(s, "AUDIT_KEY") || !strings.Contains(s, "audit_key") {
+		t.Error("the configure-identity skill does not document AUDIT_KEY and audit_key for audit.usernames hashed")
 	}
 	hashed := rendered(t, auditBase+"audit: {usernames: hashed}\n")
 	for path, wants := range map[string][]string{
