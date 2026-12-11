@@ -20,6 +20,8 @@ var Methods = map[string]rpc.MethodAccess{
 	"/tenantkit.identity.v1.AdminService/AssignRole":          {Permission: PermTenantkitUsersManage},
 	"/tenantkit.identity.v1.AdminService/RevokeRole":          {Permission: PermTenantkitUsersManage},
 	"/tenantkit.identity.v1.AdminService/ListRoles":           {Permission: PermTenantkitUsersRead},
+	"/tenantkit.identity.v1.AdminService/UnlinkIdentity":      {Permission: PermTenantkitUsersManage},
+	"/tenantkit.identity.v1.AdminService/RelinkIdentity":      {Permission: PermTenantkitUsersManage},
 	"/tenantkit.identity.v1.AccessTokenService/ListTokens":    {Authenticated: true},
 	"/tenantkit.identity.v1.AccessTokenService/CreateToken":   {Authenticated: true},
 	"/tenantkit.identity.v1.AccessTokenService/RevokeToken":   {Authenticated: true},

@@ -18,6 +18,7 @@ import (
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/directory"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
+	"github.com/davcs86/homelab-tenant-kit/go/identity/ldap"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/sessionsvc"
 	"github.com/davcs86/homelab-tenant-kit/go/store"
@@ -41,7 +42,20 @@ const usage = `usage: admin <verb>
       the issuer is the provider's URL as the service is configured with it, or ldap for the directory, whose
       subject is the person's entryUUID
       link keeps the user's local password, sessions and access tokens, but drops their assigned roles:
-      a local sign-in, a session or an access token of a linked user then holds no role at all`
+      a local sign-in, a session or an access token of a linked user then holds no role at all
+  unlink <username> [--issuer <issuer>]                   removes the identity and ends the user's sessions
+      the issuer defaults to the service's single sign-on issuer (with tenantkit.yaml's directory); removing the
+      user's last identity from a directory or a provider also runs the role-loss hook and clears their roles
+  relink <username> --issuer <issuer> --subject <subject> replaces the identity from the issuer, keeping the roles
+With tenantkit.yaml's directory, in the running API container (docker compose exec <tenant>-api):
+  enable <username>                      a directory user is resolved first and must hold a role
+  recheck                                every directory user past the 24-hour bound, checked and applied, no cap
+  held-pass list [--ids]                 the people a held pass kept (--ids: their user ids)
+  held-pass apply                        re-checks each and applies only the losses still confirmed
+  pending-cleanup list [--ids]           the role-loss cleanups not yet run (--ids: one line each)
+  pending-cleanup apply <username>|--all runs a cleanup now, after a fresh check
+  pending-cleanup cancel <username>|--all
+  pending-cleanup suspend|resume         stops or restarts the cleanup runner, across restarts`
 
 // Env is what the verbs act on. Passwords are read from Stdin only; nothing secret is written
 // except a new access token, once, to Stdout. Each change writes one audit line to Stderr.
@@ -54,8 +68,40 @@ type Env struct {
 	// Sources are the identity sources compiled in and AuthMode is AUTH_MODE; unset, password sign-in is assumed on.
 	Sources  []string
 	AuthMode string
-	// RoleLoss is the tenant's role-loss hook, which disable runs inside its transaction (spec 2026-12-09 decision 26).
+	// RoleLoss is the tenant's role-loss hook, which disable and the last unlink run inside their transaction, and a
+	// pending cleanup's apply runs (spec 2026-12-09 decision 26).
 	RoleLoss directory.Hook
+	// UsesDirectory is tenantkit.yaml's directory; Tenant is the tenant's name, which a refusal of a verb needing the
+	// directory names. Directory and Cleanup are the directory's refresher and cleanup runner, nil in a process without
+	// the directory's settings (a network-less admin service, spec 2026-12-09 §6.8): there those verbs are refused.
+	UsesDirectory bool
+	Tenant        string
+	Directory     *directory.Refresher
+	Cleanup       *directory.Runner
+	// Issuer is the identity unlink removes when --issuer is not given; empty, --issuer is needed.
+	Issuer string
+}
+
+// needsDirectory refuses verb unless the directory's refresher and runner are here.
+func (e Env) needsDirectory(verb string) error {
+	switch {
+	case !e.UsesDirectory:
+		return fmt.Errorf("admin: %s needs tenantkit.yaml's directory, which this tenant does not use", verb)
+	case e.Directory == nil || e.Cleanup == nil:
+		return fmt.Errorf("admin: needs the directory: run it in the running API container: docker compose exec %s-api /%s-api admin %s",
+			e.Tenant, e.Tenant, verb)
+	}
+	return nil
+}
+
+// directoryError is the CLI's answer to an error of the directory's: a directory that did not answer is named by its
+// reason only, never by what its error holds.
+func directoryError(err error) error {
+	var down *ldap.UnavailableError
+	if errors.As(err, &down) {
+		return fmt.Errorf("admin: the directory did not answer (%s): %w", down.Reason, identity.ErrUnavailable)
+	}
+	return err
 }
 
 // errNoLocalSignIn refuses a local password where nobody signs in with one.
@@ -138,6 +184,15 @@ func run(ctx context.Context, env Env, args []string) error {
 		if err != nil {
 			return err
 		}
+		if verb == "enable" && env.UsesDirectory {
+			if err := enableDirectoryUser(ctx, env, id); !errors.Is(err, errLocalUser) {
+				if err != nil {
+					return err
+				}
+				fmt.Fprintf(env.Stdout, "enabled %s; their roles are the directory's\n", pos[0])
+				return nil
+			}
+		}
 		if err := ops(env).SetDisabled(ctx, useradmin.HostOperator, id, verb == "disable"); err != nil {
 			return err
 		}
@@ -203,6 +258,16 @@ func run(ctx context.Context, env Env, args []string) error {
 		return nil
 	case "create-external", "link":
 		return external(ctx, env, verb, rest)
+	case "unlink":
+		return unlink(ctx, env, rest)
+	case "relink":
+		return relink(ctx, env, rest)
+	case "recheck":
+		return recheck(ctx, env, rest)
+	case "held-pass":
+		return heldPass(ctx, env, rest)
+	case "pending-cleanup":
+		return pendingCleanup(ctx, env, rest)
 	case "token":
 		if len(rest) == 0 || rest[0] != "create" {
 			return errUsage

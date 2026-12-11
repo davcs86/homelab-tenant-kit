@@ -72,7 +72,8 @@ func TestDirectoryIsRenderedOnlyWhenSet(t *testing.T) {
 			continue
 		}
 		if strings.Contains(string(b), "NewDirectory") || strings.Contains(string(b), "LDAP_URL") || strings.Contains(string(b), "tenantkit-cleanup") ||
-			strings.Contains(string(b), "WithRoleCheck") {
+			strings.Contains(string(b), "WithRoleCheck") || strings.Contains(string(b), "UsesDirectory") ||
+			strings.Contains(string(b), "WithSignInChanges") {
 			t.Errorf("%s names the directory without directory.ldap", path)
 		}
 	}
@@ -92,9 +93,16 @@ func TestDirectoryIsRenderedOnlyWhenSet(t *testing.T) {
 			`session.NewManager(db, internal, sessionTTL, session.WithRoleCheck(roleCheck))`,
 			`refresher.OnSessionUse`,
 			`app.Task{Name: "tenantkit-directory"`,
+			// A role change found at sign-in (the gap-fill after Task 12, decision 20).
+			`sessionsvc.WithSignInChanges(directory.SignIn)`,
+			// The admin CLI's directory verbs (Phase 5a Task 13, §6.8): refused without the directory's settings.
+			`UsesDirectory: true, Tenant: "reports"`,
+			`Issuer: cfg.OIDCIssuer}`,
+			`env.Directory = &directory.Refresher{`,
 		},
 		"api/cmd/reports-api/main_test.go": {"func TestServeBuildsTheDirectoryUnderOIDC(t *testing.T) {", "func ldapEnv(k string) string {",
-			"func TestServeRefusesADirectoryOutsideTheTransportRule(t *testing.T) {"},
+			"func TestServeRefusesADirectoryOutsideTheTransportRule(t *testing.T) {",
+			"func TestAdminRefusesDirectoryVerbsWithoutTheDirectory(t *testing.T) {"},
 		"scripts/directory.sh": {"directory.sh start <dir> <tenant>"},
 		"scripts/smoke.sh":     {`directory start reports`, `"${LDAP_ENV[@]}"`},
 		"scripts/ui-e2e.sh":    {`bash "$DIRECTORY_SH" start "$DIRECTORY" reports`},

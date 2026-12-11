@@ -741,6 +741,193 @@ func (*RevokeRoleResponse) Descriptor() ([]byte, []int) {
 	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{13}
 }
 
+type UnlinkIdentityRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// The provider's URL as the service is configured with it, or ldap for the directory; never local.
+	Issuer        string `protobuf:"bytes,2,opt,name=issuer,proto3" json:"issuer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlinkIdentityRequest) Reset() {
+	*x = UnlinkIdentityRequest{}
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlinkIdentityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlinkIdentityRequest) ProtoMessage() {}
+
+func (x *UnlinkIdentityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlinkIdentityRequest.ProtoReflect.Descriptor instead.
+func (*UnlinkIdentityRequest) Descriptor() ([]byte, []int) {
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *UnlinkIdentityRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *UnlinkIdentityRequest) GetIssuer() string {
+	if x != nil {
+		return x.Issuer
+	}
+	return ""
+}
+
+type UnlinkIdentityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlinkIdentityResponse) Reset() {
+	*x = UnlinkIdentityResponse{}
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlinkIdentityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlinkIdentityResponse) ProtoMessage() {}
+
+func (x *UnlinkIdentityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlinkIdentityResponse.ProtoReflect.Descriptor instead.
+func (*UnlinkIdentityResponse) Descriptor() ([]byte, []int) {
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{15}
+}
+
+type RelinkIdentityRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// The provider's URL as the service is configured with it, or ldap for the directory; never local.
+	Issuer string `protobuf:"bytes,2,opt,name=issuer,proto3" json:"issuer,omitempty"`
+	// The person's new subject at the issuer: for single sign-on the sso-sub, for ldap the entryUUID.
+	Subject       string `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelinkIdentityRequest) Reset() {
+	*x = RelinkIdentityRequest{}
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelinkIdentityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelinkIdentityRequest) ProtoMessage() {}
+
+func (x *RelinkIdentityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelinkIdentityRequest.ProtoReflect.Descriptor instead.
+func (*RelinkIdentityRequest) Descriptor() ([]byte, []int) {
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RelinkIdentityRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *RelinkIdentityRequest) GetIssuer() string {
+	if x != nil {
+		return x.Issuer
+	}
+	return ""
+}
+
+func (x *RelinkIdentityRequest) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+type RelinkIdentityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelinkIdentityResponse) Reset() {
+	*x = RelinkIdentityResponse{}
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelinkIdentityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelinkIdentityResponse) ProtoMessage() {}
+
+func (x *RelinkIdentityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelinkIdentityResponse.ProtoReflect.Descriptor instead.
+func (*RelinkIdentityResponse) Descriptor() ([]byte, []int) {
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{17}
+}
+
 type ListRolesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -749,7 +936,7 @@ type ListRolesRequest struct {
 
 func (x *ListRolesRequest) Reset() {
 	*x = ListRolesRequest{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[14]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -761,7 +948,7 @@ func (x *ListRolesRequest) String() string {
 func (*ListRolesRequest) ProtoMessage() {}
 
 func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[14]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -774,7 +961,7 @@ func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRolesRequest.ProtoReflect.Descriptor instead.
 func (*ListRolesRequest) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{14}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{18}
 }
 
 type Role struct {
@@ -787,7 +974,7 @@ type Role struct {
 
 func (x *Role) Reset() {
 	*x = Role{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[15]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -799,7 +986,7 @@ func (x *Role) String() string {
 func (*Role) ProtoMessage() {}
 
 func (x *Role) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[15]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -812,7 +999,7 @@ func (x *Role) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Role.ProtoReflect.Descriptor instead.
 func (*Role) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{15}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Role) GetName() string {
@@ -838,7 +1025,7 @@ type ListRolesResponse struct {
 
 func (x *ListRolesResponse) Reset() {
 	*x = ListRolesResponse{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[16]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -850,7 +1037,7 @@ func (x *ListRolesResponse) String() string {
 func (*ListRolesResponse) ProtoMessage() {}
 
 func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[16]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -863,7 +1050,7 @@ func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRolesResponse.ProtoReflect.Descriptor instead.
 func (*ListRolesResponse) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{16}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListRolesResponse) GetRoles() []*Role {
@@ -888,7 +1075,7 @@ type AccessToken struct {
 
 func (x *AccessToken) Reset() {
 	*x = AccessToken{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[17]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -900,7 +1087,7 @@ func (x *AccessToken) String() string {
 func (*AccessToken) ProtoMessage() {}
 
 func (x *AccessToken) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[17]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -913,7 +1100,7 @@ func (x *AccessToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessToken.ProtoReflect.Descriptor instead.
 func (*AccessToken) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{17}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AccessToken) GetId() string {
@@ -959,7 +1146,7 @@ type ListTokensRequest struct {
 
 func (x *ListTokensRequest) Reset() {
 	*x = ListTokensRequest{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[18]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -971,7 +1158,7 @@ func (x *ListTokensRequest) String() string {
 func (*ListTokensRequest) ProtoMessage() {}
 
 func (x *ListTokensRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[18]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -984,7 +1171,7 @@ func (x *ListTokensRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTokensRequest.ProtoReflect.Descriptor instead.
 func (*ListTokensRequest) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{18}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{22}
 }
 
 type ListTokensResponse struct {
@@ -998,7 +1185,7 @@ type ListTokensResponse struct {
 
 func (x *ListTokensResponse) Reset() {
 	*x = ListTokensResponse{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[19]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1010,7 +1197,7 @@ func (x *ListTokensResponse) String() string {
 func (*ListTokensResponse) ProtoMessage() {}
 
 func (x *ListTokensResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[19]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1023,7 +1210,7 @@ func (x *ListTokensResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTokensResponse.ProtoReflect.Descriptor instead.
 func (*ListTokensResponse) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{19}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListTokensResponse) GetTokens() []*AccessToken {
@@ -1052,7 +1239,7 @@ type CreateTokenRequest struct {
 
 func (x *CreateTokenRequest) Reset() {
 	*x = CreateTokenRequest{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[20]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1064,7 +1251,7 @@ func (x *CreateTokenRequest) String() string {
 func (*CreateTokenRequest) ProtoMessage() {}
 
 func (x *CreateTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[20]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1077,7 +1264,7 @@ func (x *CreateTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTokenRequest.ProtoReflect.Descriptor instead.
 func (*CreateTokenRequest) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{20}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreateTokenRequest) GetName() string {
@@ -1112,7 +1299,7 @@ type CreateTokenResponse struct {
 
 func (x *CreateTokenResponse) Reset() {
 	*x = CreateTokenResponse{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[21]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1124,7 +1311,7 @@ func (x *CreateTokenResponse) String() string {
 func (*CreateTokenResponse) ProtoMessage() {}
 
 func (x *CreateTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[21]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1137,7 +1324,7 @@ func (x *CreateTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTokenResponse.ProtoReflect.Descriptor instead.
 func (*CreateTokenResponse) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{21}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CreateTokenResponse) GetToken() string {
@@ -1163,7 +1350,7 @@ type RevokeTokenRequest struct {
 
 func (x *RevokeTokenRequest) Reset() {
 	*x = RevokeTokenRequest{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[22]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1175,7 +1362,7 @@ func (x *RevokeTokenRequest) String() string {
 func (*RevokeTokenRequest) ProtoMessage() {}
 
 func (x *RevokeTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[22]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1188,7 +1375,7 @@ func (x *RevokeTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeTokenRequest.ProtoReflect.Descriptor instead.
 func (*RevokeTokenRequest) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{22}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RevokeTokenRequest) GetId() string {
@@ -1206,7 +1393,7 @@ type RevokeTokenResponse struct {
 
 func (x *RevokeTokenResponse) Reset() {
 	*x = RevokeTokenResponse{}
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[23]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1218,7 +1405,7 @@ func (x *RevokeTokenResponse) String() string {
 func (*RevokeTokenResponse) ProtoMessage() {}
 
 func (x *RevokeTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[23]
+	mi := &file_tenantkit_identity_v1_admin_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1231,7 +1418,7 @@ func (x *RevokeTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeTokenResponse.ProtoReflect.Descriptor instead.
 func (*RevokeTokenResponse) Descriptor() ([]byte, []int) {
-	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{23}
+	return file_tenantkit_identity_v1_admin_proto_rawDescGZIP(), []int{27}
 }
 
 var File_tenantkit_identity_v1_admin_proto protoreflect.FileDescriptor
@@ -1283,7 +1470,18 @@ const file_tenantkit_identity_v1_admin_proto_rawDesc = "" +
 	"\xbaH\a\xc8\x01\x01r\x02\x18@R\x06userId\x12\x1e\n" +
 	"\x04role\x18\x02 \x01(\tB\n" +
 	"\xbaH\a\xc8\x01\x01r\x02\x18@R\x04role\"\x14\n" +
-	"\x12RevokeRoleResponse\"\x12\n" +
+	"\x12RevokeRoleResponse\"a\n" +
+	"\x15UnlinkIdentityRequest\x12#\n" +
+	"\auser_id\x18\x01 \x01(\tB\n" +
+	"\xbaH\a\xc8\x01\x01r\x02\x18@R\x06userId\x12#\n" +
+	"\x06issuer\x18\x02 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\x80\x04R\x06issuer\"\x18\n" +
+	"\x16UnlinkIdentityResponse\"\x88\x01\n" +
+	"\x15RelinkIdentityRequest\x12#\n" +
+	"\auser_id\x18\x01 \x01(\tB\n" +
+	"\xbaH\a\xc8\x01\x01r\x02\x18@R\x06userId\x12#\n" +
+	"\x06issuer\x18\x02 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\x80\x04R\x06issuer\x12%\n" +
+	"\asubject\x18\x03 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\xff\x01R\asubject\"\x18\n" +
+	"\x16RelinkIdentityResponse\"\x12\n" +
 	"\x10ListRolesRequest\"<\n" +
 	"\x04Role\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
@@ -1313,7 +1511,7 @@ const file_tenantkit_identity_v1_admin_proto_rawDesc = "" +
 	"\x12RevokeTokenRequest\x12\x1a\n" +
 	"\x02id\x18\x01 \x01(\tB\n" +
 	"\xbaH\a\xc8\x01\x01r\x02\x18@R\x02id\"\x15\n" +
-	"\x13RevokeTokenResponse2\xb6\a\n" +
+	"\x13RevokeTokenResponse2\xd2\t\n" +
 	"\fAdminService\x12\x8a\x01\n" +
 	"\tListUsers\x12'.tenantkit.identity.v1.ListUsersRequest\x1a(.tenantkit.identity.v1.ListUsersResponse\"*\x8a\xb5\x18&\"\x0etenantkit_user\n" +
 	"\x14tenantkit_users:read\x12\x7f\n" +
@@ -1331,7 +1529,11 @@ const file_tenantkit_identity_v1_admin_proto_rawDesc = "" +
 	"RevokeRole\x12(.tenantkit.identity.v1.RevokeRoleRequest\x1a).tenantkit.identity.v1.RevokeRoleResponse\"\x1c\x8a\xb5\x18\x18\n" +
 	"\x16tenantkit_users:manage\x12z\n" +
 	"\tListRoles\x12'.tenantkit.identity.v1.ListRolesRequest\x1a(.tenantkit.identity.v1.ListRolesResponse\"\x1a\x8a\xb5\x18\x16\n" +
-	"\x14tenantkit_users:read2\xdb\x02\n" +
+	"\x14tenantkit_users:read\x12\x8b\x01\n" +
+	"\x0eUnlinkIdentity\x12,.tenantkit.identity.v1.UnlinkIdentityRequest\x1a-.tenantkit.identity.v1.UnlinkIdentityResponse\"\x1c\x8a\xb5\x18\x18\n" +
+	"\x16tenantkit_users:manage\x12\x8b\x01\n" +
+	"\x0eRelinkIdentity\x12,.tenantkit.identity.v1.RelinkIdentityRequest\x1a-.tenantkit.identity.v1.RelinkIdentityResponse\"\x1c\x8a\xb5\x18\x18\n" +
+	"\x16tenantkit_users:manage2\xdb\x02\n" +
 	"\x12AccessTokenService\x12i\n" +
 	"\n" +
 	"ListTokens\x12(.tenantkit.identity.v1.ListTokensRequest\x1a).tenantkit.identity.v1.ListTokensResponse\"\x06\x8a\xb5\x18\x02(\x01\x12l\n" +
@@ -1351,7 +1553,7 @@ func file_tenantkit_identity_v1_admin_proto_rawDescGZIP() []byte {
 }
 
 var file_tenantkit_identity_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_tenantkit_identity_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_tenantkit_identity_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_tenantkit_identity_v1_admin_proto_goTypes = []any{
 	(AdminRefusal_Reason)(0),        // 0: tenantkit.identity.v1.AdminRefusal.Reason
 	(*AdminRefusal)(nil),            // 1: tenantkit.identity.v1.AdminRefusal
@@ -1368,51 +1570,59 @@ var file_tenantkit_identity_v1_admin_proto_goTypes = []any{
 	(*AssignRoleResponse)(nil),      // 12: tenantkit.identity.v1.AssignRoleResponse
 	(*RevokeRoleRequest)(nil),       // 13: tenantkit.identity.v1.RevokeRoleRequest
 	(*RevokeRoleResponse)(nil),      // 14: tenantkit.identity.v1.RevokeRoleResponse
-	(*ListRolesRequest)(nil),        // 15: tenantkit.identity.v1.ListRolesRequest
-	(*Role)(nil),                    // 16: tenantkit.identity.v1.Role
-	(*ListRolesResponse)(nil),       // 17: tenantkit.identity.v1.ListRolesResponse
-	(*AccessToken)(nil),             // 18: tenantkit.identity.v1.AccessToken
-	(*ListTokensRequest)(nil),       // 19: tenantkit.identity.v1.ListTokensRequest
-	(*ListTokensResponse)(nil),      // 20: tenantkit.identity.v1.ListTokensResponse
-	(*CreateTokenRequest)(nil),      // 21: tenantkit.identity.v1.CreateTokenRequest
-	(*CreateTokenResponse)(nil),     // 22: tenantkit.identity.v1.CreateTokenResponse
-	(*RevokeTokenRequest)(nil),      // 23: tenantkit.identity.v1.RevokeTokenRequest
-	(*RevokeTokenResponse)(nil),     // 24: tenantkit.identity.v1.RevokeTokenResponse
-	(*timestamppb.Timestamp)(nil),   // 25: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),     // 26: google.protobuf.Duration
+	(*UnlinkIdentityRequest)(nil),   // 15: tenantkit.identity.v1.UnlinkIdentityRequest
+	(*UnlinkIdentityResponse)(nil),  // 16: tenantkit.identity.v1.UnlinkIdentityResponse
+	(*RelinkIdentityRequest)(nil),   // 17: tenantkit.identity.v1.RelinkIdentityRequest
+	(*RelinkIdentityResponse)(nil),  // 18: tenantkit.identity.v1.RelinkIdentityResponse
+	(*ListRolesRequest)(nil),        // 19: tenantkit.identity.v1.ListRolesRequest
+	(*Role)(nil),                    // 20: tenantkit.identity.v1.Role
+	(*ListRolesResponse)(nil),       // 21: tenantkit.identity.v1.ListRolesResponse
+	(*AccessToken)(nil),             // 22: tenantkit.identity.v1.AccessToken
+	(*ListTokensRequest)(nil),       // 23: tenantkit.identity.v1.ListTokensRequest
+	(*ListTokensResponse)(nil),      // 24: tenantkit.identity.v1.ListTokensResponse
+	(*CreateTokenRequest)(nil),      // 25: tenantkit.identity.v1.CreateTokenRequest
+	(*CreateTokenResponse)(nil),     // 26: tenantkit.identity.v1.CreateTokenResponse
+	(*RevokeTokenRequest)(nil),      // 27: tenantkit.identity.v1.RevokeTokenRequest
+	(*RevokeTokenResponse)(nil),     // 28: tenantkit.identity.v1.RevokeTokenResponse
+	(*timestamppb.Timestamp)(nil),   // 29: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),     // 30: google.protobuf.Duration
 }
 var file_tenantkit_identity_v1_admin_proto_depIdxs = []int32{
 	0,  // 0: tenantkit.identity.v1.AdminRefusal.reason:type_name -> tenantkit.identity.v1.AdminRefusal.Reason
 	2,  // 1: tenantkit.identity.v1.ListUsersResponse.users:type_name -> tenantkit.identity.v1.ManagedUser
 	2,  // 2: tenantkit.identity.v1.CreateUserResponse.user:type_name -> tenantkit.identity.v1.ManagedUser
-	16, // 3: tenantkit.identity.v1.ListRolesResponse.roles:type_name -> tenantkit.identity.v1.Role
-	25, // 4: tenantkit.identity.v1.AccessToken.expires_at:type_name -> google.protobuf.Timestamp
-	25, // 5: tenantkit.identity.v1.AccessToken.created_at:type_name -> google.protobuf.Timestamp
-	18, // 6: tenantkit.identity.v1.ListTokensResponse.tokens:type_name -> tenantkit.identity.v1.AccessToken
-	26, // 7: tenantkit.identity.v1.CreateTokenRequest.ttl:type_name -> google.protobuf.Duration
-	18, // 8: tenantkit.identity.v1.CreateTokenResponse.access_token:type_name -> tenantkit.identity.v1.AccessToken
+	20, // 3: tenantkit.identity.v1.ListRolesResponse.roles:type_name -> tenantkit.identity.v1.Role
+	29, // 4: tenantkit.identity.v1.AccessToken.expires_at:type_name -> google.protobuf.Timestamp
+	29, // 5: tenantkit.identity.v1.AccessToken.created_at:type_name -> google.protobuf.Timestamp
+	22, // 6: tenantkit.identity.v1.ListTokensResponse.tokens:type_name -> tenantkit.identity.v1.AccessToken
+	30, // 7: tenantkit.identity.v1.CreateTokenRequest.ttl:type_name -> google.protobuf.Duration
+	22, // 8: tenantkit.identity.v1.CreateTokenResponse.access_token:type_name -> tenantkit.identity.v1.AccessToken
 	3,  // 9: tenantkit.identity.v1.AdminService.ListUsers:input_type -> tenantkit.identity.v1.ListUsersRequest
 	5,  // 10: tenantkit.identity.v1.AdminService.CreateUser:input_type -> tenantkit.identity.v1.CreateUserRequest
 	7,  // 11: tenantkit.identity.v1.AdminService.SetUserDisabled:input_type -> tenantkit.identity.v1.SetUserDisabledRequest
 	9,  // 12: tenantkit.identity.v1.AdminService.ResetPassword:input_type -> tenantkit.identity.v1.ResetPasswordRequest
 	11, // 13: tenantkit.identity.v1.AdminService.AssignRole:input_type -> tenantkit.identity.v1.AssignRoleRequest
 	13, // 14: tenantkit.identity.v1.AdminService.RevokeRole:input_type -> tenantkit.identity.v1.RevokeRoleRequest
-	15, // 15: tenantkit.identity.v1.AdminService.ListRoles:input_type -> tenantkit.identity.v1.ListRolesRequest
-	19, // 16: tenantkit.identity.v1.AccessTokenService.ListTokens:input_type -> tenantkit.identity.v1.ListTokensRequest
-	21, // 17: tenantkit.identity.v1.AccessTokenService.CreateToken:input_type -> tenantkit.identity.v1.CreateTokenRequest
-	23, // 18: tenantkit.identity.v1.AccessTokenService.RevokeToken:input_type -> tenantkit.identity.v1.RevokeTokenRequest
-	4,  // 19: tenantkit.identity.v1.AdminService.ListUsers:output_type -> tenantkit.identity.v1.ListUsersResponse
-	6,  // 20: tenantkit.identity.v1.AdminService.CreateUser:output_type -> tenantkit.identity.v1.CreateUserResponse
-	8,  // 21: tenantkit.identity.v1.AdminService.SetUserDisabled:output_type -> tenantkit.identity.v1.SetUserDisabledResponse
-	10, // 22: tenantkit.identity.v1.AdminService.ResetPassword:output_type -> tenantkit.identity.v1.ResetPasswordResponse
-	12, // 23: tenantkit.identity.v1.AdminService.AssignRole:output_type -> tenantkit.identity.v1.AssignRoleResponse
-	14, // 24: tenantkit.identity.v1.AdminService.RevokeRole:output_type -> tenantkit.identity.v1.RevokeRoleResponse
-	17, // 25: tenantkit.identity.v1.AdminService.ListRoles:output_type -> tenantkit.identity.v1.ListRolesResponse
-	20, // 26: tenantkit.identity.v1.AccessTokenService.ListTokens:output_type -> tenantkit.identity.v1.ListTokensResponse
-	22, // 27: tenantkit.identity.v1.AccessTokenService.CreateToken:output_type -> tenantkit.identity.v1.CreateTokenResponse
-	24, // 28: tenantkit.identity.v1.AccessTokenService.RevokeToken:output_type -> tenantkit.identity.v1.RevokeTokenResponse
-	19, // [19:29] is the sub-list for method output_type
-	9,  // [9:19] is the sub-list for method input_type
+	19, // 15: tenantkit.identity.v1.AdminService.ListRoles:input_type -> tenantkit.identity.v1.ListRolesRequest
+	15, // 16: tenantkit.identity.v1.AdminService.UnlinkIdentity:input_type -> tenantkit.identity.v1.UnlinkIdentityRequest
+	17, // 17: tenantkit.identity.v1.AdminService.RelinkIdentity:input_type -> tenantkit.identity.v1.RelinkIdentityRequest
+	23, // 18: tenantkit.identity.v1.AccessTokenService.ListTokens:input_type -> tenantkit.identity.v1.ListTokensRequest
+	25, // 19: tenantkit.identity.v1.AccessTokenService.CreateToken:input_type -> tenantkit.identity.v1.CreateTokenRequest
+	27, // 20: tenantkit.identity.v1.AccessTokenService.RevokeToken:input_type -> tenantkit.identity.v1.RevokeTokenRequest
+	4,  // 21: tenantkit.identity.v1.AdminService.ListUsers:output_type -> tenantkit.identity.v1.ListUsersResponse
+	6,  // 22: tenantkit.identity.v1.AdminService.CreateUser:output_type -> tenantkit.identity.v1.CreateUserResponse
+	8,  // 23: tenantkit.identity.v1.AdminService.SetUserDisabled:output_type -> tenantkit.identity.v1.SetUserDisabledResponse
+	10, // 24: tenantkit.identity.v1.AdminService.ResetPassword:output_type -> tenantkit.identity.v1.ResetPasswordResponse
+	12, // 25: tenantkit.identity.v1.AdminService.AssignRole:output_type -> tenantkit.identity.v1.AssignRoleResponse
+	14, // 26: tenantkit.identity.v1.AdminService.RevokeRole:output_type -> tenantkit.identity.v1.RevokeRoleResponse
+	21, // 27: tenantkit.identity.v1.AdminService.ListRoles:output_type -> tenantkit.identity.v1.ListRolesResponse
+	16, // 28: tenantkit.identity.v1.AdminService.UnlinkIdentity:output_type -> tenantkit.identity.v1.UnlinkIdentityResponse
+	18, // 29: tenantkit.identity.v1.AdminService.RelinkIdentity:output_type -> tenantkit.identity.v1.RelinkIdentityResponse
+	24, // 30: tenantkit.identity.v1.AccessTokenService.ListTokens:output_type -> tenantkit.identity.v1.ListTokensResponse
+	26, // 31: tenantkit.identity.v1.AccessTokenService.CreateToken:output_type -> tenantkit.identity.v1.CreateTokenResponse
+	28, // 32: tenantkit.identity.v1.AccessTokenService.RevokeToken:output_type -> tenantkit.identity.v1.RevokeTokenResponse
+	21, // [21:33] is the sub-list for method output_type
+	9,  // [9:21] is the sub-list for method input_type
 	9,  // [9:9] is the sub-list for extension type_name
 	9,  // [9:9] is the sub-list for extension extendee
 	0,  // [0:9] is the sub-list for field type_name
@@ -1429,7 +1639,7 @@ func file_tenantkit_identity_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tenantkit_identity_v1_admin_proto_rawDesc), len(file_tenantkit_identity_v1_admin_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   24,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

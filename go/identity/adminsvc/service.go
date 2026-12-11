@@ -180,6 +180,32 @@ func (s *Service) RevokeRole(ctx context.Context, req *connect.Request[identityv
 	return connect.NewResponse(&identityv1.RevokeRoleResponse{}), nil
 }
 
+// UnlinkIdentity removes the user's identity from the issuer (useradmin.Unlink): the CLI's unlink, behind the same guard.
+func (s *Service) UnlinkIdentity(ctx context.Context, req *connect.Request[identityv1.UnlinkIdentityRequest]) (*connect.Response[identityv1.UnlinkIdentityResponse], error) {
+	target := req.Msg.GetUserId()
+	actor, err := s.mutator(ctx, "UnlinkIdentity", target)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ops.Unlink(ctx, actor, target, req.Msg.GetIssuer()); err != nil {
+		return nil, s.fail(ctx, "unlink identity", err)
+	}
+	return connect.NewResponse(&identityv1.UnlinkIdentityResponse{}), nil
+}
+
+// RelinkIdentity replaces the user's identity from the issuer with the subject, keeping the roles (useradmin.Relink).
+func (s *Service) RelinkIdentity(ctx context.Context, req *connect.Request[identityv1.RelinkIdentityRequest]) (*connect.Response[identityv1.RelinkIdentityResponse], error) {
+	target := req.Msg.GetUserId()
+	actor, err := s.mutator(ctx, "RelinkIdentity", target)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ops.Relink(ctx, actor, target, req.Msg.GetIssuer(), req.Msg.GetSubject()); err != nil {
+		return nil, s.fail(ctx, "relink identity", err)
+	}
+	return connect.NewResponse(&identityv1.RelinkIdentityResponse{}), nil
+}
+
 func (s *Service) ListRoles(context.Context, *connect.Request[identityv1.ListRolesRequest]) (*connect.Response[identityv1.ListRolesResponse], error) {
 	roles := s.roles.Roles()
 	res := &identityv1.ListRolesResponse{}
@@ -316,6 +342,12 @@ func (s *Service) fail(ctx context.Context, op string, err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("scope %q grants no permission", empty.Scope))
 	case errors.Is(err, identity.ErrNoUser):
 		return connect.NewError(connect.CodeNotFound, errors.New("no such user"))
+	case errors.Is(err, useradmin.ErrNoIdentity):
+		return connect.NewError(connect.CodeNotFound, errors.New("the user holds no identity from this issuer"))
+	case errors.Is(err, identity.ErrIdentityTaken):
+		return connect.NewError(connect.CodeAlreadyExists, errors.New("another user holds this identity"))
+	case errors.Is(err, identity.ErrLocalIssuer):
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("the local issuer holds passwords, not identities to link"))
 	case errors.Is(err, session.ErrNoToken):
 		return connect.NewError(connect.CodeNotFound, errors.New("no such access token"))
 	case errors.Is(err, local.ErrUsernameTaken), errors.Is(err, session.ErrTokenNameTaken):

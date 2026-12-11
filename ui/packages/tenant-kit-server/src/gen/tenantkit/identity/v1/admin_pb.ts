@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tenantkit/identity/v1/admin.proto.
  */
 export const file_tenantkit_identity_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("CiF0ZW5hbnRraXQvaWRlbnRpdHkvdjEvYWRtaW4ucHJvdG8SFXRlbmFudGtpdC5pZGVudGl0eS52MSKFAQoMQWRtaW5SZWZ1c2FsEjoKBnJlYXNvbhgBIAEoDjIqLnRlbmFudGtpdC5pZGVudGl0eS52MS5BZG1pblJlZnVzYWwuUmVhc29uIjkKBlJlYXNvbhIWChJSRUFTT05fVU5TUEVDSUZJRUQQABIXChNSRUFTT05fTEFTVF9NQU5BR0VSEAEiXAoLTWFuYWdlZFVzZXISCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSDQoFcm9sZXMYAyADKAkSEAoIZGlzYWJsZWQYBCABKAgSDgoGc291cmNlGAUgASgJIiwKEExpc3RVc2Vyc1JlcXVlc3QSGAoFbGltaXQYASABKAVCCbpIBhoEGGQoASJGChFMaXN0VXNlcnNSZXNwb25zZRIxCgV1c2VycxgBIAMoCzIiLnRlbmFudGtpdC5pZGVudGl0eS52MS5NYW5hZ2VkVXNlciJxChFDcmVhdGVVc2VyUmVxdWVzdBIcCgh1c2VybmFtZRgBIAEoCUIKukgHyAEBcgIYQBIdCghwYXNzd29yZBgCIAEoCUILukgIyAEBcgMogAgSHwoFcm9sZXMYAyADKAlCELpIDZIBChAgIgZyBBABGEAiRgoSQ3JlYXRlVXNlclJlc3BvbnNlEjAKBHVzZXIYASABKAsyIi50ZW5hbnRraXQuaWRlbnRpdHkudjEuTWFuYWdlZFVzZXIiRwoWU2V0VXNlckRpc2FibGVkUmVxdWVzdBIbCgd1c2VyX2lkGAEgASgJQgq6SAfIAQFyAhhAEhAKCGRpc2FibGVkGAIgASgIIhkKF1NldFVzZXJEaXNhYmxlZFJlc3BvbnNlIlIKFFJlc2V0UGFzc3dvcmRSZXF1ZXN0EhsKB3VzZXJfaWQYASABKAlCCrpIB8gBAXICGEASHQoIcGFzc3dvcmQYAiABKAlCC7pICMgBAXIDKIAIIhcKFVJlc2V0UGFzc3dvcmRSZXNwb25zZSJKChFBc3NpZ25Sb2xlUmVxdWVzdBIbCgd1c2VyX2lkGAEgASgJQgq6SAfIAQFyAhhAEhgKBHJvbGUYAiABKAlCCrpIB8gBAXICGEAiFAoSQXNzaWduUm9sZVJlc3BvbnNlIkoKEVJldm9rZVJvbGVSZXF1ZXN0EhsKB3VzZXJfaWQYASABKAlCCrpIB8gBAXICGEASGAoEcm9sZRgCIAEoCUIKukgHyAEBcgIYQCIUChJSZXZva2VSb2xlUmVzcG9uc2UiEgoQTGlzdFJvbGVzUmVxdWVzdCIpCgRSb2xlEgwKBG5hbWUYASABKAkSEwoLcGVybWlzc2lvbnMYAiADKAkiPwoRTGlzdFJvbGVzUmVzcG9uc2USKgoFcm9sZXMYASADKAsyGy50ZW5hbnRraXQuaWRlbnRpdHkudjEuUm9sZSKXAQoLQWNjZXNzVG9rZW4SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZzY29wZXMYAyADKAkSLgoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEwoRTGlzdFRva2Vuc1JlcXVlc3QiYgoSTGlzdFRva2Vuc1Jlc3BvbnNlEjIKBnRva2VucxgBIAMoCzIiLnRlbmFudGtpdC5pZGVudGl0eS52MS5BY2Nlc3NUb2tlbhIYChBncmFudGFibGVfc2NvcGVzGAIgAygJIpEBChJDcmVhdGVUb2tlblJlcXVlc3QSGAoEbmFtZRgBIAEoCUIKukgHyAEBcgIYQBIiCgZzY29wZXMYAiADKAlCErpID5IBDAgBECAiBnIEEAEYQBI9CgN0dGwYAyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb25CFbpIEsgBAaoBDCIFCIDnhA8yAwiQHCJeChNDcmVhdGVUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJEjgKDGFjY2Vzc190b2tlbhgCIAEoCzIiLnRlbmFudGtpdC5pZGVudGl0eS52MS5BY2Nlc3NUb2tlbiIsChJSZXZva2VUb2tlblJlcXVlc3QSFgoCaWQYASABKAlCCrpIB8gBAXICGEAiFQoTUmV2b2tlVG9rZW5SZXNwb25zZTK2BwoMQWRtaW5TZXJ2aWNlEooBCglMaXN0VXNlcnMSJy50ZW5hbnRraXQuaWRlbnRpdHkudjEuTGlzdFVzZXJzUmVxdWVzdBooLnRlbmFudGtpdC5pZGVudGl0eS52MS5MaXN0VXNlcnNSZXNwb25zZSIqirUYJiIOdGVuYW50a2l0X3VzZXIKFHRlbmFudGtpdF91c2VyczpyZWFkEn8KCkNyZWF0ZVVzZXISKC50ZW5hbnRraXQuaWRlbnRpdHkudjEuQ3JlYXRlVXNlclJlcXVlc3QaKS50ZW5hbnRraXQuaWRlbnRpdHkudjEuQ3JlYXRlVXNlclJlc3BvbnNlIhyKtRgYChZ0ZW5hbnRraXRfdXNlcnM6bWFuYWdlEo4BCg9TZXRVc2VyRGlzYWJsZWQSLS50ZW5hbnRraXQuaWRlbnRpdHkudjEuU2V0VXNlckRpc2FibGVkUmVxdWVzdBouLnRlbmFudGtpdC5pZGVudGl0eS52MS5TZXRVc2VyRGlzYWJsZWRSZXNwb25zZSIcirUYGAoWdGVuYW50a2l0X3VzZXJzOm1hbmFnZRKIAQoNUmVzZXRQYXNzd29yZBIrLnRlbmFudGtpdC5pZGVudGl0eS52MS5SZXNldFBhc3N3b3JkUmVxdWVzdBosLnRlbmFudGtpdC5pZGVudGl0eS52MS5SZXNldFBhc3N3b3JkUmVzcG9uc2UiHIq1GBgKFnRlbmFudGtpdF91c2VyczptYW5hZ2USfwoKQXNzaWduUm9sZRIoLnRlbmFudGtpdC5pZGVudGl0eS52MS5Bc3NpZ25Sb2xlUmVxdWVzdBopLnRlbmFudGtpdC5pZGVudGl0eS52MS5Bc3NpZ25Sb2xlUmVzcG9uc2UiHIq1GBgKFnRlbmFudGtpdF91c2VyczptYW5hZ2USfwoKUmV2b2tlUm9sZRIoLnRlbmFudGtpdC5pZGVudGl0eS52MS5SZXZva2VSb2xlUmVxdWVzdBopLnRlbmFudGtpdC5pZGVudGl0eS52MS5SZXZva2VSb2xlUmVzcG9uc2UiHIq1GBgKFnRlbmFudGtpdF91c2VyczptYW5hZ2USegoJTGlzdFJvbGVzEicudGVuYW50a2l0LmlkZW50aXR5LnYxLkxpc3RSb2xlc1JlcXVlc3QaKC50ZW5hbnRraXQuaWRlbnRpdHkudjEuTGlzdFJvbGVzUmVzcG9uc2UiGoq1GBYKFHRlbmFudGtpdF91c2VyczpyZWFkMtsCChJBY2Nlc3NUb2tlblNlcnZpY2USaQoKTGlzdFRva2VucxIoLnRlbmFudGtpdC5pZGVudGl0eS52MS5MaXN0VG9rZW5zUmVxdWVzdBopLnRlbmFudGtpdC5pZGVudGl0eS52MS5MaXN0VG9rZW5zUmVzcG9uc2UiBoq1GAIoARJsCgtDcmVhdGVUb2tlbhIpLnRlbmFudGtpdC5pZGVudGl0eS52MS5DcmVhdGVUb2tlblJlcXVlc3QaKi50ZW5hbnRraXQuaWRlbnRpdHkudjEuQ3JlYXRlVG9rZW5SZXNwb25zZSIGirUYAigBEmwKC1Jldm9rZVRva2VuEikudGVuYW50a2l0LmlkZW50aXR5LnYxLlJldm9rZVRva2VuUmVxdWVzdBoqLnRlbmFudGtpdC5pZGVudGl0eS52MS5SZXZva2VUb2tlblJlc3BvbnNlIgaKtRgCKAFCT1pNZ2l0aHViLmNvbS9kYXZjczg2L2hvbWVsYWItdGVuYW50LWtpdC9nby9nZW4vdGVuYW50a2l0L2lkZW50aXR5L3YxO2lkZW50aXR5djFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_duration, file_google_protobuf_timestamp, file_tenantkit_auth_v1_options]);
+  fileDesc("CiF0ZW5hbnRraXQvaWRlbnRpdHkvdjEvYWRtaW4ucHJvdG8SFXRlbmFudGtpdC5pZGVudGl0eS52MSKFAQoMQWRtaW5SZWZ1c2FsEjoKBnJlYXNvbhgBIAEoDjIqLnRlbmFudGtpdC5pZGVudGl0eS52MS5BZG1pblJlZnVzYWwuUmVhc29uIjkKBlJlYXNvbhIWChJSRUFTT05fVU5TUEVDSUZJRUQQABIXChNSRUFTT05fTEFTVF9NQU5BR0VSEAEiXAoLTWFuYWdlZFVzZXISCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSDQoFcm9sZXMYAyADKAkSEAoIZGlzYWJsZWQYBCABKAgSDgoGc291cmNlGAUgASgJIiwKEExpc3RVc2Vyc1JlcXVlc3QSGAoFbGltaXQYASABKAVCCbpIBhoEGGQoASJGChFMaXN0VXNlcnNSZXNwb25zZRIxCgV1c2VycxgBIAMoCzIiLnRlbmFudGtpdC5pZGVudGl0eS52MS5NYW5hZ2VkVXNlciJxChFDcmVhdGVVc2VyUmVxdWVzdBIcCgh1c2VybmFtZRgBIAEoCUIKukgHyAEBcgIYQBIdCghwYXNzd29yZBgCIAEoCUILukgIyAEBcgMogAgSHwoFcm9sZXMYAyADKAlCELpIDZIBChAgIgZyBBABGEAiRgoSQ3JlYXRlVXNlclJlc3BvbnNlEjAKBHVzZXIYASABKAsyIi50ZW5hbnRraXQuaWRlbnRpdHkudjEuTWFuYWdlZFVzZXIiRwoWU2V0VXNlckRpc2FibGVkUmVxdWVzdBIbCgd1c2VyX2lkGAEgASgJQgq6SAfIAQFyAhhAEhAKCGRpc2FibGVkGAIgASgIIhkKF1NldFVzZXJEaXNhYmxlZFJlc3BvbnNlIlIKFFJlc2V0UGFzc3dvcmRSZXF1ZXN0EhsKB3VzZXJfaWQYASABKAlCCrpIB8gBAXICGEASHQoIcGFzc3dvcmQYAiABKAlCC7pICMgBAXIDKIAIIhcKFVJlc2V0UGFzc3dvcmRSZXNwb25zZSJKChFBc3NpZ25Sb2xlUmVxdWVzdBIbCgd1c2VyX2lkGAEgASgJQgq6SAfIAQFyAhhAEhgKBHJvbGUYAiABKAlCCrpIB8gBAXICGEAiFAoSQXNzaWduUm9sZVJlc3BvbnNlIkoKEVJldm9rZVJvbGVSZXF1ZXN0EhsKB3VzZXJfaWQYASABKAlCCrpIB8gBAXICGEASGAoEcm9sZRgCIAEoCUIKukgHyAEBcgIYQCIUChJSZXZva2VSb2xlUmVzcG9uc2UiUQoVVW5saW5rSWRlbnRpdHlSZXF1ZXN0EhsKB3VzZXJfaWQYASABKAlCCrpIB8gBAXICGEASGwoGaXNzdWVyGAIgASgJQgu6SAjIAQFyAyiABCIYChZVbmxpbmtJZGVudGl0eVJlc3BvbnNlIm8KFVJlbGlua0lkZW50aXR5UmVxdWVzdBIbCgd1c2VyX2lkGAEgASgJQgq6SAfIAQFyAhhAEhsKBmlzc3VlchgCIAEoCUILukgIyAEBcgMogAQSHAoHc3ViamVjdBgDIAEoCUILukgIyAEBcgMo/wEiGAoWUmVsaW5rSWRlbnRpdHlSZXNwb25zZSISChBMaXN0Um9sZXNSZXF1ZXN0IikKBFJvbGUSDAoEbmFtZRgBIAEoCRITCgtwZXJtaXNzaW9ucxgCIAMoCSI/ChFMaXN0Um9sZXNSZXNwb25zZRIqCgVyb2xlcxgBIAMoCzIbLnRlbmFudGtpdC5pZGVudGl0eS52MS5Sb2xlIpcBCgtBY2Nlc3NUb2tlbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnNjb3BlcxgDIAMoCRIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCITChFMaXN0VG9rZW5zUmVxdWVzdCJiChJMaXN0VG9rZW5zUmVzcG9uc2USMgoGdG9rZW5zGAEgAygLMiIudGVuYW50a2l0LmlkZW50aXR5LnYxLkFjY2Vzc1Rva2VuEhgKEGdyYW50YWJsZV9zY29wZXMYAiADKAkikQEKEkNyZWF0ZVRva2VuUmVxdWVzdBIYCgRuYW1lGAEgASgJQgq6SAfIAQFyAhhAEiIKBnNjb3BlcxgCIAMoCUISukgPkgEMCAEQICIGcgQQARhAEj0KA3R0bBgDIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIVukgSyAEBqgEMIgUIgOeEDzIDCJAcIl4KE0NyZWF0ZVRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkSOAoMYWNjZXNzX3Rva2VuGAIgASgLMiIudGVuYW50a2l0LmlkZW50aXR5LnYxLkFjY2Vzc1Rva2VuIiwKElJldm9rZVRva2VuUmVxdWVzdBIWCgJpZBgBIAEoCUIKukgHyAEBcgIYQCIVChNSZXZva2VUb2tlblJlc3BvbnNlMtIJCgxBZG1pblNlcnZpY2USigEKCUxpc3RVc2VycxInLnRlbmFudGtpdC5pZGVudGl0eS52MS5MaXN0VXNlcnNSZXF1ZXN0GigudGVuYW50a2l0LmlkZW50aXR5LnYxLkxpc3RVc2Vyc1Jlc3BvbnNlIiqKtRgmIg50ZW5hbnRraXRfdXNlcgoUdGVuYW50a2l0X3VzZXJzOnJlYWQSfwoKQ3JlYXRlVXNlchIoLnRlbmFudGtpdC5pZGVudGl0eS52MS5DcmVhdGVVc2VyUmVxdWVzdBopLnRlbmFudGtpdC5pZGVudGl0eS52MS5DcmVhdGVVc2VyUmVzcG9uc2UiHIq1GBgKFnRlbmFudGtpdF91c2VyczptYW5hZ2USjgEKD1NldFVzZXJEaXNhYmxlZBItLnRlbmFudGtpdC5pZGVudGl0eS52MS5TZXRVc2VyRGlzYWJsZWRSZXF1ZXN0Gi4udGVuYW50a2l0LmlkZW50aXR5LnYxLlNldFVzZXJEaXNhYmxlZFJlc3BvbnNlIhyKtRgYChZ0ZW5hbnRraXRfdXNlcnM6bWFuYWdlEogBCg1SZXNldFBhc3N3b3JkEisudGVuYW50a2l0LmlkZW50aXR5LnYxLlJlc2V0UGFzc3dvcmRSZXF1ZXN0GiwudGVuYW50a2l0LmlkZW50aXR5LnYxLlJlc2V0UGFzc3dvcmRSZXNwb25zZSIcirUYGAoWdGVuYW50a2l0X3VzZXJzOm1hbmFnZRJ/CgpBc3NpZ25Sb2xlEigudGVuYW50a2l0LmlkZW50aXR5LnYxLkFzc2lnblJvbGVSZXF1ZXN0GikudGVuYW50a2l0LmlkZW50aXR5LnYxLkFzc2lnblJvbGVSZXNwb25zZSIcirUYGAoWdGVuYW50a2l0X3VzZXJzOm1hbmFnZRJ/CgpSZXZva2VSb2xlEigudGVuYW50a2l0LmlkZW50aXR5LnYxLlJldm9rZVJvbGVSZXF1ZXN0GikudGVuYW50a2l0LmlkZW50aXR5LnYxLlJldm9rZVJvbGVSZXNwb25zZSIcirUYGAoWdGVuYW50a2l0X3VzZXJzOm1hbmFnZRJ6CglMaXN0Um9sZXMSJy50ZW5hbnRraXQuaWRlbnRpdHkudjEuTGlzdFJvbGVzUmVxdWVzdBooLnRlbmFudGtpdC5pZGVudGl0eS52MS5MaXN0Um9sZXNSZXNwb25zZSIairUYFgoUdGVuYW50a2l0X3VzZXJzOnJlYWQSiwEKDlVubGlua0lkZW50aXR5EiwudGVuYW50a2l0LmlkZW50aXR5LnYxLlVubGlua0lkZW50aXR5UmVxdWVzdBotLnRlbmFudGtpdC5pZGVudGl0eS52MS5VbmxpbmtJZGVudGl0eVJlc3BvbnNlIhyKtRgYChZ0ZW5hbnRraXRfdXNlcnM6bWFuYWdlEosBCg5SZWxpbmtJZGVudGl0eRIsLnRlbmFudGtpdC5pZGVudGl0eS52MS5SZWxpbmtJZGVudGl0eVJlcXVlc3QaLS50ZW5hbnRraXQuaWRlbnRpdHkudjEuUmVsaW5rSWRlbnRpdHlSZXNwb25zZSIcirUYGAoWdGVuYW50a2l0X3VzZXJzOm1hbmFnZTLbAgoSQWNjZXNzVG9rZW5TZXJ2aWNlEmkKCkxpc3RUb2tlbnMSKC50ZW5hbnRraXQuaWRlbnRpdHkudjEuTGlzdFRva2Vuc1JlcXVlc3QaKS50ZW5hbnRraXQuaWRlbnRpdHkudjEuTGlzdFRva2Vuc1Jlc3BvbnNlIgaKtRgCKAESbAoLQ3JlYXRlVG9rZW4SKS50ZW5hbnRraXQuaWRlbnRpdHkudjEuQ3JlYXRlVG9rZW5SZXF1ZXN0GioudGVuYW50a2l0LmlkZW50aXR5LnYxLkNyZWF0ZVRva2VuUmVzcG9uc2UiBoq1GAIoARJsCgtSZXZva2VUb2tlbhIpLnRlbmFudGtpdC5pZGVudGl0eS52MS5SZXZva2VUb2tlblJlcXVlc3QaKi50ZW5hbnRraXQuaWRlbnRpdHkudjEuUmV2b2tlVG9rZW5SZXNwb25zZSIGirUYAigBQk9aTWdpdGh1Yi5jb20vZGF2Y3M4Ni9ob21lbGFiLXRlbmFudC1raXQvZ28vZ2VuL3RlbmFudGtpdC9pZGVudGl0eS92MTtpZGVudGl0eXYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_duration, file_google_protobuf_timestamp, file_tenantkit_auth_v1_options]);
 
 /**
  * Attached as a detail to a FailedPrecondition error the UI shows as its own message.
@@ -322,6 +322,87 @@ export const RevokeRoleResponseSchema: GenMessage<RevokeRoleResponse> = /*@__PUR
   messageDesc(file_tenantkit_identity_v1_admin, 13);
 
 /**
+ * @generated from message tenantkit.identity.v1.UnlinkIdentityRequest
+ */
+export type UnlinkIdentityRequest = Message<"tenantkit.identity.v1.UnlinkIdentityRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * The provider's URL as the service is configured with it, or ldap for the directory; never local.
+   *
+   * @generated from field: string issuer = 2;
+   */
+  issuer: string;
+};
+
+/**
+ * Describes the message tenantkit.identity.v1.UnlinkIdentityRequest.
+ * Use `create(UnlinkIdentityRequestSchema)` to create a new message.
+ */
+export const UnlinkIdentityRequestSchema: GenMessage<UnlinkIdentityRequest> = /*@__PURE__*/
+  messageDesc(file_tenantkit_identity_v1_admin, 14);
+
+/**
+ * @generated from message tenantkit.identity.v1.UnlinkIdentityResponse
+ */
+export type UnlinkIdentityResponse = Message<"tenantkit.identity.v1.UnlinkIdentityResponse"> & {
+};
+
+/**
+ * Describes the message tenantkit.identity.v1.UnlinkIdentityResponse.
+ * Use `create(UnlinkIdentityResponseSchema)` to create a new message.
+ */
+export const UnlinkIdentityResponseSchema: GenMessage<UnlinkIdentityResponse> = /*@__PURE__*/
+  messageDesc(file_tenantkit_identity_v1_admin, 15);
+
+/**
+ * @generated from message tenantkit.identity.v1.RelinkIdentityRequest
+ */
+export type RelinkIdentityRequest = Message<"tenantkit.identity.v1.RelinkIdentityRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * The provider's URL as the service is configured with it, or ldap for the directory; never local.
+   *
+   * @generated from field: string issuer = 2;
+   */
+  issuer: string;
+
+  /**
+   * The person's new subject at the issuer: for single sign-on the sso-sub, for ldap the entryUUID.
+   *
+   * @generated from field: string subject = 3;
+   */
+  subject: string;
+};
+
+/**
+ * Describes the message tenantkit.identity.v1.RelinkIdentityRequest.
+ * Use `create(RelinkIdentityRequestSchema)` to create a new message.
+ */
+export const RelinkIdentityRequestSchema: GenMessage<RelinkIdentityRequest> = /*@__PURE__*/
+  messageDesc(file_tenantkit_identity_v1_admin, 16);
+
+/**
+ * @generated from message tenantkit.identity.v1.RelinkIdentityResponse
+ */
+export type RelinkIdentityResponse = Message<"tenantkit.identity.v1.RelinkIdentityResponse"> & {
+};
+
+/**
+ * Describes the message tenantkit.identity.v1.RelinkIdentityResponse.
+ * Use `create(RelinkIdentityResponseSchema)` to create a new message.
+ */
+export const RelinkIdentityResponseSchema: GenMessage<RelinkIdentityResponse> = /*@__PURE__*/
+  messageDesc(file_tenantkit_identity_v1_admin, 17);
+
+/**
  * @generated from message tenantkit.identity.v1.ListRolesRequest
  */
 export type ListRolesRequest = Message<"tenantkit.identity.v1.ListRolesRequest"> & {
@@ -332,7 +413,7 @@ export type ListRolesRequest = Message<"tenantkit.identity.v1.ListRolesRequest">
  * Use `create(ListRolesRequestSchema)` to create a new message.
  */
 export const ListRolesRequestSchema: GenMessage<ListRolesRequest> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 14);
+  messageDesc(file_tenantkit_identity_v1_admin, 18);
 
 /**
  * @generated from message tenantkit.identity.v1.Role
@@ -354,7 +435,7 @@ export type Role = Message<"tenantkit.identity.v1.Role"> & {
  * Use `create(RoleSchema)` to create a new message.
  */
 export const RoleSchema: GenMessage<Role> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 15);
+  messageDesc(file_tenantkit_identity_v1_admin, 19);
 
 /**
  * @generated from message tenantkit.identity.v1.ListRolesResponse
@@ -371,7 +452,7 @@ export type ListRolesResponse = Message<"tenantkit.identity.v1.ListRolesResponse
  * Use `create(ListRolesResponseSchema)` to create a new message.
  */
 export const ListRolesResponseSchema: GenMessage<ListRolesResponse> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 16);
+  messageDesc(file_tenantkit_identity_v1_admin, 20);
 
 /**
  * Never carries the token itself.
@@ -412,7 +493,7 @@ export type AccessToken = Message<"tenantkit.identity.v1.AccessToken"> & {
  * Use `create(AccessTokenSchema)` to create a new message.
  */
 export const AccessTokenSchema: GenMessage<AccessToken> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 17);
+  messageDesc(file_tenantkit_identity_v1_admin, 21);
 
 /**
  * @generated from message tenantkit.identity.v1.ListTokensRequest
@@ -425,7 +506,7 @@ export type ListTokensRequest = Message<"tenantkit.identity.v1.ListTokensRequest
  * Use `create(ListTokensRequestSchema)` to create a new message.
  */
 export const ListTokensRequestSchema: GenMessage<ListTokensRequest> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 18);
+  messageDesc(file_tenantkit_identity_v1_admin, 22);
 
 /**
  * @generated from message tenantkit.identity.v1.ListTokensResponse
@@ -449,7 +530,7 @@ export type ListTokensResponse = Message<"tenantkit.identity.v1.ListTokensRespon
  * Use `create(ListTokensResponseSchema)` to create a new message.
  */
 export const ListTokensResponseSchema: GenMessage<ListTokensResponse> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 19);
+  messageDesc(file_tenantkit_identity_v1_admin, 23);
 
 /**
  * @generated from message tenantkit.identity.v1.CreateTokenRequest
@@ -478,7 +559,7 @@ export type CreateTokenRequest = Message<"tenantkit.identity.v1.CreateTokenReque
  * Use `create(CreateTokenRequestSchema)` to create a new message.
  */
 export const CreateTokenRequestSchema: GenMessage<CreateTokenRequest> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 20);
+  messageDesc(file_tenantkit_identity_v1_admin, 24);
 
 /**
  * @generated from message tenantkit.identity.v1.CreateTokenResponse
@@ -502,7 +583,7 @@ export type CreateTokenResponse = Message<"tenantkit.identity.v1.CreateTokenResp
  * Use `create(CreateTokenResponseSchema)` to create a new message.
  */
 export const CreateTokenResponseSchema: GenMessage<CreateTokenResponse> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 21);
+  messageDesc(file_tenantkit_identity_v1_admin, 25);
 
 /**
  * @generated from message tenantkit.identity.v1.RevokeTokenRequest
@@ -519,7 +600,7 @@ export type RevokeTokenRequest = Message<"tenantkit.identity.v1.RevokeTokenReque
  * Use `create(RevokeTokenRequestSchema)` to create a new message.
  */
 export const RevokeTokenRequestSchema: GenMessage<RevokeTokenRequest> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 22);
+  messageDesc(file_tenantkit_identity_v1_admin, 26);
 
 /**
  * @generated from message tenantkit.identity.v1.RevokeTokenResponse
@@ -532,7 +613,7 @@ export type RevokeTokenResponse = Message<"tenantkit.identity.v1.RevokeTokenResp
  * Use `create(RevokeTokenResponseSchema)` to create a new message.
  */
 export const RevokeTokenResponseSchema: GenMessage<RevokeTokenResponse> = /*@__PURE__*/
-  messageDesc(file_tenantkit_identity_v1_admin, 23);
+  messageDesc(file_tenantkit_identity_v1_admin, 27);
 
 /**
  * User administration, served by every tenant's API. Only a signed-in session may call a mutation.
@@ -608,6 +689,30 @@ export const AdminService: GenService<{
     methodKind: "unary";
     input: typeof ListRolesRequestSchema;
     output: typeof ListRolesResponseSchema;
+  },
+  /**
+   * Removes the user's identity from the issuer and ends their sessions. Removing their last identity from a directory
+   * or a provider also runs the tenant's role-loss hook, which aborts the unlink on an error, and clears their roles;
+   * one that leaves another such identity, or removes nothing, keeps them. Refused with
+   * AdminRefusal.REASON_LAST_MANAGER when no other enabled user would hold tenantkit_users:manage.
+   *
+   * @generated from rpc tenantkit.identity.v1.AdminService.UnlinkIdentity
+   */
+  unlinkIdentity: {
+    methodKind: "unary";
+    input: typeof UnlinkIdentityRequestSchema;
+    output: typeof UnlinkIdentityResponseSchema;
+  },
+  /**
+   * Replaces the user's identity from the issuer with the subject, in one change, keeping their roles. NotFound when the
+   * user holds no identity from the issuer; AlreadyExists when another user holds the new one.
+   *
+   * @generated from rpc tenantkit.identity.v1.AdminService.RelinkIdentity
+   */
+  relinkIdentity: {
+    methodKind: "unary";
+    input: typeof RelinkIdentityRequestSchema;
+    output: typeof RelinkIdentityResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tenantkit_identity_v1_admin, 0);

@@ -51,6 +51,12 @@ const (
 	AdminServiceRevokeRoleProcedure = "/tenantkit.identity.v1.AdminService/RevokeRole"
 	// AdminServiceListRolesProcedure is the fully-qualified name of the AdminService's ListRoles RPC.
 	AdminServiceListRolesProcedure = "/tenantkit.identity.v1.AdminService/ListRoles"
+	// AdminServiceUnlinkIdentityProcedure is the fully-qualified name of the AdminService's
+	// UnlinkIdentity RPC.
+	AdminServiceUnlinkIdentityProcedure = "/tenantkit.identity.v1.AdminService/UnlinkIdentity"
+	// AdminServiceRelinkIdentityProcedure is the fully-qualified name of the AdminService's
+	// RelinkIdentity RPC.
+	AdminServiceRelinkIdentityProcedure = "/tenantkit.identity.v1.AdminService/RelinkIdentity"
 	// AccessTokenServiceListTokensProcedure is the fully-qualified name of the AccessTokenService's
 	// ListTokens RPC.
 	AccessTokenServiceListTokensProcedure = "/tenantkit.identity.v1.AccessTokenService/ListTokens"
@@ -78,6 +84,14 @@ type AdminServiceClient interface {
 	RevokeRole(context.Context, *connect.Request[v1.RevokeRoleRequest]) (*connect.Response[v1.RevokeRoleResponse], error)
 	// The roles in roles.yaml; read-only.
 	ListRoles(context.Context, *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error)
+	// Removes the user's identity from the issuer and ends their sessions. Removing their last identity from a directory
+	// or a provider also runs the tenant's role-loss hook, which aborts the unlink on an error, and clears their roles;
+	// one that leaves another such identity, or removes nothing, keeps them. Refused with
+	// AdminRefusal.REASON_LAST_MANAGER when no other enabled user would hold tenantkit_users:manage.
+	UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error)
+	// Replaces the user's identity from the issuer with the subject, in one change, keeping their roles. NotFound when the
+	// user holds no identity from the issuer; AlreadyExists when another user holds the new one.
+	RelinkIdentity(context.Context, *connect.Request[v1.RelinkIdentityRequest]) (*connect.Response[v1.RelinkIdentityResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the tenantkit.identity.v1.AdminService service. By
@@ -133,6 +147,18 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("ListRoles")),
 			connect.WithClientOptions(opts...),
 		),
+		unlinkIdentity: connect.NewClient[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse](
+			httpClient,
+			baseURL+AdminServiceUnlinkIdentityProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("UnlinkIdentity")),
+			connect.WithClientOptions(opts...),
+		),
+		relinkIdentity: connect.NewClient[v1.RelinkIdentityRequest, v1.RelinkIdentityResponse](
+			httpClient,
+			baseURL+AdminServiceRelinkIdentityProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("RelinkIdentity")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -145,6 +171,8 @@ type adminServiceClient struct {
 	assignRole      *connect.Client[v1.AssignRoleRequest, v1.AssignRoleResponse]
 	revokeRole      *connect.Client[v1.RevokeRoleRequest, v1.RevokeRoleResponse]
 	listRoles       *connect.Client[v1.ListRolesRequest, v1.ListRolesResponse]
+	unlinkIdentity  *connect.Client[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse]
+	relinkIdentity  *connect.Client[v1.RelinkIdentityRequest, v1.RelinkIdentityResponse]
 }
 
 // ListUsers calls tenantkit.identity.v1.AdminService.ListUsers.
@@ -182,6 +210,16 @@ func (c *adminServiceClient) ListRoles(ctx context.Context, req *connect.Request
 	return c.listRoles.CallUnary(ctx, req)
 }
 
+// UnlinkIdentity calls tenantkit.identity.v1.AdminService.UnlinkIdentity.
+func (c *adminServiceClient) UnlinkIdentity(ctx context.Context, req *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error) {
+	return c.unlinkIdentity.CallUnary(ctx, req)
+}
+
+// RelinkIdentity calls tenantkit.identity.v1.AdminService.RelinkIdentity.
+func (c *adminServiceClient) RelinkIdentity(ctx context.Context, req *connect.Request[v1.RelinkIdentityRequest]) (*connect.Response[v1.RelinkIdentityResponse], error) {
+	return c.relinkIdentity.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the tenantkit.identity.v1.AdminService service.
 type AdminServiceHandler interface {
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
@@ -198,6 +236,14 @@ type AdminServiceHandler interface {
 	RevokeRole(context.Context, *connect.Request[v1.RevokeRoleRequest]) (*connect.Response[v1.RevokeRoleResponse], error)
 	// The roles in roles.yaml; read-only.
 	ListRoles(context.Context, *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error)
+	// Removes the user's identity from the issuer and ends their sessions. Removing their last identity from a directory
+	// or a provider also runs the tenant's role-loss hook, which aborts the unlink on an error, and clears their roles;
+	// one that leaves another such identity, or removes nothing, keeps them. Refused with
+	// AdminRefusal.REASON_LAST_MANAGER when no other enabled user would hold tenantkit_users:manage.
+	UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error)
+	// Replaces the user's identity from the issuer with the subject, in one change, keeping their roles. NotFound when the
+	// user holds no identity from the issuer; AlreadyExists when another user holds the new one.
+	RelinkIdentity(context.Context, *connect.Request[v1.RelinkIdentityRequest]) (*connect.Response[v1.RelinkIdentityResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -249,6 +295,18 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("ListRoles")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceUnlinkIdentityHandler := connect.NewUnaryHandler(
+		AdminServiceUnlinkIdentityProcedure,
+		svc.UnlinkIdentity,
+		connect.WithSchema(adminServiceMethods.ByName("UnlinkIdentity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceRelinkIdentityHandler := connect.NewUnaryHandler(
+		AdminServiceRelinkIdentityProcedure,
+		svc.RelinkIdentity,
+		connect.WithSchema(adminServiceMethods.ByName("RelinkIdentity")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tenantkit.identity.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceListUsersProcedure:
@@ -265,6 +323,10 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceRevokeRoleHandler.ServeHTTP(w, r)
 		case AdminServiceListRolesProcedure:
 			adminServiceListRolesHandler.ServeHTTP(w, r)
+		case AdminServiceUnlinkIdentityProcedure:
+			adminServiceUnlinkIdentityHandler.ServeHTTP(w, r)
+		case AdminServiceRelinkIdentityProcedure:
+			adminServiceRelinkIdentityHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -300,6 +362,14 @@ func (UnimplementedAdminServiceHandler) RevokeRole(context.Context, *connect.Req
 
 func (UnimplementedAdminServiceHandler) ListRoles(context.Context, *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tenantkit.identity.v1.AdminService.ListRoles is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tenantkit.identity.v1.AdminService.UnlinkIdentity is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) RelinkIdentity(context.Context, *connect.Request[v1.RelinkIdentityRequest]) (*connect.Response[v1.RelinkIdentityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tenantkit.identity.v1.AdminService.RelinkIdentity is not implemented"))
 }
 
 // AccessTokenServiceClient is a client for the tenantkit.identity.v1.AccessTokenService service.

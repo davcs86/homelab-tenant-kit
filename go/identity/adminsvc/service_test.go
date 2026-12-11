@@ -224,6 +224,15 @@ var calls = []call{
 		_, err := e.admin.RevokeRole(context.Background(), req(who, &identityv1.RevokeRoleRequest{UserId: target, Role: "reader"}))
 		return err
 	}},
+	{name: "UnlinkIdentity", mutation: true, manage: true, do: func(e *env, who caller, target string) error {
+		_, err := e.admin.UnlinkIdentity(context.Background(), req(who, &identityv1.UnlinkIdentityRequest{UserId: target, Issuer: ssoIssuer}))
+		return err
+	}},
+	{name: "RelinkIdentity", mutation: true, manage: true, do: func(e *env, who caller, target string) error {
+		_, err := e.admin.RelinkIdentity(context.Background(), req(who, &identityv1.RelinkIdentityRequest{UserId: target, Issuer: ssoIssuer,
+			Subject: "sub-relinked"}))
+		return err
+	}},
 	{name: "ListTokens", token: true, do: func(e *env, who caller, _ string) error {
 		_, err := e.tokens.ListTokens(context.Background(), req(who, &identityv1.ListTokensRequest{}))
 		return err
@@ -244,13 +253,20 @@ func TestEachMethodIsAllowedWithItsPermissionAndRefusedWithout(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			e := newEnv(t, sessionsvc.AuthModeLocal)
 			target := e.ben
-			if c.name == "SetUserDisabled" || c.name == "ResetPassword" {
+			if c.name == "SetUserDisabled" || c.name == "ResetPassword" || c.name == "UnlinkIdentity" || c.name == "RelinkIdentity" {
 				// Acting on a third user keeps both sessions valid for the second call.
 				cara, err := local.Create(context.Background(), e.db, "dora", readerPassword, "reader")
 				if err != nil {
 					t.Fatal(err)
 				}
 				target = cara
+				if c.name == "UnlinkIdentity" || c.name == "RelinkIdentity" {
+					// The identity they remove or replace.
+					if err := useradmin.New(e.db, e.roles, nil).LinkIdentity(context.Background(), useradmin.HostOperator, cara,
+						ssoIssuer, "sub-dora"); err != nil {
+						t.Fatal(err)
+					}
+				}
 			}
 			err := c.do(e, sessionOf(e.anaTok), target)
 			if c.name == "RevokeToken" {

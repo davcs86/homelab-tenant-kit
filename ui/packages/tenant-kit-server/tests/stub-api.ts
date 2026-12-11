@@ -73,7 +73,9 @@ export async function startStubApi() {
 				createUser: unimplemented,
 				resetPassword: unimplemented,
 				assignRole: unimplemented,
-				revokeRole: unimplemented
+				revokeRole: unimplemented,
+				unlinkIdentity: unimplemented,
+				relinkIdentity: unimplemented
 			});
 			router.service(AccessTokenService, {
 				listTokens() {

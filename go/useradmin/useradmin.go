@@ -171,7 +171,8 @@ func Outcome(err error) string {
 		return "denied"
 	case errors.As(err, &notLocal), errors.Is(err, ErrLocalUsersOff):
 		return "not_local"
-	case errors.Is(err, identity.ErrNoUser), errors.Is(err, session.ErrNoToken):
+	case errors.Is(err, identity.ErrNoUser), errors.Is(err, session.ErrNoToken), errors.Is(err, ErrNoIdentity),
+		errors.Is(err, directory.ErrNoCleanup):
 		return "not_found"
 	case errors.Is(err, local.ErrUsernameTaken), errors.Is(err, session.ErrTokenNameTaken),
 		errors.Is(err, identity.ErrIdentityTaken), errors.Is(err, identity.ErrLinkRequired), errors.Is(err, identity.ErrAlreadyLinked):
@@ -289,17 +290,17 @@ func (a *Admin) SetDisabled(ctx context.Context, actor Actor, userID string, dis
 		if err := identity.RevokeAll(ctx, tx, userID); err != nil {
 			return err
 		}
-		return a.cleanUp(ctx, tx, userID)
+		current, err := acl.UserRolesTx(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		return a.cleanUp(ctx, tx, userID, current)
 	})
 }
 
-// cleanUp runs, inside tx, the cleanup of a user who loses every role: the hook with the current roles joined with the
-// pending record's old set, and the pending record deleted.
-func (a *Admin) cleanUp(ctx context.Context, tx *sql.Tx, userID string) error {
-	current, err := acl.UserRolesTx(ctx, tx, userID)
-	if err != nil {
-		return err
-	}
+// cleanUp runs, inside tx, the cleanup of a user who loses every role, current being the roles they held: the hook with
+// those joined with the pending record's old set, and the pending record deleted.
+func (a *Admin) cleanUp(ctx context.Context, tx *sql.Tx, userID string, current []string) error {
 	pending, err := directory.Take(ctx, tx, userID)
 	if err != nil {
 		return err
@@ -310,6 +311,90 @@ func (a *Admin) cleanUp(ctx context.Context, tx *sql.Tx, userID string) error {
 	old := slices.Concat(current, pending)
 	slices.Sort(old)
 	return a.roleLoss(ctx, tx, userID, slices.Compact(old), nil)
+}
+
+// ErrNoIdentity refuses a relink of a user who holds no identity from the issuer.
+var ErrNoIdentity = errors.New("useradmin: the user holds no identity from this issuer")
+
+// Unlink removes userID's identity from issuer and ends their sessions (spec 2026-12-09 G24, decision 26). When it was
+// their last identity from a directory or a provider, the same transaction clears their directory_roles and assignments
+// (acl.UserRoles would fall back to the assignments), drops any hold of a pass, and runs the cleanup of every role they
+// held: the role-loss hook with their roles joined with a pending record's old set as the old roles and none as the new,
+// the pending record deleted; a hook error aborts the unlink. One that leaves another such identity, or removes nothing,
+// as legacy allows, only ends the sessions. It returns ErrLastManager, changing nothing, when it would leave no manager.
+func (a *Admin) Unlink(ctx context.Context, actor Actor, userID, issuer string) (err error) {
+	defer func() { a.Audit(ctx, actor, "UnlinkIdentity", userID, err) }()
+	if issuer == identity.LocalIssuer {
+		return identity.ErrLocalIssuer
+	}
+	return a.guarded(ctx, func(tx *sql.Tx) error {
+		if err := exists(ctx, tx, userID); err != nil {
+			return err
+		}
+		current, err := acl.UserRolesTx(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
+		if err != nil {
+			return fmt.Errorf("useradmin: unlink: %w", err)
+		}
+		removed, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("useradmin: unlink: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+			return fmt.Errorf("useradmin: end the sessions: %w", err)
+		}
+		if removed == 0 {
+			return nil
+		}
+		var others bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer <> $2)`,
+			userID, identity.LocalIssuer).Scan(&others); err != nil {
+			return fmt.Errorf("useradmin: read identities: %w", err)
+		}
+		if others {
+			return nil
+		}
+		for _, q := range []string{`DELETE FROM directory_roles WHERE user_id = $1`, `DELETE FROM assignments WHERE user_id = $1`,
+			`DELETE FROM tenantkit_directory_hold WHERE user_id = $1`} {
+			if _, err := tx.ExecContext(ctx, q, userID); err != nil {
+				return fmt.Errorf("useradmin: clear the roles: %w", err)
+			}
+		}
+		return a.cleanUp(ctx, tx, userID, current)
+	})
+}
+
+// Relink replaces userID's identity from issuer with one whose subject is subject, in one transaction (spec 2026-12-09
+// G24): the new identity has no recorded directory user id or entryUUID, so the person is resolved afresh, while their
+// roles, sessions, pending cleanup and last successful check (kept per user) stay. It runs no hook. It is guarded like
+// every identity change, which it cannot trip, since it keeps the roles. It returns ErrNoIdentity when the user holds no
+// identity from issuer, and identity.ErrIdentityTaken when another user holds the new one.
+func (a *Admin) Relink(ctx context.Context, actor Actor, userID, issuer, subject string) (err error) {
+	defer func() { a.Audit(ctx, actor, "RelinkIdentity", userID, err) }()
+	switch {
+	case issuer == identity.LocalIssuer:
+		return identity.ErrLocalIssuer
+	case issuer == "" || subject == "":
+		return errors.New("useradmin: a relink needs the issuer and the new subject")
+	}
+	return a.guarded(ctx, func(tx *sql.Tx) error {
+		if err := exists(ctx, tx, userID); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
+		if err != nil {
+			return fmt.Errorf("useradmin: relink: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return fmt.Errorf("useradmin: relink: %w", err)
+		} else if n == 0 {
+			return ErrNoIdentity
+		}
+		return identity.Link(ctx, tx, userID, issuer, subject)
+	})
 }
 
 // RevokeRole removes a role from a user; removing a role the user lacks is not an error. It returns
