@@ -109,3 +109,7 @@
 - path: .agents/design-system/PATTERNS.md
   change: modified
   reason: "Phase 5a Task 16: §6.6: the vendored design-system document follows ui/design-system/ on the P2 and user administration: Unlink single sign-on asks first, and a tenant may switch the screens off (Phase 5a Task 14) (TestVendoredCopiesMatchKit; users.browser.test.ts and admin.spec.ts test the screens)"
+- path: ui/package.json
+  configs: [api-ui-local, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-local-repos, api-ui-local-sso, api-ui-mcp-ldap, api-ui-mcp-local, api-ui-mcp-local-ports, api-ui-mcp-postgres, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "acorn 8.19.1 (published 2026-12-11) breaks the Svelte TypeScript parse of svelte-sonner's Toaster.svelte in vite build ('Cannot read properties of undefined (reading 'override')'); the generated UI has no lockfile, so pnpm.overrides pins acorn at 8.19.0 until a fixed release (TestUIPartGeneratesTheUI)"

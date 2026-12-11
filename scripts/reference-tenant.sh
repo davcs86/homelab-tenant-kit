@@ -275,6 +275,8 @@ if [ -n "$PALETTE" ]; then
       E2E_CHANGER_USERNAME=ref-member E2E_CHANGER_PASSWORD="$REFERENCE_MEMBER_PASSWORD" \
       E2E_MEMBER_USERNAME=ref-member E2E_MEMBER_PASSWORD="$REFERENCE_MEMBER_PASSWORD" \
       E2E_LINKER_USERNAME=ref-member E2E_LINKER_PASSWORD="$REFERENCE_MEMBER_PASSWORD" \
+      E2E_LINKED_USERNAME=ref-member E2E_LINKED_SUBJECT=ref-member-sub \
+      E2E_UNLINK_USERNAME=ref-member E2E_UNLINK_PLAIN_USERNAME=ref-member \
       pnpm exec playwright test -c playwright.palette.config.ts
   ) || { code=1; echo "the palette fails the tenant's e2e/palette.spec.ts (above)" >&2; }
 fi
