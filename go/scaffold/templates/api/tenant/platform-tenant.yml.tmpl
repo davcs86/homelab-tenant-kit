@@ -16,6 +16,10 @@ images:
 [[- end]]
 secrets:
   internal_api_token: {source: generated, kind: token, length: 48, min_length: 32}
+[[- if .AuditHashed]]
+  # Keys the hash a refused sign-in's audit line holds instead of the username (tenantkit.yaml's audit).
+  audit_key: {source: generated, kind: token, length: 48, min_length: 32}
+[[- end]]
 [[- if and .HasUI .HasSSO]]
   session_seal_key: {source: generated, kind: token, length: 48, min_length: 32}
 [[- end]]
@@ -60,6 +64,9 @@ services:
     image: api
     env:
       INTERNAL_API_TOKEN: "${secret.internal_api_token}"
+[[- if .AuditHashed]]
+      AUDIT_KEY: "${secret.audit_key}"
+[[- end]]
 [[- if .HasSSO]]
       OIDC_ISSUER: "${platform.sso_issuer}"
 [[- if gt (len .AuthModes) 1]]

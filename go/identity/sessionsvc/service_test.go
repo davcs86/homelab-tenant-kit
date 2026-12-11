@@ -82,8 +82,8 @@ type env struct {
 }
 
 // newEnv serves the session service and the reference service behind the kit's real chain, as a generated
-// API mounts the session service beside its own.
-func newEnv(t *testing.T, authMode string) *env {
+// API mounts the session service beside its own; opts configure the session service.
+func newEnv(t *testing.T, authMode string, opts ...Option) *env {
 	t.Helper()
 	ctx := context.Background()
 	db, roles := kittest.Open(t)
@@ -97,7 +97,7 @@ func newEnv(t *testing.T, authMode string) *env {
 	}
 	e := &env{db: db, clock: &clock{t: time.Now()}, logs: &syncBuffer{}}
 	log := slog.New(slog.NewJSONHandler(e.logs, nil))
-	svc, err := New(db, local.NewSource(db), sessions, roles, authMode, log)
+	svc, err := New(db, local.NewSource(db), sessions, roles, authMode, log, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

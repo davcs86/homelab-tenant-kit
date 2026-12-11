@@ -70,6 +70,11 @@ var testServiceKeys = func() string {
 	}
 	return "{" + strings.Join(entries, ", ") + "}"
 }()
+[[- if .AuditHashed]]
+
+// testAuditKey is an AUDIT_KEY serve accepts (tenantkit.yaml audit: {usernames: hashed}).
+const testAuditKey = "test-audit-key-0123456789abcdef-0123456789"
+[[- end]]
 
 func openDB(t *testing.T) (*store.DB, acl.RoleSet) {
 	t.Helper()
@@ -215,7 +220,7 @@ func TestServeBindsFromTheVariable(t *testing.T) {
 	}
 	binds := []bind{[[range $i, $b := .AllBinds]][[if $i]], [[end]]{"[[$b.Name]]", "[[$b.Bind]]", [[$b.Port]], [[$b.Off]]}[[end]]}
 	settings := func(t *testing.T) map[string]string {
-		env := map[string]string{"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]][[if and .HasMCP .HasSSO]],
+		env := map[string]string{[[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]][[if and .HasMCP .HasSSO]],
 			"MCP_OAUTH_ISSUER": testIssuer, "MCP_OAUTH_RESOURCE": "https://[[.Name]].example.test/mcp"[[end]]}
 [[- if .Postgres]]
 		env["DATABASE_URL"] = storetest.Config(t, "postgres").DSN
@@ -477,7 +482,7 @@ func TestServeRefusesTwoIssuers(t *testing.T) {
 [[- end]]
 	getenv := func(k string) string {
 		return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": t.TempDir()[[end]],
-			"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short", "OIDC_ISSUER": testIssuer, "MCP_OAUTH_ISSUER": testIssuer + "/other",
+			[[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short", "OIDC_ISSUER": testIssuer, "MCP_OAUTH_ISSUER": testIssuer + "/other",
 			"MCP_OAUTH_RESOURCE": "https://[[.Name]].example.test/mcp"}[k]
 	}
 	err := run(context.Background(), []string{"serve"}, getenv, nil, io.Discard, io.Discard)
@@ -494,7 +499,7 @@ func TestServeNeedsOIDCIssuerUnlessLocal(t *testing.T) {
 [[- end]]
 	getenv := func(k string) string {
 		return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": t.TempDir()[[end]],
-			"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken, "AUTH_MODE": "oidc"}[k]
+			[[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken, "AUTH_MODE": "oidc"}[k]
 	}
 	err := run(context.Background(), []string{"serve"}, getenv, nil, io.Discard, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "OIDC_ISSUER") {
@@ -565,7 +570,7 @@ func TestServeRefusesWhenAHeldRoleIsRenamed(t *testing.T) {
 	sc := store.Config{Driver: "sqlite", DataDir: t.TempDir(), Name: "[[.Name]]"}
 	env := map[string]string{"DATA_DIR": sc.DataDir}
 [[- end]]
-	maps.Copy(env, map[string]string{"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]})
+	maps.Copy(env, map[string]string{[[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]})
 	roles, err := acl.LoadRoles(aclfiles.FS, "roles.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -623,7 +628,7 @@ func TestServeRefusesAShortInternalToken(t *testing.T) {
 			return v
 		}
 [[- end]]
-		return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": t.TempDir()[[end]], "SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short"[[if .HasSSO]],
+		return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": t.TempDir()[[end]], [[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short"[[if .HasSSO]],
 			"OIDC_ISSUER": testIssuer[[end]]}[k]
 	}
 	err := run(context.Background(), []string{"serve"}, getenv, nil, io.Discard, io.Discard)
@@ -654,7 +659,7 @@ func TestServeRefusesServiceKeysWithoutClasses(t *testing.T) {
 		}
 [[- end]]
 		return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": t.TempDir()[[end]], "INTERNAL_API_TOKEN": testInternalToken,
-			"SERVICE_KEYS": keys[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
+			[[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": keys[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
 	}
 	// A serve that does not refuse runs until the context ends, and then the test fails.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -708,6 +713,35 @@ func TestConnectRefusesServiceKey(t *testing.T) {
 	}
 }
 
+[[- if .AuditHashed]]
+
+// TestServeRefusesShortAuditKey: with tenantkit.yaml's audit: {usernames: hashed} (spec 2026-12-09 §6.7), serve requires
+// AUDIT_KEY, at least 32 characters, and refuses it before the store opens, naming the variable, never the key.
+func TestServeRefusesShortAuditKey(t *testing.T) {
+[[- if .Postgres]]
+	database := storetest.Config(t, "postgres").DSN
+[[- end]]
+	const short = "short-audit-key-never-echoed"
+	for key, want := range map[string]string{"": "AUDIT_KEY", short: "AUDIT_KEY must be at least 32 characters"} {
+		getenv := func(k string) string {
+[[- if .HasLDAP]]
+			if v := ldapEnv(k); v != "" {
+				return v
+			}
+[[- end]]
+			return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": t.TempDir()[[end]], "AUDIT_KEY": key, "SERVICE_KEYS": testServiceKeys,
+				"INTERNAL_API_TOKEN": testInternalToken[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
+		}
+		// A serve that does not refuse runs until the context ends, and then the test fails.
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err := run(ctx, []string{"serve"}, getenv, nil, io.Discard, io.Discard)
+		cancel()
+		if err == nil || !strings.Contains(err.Error(), want) || (key != "" && strings.Contains(err.Error(), key)) {
+			t.Fatalf("AUDIT_KEY of %d characters: err %v, want a refusal containing %q that holds no key", len(key), err, want)
+		}
+	}
+}
+[[- end]]
 [[- if .HasLDAP]]
 
 // ldapEnv holds directory settings start-up accepts; nothing connects to the directory in these tests.
@@ -736,7 +770,7 @@ func TestServeRefusesADirectoryOutsideTheTransportRule(t *testing.T) {
 					return v
 				}
 				return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": t.TempDir()[[end]],
-					"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
+					[[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
 			}
 			err := run(context.Background(), []string{"serve"}, getenv, nil, io.Discard, io.Discard)
 			if err == nil || !strings.Contains(err.Error(), c.names) || strings.Contains(err.Error(), ldapEnv("LDAP_BIND_PASSWORD")) {
@@ -885,7 +919,7 @@ func TestServeRefusesLegacyData(t *testing.T) {
 			before := dataDirState(t, data)
 			// A short token: without the refusal, serve would stop at it rather than serve.
 			getenv := func(k string) string {
-				return map[string]string{"DATA_DIR": data, "IMPORT_FILE": "legacy.db", "SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short"}[k]
+				return map[string]string{"DATA_DIR": data, "IMPORT_FILE": "legacy.db", [[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short"}[k]
 			}
 			for _, args := range [][]string{{"serve"}, {"admin", "list"}, {"migrate"}, {"migrate", "--import-status"}} {
 				err := run(ctx, args, getenv, strings.NewReader(""), io.Discard, io.Discard)
@@ -917,7 +951,7 @@ func TestServeRefusesWhileTheImportLockIsHeld(t *testing.T) {
 		}
 [[- end]]
 		// A short token: without the lock, serve would stop at it rather than serve.
-		return map[string]string{"DATA_DIR": data, "SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short"[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
+		return map[string]string{"DATA_DIR": data, [[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short"[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
 	}
 	err = run(context.Background(), []string{"serve"}, getenv, nil, io.Discard, io.Discard)
 	if !errors.Is(err, importer.ErrLocked) {
@@ -976,7 +1010,7 @@ func TestNoImportWithoutImportFrom(t *testing.T) {
 		}
 [[- end]]
 		// A short token: serve stops at it, after the import step.
-		return map[string]string{"DATA_DIR": data, "SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short"[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
+		return map[string]string{"DATA_DIR": data, [[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": "short"[[if .HasSSO]], "OIDC_ISSUER": testIssuer[[end]]}[k]
 	}
 	if err := run(ctx, []string{"serve"}, getenv, nil, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "INTERNAL_API_TOKEN") {
 		t.Fatalf("serve: err %v, want the short token refused", err)

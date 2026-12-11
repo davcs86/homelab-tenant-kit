@@ -132,6 +132,11 @@ type serveSettings struct {
 	// ServiceKeys are the keys of the tenant's keyed services, a secret: required when roles.yaml declares
 	// service_classes, refused when it does not, and never accepted by a Connect listener (spec 2026-12-09 §6.7).
 	ServiceKeys string `env:"SERVICE_KEYS"`
+[[- if .AuditHashed]]
+	// AuditKey keys the username_hmac a refused sign-in's audit line holds instead of the username (tenantkit.yaml
+	// audit: {usernames: hashed}, spec 2026-12-09 §6.7), a secret of at least sessionsvc.MinAuditKey characters.
+	AuditKey string `env:"AUDIT_KEY,required"`
+[[- end]]
 }
 
 func main() {
@@ -209,6 +214,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if err != nil {
 				return app.Runtime{}, fmt.Errorf("config: %w", err)
 			}
+[[- if .AuditHashed]]
+			if len(s.AuditKey) < sessionsvc.MinAuditKey {
+				return app.Runtime{}, fmt.Errorf("config: AUDIT_KEY must be at least %d characters", sessionsvc.MinAuditKey)
+			}
+[[- end]]
 [[- if .Bind]]
 			// tenantkit.yaml's bind: every address is read and checked before the store opens or tenant code runs.
 [[- end]]
@@ -246,8 +256,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 				return app.Runtime{}, errors.New("config: OIDC_ISSUER and MCP_OAUTH_ISSUER must name the same issuer")
 			}
 [[- end]]
-[[- if or .HasSSO .HasLDAP]]
+[[- if .SignInOptions]]
 			var signIn []sessionsvc.Option
+[[- end]]
+[[- if .AuditHashed]]
+			// Refused sign-ins are audited with the username's keyed hash, never the username.
+			signIn = append(signIn, sessionsvc.WithAuditKey([]byte(s.AuditKey)))
 [[- end]]
 [[- if .HasLDAP]]
 			// Password sign-in asks the directory; its settings are refused here, at start-up, never at a sign-in.
@@ -294,7 +308,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			svc := service.New(db, log)
 			// Every setting of the kit's is checked before tenant code runs: tasks.List and listeners.List may refuse
 			// settings of their own, which must not hide the kit's refusal.
-			h, err := newAPIMux(db, roles, svc, s.InternalAPIToken, cfg.AuthMode, log[[if or .HasSSO .HasLDAP]], signIn...[[end]])
+			h, err := newAPIMux(db, roles, svc, s.InternalAPIToken, cfg.AuthMode, log[[if .SignInOptions]], signIn...[[end]])
 			if err != nil {
 				return app.Runtime{}, err
 			}

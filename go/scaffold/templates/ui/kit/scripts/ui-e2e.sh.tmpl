@@ -173,7 +173,7 @@ export OIDC_ISSUER="$E2E_OIDC_ISSUER"
 # The MCP listener is not under test here; it needs the one issuer and a resource it accepts.
 export MCP_OAUTH_ISSUER="$E2E_OIDC_ISSUER" MCP_OAUTH_RESOURCE="https://${E2E_OIDC_CLIENT_ID}.invalid/mcp"
 [[- end]]
-INTERNAL_API_TOKEN="$TOKEN" "$WORK/api" serve >"$WORK/api.log" 2>&1 &
+[[if .AuditHashed]]AUDIT_KEY="$(random 24)" [[end]]INTERNAL_API_TOKEN="$TOKEN" "$WORK/api" serve >"$WORK/api.log" 2>&1 &
 API_PID=$!
 wait_for "$API_URL/healthz"
 
