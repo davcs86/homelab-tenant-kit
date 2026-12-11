@@ -137,8 +137,10 @@ type data struct {
 	// the generated role set's names, which the manifest's roles then lists.
 	RoleGroups, RoleList bool
 	Roles                []string
-	// HasUI is set when parts holds ui; KitPackageVersion is the kit's npm package version.
+	// HasUI is set when parts holds ui; KitPackageVersion is the kit's npm package version. UserScreens and
+	// TokenScreen are tenantkit.yaml's ui switches, true unless set false.
 	HasUI                           bool
+	UserScreens, TokenScreen        bool
 	UIImageRepo, KitPackageVersion  string
 	APIRuntimeImage, UIRuntimeImage string
 	// APIPort is the API's internal listener, never routed; UIPort the UI's.
@@ -239,6 +241,8 @@ func newData(cfg Config) data {
 		Roles:           generatedRoles(),
 
 		HasUI:             slices.Contains(cfg.Parts, "ui"),
+		UserScreens:       cfg.UserScreens(),
+		TokenScreen:       cfg.TokenScreen(),
 		UIImageRepo:       cfg.ImageRepository("ui"),
 		KitPackageVersion: npmVersion(cfg.Kit),
 		APIRuntimeImage:   apiRuntimeImage,
@@ -387,8 +391,9 @@ func apiFiles(cfg Config) ([]File, error) {
 }
 
 // uiFiles renders templates/ui and, with local among identity, templates/ui-local: the pages that give a user a
-// password (Add user, Reset password); with sso, templates/ui-sso: the relying party's routes; with ldap,
-// templates/ui-ldap: the end-to-end tests of sign-in through the directory.
+// password (Add user, Reset password); with sso, templates/ui-sso: the relying party's routes and the Change single
+// sign-on page; with ldap, templates/ui-ldap: the end-to-end tests of sign-in through the directory. A screen that
+// tenantkit.yaml's ui switches off loses its files (switchedOff).
 func uiFiles(cfg Config) ([]File, error) {
 	files, err := templateFiles("ui")(cfg)
 	for _, extra := range []string{"local", "sso", "ldap"} {
@@ -399,7 +404,23 @@ func uiFiles(cfg Config) ([]File, error) {
 		more, err = templateFiles("ui-" + extra)(cfg)
 		files = append(files, more...)
 	}
-	return files, err
+	off := switchedOff(cfg)
+	return slices.DeleteFunc(files, func(f File) bool {
+		return slices.ContainsFunc(off, func(p string) bool { return strings.HasPrefix(f.Path, p) })
+	}), err
+}
+
+// switchedOff are the path prefixes of the screens tenantkit.yaml's ui switches off: the users and roles screens
+// with their form pages and end-to-end test, and the access-token screen with its own.
+func switchedOff(cfg Config) []string {
+	var off []string
+	if !cfg.UserScreens() {
+		off = append(off, "ui/src/routes/(app)/admin/", "ui/e2e/admin.spec.ts")
+	}
+	if !cfg.TokenScreen() {
+		off = append(off, "ui/src/routes/(app)/account/tokens/", "ui/e2e/tokens.spec.ts")
+	}
+	return off
 }
 
 // Render returns every file cfg generates, kit-owned ones with their header, sorted by path.

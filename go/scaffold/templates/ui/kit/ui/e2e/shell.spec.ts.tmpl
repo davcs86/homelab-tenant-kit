@@ -6,13 +6,21 @@ import { viewport } from './views';
 // sheet holds every entry that is not a tab; from 768 px a side navigation with every entry. Change theme and Sign
 // out come last in both. The app's own entries (src/lib/nav.ts) may add tabs and rows, so the kit's are checked in
 // their order wherever they stand, not as the whole list.
+[[- if .UserScreens]]
 
 /** The kit's entries, in order: Users and Roles only for someone who may read users. */
 async function kitEntries(page: Page): Promise<string[]> {
 	const status = (await page.request.get('/admin/roles')).status();
 	expect([200, 403], '/admin/roles answers').toContain(status);
-	return ['Account', 'Access tokens', ...(status === 200 ? ['Users', 'Roles'] : [])];
+	return ['Account', [[if .TokenScreen]]'Access tokens', [[end]]...(status === 200 ? ['Users', 'Roles'] : [])];
 }
+[[- else]]
+
+/** The kit's entries, in order: tenantkit.yaml's ui.user_screens is false, so there are no Users and Roles. */
+async function kitEntries(_page: Page): Promise<string[]> {
+	return ['Account'[[if .TokenScreen]], 'Access tokens'[[end]]];
+}
+[[- end]]
 
 /** labels appear in texts in this order, next to each other. */
 function expectRun(texts: string[], labels: string[]) {
@@ -67,9 +75,11 @@ test.describe('at 390 px', () => {
 			'aria-current',
 			'page'
 		);
+[[- if .TokenScreen]]
 		await expect(
 			more.getByRole('link', { name: 'Access tokens', exact: true })
 		).not.toHaveAttribute('aria-current');
+[[- end]]
 
 		// Change theme replaces More with its own sheet.
 		await more.getByRole('button', { name: /^Change theme/ }).click();
@@ -125,3 +135,23 @@ for (const width of [980, 1280] as const) {
 		});
 	});
 }
+[[- if not (and .UserScreens .TokenScreen)]]
+
+// tenantkit.yaml's ui switches these screens off: their pages are not served.
+test('the screens switched off are not served', async ({ page }) => {
+	await signIn(page, person);
+	const off = [
+[[- if not .UserScreens]]
+		'/admin/users',
+		'/admin/roles',
+[[- end]]
+[[- if not .TokenScreen]]
+		'/account/tokens',
+		'/account/tokens/new',
+[[- end]]
+	];
+	for (const path of off) {
+		expect((await page.goto(path))?.status(), path).toBe(404);
+	}
+});
+[[- end]]

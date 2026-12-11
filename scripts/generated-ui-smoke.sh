@@ -97,22 +97,37 @@ role_set() {
   if [ -n "$LEGACY" ]; then
     # The kit's views (e2e/views.ts) that need user administration, then the one that needs a token: a11y.spec.ts
     # checks each in both themes, targets.spec.ts at a phone's width. With local passwords there are also the pages
-    # and sheets that give a user a password, and the roles sheet.
-    views=("/admin/users" "/admin/roles")
-    if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
-      views+=("/admin/users/new" "/admin/users/[id]/password" "the Add user sheet" "the Reset password sheet" "the Roles sheet")
+    # and sheets that give a user a password, and the roles sheet; with single sign-on the Change single sign-on page
+    # and sheet and the Unlink single sign-on dialog. A screen tenantkit.yaml's ui switches off renders neither its
+    # views nor its tests (no e2e/admin.spec.ts, no e2e/tokens.spec.ts).
+    views=()
+    if [ -f e2e/admin.spec.ts ]; then
+      views+=("/admin/users" "/admin/roles")
+      if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
+        views+=("/admin/users/new" "/admin/users/[id]/password" "the Add user sheet" "the Reset password sheet" "the Roles sheet")
+      fi
+      if [ -d "src/routes/(app)/admin/users/[id]/relink" ]; then
+        views+=("/admin/users/[id]/relink" "the Change single sign-on sheet" "the Unlink single sign-on dialog")
+      fi
     fi
-    views+=("the Revoke token dialog")
+    [ ! -f e2e/tokens.spec.ts ] || views+=("the Revoke token dialog")
     expected="$(
       for view in "${views[@]}"; do
         for theme in light dark; do echo "a11y.spec.ts › $theme theme › $view passes axe at 390, 980 and 1280 px"; done
         echo "targets.spec.ts › $view at 390 px: targets 44 × 44 px, text 12 px, no horizontal scroll at 100 and 200 % text"
       done
-      cat <<'EOF'
+      if [ -f e2e/admin.spec.ts ]; then
+        cat <<'EOF'
 admin.spec.ts › an administrator creates, promotes, disables and enables a user
 admin.spec.ts › disabling the last administrator shows the lock-out and changes nothing
-tokens.spec.ts › a person creates an access token, sees it once, and revokes it
 EOF
+      fi
+      if [ -d "src/routes/(app)/admin/users/[id]/relink" ]; then
+        echo "admin.spec.ts › an administrator changes and unlinks a user's single sign-on, with JavaScript and without"
+      fi
+      if [ -f e2e/tokens.spec.ts ]; then
+        echo "tokens.spec.ts › a person creates an access token, sees it once, and revokes it"
+      fi
     )"
     # Without local passwords there is no user to create, so that test does not exist.
     if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
@@ -142,7 +157,7 @@ EOF
 )"
       fi
     fi
-    if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
+    if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml" && [ -f e2e/admin.spec.ts ]; then
       expected="$(sort <<EOF
 $expected
 admin.spec.ts › without the permission there is no admin navigation and the pages answer 403

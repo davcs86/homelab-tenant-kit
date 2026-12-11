@@ -49,7 +49,23 @@ type Config struct {
 	Audit Audit `yaml:"audit"`
 	// Directory re-reads directory users' roles from the platform's directory (spec 2026-12-09 §6.8, G16, decision 20).
 	Directory Directory `yaml:"directory"`
+	// UI switches the kit's generic screens (spec 2026-12-09 G23, decision 24); each needs the ui part.
+	UI UI `yaml:"ui"`
 }
+
+// UI is ui: user_screens (the users and roles screens, with their form pages) and token_screen (the access-token
+// screen), each on unless set false. A screen that is off renders no route, navigation entry or end-to-end test; the
+// API's RPCs and the admin CLI stay.
+type UI struct {
+	UserScreens *bool `yaml:"user_screens"`
+	TokenScreen *bool `yaml:"token_screen"`
+}
+
+// UserScreens reports whether the UI renders the users and roles screens: unless ui.user_screens is false.
+func (c Config) UserScreens() bool { return c.UI.UserScreens == nil || *c.UI.UserScreens }
+
+// TokenScreen reports whether the UI renders the access-token screen: unless ui.token_screen is false.
+func (c Config) TokenScreen() bool { return c.UI.TokenScreen == nil || *c.UI.TokenScreen }
 
 // Directory is directory: ldap builds the client of the platform's LDAP directory in every AUTH_MODE, separate from the
 // ldap sign-in source, and asks the manifest for the directory.
@@ -280,6 +296,14 @@ func (c Config) validate() error {
 		errs = append(errs, fmt.Errorf("unknown audit.usernames %q; use one of %v", c.Audit.Usernames, auditUsernames))
 	case c.Audit.Hashed() && !c.hasSource("local") && !c.hasSource("ldap"):
 		errs = append(errs, errors.New("audit.usernames hashed needs local or ldap among identity: only a password sign-in writes the audit line it hashes"))
+	}
+	for _, k := range []struct {
+		key string
+		set bool
+	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}} {
+		if k.set && !slices.Contains(c.Parts, "ui") {
+			errs = append(errs, fmt.Errorf("%s is set but parts has no ui", k.key))
+		}
 	}
 	switch {
 	case c.Directory.LDAP && !c.hasDirectorySource():

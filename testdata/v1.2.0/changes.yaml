@@ -16,7 +16,7 @@
   reason: "Phase 5a Task 6: G15: the image job sets up Go, which the smokes need to read the manifest's mem_limit with go tool tenantkit (TestSmokeUsesManifestMemLimit)"
 - path: tenantkit.sum
   change: modified
-  reason: "Phase 5a Task 6: G15: records the digests of scripts/smoke.sh, .github/workflows/ci.yml and, with a UI, scripts/ui-smoke.sh (TestSmokeUsesManifestMemLimit); Phase 5a Task 7: G13 §6.7: records the digests of main.go and main_test.go above (TestServeRefusesServiceKeysWithoutClasses, TestConnectRefusesServiceKey); Phase 5a Task 11: §6.9 :496-500 and decision 26: records the digest of main.go above (TestDisableRunsTheHookInItsTransaction)"
+  reason: "Phase 5a Task 6: G15: records the digests of scripts/smoke.sh, .github/workflows/ci.yml and, with a UI, scripts/ui-smoke.sh (TestSmokeUsesManifestMemLimit); Phase 5a Task 7: G13 §6.7: records the digests of main.go and main_test.go above (TestServeRefusesServiceKeysWithoutClasses, TestConnectRefusesServiceKey); Phase 5a Task 11: §6.9 :496-500 and decision 26: records the digest of main.go above (TestDisableRunsTheHookInItsTransaction); Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: records the digests of the users page, its server, the layout, the relink page and the end-to-end files above (admin.spec.ts)"
 - path: scripts/ui-smoke.sh
   configs: [api-ui-local, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-local-repos, api-ui-local-sso, api-ui-mcp-ldap, api-ui-mcp-local, api-ui-mcp-local-ports, api-ui-mcp-postgres, api-ui-mcp-sso, api-ui-mcp-sso-existing]
   change: modified
@@ -48,3 +48,39 @@
 - path: api/internal/hooks/roleloss.go
   change: added
   reason: "Phase 5a Task 11: §6.9 :496-500 and decision 26: the tenant-owned role-loss hook, a no-op until the tenant writes one, written once and never rewritten (TestDisableRunsTheHookInItsTransaction; TestUpgradeAddsRoleLossHookOnce, TestUpgradeKeepsAnExistingHook)"
+- path: ui/src/routes/(app)/admin/users/+page.server.ts
+  configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, each user is marked when their identity's issuer is the UI's OIDC_ISSUER, and the unlink action asks first without JavaScript, posts UnlinkIdentity with that issuer, never the form's, and answers a last-manager refusal with the lock-out (admin.spec.ts; TestUsersScreenSingleSignOnActions)"
+- path: ui/src/routes/(app)/admin/users/+page.svelte
+  configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, UsersScreen offers Unlink single sign-on (an AlertDialog, or the question on the page without JavaScript) and Change single sign-on (a link to its page, opened in a FormSheet) for each user who signs in through the provider (admin.spec.ts; users.browser.test.ts)"
+- path: ui/src/routes/(app)/admin/users/[id]/relink/+page.server.ts
+  configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: added
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: the Change single sign-on page's server: finds the user among the list's users by the UI's OIDC_ISSUER and posts RelinkIdentity with the subject as given, refusing a subject another user holds; a change goes back to the list (admin.spec.ts)"
+- path: ui/src/routes/(app)/admin/users/[id]/relink/+page.svelte
+  configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: added
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: the Change single sign-on page, a FormFrame that opens in a FormSheet over the users screen and posts without JavaScript (admin.spec.ts; a11y.spec.ts and targets.spec.ts through views.ts)"
+- path: ui/src/routes/(app)/+layout.svelte
+  configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, the drawer lists the Change single sign-on page, so its link opens it in a FormSheet (admin.spec.ts)"
+- path: ui/e2e/admin.spec.ts
+  configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, an administrator changes and unlinks a linked user's single sign-on with and without JavaScript, a subject another user holds is refused, and without local sign-in unlinking the last administrator shows the lock-out (admin.spec.ts)"
+- path: ui/e2e/env.ts
+  configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, the people scripts/ui-e2e.sh links to the provider for views.ts and admin.spec.ts (admin.spec.ts)"
+- path: ui/e2e/views.ts
+  configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, the Change single sign-on page and sheet and the Unlink single sign-on dialog join the views a11y.spec.ts and targets.spec.ts check (a11y.spec.ts; targets.spec.ts)"
+- path: scripts/ui-e2e.sh
+  configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, links three people to the stub provider with admin create-external, holding no role, for views.ts and admin.spec.ts (admin.spec.ts)"

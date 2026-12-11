@@ -1,6 +1,7 @@
 <script lang="ts" module>
 	export type UsersScreenProps = {
-		users: { id: string; username: string; roles: string[]; disabled: boolean }[];
+		/** `sso`: the user signs in with single sign-on, so Unlink and Change single sign-on are offered. */
+		users: { id: string; username: string; roles: string[]; disabled: boolean; sso?: boolean }[];
 		/** Every role a user can be given. */
 		roles: string[];
 		/** Each error shows with its action: create and reset in their sheets, assign and revoke in the roles sheet. */
@@ -33,16 +34,38 @@
 		/** Each user's Reset password page, as addUserHref; without it, the screen's own sheet (onResetPassword). */
 		resetPasswordHref?: (id: string) => string;
 		/** Where Disable and Enable post without JavaScript (`id`); `?/disable` and `?/enable` by default. */
-		formActions?: { disable?: string; enable?: string };
+		formActions?: { disable?: string; enable?: string; unlink?: string };
 		/** A disable or enable that went through without JavaScript: shown with Undo, as a toast is with it. */
 		toggled?: { id: string; disabled: boolean };
+		/**
+		 * Unlinks a user's single sign-on, after its alert dialog: offered for each user with `sso` only when set.
+		 * Without JavaScript Unlink posts `id` and `username` and no `confirmed` to `formActions.unlink` (`?/unlink`
+		 * by default), and the app answers with `confirmUnlink`; the confirmation posts `confirmed=yes` as well.
+		 */
+		onUnlink?: (id: string) => void;
+		/** Shown in the unlink dialog, or with confirmUnlink. */
+		unlinkError?: string;
+		/** Set false when an unlink starts and true when it succeeds; true closes the dialog with a toast. */
+		unlinked?: boolean;
+		/** The user whose unlink awaits confirmation without JavaScript. */
+		confirmUnlink?: { id: string; username: string };
+		/** The user whose unlink went through without JavaScript: said on the page, as the toast says it. */
+		unlinkedUsername?: string;
+		/**
+		 * Each user's Change single sign-on page, offered for each user with `sso`: a link that opens it in a FormSheet
+		 * (`data-drawer`), and the page itself without JavaScript.
+		 */
+		relinkHref?: (id: string) => string;
 	};
 </script>
 
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import * as Alert from '../components/alert/index.js';
+	import * as AlertDialog from '../components/alert-dialog/index.js';
 	import { Badge } from '../components/badge/index.js';
 	import { Button } from '../components/button/index.js';
+	import * as Card from '../components/card/index.js';
 	import { Checkbox } from '../components/checkbox/index.js';
 	import { Field } from '../components/field/index.js';
 	import { Input } from '../components/input/index.js';
@@ -77,7 +100,13 @@
 		addUserHref,
 		resetPasswordHref,
 		formActions = {},
-		toggled
+		toggled,
+		onUnlink,
+		unlinkError,
+		unlinked = false,
+		confirmUnlink,
+		unlinkedUsername,
+		relinkHref
 	}: UsersScreenProps = $props();
 
 	const MISMATCH = 'The two passwords do not match.';
@@ -194,6 +223,35 @@
 		event.preventDefault();
 		if (!busy) setDisabled(user, disabled);
 	}
+
+	// Unlink cannot be undone, so it asks first: with JavaScript in an alert dialog (the consequence first); without
+	// it, the post comes back as confirmUnlink and the page asks.
+	let unlinking = $state<User | null>(null);
+	const unlinkAction = $derived(formActions.unlink ?? '?/unlink');
+	const UNLINK_CONSEQUENCE =
+		'They are signed out and can no longer sign in with single sign-on. If it was their only single sign-on or directory sign-in, they also lose their roles.';
+	const unlinkTitle = (username: string) => `Unlink single sign-on for ${username}?`;
+	const unlinkSaid = (username: string) => `Single sign-on unlinked for ${username}.`;
+
+	function askUnlink(event: SubmitEvent, user: User) {
+		event.preventDefault();
+		if (!busy) unlinking = user;
+	}
+
+	// Only unlinked becoming true closes the dialog: it stays true until the next unlink starts.
+	$effect(() => {
+		if (!unlinked) return;
+		untrack(() => {
+			if (!unlinking) return;
+			const username = unlinking.username;
+			unlinking = null;
+			toast.dismiss();
+			toast(unlinkSaid(username));
+		});
+	});
+
+	const uid = $props.id();
+	const confirmUnlinkTitle = `${uid}-confirm-unlink`;
 </script>
 
 {#snippet errorAlert(messages: (string | undefined)[])}
@@ -239,10 +297,37 @@
 			{@render toggleForm(toggledUser, !toggled.disabled, 'Undo', 'Undo')}
 		</Alert.Root>
 	{/if}
+	{#if unlinkedUsername}
+		<Alert.Root>
+			<Alert.Description>{unlinkSaid(unlinkedUsername)}</Alert.Description>
+		</Alert.Root>
+	{/if}
+	{#if confirmUnlink}
+		<Card.Root class="max-w-md" role="group" aria-labelledby={confirmUnlinkTitle}>
+			<Card.Header>
+				<Card.Title id={confirmUnlinkTitle}>{unlinkTitle(confirmUnlink.username)}</Card.Title>
+				<Card.Description>{UNLINK_CONSEQUENCE}</Card.Description>
+			</Card.Header>
+			<Card.Content class="flex flex-col gap-3.5">
+				{@render errorAlert([unlinkError])}
+				<form
+					method="POST"
+					action={unlinkAction}
+					class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2"
+				>
+					<input type="hidden" name="id" value={confirmUnlink.id} />
+					<input type="hidden" name="username" value={confirmUnlink.username} />
+					<input type="hidden" name="confirmed" value="yes" />
+					<Button type="submit" variant="destructive">Unlink</Button>
+					<Button href="?" variant="outline">Cancel</Button>
+				</form>
+			</Card.Content>
+		</Card.Root>
+	{/if}
 	{@render errorAlert([
 		disableError,
 		enableError,
-		lockedOut && rolesFor === null ? LOCKED_OUT : undefined
+		lockedOut && rolesFor === null && unlinking === null ? LOCKED_OUT : undefined
 	])}
 	{#if users.length === 0}
 		<p class="text-muted-foreground">No users yet.</p>
@@ -308,6 +393,39 @@
 											Reset password
 										</Button>
 									{/if}
+								{/if}
+								{#if user.sso && relinkHref}
+									<Button
+										variant="ghost"
+										size="sm"
+										href={relinkHref(user.id)}
+										data-drawer="Change single sign-on for {user.username}"
+										disabled={busy}
+										aria-label="Change single sign-on for {user.username}"
+									>
+										Change single sign-on
+									</Button>
+								{/if}
+								{#if user.sso && onUnlink}
+									<form
+										method="POST"
+										action={unlinkAction}
+										class="contents"
+										onsubmit={(e) => askUnlink(e, user)}
+									>
+										<input type="hidden" name="id" value={user.id} />
+										<input type="hidden" name="username" value={user.username} />
+										<Button
+											type="submit"
+											variant="outline"
+											size="sm"
+											disabled={busy}
+											aria-label="Unlink single sign-on for {user.username}"
+											aria-haspopup="dialog"
+										>
+											Unlink single sign-on
+										</Button>
+									</form>
 								{/if}
 								{#if user.disabled}
 									{@render toggleForm(user, false, 'Enable', `Enable ${user.username}`)}
@@ -487,3 +605,27 @@
 		</Sheet.Content>
 	{/if}
 </Sheet.Root>
+
+<AlertDialog.Root
+	open={unlinking !== null}
+	onOpenChange={(open) => {
+		if (!open) unlinking = null;
+	}}
+>
+	{#if unlinking}
+		{@const user = unlinking}
+		<AlertDialog.Content>
+			<AlertDialog.Header>
+				<AlertDialog.Title>{unlinkTitle(user.username)}</AlertDialog.Title>
+				<AlertDialog.Description>{UNLINK_CONSEQUENCE}</AlertDialog.Description>
+			</AlertDialog.Header>
+			{@render errorAlert([unlinkError, lockedOut ? LOCKED_OUT : undefined])}
+			<AlertDialog.Footer>
+				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+				<Button variant="destructive" disabled={busy} onclick={() => onUnlink?.(user.id)}>
+					Unlink
+				</Button>
+			</AlertDialog.Footer>
+		</AlertDialog.Content>
+	{/if}
+</AlertDialog.Root>

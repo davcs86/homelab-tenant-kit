@@ -15,3 +15,4 @@ bind: {api: API_ADDR, probe: PROBE_ADDR, relay: {env: RELAY_ADDR, when_unset: of
 store_options: {secure_delete: true}
 audit: {usernames: hashed}
 directory: {ldap: true}
+ui: {user_screens: false, token_screen: false}

@@ -4,23 +4,27 @@
 	import { UsersScreen } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
-	type Action = 'disable' | 'enable' | 'assign' | 'revoke';
+	type Action = 'disable' | 'enable' | 'assign' | 'revoke'[[if .HasSSO]] | 'unlink'[[end]];
 
 	// With JavaScript the callbacks post the actions; without it Disable and Enable post their forms and the answer
 	// comes back as form. A sheet's answer reaches form too, so only this page's own actions are read from it.
 	let { data, form } = $props();
 	let busy = $state(false);
 	let lockedOut = $state(false);
-	let errors = $state<Partial<Record<Action, string>>>({});
+	let errors = $state<Partial<Record<Action, string>>>({});[[if .HasSSO]]
+	let unlinked = $state(false);[[end]]
 
 	const answer = $derived(
 		form?.action === 'disable' || form?.action === 'enable' ? form : undefined
-	);
+	);[[if .HasSSO]]
+	// Unlink without JavaScript: the question, a refusal or what went through.
+	const unlinkAnswer = $derived(form?.action === 'unlink' ? form : undefined);[[end]]
 
 	async function send(action: Action, fields: Record<string, string>) {
 		busy = true;
 		lockedOut = false;
-		errors = {};
+		errors = {};[[if .HasSSO]]
+		if (action === 'unlink') unlinked = false;[[end]]
 		try {
 			const body = new FormData();
 			for (const [name, value] of Object.entries(fields)) body.set(name, value);
@@ -33,7 +37,8 @@
 				await res.text()
 			);
 			if (result.type === 'success') {
-				await invalidateAll();
+				await invalidateAll();[[if .HasSSO]]
+				if (action === 'unlink') unlinked = true;[[end]]
 			} else if (result.type === 'failure') {
 				if (result.data?.lockedOut) lockedOut = true;
 				else errors = { [action]: result.data?.message ?? 'The change failed' };
@@ -52,17 +57,22 @@
 
 <!-- [[if .HasLocal]]Add user and Reset password open their pages in a sheet (addUserHref, resetPasswordHref), so the
 screen's own sheets and callbacks for them are unused.[[else]]Every user signs in through [[if .HasSSO]]single sign-on[[else]]the directory[[end]]: there is no
-user to create and no password to reset here.[[end]] -->
+user to create and no password to reset here.[[end]][[if .HasSSO]] Change single sign-on opens its page in a
+sheet too (relinkHref); Unlink single sign-on asks first, in a dialog or on this page.[[end]] -->
 <UsersScreen
 	users={data.users}
 	roles={data.roles}[[if or .HasSSO (not .HasLocal)]]
 	localAccounts={data.localAccounts}[[end]]
 	{busy}
-	lockedOut={lockedOut || answer?.lockedOut === true}
+	lockedOut={lockedOut || answer?.lockedOut === true[[if .HasSSO]] || unlinkAnswer?.lockedOut === true[[end]]}
 	disableError={errors.disable ?? (answer?.action === 'disable' ? answer.message : undefined)}
 	enableError={errors.enable ?? (answer?.action === 'enable' ? answer.message : undefined)}
 	assignError={errors.assign}
-	revokeError={errors.revoke}
+	revokeError={errors.revoke}[[if .HasSSO]]
+	unlinkError={errors.unlink ?? unlinkAnswer?.message}
+	{unlinked}
+	confirmUnlink={unlinkAnswer?.confirm}
+	unlinkedUsername={unlinkAnswer?.unlinked}[[end]]
 	toggled={answer && !answer.message && !answer.lockedOut
 		? { id: answer.id, disabled: answer.action === 'disable' }
 		: undefined}[[if .HasLocal]]
@@ -73,5 +83,7 @@ user to create and no password to reset here.[[end]] -->
 	onEnable={(id) => send('enable', { id })}
 	onAssign={(grant) => send('assign', grant)}
 	onRevoke={(grant) => send('revoke', grant)}
-	onResetPassword={() => {}}
+	onResetPassword={() => {}}[[if .HasSSO]]
+	onUnlink={(id) => send('unlink', { id, confirmed: 'yes' })}
+	relinkHref={(id) => `/admin/users/${id}/relink`}[[end]]
 />
