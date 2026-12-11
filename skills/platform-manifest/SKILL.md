@@ -63,7 +63,9 @@ updating the tenant; the platform decides where it runs and under which host nam
 
   Each entry is `{"<name>": {"key": "<at least 32 characters>", "class": "<a service_classes class>"}}`; `serve`
   refuses an unknown class or field, a name given twice, the name `internal` and a short key, naming the service and
-  never a key. A setting with no default needs its registry value before the first deploy.
+  never a key. A setting with no default needs its registry value before the first deploy. The manifest is the one
+  place a tenant sets it: the kit's smoke and end-to-end scripts give the API they start a throwaway key of each
+  class.
 - The UI's `mem_limit` is yours (128m as generated); `check` accepts any value the platform's schema does, and the UI
   smoke runs at it.
 

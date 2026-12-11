@@ -34,7 +34,9 @@ var v11Coverage = []v11Key{
 	{"audit.usernames", []string{"hashed"}, [][]string{{"api", "ui"}, {"api"}}},
 	// v1.3 (Phase 5a Task 10): api-ui-local-sso-v13 and api-ldap-postgres-directory; refused with mcp (OQ-11).
 	{"directory.ldap", nil, [][]string{{"api", "ui"}, {"api"}}},
-	// v1.3 (Phase 5a Task 14): api-ui-local-sso-v13; each needs the ui part (decision 24).
+	// v1.3 (Phase 5a Task 14): api-ui-local-screens-off has both off, and api-ui-local-sso-v13 token_screen only, so
+	// the one directory configuration keeps the users screen's unlink and relink tests (owner decision 2026-12-11);
+	// each needs the ui part (decision 24).
 	{"ui.user_screens", []string{"false"}, [][]string{{"api", "ui"}}},
 	{"ui.token_screen", []string{"false"}, [][]string{{"api", "ui"}}},
 }

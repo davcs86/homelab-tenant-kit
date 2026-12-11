@@ -54,6 +54,17 @@ wait_for() {
 }
 
 go build -o "$WORK/api" ./api/cmd/[[.Name]]-api
+# serve needs SERVICE_KEYS while api/acl/roles.yaml declares service_classes: unless the environment gives its own, a
+# throwaway key of each class, under the class's name. No key is printed.
+if [ -z "${SERVICE_KEYS:-}" ]; then
+  classes="$(go tool tenantkit roles service-classes)" ||
+    { echo "the service classes could not be read from api/acl/roles.yaml" >&2; exit 1; }
+  keys=""
+  for class in $classes; do
+    keys+="${keys:+,}\"${class}\":{\"key\":\"$(random 24)\",\"class\":\"${class}\"}"
+  done
+  [ -z "$keys" ] || export SERVICE_KEYS="{${keys}}"
+fi
 [[- if .Postgres]]
 DATABASE="[[.Name]]-e2e-db-$(random 6)"
 DATABASE_SECRET="$(random 24)"

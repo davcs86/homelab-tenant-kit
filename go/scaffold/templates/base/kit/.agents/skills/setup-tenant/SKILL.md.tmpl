@@ -148,8 +148,8 @@ sample service, set its variables to your own:
   unset, `<VARIABLE>=0.0.0.0:<port>`): settings of your own that `serve` needs to start, a bash array of `NAME=value`
   entries, such as `SMOKE_ENV=(REGION=eu)`. The smoke passes each with `-e` to every container it runs from the
   API image. A contract written before `SMOKE_ENV` existed sets none, and the smoke runs as before. When
-  `api/acl/roles.yaml` declares `service_classes`, `serve` needs `SERVICE_KEYS`: add a throwaway one here (the
-  `add-role-or-permission` skill).
+  `api/acl/roles.yaml` declares `service_classes`, the smoke gives `serve` a throwaway `SERVICE_KEYS` itself, a key of
+  each class; a `SERVICE_KEYS` entry here is used instead (the `add-role-or-permission` skill).
 
 The smoke runs the API image at the `mem_limit` that `platform-tenant.yml` gives the service `api` (and
 `scripts/ui-smoke.sh` the UI's at the `ui` one), read with tenantkit's manifest subcommand; a manifest it cannot read
