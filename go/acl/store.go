@@ -30,11 +30,12 @@ type dbAuthorizer struct {
 }
 
 // Allow is true when one of p's roles has permission, or a grant on the resource gives p a role that has it.
-// A service's permissions come from roles.yaml; a user's are narrowed by the principal's scopes, if any.
+// A service's permissions come from roles.yaml, its class's for a keyed service; a user's are narrowed by the
+// principal's scopes, if any.
 func (a *dbAuthorizer) Allow(ctx context.Context, p principal.Principal, permission, resourceType, resourceID string) (bool, error) {
 	switch {
 	case p.Kind == principal.Service:
-		return a.roles.serviceAllows(p.Service, permission), nil
+		return a.serviceAllows(p, permission), nil
 	case p.Kind != principal.User || !a.inScope(p, permission):
 		return false, nil
 	}
@@ -61,7 +62,7 @@ func (a *dbAuthorizer) Allow(ctx context.Context, p principal.Principal, permiss
 func (a *dbAuthorizer) Visible(ctx context.Context, p principal.Principal, permission, resourceType string) (bool, []string, error) {
 	switch {
 	case p.Kind == principal.Service:
-		return a.roles.serviceAllows(p.Service, permission), nil, nil
+		return a.serviceAllows(p, permission), nil, nil
 	case p.Kind != principal.User || !a.inScope(p, permission):
 		return false, nil, nil
 	}
@@ -81,6 +82,15 @@ func (a *dbAuthorizer) Visible(ctx context.Context, p principal.Principal, permi
 		return false, nil, fmt.Errorf("acl: read grants: %w", err)
 	}
 	return false, ids, nil
+}
+
+// serviceAllows is a service principal's permission: its class's when it has one (a keyed service), else its services
+// entry's by name.
+func (a *dbAuthorizer) serviceAllows(p principal.Principal, permission string) bool {
+	if p.ServiceClass != "" {
+		return a.roles.ClassAllows(p.ServiceClass, permission)
+	}
+	return a.roles.serviceAllows(p.Service, permission)
 }
 
 // inScope is true when p carries no scopes, or one of them covers permission.

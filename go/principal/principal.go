@@ -33,7 +33,9 @@ type Principal struct {
 	Username string
 	Roles    []string
 	Service  string
-	Scopes   []string
+	// ServiceClass is a keyed service's class (roles.yaml's service_classes), set only by rpc.ServiceKeys.
+	ServiceClass string
+	Scopes       []string
 	// Session is true only for a user signed in with a session, never for an access token.
 	Session bool
 }
