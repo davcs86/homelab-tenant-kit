@@ -221,6 +221,7 @@ echo "== the browser: Playwright $PLAYWRIGHT_VERSION's run-server in $PLAYWRIGHT
 # Published on this machine's loopback only; --unsafe lets the comparison's own Chromium arguments through
 # (playwright.reference.config.ts).
 CONTAINER="reference-browser-$(random 4)"
+"$KIT/scripts/docker-pull.sh" --platform linux/amd64 "$PLAYWRIGHT_IMAGE"
 docker run -d --rm --init --name "$CONTAINER" --platform linux/amd64 --ipc=host --user pwuser --workdir /home/pwuser \
   -p 127.0.0.1::3000 "$PLAYWRIGHT_IMAGE" \
   npx -y "playwright@$PLAYWRIGHT_VERSION" run-server --port 3000 --host 0.0.0.0 --unsafe >/dev/null

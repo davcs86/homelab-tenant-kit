@@ -5,7 +5,7 @@ import { toast } from '../src/lib/index.js';
 import UsersScreen from '../src/lib/screens/UsersScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
-import { renderInMain } from './render.js';
+import { renderInMain, settled } from './render.js';
 
 const users = [
 	{ id: 'u1', username: 'test-admin', roles: ['admin'], disabled: false },
@@ -440,6 +440,7 @@ describe('UsersScreen sheets', () => {
 		await edit.click();
 		const sheet = screen.getByRole('dialog', { name: 'Roles for test-admin' });
 		await expect.element(sheet).toBeVisible();
+		await settled(sheet.element());
 		for (const role of roles) {
 			const row = sheet.getByRole('checkbox', { name: role }).element().closest('label')!;
 			expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -462,6 +463,8 @@ describe('UsersScreen sheets', () => {
 		const add = screen.getByRole('button', { name: 'Add user' });
 		await add.click();
 		const sheet = screen.getByRole('dialog', { name: 'Add user' });
+		await expect.element(sheet).toBeVisible();
+		await settled(sheet.element());
 		for (const name of ['Create user', 'Cancel']) {
 			expect(sheet.getByRole('button', { name }).element().getBoundingClientRect().height).toBe(56);
 		}

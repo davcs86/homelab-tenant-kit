@@ -27,7 +27,7 @@ import TextareaHarness from './fixtures/TextareaHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
 import ToggleGroupHarness from './fixtures/ToggleGroupHarness.svelte';
 import ToggleHarness from './fixtures/ToggleHarness.svelte';
-import { renderInMain } from './render.js';
+import { renderInMain, settled } from './render.js';
 
 const token = (name: string) =>
 	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -502,6 +502,7 @@ describe('Sheet', () => {
 		await screen.getByRole('button', { name: 'Add a note' }).click();
 		const sheet = page.getByRole('dialog', { name: 'New note' });
 		await expect.element(sheet).toBeVisible();
+		await settled(sheet.element());
 		const box = (name: string) =>
 			sheet.getByRole('button', { name }).element().getBoundingClientRect();
 		const root = document.documentElement;
@@ -537,7 +538,10 @@ describe('Sheet', () => {
 	it('a right sheet runs the height of the screen', async () => {
 		const screen = await renderInMain(SheetHarness, { side: 'right' });
 		await screen.getByRole('button', { name: 'Add a note' }).click();
-		const panel = page.getByRole('dialog', { name: 'New note' }).element();
+		const sheet = page.getByRole('dialog', { name: 'New note' });
+		await expect.element(sheet).toBeVisible();
+		const panel = sheet.element();
+		await settled(panel);
 		expect(panel.getAttribute('data-side')).toBe('right');
 		expect(panel.getBoundingClientRect().height).toBe(window.innerHeight);
 		expect(panel.querySelector('[data-slot="sheet-handle"]')).toBeNull();

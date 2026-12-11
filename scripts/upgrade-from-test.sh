@@ -48,7 +48,9 @@ tenantOwned() {
 echo "== tenantkit new with the kit at $ref"
 git -C "$root" worktree add --detach "$wt" "$ref" >/dev/null
 go -C "$wt/go" build -o "$work/bin/protoc-gen-tenantkit" ./cmd/protoc-gen-tenantkit
-go -C "$wt/go" run ./cmd/tenantkit new --config "$config" --kit-path "$wt/go" "$tenant"
+# Its last step is the new tenant's go mod tidy: a proxy or sum transport fault is retried on a fresh directory.
+"$root/scripts/retry-on-go-network.sh" --clean "$tenant" -- \
+  go -C "$wt/go" run ./cmd/tenantkit new --config "$config" --kit-path "$wt/go" "$tenant"
 tenantOwned "$wt/go" >"$work/before.list"
 mapfile -t before <"$work/before.list"
 (cd "$tenant" && sha256sum -- "${before[@]}") >"$work/before.sha256"
