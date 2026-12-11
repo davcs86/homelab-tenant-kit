@@ -243,6 +243,12 @@ type cli struct {
 func usageSyntax(line string, words int) (string, cli) {
 	syntax := strings.Fields(regexp.MustCompile(`\s{3,}`).Split(strings.TrimSpace(line), 2)[0])
 	var c cli
+	var words2 []string
+	for _, w := range syntax[min(words, len(syntax)):] {
+		// An argument with alternatives, <username>|--all, takes either.
+		words2 = append(words2, strings.Split(w, "|")...)
+	}
+	syntax = append(syntax[:min(words, len(syntax)):min(words, len(syntax))], words2...)
 	for i, w := range syntax[min(words, len(syntax)):] {
 		w = strings.Trim(w, "[]")
 		prev := ""
@@ -323,12 +329,17 @@ func newCommandResolver(t *testing.T) commandResolver {
 		if !strings.HasPrefix(line, "  ") || strings.HasPrefix(line, "   ") {
 			continue
 		}
+		// A verb of two words: token create, held-pass list, pending-cleanup apply; a second word with alternatives
+		// (suspend|resume) is a verb each.
 		words := 1
-		if strings.Fields(line)[0] == "token" {
+		if slices.Contains(twoWordVerbs, strings.Fields(line)[0]) {
 			words = 2
 		}
 		verb, c := usageSyntax(line, words)
-		r.admin[verb] = c
+		first, second, _ := strings.Cut(verb, " ")
+		for _, alt := range strings.Split(second, "|") {
+			r.admin[strings.TrimSpace(first+" "+alt)] = c
+		}
 	}
 	if len(r.admin) == 0 {
 		t.Fatalf("admin printed no verbs:\n%s", stderr.String())
@@ -435,6 +446,9 @@ func (r commandResolver) program(w []string) (bool, error) {
 	case tenantBin.MatchString(w[0]):
 		if len(w) > 1 && w[1] == "admin" {
 			return true, r.adminArgs(w[2:])
+		}
+		if len(w) == 4 && w[1] == "migrate" && w[2] == "--import-check" && w[3] == app.MigrateDirectoryFlag {
+			return true, nil
 		}
 		if len(w) == 3 && w[1] == "migrate" {
 			if !slices.Contains(app.MigrateFlags, w[2]) {
@@ -565,12 +579,15 @@ func (r commandResolver) pnpmArgs(w []string) error {
 	return nil
 }
 
+// twoWordVerbs start the admin CLI's verbs of two words, such as token create.
+var twoWordVerbs = []string{"token", "held-pass", "pending-cleanup"}
+
 func (r commandResolver) adminArgs(w []string) error {
 	if len(w) == 0 {
 		return nil
 	}
 	verb := w[0]
-	if verb == "token" && len(w) > 1 {
+	if slices.Contains(twoWordVerbs, verb) && len(w) > 1 {
 		verb += " " + w[1]
 	}
 	c, ok := r.admin[verb]
@@ -583,11 +600,25 @@ func (r commandResolver) adminArgs(w []string) error {
 // Every command a skill cites exists in tenantkit or in a repository generated from the covering set.
 func TestEverySkillCommandResolves(t *testing.T) {
 	r := newCommandResolver(t)
-	// migrate takes one of app.MigrateFlags, alone; the generated main.go refuses anything else.
+	// migrate takes one of app.MigrateFlags, alone, or the pair --import-check --directory; the generated main.go
+	// refuses anything else. The admin CLI's two-word verbs (token, held-pass, pending-cleanup) and their alternatives
+	// resolve as its usage spells them.
 	for cmd, ok := range map[string]bool{
 		"<name>-api migrate --import-status": true, "<name>-api migrate --import-check": true,
 		"<name>-api migrate --import": true, "<name>-api migrate --dry-run": false,
-		"<name>-api migrate --import-status --import": false,
+		"<name>-api migrate --import-status --import":   false,
+		"<name>-api migrate --import-check --directory": true, "<name>-api migrate --import --directory": false,
+		"<name>-api migrate --directory":     false,
+		"<name>-api admin unlink <username>": true, "<name>-api admin unlink <username> --issuer ldap": true,
+		"<name>-api admin unlink <username> --subject <subject>":                   false,
+		"<name>-api admin relink <username> --issuer <issuer> --subject <subject>": true,
+		"<name>-api admin recheck":                                                 true, "<name>-api admin recheck <username>": false,
+		"<name>-api admin held-pass list --ids": true, "<name>-api admin held-pass apply": true,
+		"<name>-api admin held-pass apply --ids": false, "<name>-api admin held-pass drop": false,
+		"<name>-api admin pending-cleanup list": true, "<name>-api admin pending-cleanup apply --all": true,
+		"<name>-api admin pending-cleanup apply <username>": true, "<name>-api admin pending-cleanup cancel --all": true,
+		"<name>-api admin pending-cleanup suspend": true, "<name>-api admin pending-cleanup resume": true,
+		"<name>-api admin pending-cleanup frobnicate": false, "<name>-api admin pending-cleanup suspend --all": false,
 	} {
 		if cited, err := r.resolve(cmd, false); !cited || (err == nil) != ok {
 			t.Errorf("%q: cited %t, err %v; want it resolved: %t", cmd, cited, err, ok)

@@ -1,6 +1,6 @@
 ---
 name: add-role-or-permission
-description: Change a tenant-kit tenant's roles, permissions or token scopes in api/acl/roles.yaml, let the kit's role migration apply them, and keep the edge manifest's role list equal. Use when a tenant adds, renames or removes a role, gives a role a permission, or adds a scope for personal access tokens and MCP.
+description: Change a tenant-kit tenant's roles, permissions, token scopes or service classes in api/acl/roles.yaml, let the kit's role migration apply them, and keep the edge manifest's role list and SERVICE_KEYS equal. Use when a tenant adds, renames or removes a role, gives a role a permission, adds a scope for personal access tokens and MCP, or lets keyed services call its own listeners.
 ---
 
 # Add a role or a permission
@@ -40,6 +40,34 @@ scopes:
   role holds either is valid, but then nobody can use user administration; `tenantkit check` prints a notice naming
   the lines to add.
 - A permission no method names grants nothing, and a method whose permission no role holds is refused to everyone.
+
+## Service classes and keys
+
+A caller of the tenant's own listeners (`listeners` in `tenantkit.yaml`), such as another app posting to an ingest
+endpoint, is a keyed service: it sends a name and a key, and its class gives it permissions.
+
+```yaml
+service_classes:
+  app: [message:enqueue]
+```
+
+- Class names follow the role-name pattern; `internal` is the kit's own caller and is refused. `services:` keeps its
+  meaning (permissions by principal name, for mTLS peers).
+- `SERVICE_KEYS` is then required at `serve` (and refused while no class is declared): a JSON object
+  `{"<name>": {"key": "<at least 32 characters>", "class": "<class>"}}`. A tenant listener gets the keys from
+  `app.Deps.ServiceKeys`: it calls `ServiceKeys.Authenticate(name, key)`, which compares SHA-256 digests in constant
+  time, an unknown name included, then `Deps.Authorizer.Allow` with a permission. No Connect listener accepts a
+  service key: the contract's RPCs stay with sessions, access tokens and the internal caller.
+- Put `SERVICE_KEYS` in three places, or the step that lacks it fails: the manifest's `api` env as an object setting
+  (the `platform-manifest` skill); `SMOKE_ENV` in `scripts/smoke-contract.sh`, a throwaway key per class, such as
+  `SMOKE_ENV=('SERVICE_KEYS={"smoke": {"key": "<32 or more random characters>", "class": "app"}}')`; and, with `ui`, the
+  environment `pnpm test:e2e` starts the API in (`scripts/ui-e2e.sh` passes its own environment on). The generated Go
+  tests make their own. Limit of this kit version: the generated CI workflow's end-to-end step, which is the kit's,
+  sets no `SERVICE_KEYS`, so a tenant with `ui` and `service_classes` fails that step until the kit passes one; export
+  it yourself to run the tests locally.
+- With `audit: {usernames: hashed}`, `AUDIT_KEY` is needed the same way, but the kit's files carry it: the manifest
+  skeleton declares `audit_key`, and the smoke and end-to-end scripts make a throwaway key. A tenant that turns it on
+  later merges the manifest entries `go tool tenantkit check` names.
 
 ## Steps
 

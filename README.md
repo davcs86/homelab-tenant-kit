@@ -13,7 +13,9 @@ Shared libraries and tooling for the small Go services that run on the homelab e
 | `go/identity/sessionsvc/` | `tenantkit.identity.v1.SessionService`, which every tenant's API serves: `SignIn` and `SignOut` for the internal caller (the UI server), `WhoAmI` and `ChangePassword` for any signed-in user; failed sign-ins are limited per client address and per username |
 | `go/identity/adminsvc/` | `tenantkit.identity.v1.AdminService` (users and roles, behind `tenantkit_users:read` and `tenantkit_users:manage`) and `AccessTokenService` (a signed-in user's own tokens); mutations need a session, never a service or an access token, and write one audit line each |
 | `go/useradmin/` | The user-administration operations the admin CLI and `AdminService` share; a disable or role revocation that would leave no enabled user holding `tenantkit_users:manage` is refused |
-| `go/admincli/` | The `admin` verbs: `create`, `list`, `disable`, `enable`, `reset-password`, `assign`, `revoke`, `grant`, `ungrant`, `token create`, `create-external` and `link` (a user whose roles come from an external issuer's groups); passwords on stdin only |
+| `go/admincli/` | The `admin` verbs: `create`, `list`, `disable`, `enable`, `reset-password`, `assign`, `revoke`, `grant`, `ungrant`, `token create`, `create-external` and `link` (a user whose roles come from an external issuer's groups), `unlink` and `relink` (v1.3); with `directory`, `recheck`, `held-pass list`/`apply` and `pending-cleanup list`/`apply`/`cancel`/`suspend`/`resume`, which a process without the directory's settings refuses, naming the running API container; passwords on stdin only |
+| `go/directory/` | `directory: {ldap: true}` (v1.3): role refresh on session use and in a capped periodic pass, the 24-hour bound, held passes, and the delayed role-loss cleanup that calls the tenant's `api/internal/hooks.RoleLoss` a day after a confirmed loss (spec 2026-12-09 decision 20, decision 26) |
+| `go/importer/` | The one-time import (`IMPORT_FROM`): the guard, the lock, copy, identification, `Import` and `Check` in one transaction and the marker, refusals by code; the identity helpers (`ImportUsers`, `CheckUsers`, `ImportGrants`, `CheckGrants`, the rename rule `RenameUsername`) and, with `directory`, the directory pre-flight (`DirectoryPreFlight`; `<name>-api migrate --import-check --directory`) |
 | `go/mcp/` | MCP: the RPCs marked `mcp_tool` served over Streamable HTTP (official Go SDK), each call dispatched in process as a Connect call through a chain whose rules hold the tool methods only; the listener's guard (401, 403, 503) with personal access tokens (`PATVerifier`) or OAuth access tokens (`OAuthVerifier`: RS256 `at+jwt`, exact issuer and audience, a required scope, JWKS from the issuer's discovery document, roles from `groups` or userinfo, protected-resource metadata) |
 | `go/store/`, `go/migrate/` | The database: SQLite as one writer and a read-only pool (`store/sqlite/`), or PostgreSQL as one small pool that works through PgBouncer's transaction mode (`store/postgres/`, imported by a service that uses it; for a host that is not a loopback address or a Unix socket it accepts only `sslmode=verify-full`, and `verify-ca` with a CA file, and refuses `disable`, `allow`, `prefer` and `require`, so every remote server must prove who it is; use `verify-full` with `sslrootcert` naming the CA file and connect by a name in the server's certificate, since an IP address needs `verify-ca` or a certificate listing it; `verify-ca` checks no name, so without a CA file it would trust any publicly issued certificate and is refused; pgx treats `require` with a CA file as `verify-ca`, which is accepted; a CA file found through `PGSSLROOTCERT` or at `~/.postgresql/root.crt` counts as `sslrootcert`; `sslrootcert=system` means `verify-full` against the system's trust store, only for a server whose certificate a public CA issued; rotating the CA means a new file and a restart of each service); `store/storetest/` gives a test a new database of either. The runner applies numbered SQL files from independent streams, each with its own version row; `migrate/kit/` is the kit's own stream, in both dialects, run before the tenant's |
 | `go/app/`, `go/config/`, `go/health/` | Entry point (`serve`, `admin`, `migrate`; a server with a `TLSConfig` is served over TLS), environment loading, `/healthz` |
@@ -22,7 +24,7 @@ Shared libraries and tooling for the small Go services that run on the homelab e
 | `go/cmd/tenantkit/`, `go/scaffold/` | The scaffolder: `tenantkit new`, `add`, `check`, `upgrade`, `gen`; templates under `go/scaffold/templates/`, the edge manifest schema vendored under `go/scaffold/edgeschema/` |
 | `ui/packages/tenant-kit-server/` | `@hom3lab/tenant-kit-server`, the SvelteKit server side of a tenant UI: environment, origin check, session cookie, the typed Connect client, sign-in and health routes; its generated code is committed under `src/gen/` |
 | `ui/design-system/` | The design system every tenant UI follows (spec 6.6), adapted from the source design system its `SOURCE` names: rules (`DESIGN.md`), the components `@hom3lab/tenant-kit-ui` exports with their sizes (`COMPONENTS.md`), flows (`PATTERNS.md`), the palette, a tenant's only visual input (`PALETTE.md`), the checks (`VERIFICATION.md`) and the rules for a UI change (`AGENTS.md`); `SECTIONS.md` maps every source section to the one that carries it. `tenantkit` vendors the documents into a tenant's `.agents/design-system/` as kit-owned files, from copies under `go/scaffold/templates/base/kit/.agents/design-system/` that a test holds equal; the `add-screen` skill teaches them. `ui/packages/tenant-kit-ui/tests/design-docs.node.test.ts` holds every component they name to an export and every export to a mention, keeps tenant domain words out and checks the section map |
-| `testdata/configs/` | The covering set of `tenantkit.yaml` files that CI generates tenants from |
+| `testdata/configs/` | The covering set of `tenantkit.yaml` files that CI generates tenants from: 24, three of them for v1.3's keys (`api-ui-local-sso-v13`, `api-mcp-sso-bind`, `api-ldap-postgres-directory`); `go/scaffold/coverage_test.go` requires every key added since v1.0.0 in one |
 | `testdata/session-tokens.json` | Valid and invalid session tokens; `go/session` and `tenant-kit-server` are both tested against it |
 | `scripts/generated-ui-smoke.sh` | Kit CI only: builds and tests a throwaway generated copy's UI against this checkout's packed UI packages (it rewrites that copy's `ui/package.json`); `--legacy-roles` first strips user administration and scopes from its `roles.yaml` and requires those tests to skip, and `--all-role-sets` runs the generated role set and each edited one from one install, the layout specs (`a11y`, `targets`, `palette`) and the visual baselines under the generated and legacy role sets only; refuses a git work tree, as `scripts/generated-ui-smoke-test.sh` checks |
 | `scripts/kit-ui-packages.sh` | Kit CI only: points a throwaway copy of a tenant's `ui/` at this checkout's packed UI packages; `generated-ui-smoke.sh` and `reference-tenant.sh` call it |
@@ -86,7 +88,15 @@ reach `main.go`, `EXPOSE`, the manifest and the smoke and end-to-end scripts; `l
 the tenant's own listeners, which its tenant-owned `api/internal/listeners/listeners.go` must return exactly or
 `serve` refuses to start; `mcp: {max_connections, advertised_scopes, wire, server_name}` (no cap, none, `connect`)
 shapes the MCP listener; `image.repositories: {api, ui}` replaces `<registry>/<name>-<key>`; and `backup: false`
-leaves the SQLite backup entry out of the manifest (refused with `store: postgres`). Two more tenant-owned files,
+leaves the SQLite backup entry out of the manifest (refused with `store: postgres`). v1.3 adds `bind:
+{<listener>: <VARIABLE>}` (each listener's bind address from a named variable: unset or empty means all interfaces,
+an IP address or `<IP>:<port>` binds there, and `{env, when_unset: off}` leaves a tenant listener unstarted while
+unset), `store_options: {secure_delete: true}` (SQLite only), `audit: {usernames: hashed}` (refused sign-ins audited
+with an HMAC of the username keyed by `AUDIT_KEY`), `directory: {ldap: true}` (below) and `ui: {user_screens,
+token_screen}` (`false` leaves out the kit's user and role screens, or its token screen); `api/acl/roles.yaml` may
+declare `service_classes`, whose callers authenticate to the tenant's own listeners with `SERVICE_KEYS` (never to a
+Connect listener). The `setup-tenant`, `configure-identity`, `platform-manifest` and `add-role-or-permission` skills
+describe each. Two more tenant-owned files,
 `api/internal/tasks/tasks.go` (background tasks and health checks joining `/healthz`) and
 `api/internal/legacy/import.go` (the one-time import from `IMPORT_FROM`, with `<name>-api migrate --import-status`,
 `--import-check` and `--import`), are written once with a default that does nothing, by `new` and, when absent, by
@@ -104,8 +114,8 @@ platform's LDAP directory). One run-time setting, `AUTH_MODE`, chooses among the
 person it proved to the API's service-only `CreateOIDCSession`; the login page shows the password form, the SSO button
 or both. `identity: [sso]` alone generates no password form, password change, user creation or password reset; the
 admin CLI still disables users and links identities. Roles come from the provider's groups `<tenant>-<role>`, re-read
-at every sign-in through it; a change reaches every session of that person at their next sign-in, and nothing syncs
-in the background. With a directory source (`sso`), `tenantkit check` refuses a role in `api/acl/roles.yaml` that the
+at every sign-in through it; without `directory`, a change reaches every session of that person at their next
+sign-in, and nothing syncs in the background. With a directory source (`sso`), `tenantkit check` refuses a role in `api/acl/roles.yaml` that the
 platform would refuse as a group name: it must match the tenant-name pattern and be at most 32 characters.
 
 With `ldap`, the API proves a password by binding to the directory as the person (`go/identity/ldap`), after finding
@@ -134,11 +144,30 @@ failure, never the directory's own text; a sign-in the client cancels is only au
 Every refused sign-in is audited with the attempted username (its first 64 bytes, escaped), so a password typed into
 the username field is recorded; a throttled username or address is audited once per minute. Each directory operation has a 5 s limit (dial, bind, search), each sign-in holds at most one
 connection at a time, and at most 8 sign-ins use the directory at once (others wait up to 5 s, then get the
-unavailable answer). Sessions are not refreshed: roles change at the next sign-in attempt, as for single sign-on, and
-no API call reaches the directory; a person removed from the directory keeps their sessions and access tokens until
+unavailable answer). Without `directory`, sessions are not refreshed: roles change at the next sign-in attempt, as for
+single sign-on, and no API call reaches the directory; a person removed from the directory keeps their sessions and access tokens until
 then. `scripts/ldap-integration-test.sh` runs the source against the platform's pinned image
 (`lldap/lldap:v0.6.3-alpine-rootless`, digest in `go/scaffold/render.go`), which an LDAP tenant's smoke and end-to-end
 scripts also start through its `scripts/directory.sh`.
+
+### Role refresh from the directory (v1.3)
+
+With `directory: {ldap: true}` (with `sso` or `ldap`; refused with `mcp` in v1.3) the API reads the platform's
+directory in every `AUTH_MODE` and re-reads each directory user's roles there: on session use (an answer cached for 2
+minutes, never capped) and in the kit task `tenantkit-directory` every 5 minutes. A person is resolved by the stored
+`entryUUID`, else by `sso-sub` (their OpenID subject, which the platform writes), else by the directory user id
+recorded at sign-in, never by the app's username. Out of `sso_people`, out of the tenant's group or in no role group
+takes every role; a once-resolved entry that is gone counts only with a passing sanity probe in the same pass. A pass
+that would revoke more than max(2, 10% of directory users) is held, revokes no one, and is applied by the owner with
+`admin held-pass apply`. Without a successful check, the last roles stand for 24 hours counted from the last
+successful directory check (else the last sign-in or the import), then the sessions end. Every role change ends the
+person's sessions. A loss's cleanup runs a day later (`tenantkit-cleanup`), only when a fresh check still confirms it,
+through the tenant's role-loss hook (`api/internal/hooks/roleloss.go`, a no-op until the tenant writes one); disable
+and a last-identity unlink run the hook at once in their own transaction. Limits: LLDAP's `isVisible: false` does not
+hide `sso-sub` over LDAP (the read-only account reads it); the 24-hour bound counts from the last successful directory
+check; and a person outside `sso_people` who signs in with a directory password loses their roles at the next check.
+The import's directory pre-flight (`go/importer`) resolves every enabled imported directory user before the marker:
+`directory_unavailable` (retried at the next start) or `directory_mismatch`, with counts only.
 
 ### What this needs from the platform
 
@@ -175,7 +204,9 @@ scripts also start through its `scripts/directory.sh`.
 With `ui` in `parts` (`tenantkit new`, or `tenantkit add ui` later), the tenant gets a SvelteKit app in `ui/` on
 `@hom3lab/tenant-kit-server` and `@hom3lab/tenant-kit-ui`, pinned in `ui/package.json` at the kit version (`check`
 holds them there, `upgrade` moves them): sign-in, sign-out, account and home pages, user administration (`/admin/users`, `/admin/roles`, shown to holders
-of `tenantkit_users:read`) and the person's access tokens (`/account/tokens`), `/healthz` and `/healthz/api`,
+of `tenantkit_users:read`; with `sso`, Unlink single sign-on and Change single sign-on, `/admin/users/<id>/relink`, for
+each user who signs in through the provider) and the person's access tokens (`/account/tokens`), each left out by
+`ui: {user_screens: false}` or `{token_screen: false}`, `/healthz` and `/healthz/api`,
 its end-to-end and visual-test setup (`scripts/ui-e2e.sh`), an image (`ui/Dockerfile`, `scripts/ui-smoke.sh`),
 TypeScript for the tenant's contracts in `ui/src/lib/gen/`, and the manifest's `ui` image, route and service. The
 UI is the only routed service; the API stays unpublished. `ui/pnpm-lock.yaml` is the tenant's, written by its first

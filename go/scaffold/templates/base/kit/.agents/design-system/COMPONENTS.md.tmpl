@@ -243,13 +243,13 @@ rows in a card (section 5).
 Each screen renders from its props and reports what the person did through callbacks; every form it renders is a real
 `<form method="POST">` that also works without JS. Props and callbacks are in the kit-ui README.
 
-| Screen               | Props type                | What it is                                                                                        |
-| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| `LoginScreen`        | `LoginScreenProps`        | Sign in, a page outside the shell: password form (52 px primary), single sign-on, or both         |
-| `AccountScreen`      | `AccountScreenProps`      | Account: who you are, Change password, and `SsoSection` with `SsoOutcome`                         |
-| `UsersScreen`        | `UsersScreenProps`        | Users: Add user and Reset password (links to form pages, or its own sheets), roles in a sheet     |
-| `RolesScreen`        | `RolesScreenProps`        | Roles and their permissions, read-only, a `Collapsible` per role                                  |
-| `AccessTokensScreen` | `AccessTokensScreenProps` | Access tokens: New token (a link to its form page, or its own form), Revoke with an `AlertDialog` |
+| Screen               | Props type                | What it is                                                                                                                                                                                                    |
+| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LoginScreen`        | `LoginScreenProps`        | Sign in, a page outside the shell: password form (52 px primary), single sign-on, or both                                                                                                                     |
+| `AccountScreen`      | `AccountScreenProps`      | Account: who you are, Change password, and `SsoSection` with `SsoOutcome`                                                                                                                                     |
+| `UsersScreen`        | `UsersScreenProps`        | Users: Add user and Reset password (links to form pages, or its own sheets), roles in a sheet, and for a single sign-on user Change single sign-on (a link to its form page) and Unlink with an `AlertDialog` |
+| `RolesScreen`        | `RolesScreenProps`        | Roles and their permissions, read-only, a `Collapsible` per role                                                                                                                                              |
+| `AccessTokensScreen` | `AccessTokensScreenProps` | Access tokens: New token (a link to its form page, or its own form), Revoke with an `AlertDialog`                                                                                                             |
 
 `SsoSection` (`SsoSectionProps`) is AccountScreen's single sign-on section: Link single sign-on, which posts to
 `ssoLinkAction` without JS. `SsoOutcome` shows how linking went (`ssoLinked`, `ssoLinkError`).
