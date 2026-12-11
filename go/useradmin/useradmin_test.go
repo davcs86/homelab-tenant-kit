@@ -3,6 +3,7 @@ package useradmin_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/directory"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/local"
 	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
@@ -457,5 +459,119 @@ func TestRefusedHolderIsAuditedByID(t *testing.T) {
 	}
 	if l.Action != "ProvisionUser" || l.Target != id || l.Outcome != "no_role" {
 		t.Fatalf("audit line %+v, want ProvisionUser of %s refused no_role", l, id)
+	}
+}
+
+// TestDisableRunsTheHookInItsTransaction: disable runs the role-loss hook inside its own transaction, with the user's
+// current roles joined with a pending record's old set as the old roles and none as the new (spec 2026-12-09 decision
+// 26); a hook error aborts the disable, leaving the user, their sessions and the record as they were; success deletes
+// the pending record and keeps a run record, which is no pending one. Without a hook a disable still drops the record.
+func TestDisableRunsTheHookInItsTransaction(t *testing.T) {
+	db, rs := kittest.OpenWith(t, kittest.AdminRolesYAML)
+	ctx := context.Background()
+	create(t, db, "keeper", "admin")
+	admin := useradmin.New(db, rs, nil)
+	ana := signIn(t, admin, "s-ana", "t-reader")
+	if _, err := db.Writer().ExecContext(ctx, "INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ('h', $1, 'oidc', 9e9)", ana); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Writer().BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := directory.Record(ctx, tx, ana, []string{"editor"}, []string{"editor", "reader"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	type call struct {
+		old, new []string
+		disabled bool
+	}
+	var calls []call
+	fail := errors.New("the tenant's cleanup failed")
+	target := ana
+	hook := func(ctx context.Context, tx *sql.Tx, userID string, oldRoles, newRoles []string) error {
+		if userID != target {
+			t.Errorf("hook for %s, want %s", userID, target)
+		}
+		var disabled bool
+		// Inside the disable's transaction, the user is already disabled.
+		if err := tx.QueryRowContext(ctx, `SELECT disabled FROM users WHERE id = $1`, userID).Scan(&disabled); err != nil {
+			return err
+		}
+		calls = append(calls, call{oldRoles, newRoles, disabled})
+		return fail
+	}
+	if err := useradmin.New(db, rs, nil, useradmin.WithRoleLossHook(hook)).SetDisabled(ctx, useradmin.HostOperator, ana, true); !errors.Is(err, fail) {
+		t.Fatalf("disable with a failing hook: %v", err)
+	}
+	want := call{[]string{"editor", "reader"}, nil, true}
+	if len(calls) != 1 || !slices.Equal(calls[0].old, want.old) || len(calls[0].new) != 0 || !calls[0].disabled {
+		t.Fatalf("hook calls %+v, want one %+v", calls, want)
+	}
+	if u, err := admin.Get(ctx, ana); err != nil || u.Disabled {
+		t.Fatalf("a failed hook left the user %+v, %v", u, err)
+	}
+	if n := count(t, db, "SELECT count(*) FROM sessions WHERE user_id = $1", ana); n != 1 {
+		t.Fatalf("a failed hook left %d sessions, want 1", n)
+	}
+	if n := count(t, db, "SELECT count(*) FROM tenantkit_role_cleanup WHERE user_id = $1", ana); n != 1 {
+		t.Fatalf("a failed hook left %d pending records, want 1", n)
+	}
+	fail = nil
+	if err := useradmin.New(db, rs, nil, useradmin.WithRoleLossHook(hook)).SetDisabled(ctx, useradmin.HostOperator, ana, true); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, "SELECT count(*) FROM sessions WHERE user_id = $1", ana) +
+		count(t, db, "SELECT count(*) FROM tenantkit_role_cleanup WHERE user_id = $1", ana); n != 0 {
+		t.Fatalf("%d sessions and pending records after a disable", n)
+	}
+
+	// A run record is no pending one: its old set is not joined, and it stays for the runner's count.
+	bo := signIn(t, admin, "s-bo", "t-editor")
+	target = bo
+	tx, err = db.Writer().BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := directory.Record(ctx, tx, bo, []string{"reader"}, []string{"reader", "editor"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE tenantkit_role_cleanup SET ran_at = 1 WHERE user_id = $1`, bo); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	calls = nil
+	if err := useradmin.New(db, rs, nil, useradmin.WithRoleLossHook(hook)).SetDisabled(ctx, useradmin.HostOperator, bo, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 || !slices.Equal(calls[0].old, []string{"editor"}) {
+		t.Fatalf("hook calls %+v, want old [editor]", calls)
+	}
+	if n := count(t, db, "SELECT count(*) FROM tenantkit_role_cleanup WHERE user_id = $1 AND ran_at IS NOT NULL", bo); n != 1 {
+		t.Fatalf("%d run records after a disable, want 1", n)
+	}
+
+	// Without a hook, the disable still drops the pending record: it ran the cleanup itself.
+	cy := signIn(t, admin, "s-cy", "t-reader")
+	tx, err = db.Writer().BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := directory.Record(ctx, tx, cy, []string{"editor"}, []string{"editor"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := admin.SetDisabled(ctx, useradmin.HostOperator, cy, true); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, "SELECT count(*) FROM tenantkit_role_cleanup WHERE user_id = $1", cy); n != 0 {
+		t.Fatalf("%d pending records after a disable without a hook", n)
 	}
 }

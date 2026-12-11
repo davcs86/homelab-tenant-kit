@@ -8,12 +8,12 @@ usage="usage: $0 <git-ref> <tenantkit.yaml> | $0 --expect-only <git-ref>"
 
 # expected_adds <git-ref>: the tenant-owned files this kit adds to a tenant <git-ref> generated, each written only
 # when absent. A ref missing from the table is refused, so a new release cannot be tested against a guess.
+# They are listed sorted, as the comparison below lists them.
 expected_adds() {
   case "$1" in
-    v1.0.0) printf '%s\n' api/internal/legacy/import.go api/internal/listeners/listeners.go api/internal/tasks/tasks.go \
-      scripts/smoke-contract.sh ;;
-    v1.1.0) ;;
-    v1.2.0) ;;
+    v1.0.0) printf '%s\n' api/internal/hooks/roleloss.go api/internal/legacy/import.go api/internal/listeners/listeners.go \
+      api/internal/tasks/tasks.go scripts/smoke-contract.sh ;;
+    v1.1.0 | v1.2.0) printf '%s\n' api/internal/hooks/roleloss.go ;;
     *) echo "upgrade-from-test.sh: no expected adds for $1; add the ref to expected_adds" >&2; return 2 ;;
   esac
 }

@@ -3,6 +3,7 @@ package admincli_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"regexp"
 	"slices"
@@ -344,5 +345,38 @@ func TestRolesListsEachRoleWithItsPermissions(t *testing.T) {
 	}
 	if !slices.IsSortedFunc(lines[1:], strings.Compare) {
 		t.Fatalf("not sorted:\n%s", out)
+	}
+}
+
+// TestDisableRunsTheRoleLossHook: the CLI's disable runs Env.RoleLoss in its transaction (spec 2026-12-09 decision
+// 26), and a hook error aborts it.
+func TestDisableRunsTheRoleLossHook(t *testing.T) {
+	c := newCLI(t)
+	c.must(t, pw+"\n", "create", "ana", "--role", "editor")
+	var calls [][]string
+	fail := errors.New("the tenant's cleanup failed")
+	hook := func(ctx context.Context, tx *sql.Tx, userID string, oldRoles, newRoles []string) error {
+		calls = append(calls, oldRoles)
+		if len(newRoles) != 0 {
+			t.Errorf("new roles %v on disable", newRoles)
+		}
+		return fail
+	}
+	run := func(args ...string) error {
+		return admincli.Run(context.Background(), admincli.Env{DB: c.db, Roles: c.rs, Stdin: strings.NewReader(""),
+			Stdout: &c.stdout, Stderr: &c.stderr, RoleLoss: hook}, args)
+	}
+	if err := run("disable", "ana"); !errors.Is(err, fail) {
+		t.Fatalf("disable with a failing hook: %v", err)
+	}
+	if err := c.login(t, "ana", pw); err != nil {
+		t.Fatalf("a failed hook disabled ana: %v", err)
+	}
+	fail = nil
+	if err := run("disable", "ana"); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 2 || !slices.Equal(calls[1], []string{"editor"}) {
+		t.Fatalf("hook calls %v, want two with old [editor]", calls)
 	}
 }

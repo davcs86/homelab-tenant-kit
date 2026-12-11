@@ -480,6 +480,7 @@ func Upgrade(ctx context.Context, dir, version string) error {
 // tenantFilesSince names the kit version that introduced each tenant-owned path after v1.0.0; v1.0.0 wrote every
 // other one. TestTenantFilesSinceIsComplete holds it to the v1.0.0 renders.
 var tenantFilesSince = map[string]string{
+	"api/internal/hooks/roleloss.go":      "v1.3.0",
 	"api/internal/legacy/import.go":       "v1.1.0",
 	"api/internal/listeners/listeners.go": "v1.1.0",
 	"api/internal/tasks/tasks.go":         "v1.1.0",

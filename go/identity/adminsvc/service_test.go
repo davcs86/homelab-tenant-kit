@@ -3,6 +3,7 @@ package adminsvc
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -739,5 +740,30 @@ func TestWithoutLocalSource(t *testing.T) {
 	wantCode(t, err, connect.CodeFailedPrecondition)
 	if !strings.Contains(err.Error(), "manage users") {
 		t.Fatalf("err %v, want the lock-out refusal: ana's assigned role counts for nothing here", err)
+	}
+}
+
+// TestDisableRunsTheRoleLossHook: SetUserDisabled runs the hook WithRoleLossHook gives, inside the disable's
+// transaction (spec 2026-12-09 decision 26); a hook error aborts the disable.
+func TestDisableRunsTheRoleLossHook(t *testing.T) {
+	var calls [][]string
+	fail := errors.New("the tenant's cleanup failed")
+	e := newEnv(t, sessionsvc.AuthModeLocal, WithRoleLossHook(func(ctx context.Context, tx *sql.Tx, userID string, oldRoles, newRoles []string) error {
+		calls = append(calls, oldRoles)
+		return fail
+	}))
+	ctx := context.Background()
+	if _, err := e.admin.SetUserDisabled(ctx, req(sessionOf(e.anaTok), &identityv1.SetUserDisabledRequest{UserId: e.ben, Disabled: true})); err == nil {
+		t.Fatal("a failing hook let the disable through")
+	}
+	if e.disabled(t, e.ben) {
+		t.Fatal("a failing hook disabled ben")
+	}
+	fail = nil
+	if _, err := e.admin.SetUserDisabled(ctx, req(sessionOf(e.anaTok), &identityv1.SetUserDisabledRequest{UserId: e.ben, Disabled: true})); err != nil {
+		t.Fatal(err)
+	}
+	if !e.disabled(t, e.ben) || len(calls) != 2 || !slices.Equal(calls[1], []string{"reader"}) {
+		t.Fatalf("disabled %v, hook calls %v; want two with old [reader]", e.disabled(t, e.ben), calls)
 	}
 }

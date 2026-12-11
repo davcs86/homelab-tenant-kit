@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/directory"
 	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1/identityv1connect"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
@@ -34,7 +35,9 @@ type Service struct {
 	authMode string
 	// noLocal is a tenant with no local identity source: nobody has a password here.
 	noLocal bool
-	log     *slog.Logger
+	// roleLoss is the tenant's role-loss hook, which a disable runs.
+	roleLoss directory.Hook
+	log      *slog.Logger
 }
 
 // Option configures New.
@@ -43,6 +46,10 @@ type Option func(*Service)
 // WithoutLocalSource is for a tenant whose identity sources hold no local one: no password is created or reset, and
 // the lock-out guard counts only directory users.
 func WithoutLocalSource() Option { return func(s *Service) { s.noLocal = true } }
+
+// WithRoleLossHook has a disable run h, the tenant's role-loss hook, inside its transaction (spec 2026-12-09
+// decision 26); a hook error aborts the disable.
+func WithRoleLossHook(h directory.Hook) Option { return func(s *Service) { s.roleLoss = h } }
 
 var (
 	_ identityv1connect.AdminServiceHandler       = (*Service)(nil)
@@ -68,6 +75,9 @@ func New(db *store.DB, roles acl.RoleSet, authMode string, log *slog.Logger, opt
 	var adminOpts []useradmin.Option
 	if !s.localPasswords() {
 		adminOpts = append(adminOpts, useradmin.WithoutLocalSignIn())
+	}
+	if s.roleLoss != nil {
+		adminOpts = append(adminOpts, useradmin.WithRoleLossHook(s.roleLoss))
 	}
 	s.ops = useradmin.New(db, roles, log, adminOpts...)
 	return s, nil

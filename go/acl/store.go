@@ -123,7 +123,18 @@ func (a *dbAuthorizer) global(ctx context.Context, p principal.Principal, permis
 // UserRoles returns a user's roles: a local user's assigned roles, or, for a user with a directory identity, the
 // roles their groups mapped to at their last sign-in through the provider. The two never combine.
 func UserRoles(ctx context.Context, db *store.DB, userID string) ([]string, error) {
-	rows, err := db.Reader().QueryContext(ctx, `SELECT a.role FROM assignments a
+	return userRoles(ctx, db.Reader(), userID)
+}
+
+// UserRolesTx is UserRoles read inside tx.
+func UserRolesTx(ctx context.Context, tx *sql.Tx, userID string) ([]string, error) {
+	return userRoles(ctx, tx, userID)
+}
+
+func userRoles(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, userID string) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT a.role FROM assignments a
 		WHERE a.user_id = $1 AND NOT EXISTS (`+directoryIdentity+`)
 		UNION
 		SELECT a.role FROM directory_roles a
