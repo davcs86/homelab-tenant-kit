@@ -197,6 +197,8 @@ pnpm install --no-frozen-lockfile
 if [ -z "${PW_CHROMIUM:-}" ]; then
   playwright="$(pnpm exec playwright --version)"
   if [ -z "${KIT_UI_BROWSERS:-}" ] || [ "$(cat "$KIT_UI_BROWSERS" 2>/dev/null)" != "$playwright" ]; then
+    # On a GitHub-hosted runner an unrelated third-party apt source failing must not fail the job.
+    "$KIT/scripts/ci-apt-ubuntu-only.sh"
     pnpm exec playwright install --with-deps chromium
     [ -z "${KIT_UI_BROWSERS:-}" ] || echo "$playwright" >"$KIT_UI_BROWSERS"
   fi

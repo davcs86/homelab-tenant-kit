@@ -30,6 +30,20 @@ fake flaky 2 "$STREAM"; run flaky
 check "a sum.golang.org stream reset is retried on a clean directory, and the third attempt passes" \
   '[ "$code" -eq 0 ] && [ "$(cat "$WORK/flaky.count")" -eq 3 ] && grep -q "attempt 2 of 4" "$WORK/out"'
 
+# A docker build of the codegen image (its go install verifies modules), without --clean: BuildKit prefixes the step
+# and its time, as on main's ci of 2026-12-11.
+BUILDKIT='#12 77.14 pkg/mod/github.com/bufbuild/buf@v1.75.0/private/x.go:18:2: buf.build/gen/go/x@v2.0.1: verifying module: buf.build/gen/go/x@v2.0.1: reading https://sum.golang.org/tile/8/0/x270/148: stream error: stream ID 259; INTERNAL_ERROR; received from peer'
+cat >"$WORK/build" <<FAKE
+#!/usr/bin/env bash
+n=\$(cat "$WORK/build.count" 2>/dev/null || echo 0); echo \$((n + 1)) >"$WORK/build.count"
+if [ "\$n" -lt 1 ]; then echo '$BUILDKIT' >&2; exit 1; fi
+echo built
+FAKE
+chmod +x "$WORK/build"
+code=0; RETRY_WAITS=0,0,0 "$SCRIPT" -- "$WORK/build" >"$WORK/out" 2>&1 || code=$?
+check "a docker build's sum.golang.org stream reset is retried without --clean, and the second attempt passes" \
+  '[ "$code" -eq 0 ] && [ "$(cat "$WORK/build.count")" -eq 2 ] && grep -q built "$WORK/out"'
+
 fake down 9 "go: github.com/a/b@v1: Get \"https://proxy.golang.org/github.com/a/b/@v/v1.mod\": dial tcp: i/o timeout"; run down
 check "a proxy.golang.org fault four times fails with the last error" \
   '[ "$code" -eq 1 ] && [ "$(cat "$WORK/down.count")" -eq 4 ] && grep -q "failed 4 times" "$WORK/out"'

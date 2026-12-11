@@ -26,7 +26,9 @@ generate() {
 codegen_image() {
   CODEGEN_IMAGE="ghcr.io/davcs86/homelab-tenant-kit/codegen:$(sed -n 's/^kit: *//p' "$1")"
   docker image inspect "$CODEGEN_IMAGE" >/dev/null 2>&1 || {
-    step "build the codegen image (once)" docker build -f "$KIT/codegen/Dockerfile" -t "$CODEGEN_IMAGE" "$KIT"
+    # Its go install fetches and verifies modules: a proxy or sum transport fault is retried (retry-on-go-network.sh).
+    step "build the codegen image (once)" "$KIT/scripts/retry-on-go-network.sh" -- \
+      docker build -f "$KIT/codegen/Dockerfile" -t "$CODEGEN_IMAGE" "$KIT"
   }
 }
 

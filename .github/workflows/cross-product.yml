@@ -40,7 +40,7 @@ jobs:
         env:
           KIT: ${{ steps.plan.outputs.kit }}
         run: |
-          docker build -f codegen/Dockerfile -t "ghcr.io/davcs86/homelab-tenant-kit/codegen:${KIT}" .
+          scripts/retry-on-go-network.sh -- docker build -f codegen/Dockerfile -t "ghcr.io/davcs86/homelab-tenant-kit/codegen:${KIT}" .
           docker save "ghcr.io/davcs86/homelab-tenant-kit/codegen:${KIT}" | gzip -1 > "$RUNNER_TEMP/codegen.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
