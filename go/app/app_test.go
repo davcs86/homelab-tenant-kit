@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -113,6 +114,37 @@ func TestMigrateArgsPassed(t *testing.T) {
 	spec.Args = []string{"migrate", "--everything"}
 	if err := app.Run(context.Background(), spec); err == nil || got != nil || !strings.Contains(err.Error(), "--everything") {
 		t.Fatalf("an unknown flag: err %v, MigrateArgs got %v; want a refusal naming it", err, got)
+	}
+}
+
+// The directory pre-flight's flag goes with --import-check only, as the pair --import-check --directory (spec
+// 2026-12-09 §7.2, OQ-21); alone or with another flag it is refused before the handler runs.
+func TestImportCheckDirectoryFlag(t *testing.T) {
+	var got []string
+	spec := app.Spec{
+		Stdout:      io.Discard,
+		MigrateArgs: func(_ context.Context, args []string) error { got = args; return nil },
+	}
+	spec.Args = []string{"migrate", "--import-check", app.MigrateDirectoryFlag}
+	if err := app.Run(context.Background(), spec); err != nil || !slices.Equal(got, []string{"--import-check", "--directory"}) {
+		t.Fatalf("migrate --import-check --directory: err %v, MigrateArgs got %v", err, got)
+	}
+	for _, args := range [][]string{
+		{"--directory"},
+		{"--import", "--directory"},
+		{"--import-status", "--directory"},
+		{"--directory", "--import-check"},
+		{"--import-check", "--directory", "--directory"},
+	} {
+		got = nil
+		spec.Args = append([]string{"migrate"}, args...)
+		err := app.Run(context.Background(), spec)
+		if err == nil || got != nil || !strings.Contains(err.Error(), "--directory") {
+			t.Errorf("migrate %v: err %v, MigrateArgs got %v; want a refusal naming --directory", args, err, got)
+		}
+	}
+	if slices.Contains(app.MigrateFlags, app.MigrateDirectoryFlag) {
+		t.Error("--directory is in MigrateFlags: alone it would run as a flag of its own")
 	}
 }
 
