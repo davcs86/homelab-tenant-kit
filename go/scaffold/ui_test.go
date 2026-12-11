@@ -3,6 +3,7 @@ package scaffold
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"maps"
 	"os"
@@ -77,10 +78,29 @@ func TestUIPartGeneratesTheUI(t *testing.T) {
 			t.Errorf("%s does not pin %s at the kit version 0.0.0", UIPackageFile, name)
 		}
 	}
-	for _, forbidden := range []string{"overrides", "file:", "link:", "workspace:", kitPath} {
+	for _, forbidden := range []string{"file:", "link:", "workspace:", kitPath} {
 		if strings.Contains(pkg, forbidden) {
 			t.Errorf("%s holds %q: the generated UI installs the published packages only", UIPackageFile, forbidden)
 		}
+	}
+	// pnpm.overrides may pin a third-party package to an exact published version (acorn: 8.19.1 breaks the Svelte
+	// parse of svelte-sonner's Toaster.svelte); it never redirects the kit's own packages.
+	var parsed struct {
+		Pnpm struct {
+			Overrides map[string]string `json:"overrides"`
+		} `json:"pnpm"`
+	}
+	if err := json.Unmarshal([]byte(pkg), &parsed); err != nil {
+		t.Fatalf("%s: %v", UIPackageFile, err)
+	}
+	exact := regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+	for name, version := range parsed.Pnpm.Overrides {
+		if strings.HasPrefix(name, "@hom3lab/") || !exact.MatchString(version) {
+			t.Errorf("%s overrides %s with %q: only a third-party package, at an exact published version", UIPackageFile, name, version)
+		}
+	}
+	if got := parsed.Pnpm.Overrides["acorn"]; got != "8.19.0" {
+		t.Errorf("%s pins acorn at %q, want 8.19.0 (8.19.1 breaks the UI build)", UIPackageFile, got)
 	}
 
 	m := manifestOf(t, dir)

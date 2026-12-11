@@ -82,6 +82,14 @@ if [ -d ui ]; then
   ui=$work/ui-tenant
   mkdir "$ui"
   tar -C "$tenant" --exclude=./.git --exclude=./vendor -cf - . | tar -C "$ui" -xf -
+  # Upgrade leaves the tenant-owned ui/package.json alone, so a tenant from before the acorn pin has none, and this copy,
+  # which has no lockfile, would resolve acorn 8.19.1, which breaks the UI build; a real tenant's committed lockfile
+  # predates it. The copy gets the pin the kit's template now carries, added to any overrides it has.
+  node -e '
+    const fs = require("node:fs"), f = process.argv[1], pkg = JSON.parse(fs.readFileSync(f, "utf8"));
+    pkg.pnpm = { ...pkg.pnpm, overrides: { acorn: "8.19.0", ...(pkg.pnpm?.overrides ?? {}) } };
+    fs.writeFileSync(f, JSON.stringify(pkg, null, "\t") + "\n");
+  ' "$ui/ui/package.json"
   "$root/scripts/generated-ui-smoke.sh" "$ui"
 fi
 echo "upgrade from $ref: green"

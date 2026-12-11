@@ -24,7 +24,8 @@ node - "$UI/package.json" "$PACKS" <<'JS'
 const fs = require('node:fs');
 const [file, packs] = process.argv.slice(2);
 const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
-const overrides = {};
+// Keep the tenant's own overrides (the generated package.json pins acorn); add the kit packages over them.
+const overrides = { ...(pkg.pnpm?.overrides ?? {}) };
 for (const tgz of fs.readdirSync(packs)) {
 	const name = '@hom3lab/' + tgz.replace(/^hom3lab-/, '').replace(/-\d+\.\d+\.\d+.*\.tgz$/, '');
 	overrides[name] = `file:.kit-packages/${tgz}`;
