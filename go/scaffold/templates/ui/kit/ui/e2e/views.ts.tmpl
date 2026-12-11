@@ -1,6 +1,8 @@
+[[if .TokenScreen -]]
 import { randomBytes } from 'node:crypto';
+[[end -]]
 import { expect, type Locator, type Page } from '@playwright/test';
-import { adminSkipReason, person, signIn, tokenSkipReason } from './env';
+import { adminSkipReason, [[if and .HasSSO .UserScreens]]linked, [[end]]person, signIn[[if .TokenScreen]], tokenSkipReason[[end]] } from './env';
 
 /** The design system's three layouts: the phone, the side navigation (from 768 px) and the wide layout. */
 export const WIDTHS = [390, 980, 1280] as const;
@@ -69,6 +71,8 @@ async function more(page: Page) {
 	return dialog(page, () => page.getByRole('button', { name: 'More', exact: true }), 'More');
 }
 
+[[- if .UserScreens]]
+
 /** The Reset password page of person, read from their row's link. */
 async function resetPasswordPath(page: Page): Promise<string> {
 	expect((await page.goto('/admin/users'))?.status()).toBe(200);
@@ -80,6 +84,22 @@ async function resetPasswordPath(page: Page): Promise<string> {
 	expect(href, 'the Reset password link').toMatch(/^\/admin\/users\/[^/]+\/password$/);
 	return href!;
 }
+[[- if .HasSSO]]
+
+/** The Change single sign-on page of the user linked beforehand, read from their row's link. */
+async function relinkPath(page: Page): Promise<string> {
+	expect((await page.goto('/admin/users'))?.status()).toBe(200);
+	const link = page.getByRole('link', {
+		name: `Change single sign-on for ${linked.viewed.username}`,
+		exact: true
+	});
+	const href = await link.getAttribute('href');
+	expect(href, 'the Change single sign-on link').toMatch(/^\/admin\/users\/[^/]+\/relink$/);
+	return href!;
+}
+[[- end]]
+[[- end]]
+[[- if .TokenScreen]]
 
 /** The token the Revoke dialog names: made by its view's prepare, revoked by its cleanup. */
 let revocable = '';
@@ -93,21 +113,26 @@ async function revoke(page: Page, name: string) {
 		'alertdialog'
 	);
 }
+[[- end]]
 
 /** Every kit page, then every sheet and dialog it opens. */
 export const views: View[] = [
 	{ title: '/login', who: 'nobody', open: (page) => atPage(page, '/login') },
 	{ title: '/', who: 'person', open: (page) => atPage(page, '/') },
 	{ title: '/account', who: 'person', open: (page) => atPage(page, '/account') },
+[[- if .TokenScreen]]
 	{ title: '/account/tokens', who: 'person', open: (page) => atPage(page, '/account/tokens') },
 	{
 		title: '/account/tokens/new',
 		who: 'person',
 		open: (page) => atPage(page, '/account/tokens/new')
 	},
+[[- end]]
+[[- if .UserScreens]]
 	{ title: '/admin/users', who: 'administrator', open: (page) => atPage(page, '/admin/users') },
 	{ title: '/admin/roles', who: 'administrator', open: (page) => atPage(page, '/admin/roles') },
-[[- if .HasLocal]]
+[[- end]]
+[[- if and .UserScreens .HasLocal]]
 	{
 		title: '/admin/users/new',
 		who: 'administrator',
@@ -117,6 +142,13 @@ export const views: View[] = [
 		title: '/admin/users/[id]/password',
 		who: 'administrator',
 		open: async (page) => atPage(page, await resetPasswordPath(page))
+	},
+[[- end]]
+[[- if and .UserScreens .HasSSO]]
+	{
+		title: '/admin/users/[id]/relink',
+		who: 'administrator',
+		open: async (page) => atPage(page, await relinkPath(page))
 	},
 [[- end]]
 	{
@@ -138,7 +170,7 @@ export const views: View[] = [
 				: page.getByRole('navigation', { name: 'Primary' }).filter({ visible: true });
 			return dialog(page, () => from.getByRole('button', { name: 'Change theme' }), 'Change theme');
 		}
-	},
+	}[[if .TokenScreen]],
 	{
 		title: 'the New access token sheet',
 		who: 'person',
@@ -176,7 +208,7 @@ export const views: View[] = [
 			await expect(page.getByRole('rowheader', { name: revocable, exact: true })).toHaveCount(0);
 			revocable = '';
 		}
-	}[[if .HasLocal]],
+	}[[end]][[if and .UserScreens .HasLocal]],
 	{
 		title: 'the Add user sheet',
 		who: 'administrator',
@@ -207,6 +239,29 @@ export const views: View[] = [
 				page,
 				() => page.getByRole('button', { name: `Edit roles for ${person.username}`, exact: true }),
 				`Roles for ${person.username}`
+			);
+		}
+	}[[end]][[if and .UserScreens .HasSSO]],
+	{
+		title: 'the Change single sign-on sheet',
+		who: 'administrator',
+		open: async (page) => {
+			await hydrated(page, '/admin/users');
+			const name = `Change single sign-on for ${linked.viewed.username}`;
+			return dialog(page, () => page.getByRole('link', { name, exact: true }), name);
+		}
+	},
+	{
+		title: 'the Unlink single sign-on dialog',
+		who: 'administrator',
+		open: async (page) => {
+			await hydrated(page, '/admin/users');
+			const name = `Unlink single sign-on for ${linked.viewed.username}`;
+			return dialog(
+				page,
+				() => page.getByRole('button', { name, exact: true }),
+				`${name}?`,
+				'alertdialog'
 			);
 		}
 	}[[end]]

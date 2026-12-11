@@ -1,34 +1,45 @@
 <script lang="ts">
-	import { AppShell, drawerRoutes } from '@hom3lab/tenant-kit-ui';
+	import { AppShell[[if or .TokenScreen .UserScreens]], drawerRoutes[[end]] } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
 
-	let { data, children } = $props();
+	let { [[if .UserScreens]]data, [[end]]children } = $props();
 
 	const entries = $derived([
 		{ href: '/account', label: 'Account' },
+[[- if .TokenScreen]]
 		{ href: '/account/tokens', label: 'Access tokens' },
+[[- end]]
+[[- if .UserScreens]]
 		...(data.canReadUsers
 			? [
 					{ href: '/admin/users', label: 'Users' },
 					{ href: '/admin/roles', label: 'Roles' }
 				]
 			: []),
+[[- end]]
 		...nav
 	]);
+[[- if or .TokenScreen .UserScreens]]
 
 	// The kit's own form pages only: drawerRoutes refuses optional and rest parameters, matchers and mixed segments,
 	// which the app's own routes may use.
 	const drawer = drawerRoutes(
 		import.meta.glob([
-			'./account/tokens/new/+page.svelte',
+[[- if .TokenScreen]]
+			'./account/tokens/new/+page.svelte'[[if .UserScreens]],[[end]]
+[[- end]]
+[[- if .UserScreens]]
 			'./admin/users/new/+page.svelte',
-			'./admin/users/\\[id\\]/password/+page.svelte'
+			'./admin/users/\\[id\\]/password/+page.svelte'[[if .HasSSO]],
+			'./admin/users/\\[id\\]/relink/+page.svelte'[[end]]
+[[- end]]
 		]),
 		'.'
 	);
+[[- end]]
 </script>
 
-<AppShell {appName} {entries} {drawer}>
+<AppShell {appName} {entries}[[if or .TokenScreen .UserScreens]] {drawer}[[end]]>
 	{@render children()}
 </AppShell>

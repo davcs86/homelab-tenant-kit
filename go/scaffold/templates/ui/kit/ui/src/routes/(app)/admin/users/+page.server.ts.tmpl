@@ -7,18 +7,21 @@ import type { Actions, PageServerLoad, RequestEvent } from './$types';
 const LIST_LIMIT = 100;
 
 export const load: PageServerLoad = async (event) => {
-	const { admin } = server().api.forRequest(event);
+	const { admin } = server().api.forRequest(event);[[if .HasSSO]]
+	const ssoIssuer = server().env.oidcIssuer;[[end]]
 	try {
 		const [users, roles] = await Promise.all([
 			admin.listUsers({ limit: LIST_LIMIT }),
 			admin.listRoles({})
 		]);
 		return {
-			users: users.users.map(({ id, username, roles, disabled }) => ({
+			users: users.users.map(({ id, username, roles, disabled[[if .HasSSO]], source[[end]] }) => ({
 				id,
 				username,
 				roles,
-				disabled
+				disabled[[if .HasSSO]],
+				// Signs in through the provider: Unlink and Change single sign-on are offered.
+				sso: source === ssoIssuer[[end]]
 			})),
 			roles: roles.roles.map((r) => r.name)[[if or .HasSSO (not .HasLocal)]],
 			// Without local passwords every user signs in through the provider or the directory: no password and
@@ -35,7 +38,7 @@ const text = (form: FormData, name: string) => {
 	return typeof v === 'string' ? v : '';
 };
 
-type Action = 'disable' | 'enable' | 'assign' | 'revoke';
+type Action = 'disable' | 'enable' | 'assign' | 'revoke'[[if .HasSSO]] | 'unlink'[[end]];
 
 /**
  * Runs one admin call for the action and answers with its outcome, naming the action and the user, so the page shows
@@ -59,6 +62,9 @@ async function attempt(
 }
 
 // Add user and Reset password are their own pages (new/ and [id]/password/), which open over this one in a sheet.
+[[- if .HasSSO]]
+// So is Change single sign-on ([id]/relink/), for a user who signs in through the provider.
+[[- end]]
 export const actions: Actions = {
 	disable: (event) =>
 		attempt(event, 'disable', (admin, userId) => admin.setUserDisabled({ userId, disabled: true })),
@@ -71,5 +77,27 @@ export const actions: Actions = {
 	revoke: (event) =>
 		attempt(event, 'revoke', (admin, userId, form) =>
 			admin.revokeRole({ userId, role: text(form, 'role') })
-		)
+		)[[if .HasSSO]],
+	// Unlinking cannot be undone, so it is confirmed first: with JavaScript in a dialog, which posts confirmed=yes;
+	// without it, a post without confirmed comes back asking, naming the user. The issuer is the provider's, as the
+	// UI is configured with it, never the form's.
+	unlink: async (event) => {
+		const form = await event.request.formData();
+		const id = text(form, 'id');
+		const confirm = { id, username: text(form, 'username') || id };
+		if (!id) return fail(400, { action: 'unlink' as const, id, message: 'No user was chosen' });
+		if (form.get('confirmed') !== 'yes') return { action: 'unlink' as const, id, confirm };
+		const issuer = server().env.oidcIssuer;
+		if (!issuer) {
+			return fail(409, { action: 'unlink' as const, id, message: 'Single sign-on is not set up', confirm });
+		}
+		try {
+			await server().api.forRequest(event).admin.unlinkIdentity({ userId: id, issuer });
+		} catch (err) {
+			if (lastManagerRefused(err)) return fail(409, { action: 'unlink' as const, id, lockedOut: true });
+			const e = toHttpError(err);
+			return fail(e.status, { action: 'unlink' as const, id, message: e.body.message, confirm });
+		}
+		return { action: 'unlink' as const, id, unlinked: confirm.username };
+	}[[end]]
 };

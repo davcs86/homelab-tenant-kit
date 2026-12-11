@@ -470,3 +470,202 @@ describe('UsersScreen sheets', () => {
 		await expect.element(add).toHaveFocus();
 	});
 });
+
+describe('UsersScreen single sign-on', () => {
+	// test-admin signs in with single sign-on; test-viewer does not.
+	const ssoUsers = [{ ...users[0], sso: true }, users[1]];
+	const relinkHref = (id: string) => `/admin/users/${id}/relink`;
+	const CONSEQUENCE =
+		'They are signed out and can no longer sign in with single sign-on. If it was their only single sign-on or directory sign-in, they also lose their roles.';
+
+	beforeEach(() => {
+		toast.dismiss();
+	});
+
+	it('offers Unlink and Change single sign-on only for a user who signs in with it', async () => {
+		const screen = await renderInMain(UsersScreen, {
+			users: ssoUsers,
+			roles,
+			relinkHref,
+			localAccounts: false,
+			...callbacks(),
+			onUnlink: vi.fn()
+		});
+		const unlink = screen.getByRole('button', { name: 'Unlink single sign-on for test-admin' });
+		await expect.element(unlink).toBeVisible();
+		await expect.element(unlink).toHaveAttribute('aria-haspopup', 'dialog');
+		const change = screen.getByRole('link', { name: 'Change single sign-on for test-admin' });
+		await expect.element(change).toHaveAttribute('href', '/admin/users/u1/relink');
+		await expect
+			.element(change)
+			.toHaveAttribute('data-drawer', 'Change single sign-on for test-admin');
+		for (const el of [unlink, change]) {
+			const box = el.element().getBoundingClientRect();
+			expect(box.height).toBeGreaterThanOrEqual(44);
+			expect(box.width).toBeGreaterThanOrEqual(44);
+		}
+		for (const name of [
+			'Unlink single sign-on for test-viewer',
+			'Change single sign-on for test-viewer'
+		]) {
+			expect(screen.getByRole('button', { name }).elements()).toHaveLength(0);
+			expect(screen.getByRole('link', { name }).elements()).toHaveLength(0);
+		}
+		await expectNoAxeViolations();
+	});
+
+	it('without onUnlink and relinkHref there is neither action', async () => {
+		const screen = await renderInMain(UsersScreen, { users: ssoUsers, roles, ...callbacks() });
+		await expect.element(screen.getByRole('button', { name: 'Disable test-admin' })).toBeVisible();
+		expect(
+			screen.getByRole('button', { name: 'Unlink single sign-on for test-admin' }).elements()
+		).toHaveLength(0);
+		expect(
+			screen.getByRole('link', { name: 'Change single sign-on for test-admin' }).elements()
+		).toHaveLength(0);
+	});
+
+	it('Unlink is an alert dialog, the consequence first; Cancel closes it and returns focus', async () => {
+		const onUnlink = vi.fn();
+		const screen = await renderInMain(UsersScreen, {
+			users: ssoUsers,
+			roles,
+			...callbacks(),
+			onUnlink
+		});
+		const unlink = screen.getByRole('button', { name: 'Unlink single sign-on for test-admin' });
+		await unlink.click();
+		const dialog = screen.getByRole('alertdialog', {
+			name: 'Unlink single sign-on for test-admin?'
+		});
+		await expect.element(dialog).toHaveAccessibleDescription(CONSEQUENCE);
+		for (const name of ['Cancel', 'Unlink']) {
+			const box = dialog
+				.getByRole('button', { name, exact: true })
+				.element()
+				.getBoundingClientRect();
+			expect(box.height).toBe(48);
+		}
+		await expectNoAxeViolations();
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(unlink).toHaveFocus();
+		expect(onUnlink).not.toHaveBeenCalled();
+
+		await unlink.click();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(unlink).toHaveFocus();
+
+		await unlink.click();
+		await dialog.getByRole('button', { name: 'Unlink', exact: true }).click();
+		expect(onUnlink).toHaveBeenCalledExactlyOnceWith('u1');
+		await expect.element(dialog).toBeVisible();
+	});
+
+	async function openUnlink(screen: Awaited<ReturnType<typeof render>>) {
+		await screen.getByRole('button', { name: 'Unlink single sign-on for test-admin' }).click();
+		const dialog = screen.getByRole('alertdialog', {
+			name: 'Unlink single sign-on for test-admin?'
+		});
+		await dialog.getByRole('button', { name: 'Unlink', exact: true }).click();
+		return dialog;
+	}
+
+	it('a refused unlink stays in its dialog, with its error or the lock-out', async () => {
+		const screen = await renderInMain(UsersScreen, {
+			users: ssoUsers,
+			roles,
+			...callbacks(),
+			onUnlink: vi.fn()
+		});
+		const dialog = await openUnlink(screen);
+		await screen.rerender({ unlinkError: 'The change failed' });
+		await expect.element(dialog.getByRole('alert')).toHaveTextContent('The change failed');
+		await screen.rerender({ unlinkError: undefined, lockedOut: true });
+		await expect
+			.element(dialog.getByRole('alert'))
+			.toHaveTextContent(
+				'That change would leave no one able to manage users. Give another user that permission first.'
+			);
+		// The lock-out shows once, with the change that caused it.
+		expect(page.getByRole('alert').elements()).toHaveLength(1);
+		await expectNoAxeViolations();
+	});
+
+	it('a done unlink closes its dialog with a toast', async () => {
+		// The harness is the page's main, as an app shell's is.
+		await render(ToasterHarness);
+		const screen = await render(UsersScreen, {
+			users: ssoUsers,
+			roles,
+			...callbacks(),
+			onUnlink: vi.fn()
+		});
+		const dialog = await openUnlink(screen);
+		await screen.rerender({ unlinked: true });
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect
+			.element(
+				page.getByRole('listitem').filter({ hasText: 'Single sign-on unlinked for test-admin.' })
+			)
+			.toBeVisible();
+
+		// unlinked stays true until the next unlink starts: opening another dialog is not taken as done.
+		await screen.getByRole('button', { name: 'Unlink single sign-on for test-admin' }).click();
+		await expect.element(dialog).toBeVisible();
+	});
+
+	it('without JavaScript Unlink posts the user, and confirmUnlink asks on the page', async () => {
+		const screen = await renderInMain(UsersScreen, {
+			users: ssoUsers,
+			roles,
+			...callbacks(),
+			onUnlink: () => {}
+		});
+		const row = screen
+			.getByRole('button', { name: 'Unlink single sign-on for test-admin' })
+			.element()
+			.closest('form')!;
+		expect(row.method).toBe('post');
+		expect(row.getAttribute('action')).toBe('?/unlink');
+		expect(Object.fromEntries(new FormData(row))).toEqual({ id: 'u1', username: 'test-admin' });
+
+		await screen.rerender({
+			confirmUnlink: { id: 'u1', username: 'test-admin' },
+			unlinkError: 'Unlink failed.'
+		});
+		const ask = screen.getByRole('group', { name: 'Unlink single sign-on for test-admin?' });
+		await expect.element(ask).toMatchTextContent(new RegExp(CONSEQUENCE.replaceAll('.', '\\.')));
+		await expect.element(ask.getByRole('alert')).toHaveTextContent('Unlink failed.');
+		const confirm = ask
+			.getByRole('button', { name: 'Unlink', exact: true })
+			.element()
+			.closest('form')!;
+		expect(confirm.getAttribute('action')).toBe('?/unlink');
+		expect(Object.fromEntries(new FormData(confirm))).toEqual({
+			id: 'u1',
+			username: 'test-admin',
+			confirmed: 'yes'
+		});
+		await expect.element(ask.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '?');
+		await expectNoAxeViolations();
+
+		await screen.rerender({ formActions: { unlink: '/admin/users?/unlink' } });
+		expect(confirm.getAttribute('action')).toBe('/admin/users?/unlink');
+	});
+
+	it('an unlink that went through without JavaScript is said on the page', async () => {
+		const screen = await renderInMain(UsersScreen, {
+			users: [{ ...ssoUsers[0], sso: false }, users[1]],
+			roles,
+			...callbacks(),
+			onUnlink: () => {},
+			unlinkedUsername: 'test-admin'
+		});
+		await expect
+			.element(screen.getByRole('status'))
+			.toHaveTextContent('Single sign-on unlinked for test-admin.');
+		await expectNoAxeViolations();
+	});
+});

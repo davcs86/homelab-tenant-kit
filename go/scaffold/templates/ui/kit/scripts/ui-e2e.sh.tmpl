@@ -201,6 +201,28 @@ E2E_SSO_SUBJECT="sub-$(random 6)"
 export E2E_SSO_USERNAME E2E_SSO_SUBJECT
 "$WORK/api" admin create-external "$E2E_SSO_USERNAME" --issuer "$E2E_OIDC_ISSUER" --subject "$E2E_SSO_SUBJECT" >/dev/null
 [[- end]]
+[[- if and .HasSSO .UserScreens]]
+# People linked to the provider beforehand, holding no role: the users screen's single sign-on actions are reached on
+# the first (e2e/views.ts), and admin.spec.ts changes and unlinks the other two. linked prints the subject it gave $1.
+linked() {
+  local subject
+[[- if .Directory]]
+  subject="$(uuid)"
+  sso_person "$1" "$subject" >/dev/null
+[[- else]]
+  subject="sub-$(random 6)"
+[[- end]]
+  "$WORK/api" admin create-external "$1" --issuer "$E2E_OIDC_ISSUER" --subject "$subject" >/dev/null
+  printf '%s\n' "$subject"
+}
+E2E_LINKED_USERNAME="e2e-$(random 4)"
+E2E_LINKED_SUBJECT="$(linked "$E2E_LINKED_USERNAME")"
+E2E_UNLINK_USERNAME="e2e-$(random 4)"
+linked "$E2E_UNLINK_USERNAME" >/dev/null
+E2E_UNLINK_PLAIN_USERNAME="e2e-$(random 4)"
+linked "$E2E_UNLINK_PLAIN_USERNAME" >/dev/null
+export E2E_LINKED_USERNAME E2E_LINKED_SUBJECT E2E_UNLINK_USERNAME E2E_UNLINK_PLAIN_USERNAME
+[[- end]]
 
 TOKEN="$(random 24)"
 [[- if .HasSSO]]

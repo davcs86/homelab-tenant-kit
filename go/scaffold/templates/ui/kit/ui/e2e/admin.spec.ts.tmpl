@@ -1,8 +1,8 @@
-[[if .HasLocal -]]
+[[if or .HasLocal .HasSSO -]]
 import { randomBytes } from 'node:crypto';
 [[end -]]
 import { expect, test, type Page } from '@playwright/test';
-import { adminSkipReason, member, origin, [[if .HasLocal]]personRole, ownAddress, [[else]]memberRoleSkipReason, [[end]]person, signIn } from './env';
+import { adminSkipReason, [[if .HasSSO]]linked, [[end]]member, origin, [[if .HasLocal]]personRole, ownAddress, [[else]]memberRoleSkipReason, [[end]]person, signIn } from './env';
 
 // One administrator at a time: the last test needs person to be the only one.
 test.describe.configure({ mode: 'serial' });
@@ -142,13 +142,84 @@ test('without the permission there is no admin navigation and the pages answer 4
 	test.skip(reason !== undefined, reason);
 [[- end]]
 	await signIn(page, member);
-	await expect(page.getByRole('link', { name: 'Access tokens' })).toBeVisible();
+	await expect(page.getByRole('link', { name: [[if .TokenScreen]]'Access tokens'[[else]]'Account', exact: true[[end]] })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: 'Roles', exact: true })).toHaveCount(0);
 	for (const path of ['/admin/users', '/admin/roles']) {
 		expect((await page.goto(path))?.status()).toBe(403);
 	}
 });
+
+[[- if .HasSSO]]
+
+test('an administrator changes and unlinks a user\'s single sign-on, with JavaScript and without', async ({
+	page,
+	browser
+}) => {
+	await signIn(page, person);
+	const skip = await adminSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	const subject = () => `sub-${randomBytes(6).toString('hex')}`;
+	const taken = 'Another user already signs in with that subject';
+
+	// Change single sign-on opens its page in a sheet; a subject another user holds is refused there, keeping it.
+	await page.goto('/admin/users');
+	await page.waitForLoadState('networkidle');
+	const user = row(page, linked.withJs);
+	await page.getByRole('link', { name: `Change single sign-on for ${linked.withJs}`, exact: true }).click();
+	const sheet = page.getByRole('dialog', { name: `Change single sign-on for ${linked.withJs}` });
+	await sheet.getByLabel('New subject').fill(linked.viewed.subject);
+	await sheet.getByRole('button', { name: 'Change single sign-on', exact: true }).click();
+	await expect(sheet.getByRole('alert')).toHaveText(taken);
+	await expect(sheet.getByLabel('New subject')).toHaveValue(linked.viewed.subject);
+	await sheet.getByLabel('New subject').fill(subject());
+	await sheet.getByRole('button', { name: 'Change single sign-on', exact: true }).click();
+	await expect(sheet).toBeHidden();
+	await expect(page.getByText(`Single sign-on changed for ${linked.withJs}`)).toBeVisible();
+
+	// Unlink asks first, in an alert dialog; then the user no longer signs in with single sign-on.
+	await user.getByRole('button', { name: `Unlink single sign-on for ${linked.withJs}`, exact: true }).click();
+	const confirm = page.getByRole('alertdialog', { name: `Unlink single sign-on for ${linked.withJs}?` });
+	await expect(confirm).toContainText('can no longer sign in with single sign-on');
+	await confirm.getByRole('button', { name: 'Unlink', exact: true }).click();
+	await expect(confirm).toBeHidden();
+	await expect(page.getByText(`Single sign-on unlinked for ${linked.withJs}.`)).toBeVisible();
+	await expect(user.getByRole('button', { name: /^Unlink single sign-on/ })).toHaveCount(0);
+	await expect(user.getByRole('link', { name: /^Change single sign-on/ })).toHaveCount(0);
+
+	// The same without JavaScript: Change single sign-on is a page, and Unlink asks on the users page.
+	const plainContext = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
+	const plain = await plainContext.newPage();
+	await signIn(plain, person);
+	await plain.goto('/admin/users');
+	await plain.getByRole('link', { name: `Change single sign-on for ${linked.withoutJs}`, exact: true }).click();
+	await expect(plain).toHaveURL(/\/admin\/users\/[^/]+\/relink$/);
+	await expect(
+		plain.getByRole('heading', { level: 1, name: `Change single sign-on for ${linked.withoutJs}` })
+	).toBeVisible();
+	const change = plain.getByRole('button', { name: 'Change single sign-on', exact: true });
+	await change.click();
+	await expect(plain.getByText('Enter the new subject')).toBeVisible();
+	await plain.getByLabel('New subject').fill(linked.viewed.subject);
+	await change.click();
+	await expect(plain.getByText(taken)).toBeVisible();
+	await expect(plain.getByLabel('New subject')).toHaveValue(linked.viewed.subject);
+	await plain.getByLabel('New subject').fill(subject());
+	await change.click();
+	await expect(plain).toHaveURL('/admin/users');
+
+	const plainUser = row(plain, linked.withoutJs);
+	await plainUser.getByRole('button', { name: `Unlink single sign-on for ${linked.withoutJs}`, exact: true }).click();
+	const ask = plain.getByRole('group', { name: `Unlink single sign-on for ${linked.withoutJs}?` });
+	await expect(ask).toContainText('can no longer sign in with single sign-on');
+	await ask.getByRole('button', { name: 'Unlink', exact: true }).click();
+	await expect(
+		plain.getByRole('status').filter({ hasText: `Single sign-on unlinked for ${linked.withoutJs}.` })
+	).toBeVisible();
+	await expect(plainUser.getByRole('button', { name: /^Unlink single sign-on/ })).toHaveCount(0);
+	await plainContext.close();
+});
+[[- end]]
 
 test('disabling the last administrator shows the lock-out and changes nothing', async ({ page, browser }) => {
 	await signIn(page, person);
@@ -169,5 +240,28 @@ test('disabling the last administrator shows the lock-out and changes nothing', 
 	await expect(plain.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
 	await plain.goto('/admin/users');
 	await expect(row(plain, person.username)).toContainText('Active');
+[[- if and .HasSSO (not .HasLocal)]]
+
+	// Unlinking the last administrator's single sign-on would take their roles: refused the same way, in the dialog
+	// with JavaScript and on the page without.
+	const unlink = `Unlink single sign-on for ${person.username}`;
+	await page.goto('/admin/users');
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('button', { name: unlink, exact: true }).click();
+	const confirm = page.getByRole('alertdialog', { name: `${unlink}?` });
+	await confirm.getByRole('button', { name: 'Unlink', exact: true }).click();
+	await expect(confirm.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
+	await page.reload();
+	await expect(page.getByRole('button', { name: unlink, exact: true })).toBeVisible();
+
+	await plain.getByRole('button', { name: unlink, exact: true }).click();
+	await plain
+		.getByRole('group', { name: `${unlink}?` })
+		.getByRole('button', { name: 'Unlink', exact: true })
+		.click();
+	await expect(plain.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
+	await plain.goto('/admin/users');
+	await expect(plain.getByRole('button', { name: unlink, exact: true })).toBeVisible();
+[[- end]]
 	await plainContext.close();
 });
