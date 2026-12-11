@@ -28,6 +28,8 @@ var v11Coverage = []v11Key{
 	{"backup", []string{"false"}, [][]string{{"api", "mcp"}}},
 	// v1.3 (Phase 5a Task 4): api-ui-local-sso-v13 and api-mcp-sso-bind; its keys are api, mcp and listener names.
 	{"bind", nil, [][]string{{"api", "ui"}, {"api", "mcp"}}},
+	// v1.3 (Phase 5a Task 5): api-ui-local-sso-v13.
+	{"store_options.secure_delete", nil, [][]string{{"api", "ui"}}},
 }
 
 type v11Key struct {

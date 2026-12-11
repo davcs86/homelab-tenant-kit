@@ -22,8 +22,23 @@ const (
 	readerParams = "mode=ro&_busy_timeout=5000&_foreign_keys=1&_pragma=temp_store(MEMORY)"
 )
 
+// secureDeleteParam has the writer overwrite deleted content; readers never delete, so they do without it.
+const secureDeleteParam = "&_pragma=secure_delete(ON)"
+
+// Options are the settings a tenant may add to the kit's.
+type Options struct {
+	// SecureDelete overwrites deleted content with zeros (PRAGMA secure_delete), so a deleted row's bytes leave the
+	// file, and the WAL once it is checkpointed, instead of lying in free space until the page is reused.
+	SecureDelete bool
+}
+
 // Open creates path's directory (0700) and file (0600) if missing, and returns the writer and the reader pool.
 func Open(ctx context.Context, path string) (writer, reader *sql.DB, err error) {
+	return OpenWith(ctx, path, Options{})
+}
+
+// OpenWith is Open with opts.
+func OpenWith(ctx context.Context, path string, opts Options) (writer, reader *sql.DB, err error) {
 	path, err = filepath.Abs(path)
 	if err != nil {
 		return nil, nil, fmt.Errorf("sqlite: %w", err)
@@ -39,8 +54,12 @@ func Open(ctx context.Context, path string) (writer, reader *sql.DB, err error) 
 		return nil, nil, fmt.Errorf("sqlite: create database file: %w", err)
 	}
 
+	params := writerParams
+	if opts.SecureDelete {
+		params += secureDeleteParam
+	}
 	// The writer is pinged first: it switches the file to WAL, which a read-only connection cannot do.
-	writer, err = connect(ctx, path, writerParams, 1)
+	writer, err = connect(ctx, path, params, 1)
 	if err != nil {
 		return nil, nil, fmt.Errorf("sqlite: open writer: %w", err)
 	}

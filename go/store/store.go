@@ -40,6 +40,9 @@ type Config struct {
 	Name    string
 	// MaxConns caps the postgres pool; 0 means DefaultMaxConns. sqlite ignores it.
 	MaxConns int
+	// SecureDelete has the sqlite writer overwrite deleted content (PRAGMA secure_delete), so a deleted row's bytes
+	// leave the file and the WAL at the next checkpoint. postgres ignores it; tenantkit.yaml refuses it there.
+	SecureDelete bool
 }
 
 // Driver is a database driver and what differs in its dialect. sqlite is built in; store/postgres
@@ -83,7 +86,7 @@ func openSQLite(ctx context.Context, cfg Config) (*sql.DB, *sql.DB, error) {
 		}
 		path = filepath.Join(cfg.DataDir, cfg.Name+".db")
 	}
-	return sqlite.Open(ctx, path)
+	return sqlite.OpenWith(ctx, path, sqlite.Options{SecureDelete: cfg.SecureDelete})
 }
 
 // DB is an open database.
