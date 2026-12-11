@@ -240,10 +240,11 @@ test('disabling the last administrator shows the lock-out and changes nothing', 
 	await expect(plain.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
 	await plain.goto('/admin/users');
 	await expect(row(plain, person.username)).toContainText('Active');
-[[- if and .HasSSO (not .HasLocal)]]
+[[- if and .HasSSO (not .HasPassword)]]
 
 	// Unlinking the last administrator's single sign-on would take their roles: refused the same way, in the dialog
-	// with JavaScript and on the page without.
+	// with JavaScript and on the page without. Only when the administrator signs in through the provider: with a
+	// password source (local or ldap) person holds no single sign-on identity, so their row has no Unlink.
 	const unlink = `Unlink single sign-on for ${person.username}`;
 	await page.goto('/admin/users');
 	await page.waitForLoadState('networkidle');

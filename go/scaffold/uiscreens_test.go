@@ -143,6 +143,29 @@ func TestUIScreenSwitches(t *testing.T) {
 
 // The users screen offers Unlink and Change single sign-on with sso among identity only: its server file has the
 // unlink action and marks each user who signs in with the provider; without sso the users page renders as before.
+// TestUnlinkLockOutOnlyForAnSSOAdministrator: admin.spec.ts unlinks the last administrator's single sign-on only
+// where that administrator signs in through the provider. With a password source (local or ldap) person is a
+// password user with no single sign-on identity, so their users row has no Unlink and the step would wait for it
+// forever (cross-product [sso, ldap] UI configurations, 2026-12-11).
+func TestUnlinkLockOutOnlyForAnSSOAdministrator(t *testing.T) {
+	const step = "Unlink single sign-on for ${person.username}"
+	for identity, want := range map[string]bool{
+		"[sso]":              true,
+		"[sso, ldap]":        false,
+		"[local, sso]":       false,
+		"[local, sso, ldap]": false,
+		"[local]":            false,
+		"[ldap]":             false,
+	} {
+		t.Run(identity, func(t *testing.T) {
+			files := rendered(t, strings.Replace(uiConfig, "identity: [local]", "identity: "+identity, 1))
+			if got := strings.Contains(string(files["ui/e2e/admin.spec.ts"]), step); got != want {
+				t.Errorf("admin.spec.ts unlinks the last administrator: %t, want %t", got, want)
+			}
+		})
+	}
+}
+
 func TestUsersScreenSingleSignOnActions(t *testing.T) {
 	for name, config := range map[string]string{
 		"local":     uiConfig,
