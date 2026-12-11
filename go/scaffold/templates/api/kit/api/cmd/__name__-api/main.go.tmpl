@@ -289,6 +289,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			if err != nil {
 				return app.Runtime{}, err
 			}
+			// A role change found at sign-in is applied as a refresh applies it: the sessions end and a loss records its
+			// delayed cleanup (spec 2026-12-09 decision 20, §6.8).
+			signIn = append(signIn, sessionsvc.WithSignInChanges(directory.SignIn))
 [[- if .HasLDAP]]
 			// Password sign-in asks the directory too.
 			if cfg.AuthMode != sessionsvc.AuthModeOIDC {

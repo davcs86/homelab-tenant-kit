@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -223,7 +224,15 @@ type Admission struct {
 	// DirectoryUserID is the person's LLDAP user id, recorded on the identity with the user's sign-in time when Record
 	// admits them (spec 2026-12-09 decision 20): the folded preferred_username for single sign-on, the uid for ldap.
 	DirectoryUserID string
+	// Changes, when set, is told of a change this admission makes to a holder's roles, in its transaction.
+	Changes RoleChange
 }
+
+// RoleChange is told, inside the transaction that makes it, of a change a sign-in makes to a holder's roles: from the
+// set held before to the set the source gives now (each sorted), at the sign-in's time; its error rolls the sign-in
+// back. It is set only with tenantkit.yaml's directory, to directory.SignIn, which ends the person's sessions and records
+// the delayed cleanup of each lost role (spec 2026-12-09 decision 20, §6.8); identity cannot import directory.
+type RoleChange func(ctx context.Context, tx *sql.Tx, userID string, from, to []string, at time.Time) error
 
 // Admitted is the user an Admission let in.
 type Admitted struct {
@@ -234,6 +243,7 @@ type Admitted struct {
 
 // Admit lets in the enabled holder of the identity, or creates one under ProvisionAccounts, given a role. Refusals write
 // nothing but a holder's cleared roles: ErrNoRole (with the holder's id), ErrDisabled, ErrNotLinked, ErrLinkRequired.
+// A change to a holder's roles, cleared or recorded, is told to a.Changes in the same transaction.
 func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 	res := a.Result
 	if res.Issuer == "" || res.Subject == "" || res.Issuer == LocalIssuer {
@@ -276,25 +286,26 @@ func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 			}
 			out.Username, out.Created = FoldUsername(res.Username), true
 		}
+		now := time.Now()
 		// A holder in no role group keeps no stale roles: they are cleared and committed, then the person refused.
 		if len(a.Roles) == 0 {
 			noRole = true
-			return acl.SetDirectoryRoles(ctx, tx, out.ID, nil)
+			return setRoles(ctx, tx, out.ID, nil, a.Changes, now)
 		}
 		if !a.Record && !out.Created {
 			return nil
 		}
 		if a.Record {
-			if err := RecordSignIn(ctx, tx, out.ID, res.Issuer, res.Subject, a.DirectoryUserID, time.Now()); err != nil {
+			if err := RecordSignIn(ctx, tx, out.ID, res.Issuer, res.Subject, a.DirectoryUserID, now); err != nil {
 				return err
 			}
 		}
-		return acl.SetDirectoryRoles(ctx, tx, out.ID, a.Roles)
+		return setRoles(ctx, tx, out.ID, a.Roles, a.Changes, now)
 	})
 	// Losing a race to a concurrent first use: the winner's committed user is the answer.
 	if errors.Is(err, ErrLinkRequired) || errors.Is(err, ErrIdentityTaken) {
 		if again, aerr := Admit(ctx, db, Admission{Result: res, Roles: a.Roles, Accounts: ExistingAccounts, Record: a.Record,
-			DirectoryUserID: a.DirectoryUserID}); aerr == nil ||
+			DirectoryUserID: a.DirectoryUserID, Changes: a.Changes}); aerr == nil ||
 			errors.Is(aerr, ErrDisabled) {
 			return again, aerr
 		}
@@ -323,9 +334,39 @@ func RecordSignIn(ctx context.Context, tx *sql.Tx, userID, issuer, subject, dire
 	return nil
 }
 
+// setRoles makes roles userID's directory roles inside tx and, when change is set and the set differs from the one held
+// before, tells change.
+func setRoles(ctx context.Context, tx *sql.Tx, userID string, roles []string, change RoleChange, at time.Time) error {
+	var from []string
+	if change != nil {
+		var err error
+		if from, err = acl.UserRolesTx(ctx, tx, userID); err != nil {
+			return err
+		}
+	}
+	if err := acl.SetDirectoryRoles(ctx, tx, userID, roles); err != nil {
+		return err
+	}
+	if change == nil {
+		return nil
+	}
+	// Sorted here, whatever order the database's collation reads them in.
+	slices.Sort(from)
+	to := slices.Compact(slices.Sorted(slices.Values(roles)))
+	if slices.Equal(from, to) {
+		return nil
+	}
+	return change(ctx, tx, userID, from, to, at)
+}
+
 // Withdraw clears the directory roles of the user holding res's identity and returns that user's id. With no such
 // user, or one holding none, it returns "" and only reads: no write transaction is opened for a stranger.
 func Withdraw(ctx context.Context, db *store.DB, res Result) (userID string, err error) {
+	return WithdrawWith(ctx, db, res, nil)
+}
+
+// WithdrawWith is Withdraw telling change, when set, of the roles cleared, in the transaction that clears them.
+func WithdrawWith(ctx context.Context, db *store.DB, res Result, change RoleChange) (userID string, err error) {
 	err = db.Reader().QueryRowContext(ctx, `SELECT i.user_id FROM identities i WHERE i.issuer = $1 AND i.subject = $2
 		AND EXISTS (SELECT 1 FROM directory_roles d WHERE d.user_id = i.user_id)`, res.Issuer, res.Subject).Scan(&userID)
 	switch {
@@ -334,7 +375,7 @@ func Withdraw(ctx context.Context, db *store.DB, res Result) (userID string, err
 	case err != nil:
 		return "", fmt.Errorf("identity: read identities: %w", err)
 	}
-	return userID, writeTx(ctx, db, func(tx *sql.Tx) error { return acl.SetDirectoryRoles(ctx, tx, userID, nil) })
+	return userID, writeTx(ctx, db, func(tx *sql.Tx) error { return setRoles(ctx, tx, userID, nil, change, time.Now()) })
 }
 
 // CreateExternal adds a user whose only identity is (issuer, subject); it holds no password or role.

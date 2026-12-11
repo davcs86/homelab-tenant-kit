@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
+	"github.com/davcs86/homelab-tenant-kit/go/directory"
 	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
 	"github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1/identityv1connect"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
@@ -36,7 +37,7 @@ type oidcEnv struct {
 	client identityv1connect.SessionServiceClient
 }
 
-func newOIDCEnv(t *testing.T, authMode string, accounts identity.ExternalAccounts) *oidcEnv {
+func newOIDCEnv(t *testing.T, authMode string, accounts identity.ExternalAccounts, opts ...Option) *oidcEnv {
 	t.Helper()
 	db, roles := kittest.OpenWith(t, kittest.AdminRolesYAML)
 	internal, err := rpc.InternalTokenAuthenticator(internalToken)
@@ -49,7 +50,7 @@ func newOIDCEnv(t *testing.T, authMode string, accounts identity.ExternalAccount
 	}
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	svc, err := New(db, local.NewSource(db), sessions, roles, authMode, log,
-		WithOIDC(OIDC{Issuer: ssoIssuer, GroupPrefix: prefix, Accounts: accounts}))
+		append([]Option{WithOIDC(OIDC{Issuer: ssoIssuer, GroupPrefix: prefix, Accounts: accounts})}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,4 +369,43 @@ func TestChangePasswordRefusedWithoutPasswordSignIn(t *testing.T) {
 	_, err = e.client.ChangePassword(context.Background(), userReq(res.GetSessionToken(), &identityv1.ChangePasswordRequest{
 		CurrentPassword: anaPassword, NewPassword: newPassword}))
 	wantCode(t, err, connect.CodeFailedPrecondition)
+}
+
+// TestSignInLossWithTheDirectory: with tenantkit.yaml's directory (WithSignInChanges(directory.SignIn)), a sign-in that
+// loses a role ends the person's earlier sessions and records the loss's delayed cleanup (spec 2026-12-09 decision 20,
+// §6.8); the new session holds the roles the groups give now. Without it, the earlier session stays and nothing is
+// recorded, as before v1.3.
+func TestSignInLossWithTheDirectory(t *testing.T) {
+	for name, directoryOn := range map[string]bool{"with the directory": true, "without": false} {
+		t.Run(name, func(t *testing.T) {
+			var opts []Option
+			if directoryOn {
+				opts = append(opts, WithSignInChanges(directory.SignIn))
+			}
+			e := newOIDCEnv(t, AuthModeOIDC, "", opts...)
+			first, err := e.create(person("sub-ana", "ana", "ref-editor", "ref-reader"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			second, err := e.create(person("sub-ana", "ana", "ref-reader"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if who := e.whoAmI(t, second.GetSessionToken()); !slices.Equal(who.GetRoles(), []string{"reader"}) {
+				t.Fatalf("new session roles %v, want [reader]", who.GetRoles())
+			}
+			_, err = e.client.WhoAmI(context.Background(), userReq(first.GetSessionToken(), &identityv1.WhoAmIRequest{}))
+			cleanups := e.count(t, "tenantkit_role_cleanup")
+			if directoryOn {
+				wantCode(t, err, connect.CodeUnauthenticated)
+				if cleanups != 1 {
+					t.Fatalf("%d cleanup records, want 1", cleanups)
+				}
+				return
+			}
+			if err != nil || cleanups != 0 {
+				t.Fatalf("without the directory: earlier session %v, %d cleanup records; want kept and none", err, cleanups)
+			}
+		})
+	}
 }

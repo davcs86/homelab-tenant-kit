@@ -58,6 +58,8 @@ type Service struct {
 	withdraw func(context.Context, identity.Result) error
 	// auditKey, when set, keys the username_hmac an audit line holds instead of the username (WithAuditKey).
 	auditKey []byte
+	// adminOpts configure admin, which New builds once the options are applied.
+	adminOpts []useradmin.Option
 }
 
 // directoryRefusalFloor hides how long a refusal through the directory took to decide, the store's work included;
@@ -118,6 +120,15 @@ func WithLDAP(cfg LDAP) Option {
 	}
 }
 
+// WithSignInChanges tells f of each change a sign-in makes to a holder's roles, admitted or refused, in the transaction
+// that makes it (useradmin.WithSignInChanges): set with tenantkit.yaml's directory to directory.SignIn.
+func WithSignInChanges(f identity.RoleChange) Option {
+	return func(s *Service) error {
+		s.adminOpts = append(s.adminOpts, useradmin.WithSignInChanges(f))
+		return nil
+	}
+}
+
 // MinAuditKey is the least length, in bytes, of the audit key (OQ-10).
 const MinAuditKey = 32
 
@@ -142,13 +153,11 @@ func New(db *store.DB, source *local.Source, sessions *session.Manager, roles ac
 	if db == nil || sessions == nil || log == nil {
 		return nil, errors.New("sessionsvc: the service needs a database, the session manager and a logger")
 	}
-	var adminOpts []useradmin.Option
-	if authMode == AuthModeOIDC || source == nil {
-		adminOpts = append(adminOpts, useradmin.WithoutLocalSignIn())
-	}
-	s := &Service{db: db, source: source, sessions: sessions, roles: roles, admin: useradmin.New(db, roles, log, adminOpts...), log: log,
+	s := &Service{db: db, source: source, sessions: sessions, roles: roles, log: log,
 		limit: newLimiter(maxTrackedKeys), now: time.Now, floor: directoryRefusalFloor}
-	s.withdraw = s.admin.Withdraw
+	if authMode == AuthModeOIDC || source == nil {
+		s.adminOpts = append(s.adminOpts, useradmin.WithoutLocalSignIn())
+	}
 	switch authMode {
 	case AuthModeLocal:
 		s.localSignIn = true
@@ -164,6 +173,8 @@ func New(db *store.DB, source *local.Source, sessions *session.Manager, roles ac
 			return nil, err
 		}
 	}
+	s.admin = useradmin.New(db, roles, log, s.adminOpts...)
+	s.withdraw = s.admin.Withdraw
 	return s, nil
 }
 
