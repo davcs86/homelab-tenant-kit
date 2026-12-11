@@ -6,7 +6,10 @@ set -euo pipefail
 IMAGE="${1:?usage: ui-smoke.sh <ui-image>}"
 PORT="${SMOKE_UI_PORT:-13001}"
 NAME="[[.Name]]-ui-smoke-$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-HARDENED=(--read-only --cap-drop ALL --security-opt no-new-privileges --memory 128m)
+# The limit the edge runs the UI at: services.ui.mem_limit of platform-tenant.yml.
+MEMORY="$(cd "$(dirname "$0")/.." && go tool tenantkit manifest mem-limit ui)" ||
+  { echo "FAIL manifest: services.ui.mem_limit could not be read from platform-tenant.yml" >&2; exit 1; }
+HARDENED=(--read-only --cap-drop ALL --security-opt no-new-privileges --memory "$MEMORY")
 
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT

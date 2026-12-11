@@ -55,7 +55,10 @@ ISSUER="https://sso-${SUFFIX}.invalid"
 SSO_ENV=(-e "OIDC_ISSUER=${ISSUER}"[[if .HasMCP]] -e "MCP_OAUTH_ISSUER=${ISSUER}" -e "MCP_OAUTH_RESOURCE=https://smoke-${SUFFIX}.invalid/mcp"
   -e MCP_ACCEPT_ACCESS_TOKENS=true[[end]])
 [[- end]]
-HARDENED=(--read-only --cap-drop ALL --security-opt no-new-privileges --memory 96m)
+# The limit the edge runs the API at: services.api.mem_limit of platform-tenant.yml.
+MEMORY="$(cd "$(dirname "$0")/.." && go tool tenantkit manifest mem-limit api)" ||
+  { echo "FAIL manifest: services.api.mem_limit could not be read from platform-tenant.yml" >&2; exit 1; }
+HARDENED=(--read-only --cap-drop ALL --security-opt no-new-privileges --memory "$MEMORY")
 [[- if .HasLDAP]]
 DIRECTORY="$(mktemp -d)"
 # The CA of the test directory's certificate, where the API reads it.
@@ -399,4 +402,4 @@ grep -q "^${PERSON} " <<<"$list" || fail "restart" "${PERSON} lost"
 pass "the database survives a restart"
 
 [ "$(docker inspect --format '{{.State.OOMKilled}}' "$NAME")" = "false" ] || fail "memory" "OOM-killed"
-pass "within 96m"
+pass "within ${MEMORY}"

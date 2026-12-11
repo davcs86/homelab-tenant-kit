@@ -10,11 +10,20 @@ import (
 	"testing"
 )
 
-// smokeStubs stand in for docker and curl so that scripts/smoke.sh runs without an image: each logs what it is asked,
-// and answers as a healthy tenant does. The API's port is 18080 and the MCP listener's 18081, the smoke's defaults. A
+// smokeStubs stand in for docker, curl and go so that scripts/smoke.sh runs without an image: docker and curl log what
+// they are asked, and answer as a healthy tenant does; go answers only go tool tenantkit manifest mem-limit, with
+// API_MEM_LIMIT (else 96m, the skeleton's) for api and UI_MEM_LIMIT (else 128m) for ui, or fails with MEM_LIMIT_FAIL. The API's port is 18080 and the MCP listener's 18081, the smoke's defaults. A
 // refused import names IMPORT_CODE (no_importer, the stub's, by default) on /healthz, IMPORT_MCP_CODE (else the same)
 // on the MCP listener's, and IMPORT_LOG_CODE (else the same) in its log line.
 var smokeStubs = map[string]string{
+	"go": `[ "$1 $2 $3 $4" = "tool tenantkit manifest mem-limit" ] || { echo "go stub: unexpected go $*" >&2; exit 2; }
+[ -z "${MEM_LIMIT_FAIL:-}" ] || { echo "tenantkit: platform-tenant.yml: services.$5.mem_limit is missing" >&2; exit 1; }
+case "$5" in
+api) echo "${API_MEM_LIMIT:-96m}" ;;
+ui) echo "${UI_MEM_LIMIT:-128m}" ;;
+*) exit 1 ;;
+esac
+`,
 	"docker": `echo "docker $*" >>"$LOG"
 case "$1" in
 inspect)
