@@ -33,13 +33,16 @@ codegen_image() {
   }
 }
 
-# The base images of the tenant's Dockerfiles, in the image store: pruning the build cache then costs no pull. A
-# registry 5xx, rate limit or timeout is retried (docker-pull.sh).
-base_images() {
+# The base images of the tenant's Dockerfiles, and the pinned images its scripts run (its directory, its database), in
+# the image store: pruning the build cache then costs no pull, and a registry 5xx, rate limit or timeout is retried
+# (docker-pull.sh) instead of failing the smoke test's `docker run`.
+pinned_images() {
   local file args=()
   for file in api/Dockerfile ui/Dockerfile; do [ ! -f "$file" ] || args+=(-f "$file"); done
+  mapfile -t -O "${#args[@]}" args < <(grep -ohE "$PINNED_IMAGE" scripts/*.sh 2>/dev/null | sort -u)
   [ "${#args[@]}" -eq 0 ] || "$KIT/scripts/docker-pull.sh" "${args[@]}"
 }
+PINNED_IMAGE='[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}'
 
 # Every configuration, before its first Go step: the tenant's modules, downloaded with retries on a proxy or checksum
 # database stream reset and verified against its go.sum (go-mod-download.sh).
@@ -71,7 +74,7 @@ steps_code() {
   step "go vet" go vet ./...
   step "staticcheck" go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
   step "go test" go test -race ./...
-  base_images
+  pinned_images
   step "build the image"
   # The replace directive points outside the build context, so the kit goes in through vendor/.
   go mod vendor
