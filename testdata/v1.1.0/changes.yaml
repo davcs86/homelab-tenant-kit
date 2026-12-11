@@ -198,3 +198,7 @@
   configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
   change: added
   reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: the Change single sign-on page, a FormFrame that opens in a FormSheet over the users screen and posts without JavaScript (admin.spec.ts; a11y.spec.ts and targets.spec.ts through views.ts)"
+- path: ui/package.json
+  configs: [api-ui-local, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-local-repos, api-ui-local-sso, api-ui-mcp-ldap, api-ui-mcp-local, api-ui-mcp-local-ports, api-ui-mcp-postgres, api-ui-mcp-sso, api-ui-mcp-sso-existing]
+  change: modified
+  reason: "acorn 8.19.1 (published 2026-12-11) breaks the Svelte TypeScript parse of svelte-sonner's Toaster.svelte in vite build ('Cannot read properties of undefined (reading 'override')'); the generated UI has no lockfile, so pnpm.overrides pins acorn at 8.19.0 until a fixed release (TestUIPartGeneratesTheUI)"
