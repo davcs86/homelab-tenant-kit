@@ -24,6 +24,9 @@ type Entry struct {
 	Reader   bool
 	// Aliases are other spellings of DN, as a directory accepting another naming attribute would take them.
 	Aliases []string
+	// Unreadable keeps the entry out of every search's results, as an entry the bound account may not read; a bind as
+	// it still works.
+	Unreadable bool
 }
 
 // is reports whether dn names e, by its DN or an alias.
@@ -288,7 +291,7 @@ func (s *Server) search(w io.Writer, id int64, op *ber.Packet, bound *Entry) err
 	for _, e := range s.entries {
 		visible := bound != nil && (bound.Reader || sameDN(bound.DN, e.DN))
 		inBase := inScope(base, e.DN, scope) || (scope == goldap.ScopeBaseObject && e.is(base))
-		if visible && inBase && matches(filter, e) {
+		if visible && inBase && !e.Unreadable && matches(filter, e) {
 			found = append(found, e)
 		}
 	}

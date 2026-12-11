@@ -234,7 +234,7 @@ func TestServeBindsFromTheVariable(t *testing.T) {
 	}
 	serve := func(ctx context.Context, env map[string]string, stdout io.Writer) error {
 		return run(ctx, []string{"serve"}, func(k string) string {
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 			if v := ldapEnv(k); v != "" {
 				return v
 			}
@@ -498,6 +498,11 @@ func TestServeNeedsOIDCIssuerUnlessLocal(t *testing.T) {
 	database := storetest.Config(t, "postgres").DSN
 [[- end]]
 	getenv := func(k string) string {
+[[- if .Directory]]
+		if v := ldapEnv(k); v != "" {
+			return v
+		}
+[[- end]]
 		return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": t.TempDir()[[end]],
 			[[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys, "INTERNAL_API_TOKEN": testInternalToken, "AUTH_MODE": "oidc"}[k]
 	}
@@ -593,7 +598,7 @@ func TestServeRefusesWhenAHeldRoleIsRenamed(t *testing.T) {
 	}
 	_ = db.Close()
 	getenv := func(k string) string {
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 		if v := ldapEnv(k); v != "" {
 			return v
 		}
@@ -623,7 +628,7 @@ func TestServeRefusesAShortInternalToken(t *testing.T) {
 	database := storetest.Config(t, "postgres").DSN
 [[- end]]
 	getenv := func(k string) string {
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 		if v := ldapEnv(k); v != "" {
 			return v
 		}
@@ -653,7 +658,7 @@ func TestServeRefusesServiceKeysWithoutClasses(t *testing.T) {
 		keys, want = "", "SERVICE_KEYS is required: roles.yaml declares service_classes"
 	}
 	getenv := func(k string) string {
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 		if v := ldapEnv(k); v != "" {
 			return v
 		}
@@ -724,7 +729,7 @@ func TestServeRefusesShortAuditKey(t *testing.T) {
 	const short = "short-audit-key-never-echoed"
 	for key, want := range map[string]string{"": "AUDIT_KEY", short: "AUDIT_KEY must be at least 32 characters"} {
 		getenv := func(k string) string {
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 			if v := ldapEnv(k); v != "" {
 				return v
 			}
@@ -742,7 +747,7 @@ func TestServeRefusesShortAuditKey(t *testing.T) {
 	}
 }
 [[- end]]
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 
 // ldapEnv holds directory settings start-up accepts; nothing connects to the directory in these tests.
 func ldapEnv(k string) string {
@@ -775,6 +780,35 @@ func TestServeRefusesADirectoryOutsideTheTransportRule(t *testing.T) {
 			err := run(context.Background(), []string{"serve"}, getenv, nil, io.Discard, io.Discard)
 			if err == nil || !strings.Contains(err.Error(), c.names) || strings.Contains(err.Error(), ldapEnv("LDAP_BIND_PASSWORD")) {
 				t.Fatalf("err %v, want a refusal naming %s without the bind password", err, c.names)
+			}
+		})
+	}
+}
+[[- end]]
+[[- if and .Directory .HasSSO]]
+
+// TestServeBuildsTheDirectoryUnderOIDC: with tenantkit.yaml's directory, serve reads and checks the directory's settings
+// under AUTH_MODE oidc too (spec 2026-12-09 §6.8), where password sign-in reads none: no directory, or one outside the
+// transport rule, is refused at start-up, naming the setting and never the bind password.
+func TestServeBuildsTheDirectoryUnderOIDC(t *testing.T) {
+	for name, url := range map[string]string{"no directory": "", "plain ldap to another host": "ldap://directory.example.test:3890"} {
+		t.Run(name, func(t *testing.T) {
+[[- if .Postgres]]
+			database := storetest.Config(t, "postgres").DSN
+[[- end]]
+			getenv := func(k string) string {
+				if k == "LDAP_URL" {
+					return url
+				}
+				if v := ldapEnv(k); v != "" {
+					return v
+				}
+				return map[string]string{[[if .Postgres]]"DATABASE_URL": database[[else]]"DATA_DIR": t.TempDir()[[end]], [[if .AuditHashed]]"AUDIT_KEY": testAuditKey, [[end]]"SERVICE_KEYS": testServiceKeys,
+					"INTERNAL_API_TOKEN": testInternalToken, "OIDC_ISSUER": testIssuer, "AUTH_MODE": "oidc"}[k]
+			}
+			err := run(context.Background(), []string{"serve"}, getenv, nil, io.Discard, io.Discard)
+			if err == nil || !strings.Contains(err.Error(), "LDAP_URL") || strings.Contains(err.Error(), ldapEnv("LDAP_BIND_PASSWORD")) {
+				t.Fatalf("err %v, want a refusal naming LDAP_URL without the bind password", err)
 			}
 		})
 	}
@@ -945,7 +979,7 @@ func TestServeRefusesWhileTheImportLockIsHeld(t *testing.T) {
 	}
 	defer lock.Release()
 	getenv := func(k string) string {
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 		if v := ldapEnv(k); v != "" {
 			return v
 		}
@@ -1004,7 +1038,7 @@ func TestNoImportWithoutImportFrom(t *testing.T) {
 	ctx := context.Background()
 	data := t.TempDir()
 	getenv := func(k string) string {
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 		if v := ldapEnv(k); v != "" {
 			return v
 		}

@@ -35,7 +35,7 @@ for uid in ana bob; do
   echo "$uid.sso-sub=$sub" >>"$WORK/directory/people"
 done
 
-tests=(TestPlatformDirectory TestPlatformDirectoryReadsHiddenSSOSub)
+tests=(TestPlatformDirectory TestPlatformDirectoryReadsHiddenSSOSub TestPlatformDirectoryResolves)
 out="$(cd "$KIT/go" && TENANTKIT_TEST_LDAP="$WORK/directory" go test -count=1 -v \
   -run "^($(IFS='|'; echo "${tests[*]}"))\$" ./identity/ldap 2>&1)" || { echo "$out"; exit 1; }
 echo "$out"
@@ -45,3 +45,4 @@ for t in "${tests[@]}"; do
 done
 echo "PASS the LDAP source against the platform's directory image"
 echo "PASS the read-only bind account reads the hidden sso-sub, entryUUID and sso_people"
+echo "PASS the directory resolves people by entryUUID, sso-sub and user id, and its sanity probe holds"

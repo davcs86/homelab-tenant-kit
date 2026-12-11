@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Starts the API with fresh accounts[[if .HasSSO]], a stub OpenID provider[[end]][[if .HasLDAP]], a test directory[[end]] and the built UI, runs the UI's end-to-end tests, then[[if .HasLDAP]]
+# Starts the API with fresh accounts[[if .HasSSO]], a stub OpenID provider[[end]][[if .UsesDirectory]], a test directory[[end]] and the built UI, runs the UI's end-to-end tests, then[[if .HasLDAP]]
 # stops the directory for the directory-down project and[[end]] stops the API for the api-down project. `visual [args]` runs the visual
-# tests instead. Needs Go, pnpm and ui/ installed[[if or .Postgres .HasLDAP]], and Docker[[end]][[if .HasLDAP]] and openssl[[end]].
+# tests instead. Needs Go, pnpm and ui/ installed[[if or .Postgres .UsesDirectory]], and Docker[[end]][[if .UsesDirectory]] and openssl[[end]].
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,7 +14,7 @@ ISSUER_PID=""
 [[- if .Postgres]]
 DATABASE=""
 [[- end]]
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 DIRECTORY="$WORK/directory"
 DIRECTORY_SH="$PWD/scripts/directory.sh"
 [[- end]]
@@ -31,7 +31,7 @@ cleanup() {
 [[- if .Postgres]]
   [ -z "$DATABASE" ] || docker rm -f "$DATABASE" >/dev/null 2>&1 || true
 [[- end]]
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
   bash "$DIRECTORY_SH" stop "$DIRECTORY" || true
 [[- end]]
   if [ "$code" -ne 0 ]; then
@@ -80,13 +80,15 @@ node ui/e2e/stub-issuer.ts >"$WORK/issuer.log" 2>&1 &
 ISSUER_PID=$!
 wait_for "$E2E_OIDC_ISSUER/healthz"
 [[- end]]
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 # The API reads the directory's settings (LDAP_*) from the environment.
 bash "$DIRECTORY_SH" start "$DIRECTORY" [[.Name]]
 set -a
 # shellcheck disable=SC1091 # written by directory.sh
 . "$DIRECTORY/directory.env"
 set +a
+[[- end]]
+[[- if .HasLDAP]]
 # person puts $1 in the directory, in the tenant's group and the group of role $2 if given, and prints its password.
 person() { bash "$DIRECTORY_SH" person "$DIRECTORY" "$1" [[.Name]] ${2:+"[[.Name]]-$2"}; }
 [[- if eq .ExternalAccounts "existing"]]

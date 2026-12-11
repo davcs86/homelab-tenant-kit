@@ -30,8 +30,10 @@ var v11Coverage = []v11Key{
 	{"bind", nil, [][]string{{"api", "ui"}, {"api", "mcp"}}},
 	// v1.3 (Phase 5a Task 5): api-ui-local-sso-v13.
 	{"store_options.secure_delete", nil, [][]string{{"api", "ui"}}},
-	// v1.3 (Phase 5a Task 8): api-ui-local-sso-v13; Task 10's api-ldap-postgres-directory adds the api-only row.
-	{"audit.usernames", []string{"hashed"}, [][]string{{"api", "ui"}}},
+	// v1.3 (Phase 5a Task 8): api-ui-local-sso-v13 and api-ldap-postgres-directory.
+	{"audit.usernames", []string{"hashed"}, [][]string{{"api", "ui"}, {"api"}}},
+	// v1.3 (Phase 5a Task 10): api-ui-local-sso-v13 and api-ldap-postgres-directory; refused with mcp (OQ-11).
+	{"directory.ldap", nil, [][]string{{"api", "ui"}, {"api"}}},
 }
 
 type v11Key struct {

@@ -220,6 +220,9 @@ type Admission struct {
 	// Record makes Roles the user's directory roles: set on a sign-in through the provider. A created user's are
 	// recorded either way.
 	Record bool
+	// DirectoryUserID is the person's LLDAP user id, recorded on the identity with the user's sign-in time when Record
+	// admits them (spec 2026-12-09 decision 20): the folded preferred_username for single sign-on, the uid for ldap.
+	DirectoryUserID string
 }
 
 // Admitted is the user an Admission let in.
@@ -281,11 +284,17 @@ func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 		if !a.Record && !out.Created {
 			return nil
 		}
+		if a.Record {
+			if err := RecordSignIn(ctx, tx, out.ID, res.Issuer, res.Subject, a.DirectoryUserID, time.Now()); err != nil {
+				return err
+			}
+		}
 		return acl.SetDirectoryRoles(ctx, tx, out.ID, a.Roles)
 	})
 	// Losing a race to a concurrent first use: the winner's committed user is the answer.
 	if errors.Is(err, ErrLinkRequired) || errors.Is(err, ErrIdentityTaken) {
-		if again, aerr := Admit(ctx, db, Admission{Result: res, Roles: a.Roles, Accounts: ExistingAccounts, Record: a.Record}); aerr == nil ||
+		if again, aerr := Admit(ctx, db, Admission{Result: res, Roles: a.Roles, Accounts: ExistingAccounts, Record: a.Record,
+			DirectoryUserID: a.DirectoryUserID}); aerr == nil ||
 			errors.Is(aerr, ErrDisabled) {
 			return again, aerr
 		}
@@ -297,6 +306,21 @@ func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 		return Admitted{}, err
 	}
 	return out, nil
+}
+
+// RecordSignIn records, inside tx, a sign-in through a directory source: the LLDAP user id directoryUserID on the
+// identity (issuer, subject), when given, and at as the user's last sign-in (spec 2026-12-09 decision 20, §6.8).
+func RecordSignIn(ctx context.Context, tx *sql.Tx, userID, issuer, subject, directoryUserID string, at time.Time) error {
+	if directoryUserID != "" {
+		if _, err := tx.ExecContext(ctx, `UPDATE identities SET directory_user_id = $1 WHERE user_id = $2 AND issuer = $3 AND subject = $4`,
+			directoryUserID, userID, issuer, subject); err != nil {
+			return fmt.Errorf("identity: record the directory user id: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET signed_in_at = $1 WHERE id = $2`, at.Unix(), userID); err != nil {
+		return fmt.Errorf("identity: record the sign-in: %w", err)
+	}
+	return nil
 }
 
 // Withdraw clears the directory roles of the user holding res's identity and returns that user's id. With no such

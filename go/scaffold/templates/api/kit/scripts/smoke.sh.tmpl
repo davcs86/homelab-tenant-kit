@@ -2,7 +2,7 @@
 # Runs the API image hardened as the edge runs it and checks health, the admin CLI, signing in[[if .HasLDAP]] (through a
 # test directory from scripts/directory.sh)[[end]][[if .HasMCP]], the MCP listener[[end]] and restarts.
 # The method[[if .HasMCP]], scope and tool[[end]] it calls, and settings of the tenant's own, are from scripts/smoke-contract.sh.
-# Needs Linux, bash, curl[[if .HasLDAP]], openssl[[end]] and a Docker daemon.
+# Needs Linux, bash, curl[[if .UsesDirectory]], openssl[[end]] and a Docker daemon.
 set -euo pipefail
 
 IMAGE="${1:?usage: smoke.sh <api-image>}"
@@ -63,7 +63,7 @@ SSO_ENV=(-e "OIDC_ISSUER=${ISSUER}"[[if .HasMCP]] -e "MCP_OAUTH_ISSUER=${ISSUER}
 MEMORY="$(cd "$(dirname "$0")/.." && go tool tenantkit manifest mem-limit api)" ||
   { echo "FAIL manifest: services.api.mem_limit could not be read from platform-tenant.yml" >&2; exit 1; }
 HARDENED=(--read-only --cap-drop ALL --security-opt no-new-privileges --memory "$MEMORY")
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 DIRECTORY="$(mktemp -d)"
 # The CA of the test directory's certificate, where the API reads it.
 LDAP_ENV=(-e LDAP_URL -e LDAP_BASE_DN -e LDAP_BIND_DN -e LDAP_BIND_PASSWORD -e LDAP_CA_FILE=/etc/ssl/ldap-ca.pem
@@ -73,7 +73,7 @@ directory() { bash "$(dirname "$0")/directory.sh" "$1" "$DIRECTORY" "${@:2}"; }
 
 cleanup() {
   docker rm -f "$NAME" >/dev/null 2>&1 || true
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
   directory stop || true
   rm -rf "$DIRECTORY"
 [[- end]]
@@ -137,14 +137,14 @@ pass "a legacy file under the kit's name refuses start"
 # The same file as IMPORT_FROM, mounted read-only: no importer knows it, so the import refuses, with no_importer from
 # the tenant-owned stub or source_unknown from a real importer, and serve stays up answering only /healthz, 503 with
 # the code, on the kit's listeners; both listeners and the one log line name the same code.
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 # Directory settings start-up accepts; nothing reaches a directory before the import.
 UNUSED_LDAP_ENV=(-e LDAP_URL=ldap://localhost:3890 -e "LDAP_BASE_DN=dc=smoke,dc=invalid"
   -e "LDAP_BIND_DN=uid=smoke,dc=smoke,dc=invalid" -e LDAP_BIND_PASSWORD=unused)
 [[- end]]
 docker run -d --name "$NAME" "${HARDENED[@]}" -v "${IMPORT_VOLUME}:/data" -v "${LEGACY}:/legacy:ro" -e IMPORT_FROM=/legacy \
   -p "127.0.0.1:${PORT}:[[.APIPort]]" [[if .HasMCP]]-p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]" [[end]]-e INTERNAL_API_TOKEN="$TOKEN" \
-  [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${UNUSED_LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .UsesDirectory]]"${UNUSED_LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 status=""
 for _ in $(seq 1 30); do
   status="$(curl -sS -o "$IMPORT_OUT" -w '%{http_code}' "http://127.0.0.1:${PORT}/healthz" 2>/dev/null)" && break
@@ -191,7 +191,7 @@ ready || fail "database" "PostgreSQL not ready within 60 s"
 pass "PostgreSQL answers"
 # Passed by name (-e DATABASE_URL), never on a command line.
 export DATABASE_URL="postgres://smoke:${DATABASE_SECRET}@127.0.0.1:5432/smoke?sslmode=disable"
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 # The directory joins the same namespace; the API reaches it on loopback, as ldaps://localhost:6360.
 directory start [[.Name]] --network "container:${DATABASE}"
 set -a
@@ -201,10 +201,10 @@ set +a
 pass "the test directory answers"
 [[- end]]
 docker run -d --name "$NAME" "${HARDENED[@]}" --network "container:${DATABASE}" -e DATABASE_URL \
-  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .HasLDAP]]"${LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
+  -e INTERNAL_API_TOKEN="$TOKEN" [[if .AuditHashed]]"${AUDIT_ENV[@]}" [[end]][[if .HasSSO]]"${SSO_ENV[@]}" [[end]][[if .UsesDirectory]]"${LDAP_ENV[@]}" [[end]]"${TENANT_ENV[@]}" "$IMAGE" >/dev/null
 [[- else -]]
 docker volume create "$VOLUME" >/dev/null
-[[- if .HasLDAP]]
+[[- if .UsesDirectory]]
 # The directory owns the network namespace and publishes the API's ports; the API joins it and reaches the directory on
 # loopback, as ldaps://localhost:6360.
 directory start [[.Name]] -p "127.0.0.1:${PORT}:[[.APIPort]]"[[if .HasMCP]] -p "127.0.0.1:${MCP_PORT}:[[.MCPPort]]"[[end]]

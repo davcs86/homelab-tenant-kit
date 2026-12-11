@@ -397,6 +397,12 @@ func TestLinkSignedIn(t *testing.T) {
 	if roles, err := acl.UserRoles(ctx, db, ana); err != nil || !slices.Equal(roles, []string{"admin", "reader"}) {
 		t.Fatalf("roles after linking: %v, %v", roles, err)
 	}
+	// Linking is a sign-in through the provider: it records the directory user id and the sign-in (spec 2026-12-09
+	// decision 20).
+	if n := count(t, db, `SELECT count(*) FROM identities i JOIN users u ON u.id = i.user_id
+		WHERE i.issuer = $1 AND i.directory_user_id = 'whatever' AND u.signed_in_at IS NOT NULL`, iss); n != 1 {
+		t.Fatalf("linking recorded %d sign-ins, want 1", n)
+	}
 	bo := create(t, db, "bo", "reader")
 	if err := admin.LinkSignedIn(ctx, bo, res("s-ana", "t-reader"), "t-"); !errors.Is(err, identity.ErrIdentityTaken) {
 		t.Fatalf("another user's identity: %v", err)
