@@ -1,0 +1,21 @@
+{
+  "code": "resource_exhausted",
+  "message": "upload_limit",
+  "details": [
+    {
+      "type": "google.rpc.BadRequest",
+      "value": "ChQKBGZpbGUSDHVwbG9hZF9saW1pdA",
+      "debug": { "fieldViolations": [{ "field": "file", "description": "upload_limit" }] }
+    },
+    {
+      "type": "google.rpc.RetryInfo",
+      "value": "CggIARCAyrXuAQ",
+      "debug": { "retryDelay": "1.500s" }
+    },
+    {
+      "type": "google.rpc.QuotaFailure",
+      "value": "CgkKB3VzZXI6dTE",
+      "debug": { "violations": [{ "subject": "user:u1" }] }
+    }
+  ]
+}

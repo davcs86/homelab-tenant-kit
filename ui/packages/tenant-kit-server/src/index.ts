@@ -17,6 +17,12 @@ export {
 } from './oidc/flow.js';
 export { CALLBACK_PATH, checkIssuer, type Purpose as OidcPurpose } from './oidc/relying-party.js';
 export { toHttpError, lastManagerRefused } from './errors.js';
+export { refusalOf, type Refusal } from './refusal.js';
+export {
+	BadRequestSchema,
+	QuotaFailureSchema,
+	RetryInfoSchema
+} from './gen/google/rpc/error_details_pb.js';
 export {
 	PermTenantkitUsersManage,
 	PermTenantkitUsersRead

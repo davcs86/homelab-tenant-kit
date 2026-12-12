@@ -1,0 +1,12 @@
+# The google.rpc error details tenant-kit-server reads (refusalOf). No kit proto imports them, and
+# buf.gen.yaml's Go plugins cannot take googleapis as a second input (its go_package is outside
+# module=), so they have their own template, pinned to a commit:
+#   buf generate --template buf.gen.googleapis.yaml
+version: v2
+plugins:
+  - local: protoc-gen-es
+    out: ui/packages/tenant-kit-server/src/gen
+    opt: [target=ts, import_extension=js]
+inputs:
+  - module: buf.build/googleapis/googleapis:8ac61b9e502343289c8c42b17aa5b245
+    paths: [google/rpc/error_details.proto]

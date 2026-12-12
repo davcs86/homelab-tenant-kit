@@ -211,3 +211,6 @@
   configs: [api-ui-local, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-local-repos, api-ui-local-sso, api-ui-mcp-ldap, api-ui-mcp-local, api-ui-mcp-local-ports, api-ui-mcp-postgres, api-ui-mcp-sso, api-ui-mcp-sso-existing]
   change: modified
   reason: "acorn 8.19.1 (published 2026-12-11) breaks the Svelte TypeScript parse of svelte-sonner's Toaster.svelte in vite build ('Cannot read properties of undefined (reading 'override')'); the generated UI has no lockfile, so pnpm.overrides pins acorn at 8.19.0 until a fixed release (TestUIPartGeneratesTheUI)"
+- path: .agents/skills/add-rpc/SKILL.md
+  change: modified
+  reason: "Kit v1.3.3, owner-approved refusals: the vendored add-rpc skill teaches rpc.Refuse, whose message is exactly a stable error name, with WithField, WithRetryAfter and WithQuota (google.rpc BadRequest, RetryInfo, QuotaFailure), and tenant-kit-server's refusalOf that reads them (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestRefuseRoundTrip, TestRefusalWireFixture, refusal.test.ts)"
