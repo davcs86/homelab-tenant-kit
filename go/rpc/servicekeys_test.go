@@ -121,3 +121,25 @@ func TestServiceKeysAuthenticate(t *testing.T) {
 		t.Errorf("no keys: got %+v, %v", p, ok)
 	}
 }
+
+// TestServiceKeysClasses: Classes names each keyed service with its class, so a tenant can hold its own list of callers
+// to SERVICE_KEYS at start; it holds no key, and a nil *ServiceKeys has none.
+func TestServiceKeysClasses(t *testing.T) {
+	keys, err := ParseServiceKeys(`{"xstockstrat": {"key": "`+secret+`", "class": "app"}, `+
+		`"authelia": {"key": "`+secret+`-2", "class": "smtp"}}`, classRoles(t, withClasses))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := keys.Classes()
+	want := map[string]string{"xstockstrat": "app", "authelia": "smtp"}
+	if len(got) != len(want) || got["xstockstrat"] != "app" || got["authelia"] != "smtp" {
+		t.Fatalf("Classes() = %v, want %v", got, want)
+	}
+	got["xstockstrat"] = "smtp"
+	if keys.Classes()["xstockstrat"] != "app" {
+		t.Error("Classes() shares its map with the keys: a caller's write changed a class")
+	}
+	if c := (*ServiceKeys)(nil).Classes(); len(c) != 0 {
+		t.Errorf("nil ServiceKeys: Classes() = %v, want none", c)
+	}
+}
