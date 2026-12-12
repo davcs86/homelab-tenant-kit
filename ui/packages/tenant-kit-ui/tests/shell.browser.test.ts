@@ -100,6 +100,13 @@ describe('AppShell with entries', () => {
 		await navs.getByRole('button', { name: 'More' }).click();
 		const more = page.getByRole('dialog', { name: 'More' });
 		await expect.element(more).toBeVisible();
+		// Measured mid-slide, a row's edges sit at a fractional y and lose a 2^-14 to float rounding: let it settle.
+		await Promise.all(
+			more
+				.element()
+				.getAnimations({ subtree: true })
+				.map((a) => a.finished)
+		);
 		const rows = more.element().querySelectorAll('li a, li button');
 		expect([...rows].map((r) => r.querySelector('[data-label]')?.textContent)).toEqual([
 			'Plans',
