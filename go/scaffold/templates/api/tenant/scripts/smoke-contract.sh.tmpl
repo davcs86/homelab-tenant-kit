@@ -23,3 +23,8 @@ SMOKE_ENV=([[range $i, $l := .SmokeBinds]][[if $i]] [[end]][[$l.Bind]]=0.0.0.0:[
 # none by default. For example: SMOKE_ENV=(REGION=eu "GREETING=hello there")
 SMOKE_ENV=()
 [[- end]]
+
+# Services of your own beyond one per service class, as name:class: each gets a throwaway SERVICE_KEYS entry next to
+# the one per class, in the smoke and in scripts/ui-e2e.sh, when your serve needs a service by name. For example:
+# SMOKE_SERVICES=(ops:app)
+SMOKE_SERVICES=()
