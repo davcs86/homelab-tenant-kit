@@ -158,7 +158,7 @@ func TestSmokeGivesTheAPIServiceKeys(t *testing.T) {
 
 // e2eStubs stand in for go, curl, pnpm and node so that scripts/ui-e2e.sh runs without a browser: go build writes an
 // API that answers the admin CLI as a fresh tenant does and, at serve, writes the SERVICE_KEYS it was given, if any, to
-// KEYS_OUT, then waits to be stopped; go tool tenantkit roles service-classes prints the words of SERVICE_CLASSES, or
+// KEYS_OUT, and its whole environment to ENV_OUT when set, then waits to be stopped; go tool tenantkit roles service-classes prints the words of SERVICE_CLASSES, or
 // fails with ROLES_FAIL; curl, pnpm and node succeed.
 var e2eStubs = map[string]string{
 	"go": `case "$1" in
@@ -171,6 +171,7 @@ case "$1 ${2:-}" in
 "admin create") cat >/dev/null ;;
 "serve ")
   if [ "${SERVICE_KEYS+set}" = set ]; then printf '%s' "$SERVICE_KEYS" >"$KEYS_OUT"; fi
+  if [ -n "${ENV_OUT:-}" ]; then env >"$ENV_OUT"; fi
   exec sleep 60 ;;
 esac
 API
@@ -191,6 +192,12 @@ esac
 // what it printed and the SERVICE_KEYS serve was given (absent: none).
 func runE2E(t *testing.T, config string, env ...string) (stdout, stderr string, keys *string, err error) {
 	t.Helper()
+	return runE2EWith(t, config, "", env...)
+}
+
+// runE2EWith is runE2E with contract, when not empty, as scripts/smoke-contract.sh.
+func runE2EWith(t *testing.T, config, contract string, env ...string) (stdout, stderr string, keys *string, err error) {
+	t.Helper()
 	files := rendered(t, config)
 	dir := t.TempDir()
 	bin, scripts := filepath.Join(dir, "bin"), filepath.Join(dir, "scripts")
@@ -206,6 +213,11 @@ func runE2E(t *testing.T, config string, env ...string) (stdout, stderr string, 
 	}
 	if err := os.WriteFile(filepath.Join(scripts, "ui-e2e.sh"), files["scripts/ui-e2e.sh"], 0o755); err != nil {
 		t.Fatal(err)
+	}
+	if contract != "" {
+		if err := os.WriteFile(filepath.Join(scripts, "smoke-contract.sh"), []byte(contract), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	out := filepath.Join(dir, "keys")
 	cmd := exec.Command("bash", "scripts/ui-e2e.sh")
@@ -270,5 +282,58 @@ func TestUIE2EGivesTheAPIServiceKeys(t *testing.T) {
 				t.Errorf("a role set the read refuses: err %v, serve started %t, stderr %q; want a stop before serve", err, keys != nil, stderr)
 			}
 		})
+	}
+}
+
+// TestUIE2EGivesTheAPISmokeEnv (Phase 5b, Task 6): the API scripts/ui-e2e.sh starts gets the tenant's own settings
+// from scripts/smoke-contract.sh's SMOKE_ENV, as the smoke's API does, so a tenant whose serve needs a setting of its own
+// runs its end-to-end tests; a setting in the environment wins, a SERVICE_KEYS entry is used instead of the throwaway
+// keys, an entry that is not NAME=value stops the script before serve, and no value is printed.
+func TestUIE2EGivesTheAPISmokeEnv(t *testing.T) {
+	classes := "SERVICE_CLASSES=" + strings.Join(keyedClasses, " ")
+	contract := "SMOKE_ENV=(TENANT_CONFIG='{\"apps\": [\"a b\"]}' PLAIN=tenant-plain-value)\n"
+	envOf := func(t *testing.T, contract string, env ...string) (map[string]string, string, error) {
+		t.Helper()
+		out := filepath.Join(t.TempDir(), "env")
+		stdout, stderr, _, err := runE2EWith(t, uiConfig, contract, append(env, classes, "ENV_OUT="+out)...)
+		b, _ := os.ReadFile(out)
+		got := map[string]string{}
+		for _, line := range strings.Split(string(b), "\n") {
+			if k, v, ok := strings.Cut(line, "="); ok {
+				got[k] = v
+			}
+		}
+		return got, stdout + stderr, err
+	}
+
+	got, printed, err := envOf(t, contract)
+	if err != nil {
+		t.Fatalf("ui-e2e: %v\n%s", err, printed)
+	}
+	if got["TENANT_CONFIG"] != `{"apps": ["a b"]}` || got["PLAIN"] != "tenant-plain-value" {
+		t.Errorf("serve got TENANT_CONFIG %q and PLAIN %q, want SMOKE_ENV's", got["TENANT_CONFIG"], got["PLAIN"])
+	}
+	if strings.Contains(printed, "tenant-plain-value") || strings.Contains(printed, `"apps"`) {
+		t.Error("ui-e2e printed a SMOKE_ENV value")
+	}
+
+	if got, printed, err = envOf(t, contract, "PLAIN=from-the-environment"); err != nil {
+		t.Fatalf("with PLAIN set: %v\n%s", err, printed)
+	}
+	if got["PLAIN"] != "from-the-environment" {
+		t.Errorf("with PLAIN in the environment serve got %q, want the environment's", got["PLAIN"])
+	}
+
+	own := `{"mine":{"key":"tenant-service-key-0123456789abcdef","class":"app"}}`
+	if got, printed, err = envOf(t, "SMOKE_ENV=('SERVICE_KEYS="+own+"')\n"); err != nil {
+		t.Fatalf("with SERVICE_KEYS in SMOKE_ENV: %v\n%s", err, printed)
+	}
+	if got["SERVICE_KEYS"] != own {
+		t.Errorf("with SERVICE_KEYS in SMOKE_ENV serve got %q, want SMOKE_ENV's", got["SERVICE_KEYS"])
+	}
+
+	got, printed, err = envOf(t, "SMOKE_ENV=(not-a-setting)\n")
+	if err == nil || len(got) != 0 || !strings.Contains(printed, "not NAME=value") {
+		t.Errorf("an entry that is not NAME=value: err %v, serve started %t, output %q; want a stop before serve", err, len(got) != 0, printed)
 	}
 }
