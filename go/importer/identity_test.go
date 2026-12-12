@@ -63,6 +63,34 @@ func legacyUsers() []importer.ImportedUser {
 
 var userOpts = importer.UserOptions{OIDCIssuer: testIssuer}
 
+// TestImportUsersCarriesUpdatedAt: a legacy user's UpdatedAt becomes the kit's updated_at, and a zero UpdatedAt (a
+// source with no such column) takes CreatedAt (Phase 5b OQ-7).
+func TestImportUsersCarriesUpdatedAt(t *testing.T) {
+	ctx := context.Background()
+	db := rolesDB(t)
+	inTx(t, db, func(tx *sql.Tx) {
+		users := legacyUsers()
+		users[0].UpdatedAt = 1700000050
+		if _, err := importer.ImportUsers(ctx, tx, users, userOpts); err != nil {
+			t.Fatal(err)
+		}
+		got := query(t, tx, `SELECT id || ' ' || CAST(updated_at AS TEXT) FROM users ORDER BY id`)
+		want := []string{
+			"0b5c3e9a-1111-4aaa-8bbb-000000000001 1700000050",
+			"0b5c3e9a-2222-4aaa-8bbb-000000000002 1700000100",
+			"0b5c3e9a-3333-4aaa-8bbb-000000000003 1700000200",
+			"0b5c3e9a-4444-4aaa-8bbb-000000000004 1700000300",
+			"ab12cd34-5555-4aaa-8bbb-000000000005 1700000400",
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("updated_at %q, want %q", got, want)
+		}
+		if _, problems, err := importer.CheckUsers(ctx, tx, users, userOpts); err != nil || len(problems) > 0 {
+			t.Errorf("CheckUsers after the import: %v, %v", problems, err)
+		}
+	})
+}
+
 func TestRenameRule(t *testing.T) {
 	const id = "AB-12cd_34ef-5678-90"
 	taken := func(names ...string) func(string) bool {
@@ -227,6 +255,7 @@ func TestCheckUsersCatchesEachTamper(t *testing.T) {
 		{name: "a rename", tamper: `UPDATE users SET username = 'ana-other' WHERE id = '` + dot + `'`, code: "rename", id: dot},
 		{name: "disabled", tamper: `UPDATE users SET disabled = 1 WHERE id = '` + bo + `'`, code: "user", id: bo},
 		{name: "created_at", tamper: `UPDATE users SET created_at = 1 WHERE id = '` + bo + `'`, code: "user", id: bo},
+		{name: "updated_at", tamper: `UPDATE users SET updated_at = 1 WHERE id = '` + bo + `'`, code: "user", id: bo},
 		{name: "a missing user", tamper: `DELETE FROM users WHERE id = '` + di + `'`, code: "user", id: di},
 		{name: "a hash", tamper: `UPDATE identities SET secret_hash = '` + otherHash + `' WHERE user_id = '` + ana + `' AND issuer = 'local'`, code: "identity", id: ana},
 		{name: "a subject", tamper: `UPDATE identities SET subject = 'sub-x' WHERE user_id = '` + bo + `'`, code: "identity", id: bo},
