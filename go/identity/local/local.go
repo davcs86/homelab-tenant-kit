@@ -136,7 +136,8 @@ func Create(ctx context.Context, db *store.DB, username, password string, roles 
 	if taken {
 		return "", takenError(username)
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO users (id, username, created_at) VALUES ($1, $2, $3)`, id, username, time.Now().Unix()); err != nil {
+	now := time.Now().Unix()
+	if _, err = tx.ExecContext(ctx, `INSERT INTO users (id, username, created_at, updated_at) VALUES ($1, $2, $3, $3)`, id, username, now); err != nil {
 		if store.IsUniqueViolation(err) {
 			return "", takenError(username)
 		}
@@ -198,6 +199,9 @@ func ChangePassword(ctx context.Context, db *store.DB, userID, password, keepSes
 	}
 	if err != nil {
 		return fmt.Errorf("local: set password: %w", err)
+	}
+	if err = identity.Touch(ctx, tx, id, time.Now()); err != nil {
+		return err
 	}
 	if err = identity.RevokeAllExcept(ctx, tx, id, keepSession); err != nil {
 		return err

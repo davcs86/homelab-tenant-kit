@@ -19,16 +19,26 @@ import (
 // ImportUsers and ImportGrants in Import, and the same slices to CheckUsers and CheckGrants in Check.
 
 // ImportedUser is one legacy user as a tenant's importer reads it. ID is kept as the kit's user id; Username goes
-// through the rename rule (RenameUsername); CreatedAt is Unix seconds; PasswordHash, when set, becomes the local
+// through the rename rule (RenameUsername); CreatedAt and UpdatedAt are Unix seconds, a zero UpdatedAt (a source that
+// keeps none) taking CreatedAt; PasswordHash, when set, becomes the local
 // identity's hash byte for byte and must be an argon2id hash with the kit's parameters; External are the user's
 // identities at a provider or the directory, kept verbatim; Role is the role the source implied, if any.
 type ImportedUser struct {
 	ID, Username string
 	Disabled     bool
 	CreatedAt    int64
+	UpdatedAt    int64
 	PasswordHash string
 	External     []ExternalIdentity
 	Role         string
+}
+
+// updatedAt is the user's last change as the kit keeps it: UpdatedAt, or CreatedAt when the source kept none.
+func (u ImportedUser) updatedAt() int64 {
+	if u.UpdatedAt == 0 {
+		return u.CreatedAt
+	}
+	return u.UpdatedAt
 }
 
 // ExternalIdentity is an identity at a provider (Issuer the provider's URL) or the directory (Issuer ldap).
@@ -89,8 +99,8 @@ func ImportUsers(ctx context.Context, tx *sql.Tx, users []ImportedUser, _ UserOp
 		known[u.Role] = true
 	}
 	for _, u := range users {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO users (id, username, disabled, created_at) VALUES ($1, $2, $3, $4)`,
-			u.ID, names[u.ID], boolInt(u.Disabled), u.CreatedAt); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO users (id, username, disabled, created_at, updated_at) VALUES ($1, $2, $3, $4, $5)`,
+			u.ID, names[u.ID], boolInt(u.Disabled), u.CreatedAt, u.updatedAt()); err != nil {
 			return nil, fmt.Errorf("importer: write users: %w", err)
 		}
 		if u.PasswordHash != "" {
@@ -199,7 +209,8 @@ func CheckUsers(ctx context.Context, tx *sql.Tx, src []ImportedUser, opt UserOpt
 
 	want := map[string]tableRows{}
 	for _, u := range src {
-		want["users"] = append(want["users"], row{u.ID, []string{names[u.ID], fmt.Sprint(boolInt(u.Disabled)), fmt.Sprint(u.CreatedAt)}})
+		want["users"] = append(want["users"], row{u.ID, []string{names[u.ID], fmt.Sprint(boolInt(u.Disabled)), fmt.Sprint(u.CreatedAt),
+			fmt.Sprint(u.updatedAt())}})
 		if u.PasswordHash != "" {
 			want["identities"] = append(want["identities"], row{u.ID, []string{identity.LocalIssuer, u.ID, u.PasswordHash}})
 			if local.CheckHash(u.PasswordHash) != nil {
@@ -219,7 +230,7 @@ func CheckUsers(ctx context.Context, tx *sql.Tx, src []ImportedUser, opt UserOpt
 
 	got := map[string]tableRows{}
 	queries := map[string]string{
-		"users":           `SELECT id, username, CAST(disabled AS TEXT), CAST(created_at AS TEXT) FROM users`,
+		"users":           `SELECT id, username, CAST(disabled AS TEXT), CAST(created_at AS TEXT), CAST(updated_at AS TEXT) FROM users`,
 		"identities":      `SELECT user_id, issuer, subject, COALESCE(secret_hash, char(0)) FROM identities`,
 		"directory_roles": `SELECT user_id, role FROM directory_roles`,
 		"assignments":     `SELECT user_id, role FROM assignments`,

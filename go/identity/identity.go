@@ -428,6 +428,16 @@ func Link(ctx context.Context, tx *sql.Tx, userID, issuer, subject string) error
 		}
 		return fmt.Errorf("identity: link: %w", err)
 	}
+	return Touch(ctx, tx, userID, time.Now())
+}
+
+// Touch records at as the user's last change (users.updated_at, Unix seconds) inside tx. Every change to a user's
+// record calls it, or sets updated_at in its own statement: creation, disabling or enabling, a password set, an identity
+// linked, unlinked or relinked. A sign-in and a directory check do not.
+func Touch(ctx context.Context, tx *sql.Tx, userID string, at time.Time) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET updated_at = $1 WHERE id = $2`, at.Unix(), userID); err != nil {
+		return fmt.Errorf("identity: record the user's change: %w", err)
+	}
 	return nil
 }
 
@@ -469,7 +479,8 @@ func createExternal(ctx context.Context, tx *sql.Tx, username, issuer, subject s
 		return "", err
 	}
 	// A concurrent transaction can take the username or the identity after the checks: the constraints refuse.
-	if _, err := tx.ExecContext(ctx, `INSERT INTO users (id, username, created_at) VALUES ($1, $2, $3)`, id, username, time.Now().Unix()); err != nil {
+	now := time.Now().Unix()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO users (id, username, created_at, updated_at) VALUES ($1, $2, $3, $3)`, id, username, now); err != nil {
 		if store.IsUniqueViolation(err) {
 			return "", ErrLinkRequired
 		}

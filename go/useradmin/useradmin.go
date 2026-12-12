@@ -275,7 +275,7 @@ func (a *Admin) LinkSignedIn(ctx context.Context, userID string, res identity.Re
 func (a *Admin) SetDisabled(ctx context.Context, actor Actor, userID string, disabled bool) (err error) {
 	defer func() { a.Audit(ctx, actor, "SetUserDisabled", userID, err) }()
 	return a.guarded(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE users SET disabled = $1 WHERE id = $2`, disabled, userID)
+		res, err := tx.ExecContext(ctx, `UPDATE users SET disabled = $1, updated_at = $3 WHERE id = $2`, disabled, userID, time.Now().Unix())
 		if err != nil {
 			return fmt.Errorf("useradmin: update user: %w", err)
 		}
@@ -348,6 +348,9 @@ func (a *Admin) Unlink(ctx context.Context, actor Actor, userID, issuer string) 
 		}
 		if removed == 0 {
 			return nil
+		}
+		if err := identity.Touch(ctx, tx, userID, time.Now()); err != nil {
+			return err
 		}
 		var others bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer <> $2)`,

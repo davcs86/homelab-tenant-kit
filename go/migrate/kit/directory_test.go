@@ -157,8 +157,9 @@ func TestMigrationKeepsExistingRows(t *testing.T) {
 					t.Errorf("%s: %s, want 0", q, n)
 				}
 			}
-			if v := rowsOf(t, db, `SELECT version FROM tenantkit_schema_version WHERE stream = 'kit'`)[0][0]; v != "4" {
-				t.Errorf("kit stream at version %s, want 4", v)
+			// The full stream runs past 0004 to the latest kit migration, 0005 (users.updated_at).
+			if v := rowsOf(t, db, `SELECT version FROM tenantkit_schema_version WHERE stream = 'kit'`)[0][0]; v != "5" {
+				t.Errorf("kit stream at version %s, want 5", v)
 			}
 			// A user's deletion takes their pending cleanup and hold with it.
 			if _, err := db.Writer().ExecContext(ctx, `INSERT INTO tenantkit_role_cleanup (user_id, lost_roles, old_roles, due_at)
