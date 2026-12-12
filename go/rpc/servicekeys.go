@@ -183,3 +183,16 @@ func (k *ServiceKeys) Authenticate(name, key string) (principal.Principal, bool)
 	}
 	return principal.Principal{Kind: principal.Service, Service: name, ServiceClass: stored.class}, true
 }
+
+// Classes returns each keyed service's name with its class, never a key, in a map the caller owns: a tenant holds its
+// own list of callers to it at start. A nil *ServiceKeys has none.
+func (k *ServiceKeys) Classes() map[string]string {
+	if k == nil {
+		return map[string]string{}
+	}
+	out := make(map[string]string, len(k.keys))
+	for name, sk := range k.keys {
+		out[name] = sk.class
+	}
+	return out
+}
