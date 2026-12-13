@@ -127,6 +127,7 @@ EOF
       fi
       if [ -f e2e/tokens.spec.ts ]; then
         echo "tokens.spec.ts › a person creates an access token, sees it once, and revokes it"
+        echo "tokens.spec.ts › Done before the list under the sheet has refreshed still shows the new token in it"
       fi
     )"
     # Without local passwords there is no user to create, so that test does not exist.

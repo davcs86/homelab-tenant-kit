@@ -33,12 +33,19 @@
 	// A refusal or a failure is handled as on any sheet (savedAs); a created token stays in view, and the list under
 	// the sheet is refreshed.
 	const saved = savedAs('Token created');
+	// Closing the sheet (Done, Close, Escape or Back) is a Back, and SvelteKit drops a refresh still loading when the
+	// history entry changes: so once a token was created in the sheet, the list is refreshed again as it closes.
+	let refreshOnClose = false;
+	$effect(() => () => {
+		if (refreshOnClose) void refreshAll();
+	});
 	const submit: SubmitFunction = async (input) => {
 		const after = await saved(input);
 		return async (opts) => {
 			if (opts.result.type === 'success' && opts.result.data?.created) {
 				copyResult = '';
 				created = opts.result.data.created as Created;
+				refreshOnClose = embed;
 				await refreshAll();
 				return;
 			}
