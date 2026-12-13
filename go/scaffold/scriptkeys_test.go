@@ -159,8 +159,9 @@ func TestSmokeGivesTheAPIServiceKeys(t *testing.T) {
 
 // e2eStubs stand in for go, curl, pnpm and node so that scripts/ui-e2e.sh runs without a browser: go build writes an
 // API that answers the admin CLI as a fresh tenant does and, at serve, writes the SERVICE_KEYS it was given, if any, to
-// KEYS_OUT, and its whole environment to ENV_OUT when set, then waits to be stopped; go tool tenantkit roles service-classes prints the words of SERVICE_CLASSES, or
-// fails with ROLES_FAIL; curl, pnpm and node succeed.
+// KEYS_OUT, and its whole environment to ENV_OUT when set, logs a line, then waits to be stopped; go tool tenantkit roles service-classes prints the words of SERVICE_CLASSES, or
+// fails with ROLES_FAIL; curl and node succeed; pnpm succeeds, except that with PLAYWRIGHT_FAIL a playwright test run
+// leaves a failed test's screenshot in ui/test-results and fails, as Playwright does.
 var e2eStubs = map[string]string{
 	"go": `case "$1" in
 build)
@@ -173,6 +174,7 @@ case "$1 ${2:-}" in
 "serve ")
   if [ "${SERVICE_KEYS+set}" = set ]; then printf '%s' "$SERVICE_KEYS" >"$KEYS_OUT"; fi
   if [ -n "${ENV_OUT:-}" ]; then env >"$ENV_OUT"; fi
+  echo '{"level":"INFO","msg":"serve stub started"}'
   exec sleep 60 ;;
 esac
 API
@@ -185,7 +187,13 @@ tool)
 esac
 `,
 	"curl": "exit 0\n",
-	"pnpm": "exit 0\n",
+	"pnpm": `if [ -n "${PLAYWRIGHT_FAIL:-}" ] && [ "$1 $2 $3" = "exec playwright test" ]; then
+  mkdir -p test-results/overview-sent && printf 'png' >test-results/overview-sent/test-failed-1.png
+  echo "1 failed" >&2
+  exit 1
+fi
+exit 0
+`,
 	"node": "exit 0\n",
 }
 
