@@ -229,7 +229,8 @@ for n in "${!labels[@]}"; do
   start="$SECONDS"
   echo "::group::$label: $choices"
   code=0
-  timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-30m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
+  # A failed end-to-end run copies its whole logs and Playwright's test-results next to this log (scripts/ui-e2e.sh).
+  E2E_ARTIFACTS="${log%.log}-e2e" timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-30m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
   result=failed
   if [ "$code" -eq 0 ] && [ -f "$STATE/result" ]; then result="$(cat "$STATE/result")"; fi
   [ "$code" -ne 124 ] && [ "$code" -ne 137 ] || echo "--- timed out after ${GENERATED_TENANT_TIMEOUT:-30m}" | tee -a "$log"
