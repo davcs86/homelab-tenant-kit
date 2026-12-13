@@ -49,17 +49,24 @@ type Source interface {
 	Check(ctx context.Context, tx *sql.Tx, src *sql.DB) (Counts, []Problem, error)
 }
 
-// Outcome is what Check found.
+// Outcome is what Check found and, for a UserSource, the usernames the rename rule changes (decision 21): CheckOnly's
+// would change, Run's were applied, set only once the import has committed.
 type Outcome struct {
 	Counts   Counts
 	Problems []Problem
+	Renames  Renames
 }
 
-// Print writes the counts by table, then the problems by id: for the terminal, never a log.
+// Print writes the counts by table, then each rename as "renamed: <legacy username> -> <kit username>" in the users'
+// order, then the problems by id: for the terminal, never a log. A rename prints nothing of the user but the two
+// names.
 func (o Outcome) Print(w io.Writer) error {
 	var b strings.Builder
 	for _, table := range slices.Sorted(maps.Keys(o.Counts)) {
 		fmt.Fprintf(&b, "rows %s: %d\n", table, o.Counts[table])
+	}
+	for _, r := range o.Renames {
+		fmt.Fprintf(&b, "renamed: %s -> %s\n", r.From, r.To)
 	}
 	fmt.Fprintf(&b, "problems: %d\n", len(o.Problems))
 	for _, p := range o.Problems {
@@ -284,7 +291,7 @@ func openCopy(ctx context.Context, path string, src Source) (*sql.DB, SourceID, 
 }
 
 // commit runs Import and Check in one transaction, then with s.Directory the directory pre-flight, and writes the
-// marker, ending the attempt, only if all pass.
+// marker, ending the attempt, only if all pass. Once committed, the outcome carries a UserSource's renames.
 func commit(ctx context.Context, db *store.DB, s Settings, src Source, srcDB *sql.DB, sid SourceID, id source) (Outcome, error) {
 	tx, err := db.Writer().BeginTx(ctx, nil)
 	if err != nil {
@@ -300,6 +307,14 @@ func commit(ctx context.Context, db *store.DB, s Settings, src Source, srcDB *sq
 		return out, refusal(err, CodeCheckFailed)
 	}
 	if len(problems) > 0 {
+		return out, &Refusal{Code: CodeCheckFailed}
+	}
+	renames, unresolved, err := sourceRenames(ctx, src, srcDB)
+	if err != nil {
+		return out, err
+	}
+	if len(unresolved) > 0 {
+		out.Problems = unresolved
 		return out, &Refusal{Code: CodeCheckFailed}
 	}
 	if s.Directory != nil {
@@ -326,11 +341,37 @@ func commit(ctx context.Context, db *store.DB, s Settings, src Source, srcDB *sq
 	if _, err := tx.ExecContext(ctx, `DROP TABLE tenantkit_import_attempt`); err != nil {
 		return out, wrap(err)
 	}
-	return out, wrap(tx.Commit())
+	if err := tx.Commit(); err != nil {
+		return out, wrap(err)
+	}
+	out.Renames = renames
+	return out, nil
 }
 
-// CheckOnly runs the import's checks without importing: room, copy, integrity and identity, then src's PreFlight. It
-// prints the source's identity and the problems by id to out, and refuses with check_failed when there is one.
+// sourceRenames are the renames the rename rule gives src's users when src is a UserSource, in the users' order: the
+// rule ImportUsers applies and CheckUsers re-derives, over the users the directory pre-flight resolves. Names the rule
+// cannot resolve are rename problems by user id. Any other Source has none.
+func sourceRenames(ctx context.Context, src Source, srcDB *sql.DB) (Renames, []Problem, error) {
+	us, ok := src.(UserSource)
+	if !ok {
+		return nil, nil, nil
+	}
+	users, err := us.Users(ctx, srcDB)
+	if err != nil {
+		return nil, nil, refusal(err, CodeCheckFailed)
+	}
+	_, renames, unresolved := rename(users)
+	var problems []Problem
+	for _, id := range unresolved {
+		problems = append(problems, Problem{Code: "rename", ID: id})
+	}
+	return renames, problems, nil
+}
+
+// CheckOnly runs the import's checks without importing: room, copy, integrity and identity, then src's PreFlight and,
+// for a UserSource, the rename rule over its users. It prints the source's identity, the renames the import would
+// apply and the problems by id (a name the rule cannot resolve is a rename problem) to out, and refuses with
+// check_failed when there is a problem.
 func CheckOnly(ctx context.Context, s Settings, src Source, out io.Writer) error {
 	defer os.RemoveAll(filepath.Join(s.DataDir, scratchDir))
 	copied, _, err := copyStep(s, filepath.Join(s.From, s.File))
@@ -346,10 +387,15 @@ func CheckOnly(ctx context.Context, s Settings, src Source, out io.Writer) error
 	if err != nil {
 		return refusal(err, CodeCheckFailed)
 	}
+	renames, unresolved, err := sourceRenames(ctx, src, srcDB)
+	if err != nil {
+		return err
+	}
+	problems = append(problems, unresolved...)
 	if _, err := fmt.Fprintf(out, "source %s %s\n", sid.Kind, sid.Value); err != nil {
 		return err
 	}
-	if err := (Outcome{Problems: problems}).Print(out); err != nil {
+	if err := (Outcome{Problems: problems, Renames: renames}).Print(out); err != nil {
 		return err
 	}
 	if len(problems) > 0 {

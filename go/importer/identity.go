@@ -60,7 +60,9 @@ type Rename struct {
 // Renames are the renames of an import, in the users' order.
 type Renames []Rename
 
-// UserSource is a Source whose import carries users: the directory pre-flight resolves them (Settings.Directory).
+// UserSource is a Source whose import carries users: Users returns them as Import hands them to ImportUsers. The
+// directory pre-flight resolves them (Settings.Directory), and migrate --import-check and --import print, from them,
+// each username the rename rule changes (decision 21: the rehearsal shows affected users on the host terminal).
 type UserSource interface {
 	Users(ctx context.Context, src *sql.DB) ([]ImportedUser, error)
 }
