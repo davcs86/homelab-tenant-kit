@@ -164,21 +164,26 @@ func concurrentWriters(t *testing.T, db *store.DB) {
 	}
 }
 
-// TestPostgresPoolIsSmallAndCapped counts the server's connections to the database while more callers than
-// the pool's maximum query at once.
+// TestPostgresPoolIsSmallAndCapped counts the server sessions running the pool's statements while more callers
+// than the pool's maximum query at once. Only the pool's own sessions count: it names itself with an
+// application_name, which PgBouncer sets on each server connection it lends, and a session counts while it runs a
+// statement. Every backend in the database would also count the server's own, such as an autovacuum worker, and
+// through PgBouncer its idle server connections, which belong to the pooler rather than to the pool.
 func TestPostgresPoolIsSmallAndCapped(t *testing.T) {
+	const name = "tenantkit_pool_under_test"
 	for maxConns, want := range map[int]int{0: store.DefaultMaxConns, 2: 2} {
 		cfg := storetest.Config(t, "postgres")
-		cfg.MaxConns = maxConns
-		db := open(t, cfg)
-		if db.Reader() != db.Writer() || db.Dialect() != "postgres" {
-			t.Errorf("reader and writer are not one postgres pool")
-		}
 		watcher, err := sql.Open("pgx", cfg.DSN+"&default_query_exec_mode=exec")
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer watcher.Close()
+		cfg.DSN += "&application_name=" + name
+		cfg.MaxConns = maxConns
+		db := open(t, cfg)
+		if db.Reader() != db.Writer() || db.Dialect() != "postgres" {
+			t.Errorf("reader and writer are not one postgres pool")
+		}
 		ctx := context.Background()
 		var wg sync.WaitGroup
 		for range 3 * want {
@@ -192,7 +197,7 @@ func TestPostgresPoolIsSmallAndCapped(t *testing.T) {
 		for range 10 {
 			var n int
 			if err := watcher.QueryRowContext(ctx, `SELECT count(*) FROM pg_stat_activity
-				WHERE datname = current_database() AND pid <> pg_backend_pid()`).Scan(&n); err != nil {
+				WHERE datname = current_database() AND application_name = $1 AND state <> 'idle'`, name).Scan(&n); err != nil {
 				t.Fatal(err)
 			}
 			peak = max(peak, n)
@@ -200,7 +205,7 @@ func TestPostgresPoolIsSmallAndCapped(t *testing.T) {
 		}
 		wg.Wait()
 		if peak == 0 || peak > want {
-			t.Errorf("MaxConns %d: %d server connections at peak, want 1 to %d", maxConns, peak, want)
+			t.Errorf("MaxConns %d: %d of the pool's sessions at once at peak, want 1 to %d", maxConns, peak, want)
 		}
 	}
 }
