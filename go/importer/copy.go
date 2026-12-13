@@ -71,8 +71,18 @@ func states(path string) ([3]fileState, error) {
 	return out, nil
 }
 
+// copyChunk is how much of a copy is written before it is flushed to disk and dropped from the page cache. The page
+// cache a process dirties is charged to its memory cgroup: an unbounded copy of a source larger than the container's
+// memory limit lets the kernel kill the importer while its own memory is a few MiB, whenever writeback falls behind
+// (seen at 128m with a 2.6 GB source). Flushing every chunk bounds the copy's dirty and cached pages to about one
+// chunk plus the buffer, whatever the source's size.
+const copyChunk = 8 << 20
+
+// copyBuffer is the size of each read and write of a copy.
+const copyBuffer = 1 << 20
+
 // copyFile copies src to dst, or only reads it when dst is "", and returns its size and SHA-256; a missing src is
-// size 0 and no hash.
+// size 0 and no hash. Every copyChunk bytes the copy is synced and both files' pages are dropped from the cache.
 func copyFile(src, dst string) (int64, string, error) {
 	in, err := os.Open(src)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -92,7 +102,7 @@ func copyFile(src, dst string) (int64, string, error) {
 		defer out.Close()
 		w = io.MultiWriter(h, out)
 	}
-	n, err := io.Copy(w, in)
+	n, err := copyBounded(w, in, out)
 	if err == nil && out != nil {
 		err = out.Close()
 	}
@@ -100,6 +110,47 @@ func copyFile(src, dst string) (int64, string, error) {
 		return 0, "", fmt.Errorf("importer: copy %s: %w", src, err)
 	}
 	return n, hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// copyBounded copies in to w, which writes to out unless out is nil, and every copyChunk bytes, and at the end, syncs
+// out and drops the bytes since the last flush from both files' page cache.
+func copyBounded(w io.Writer, in, out *os.File) (int64, error) {
+	buf := make([]byte, copyBuffer)
+	var n, flushed int64
+	flush := func() error {
+		if n == flushed {
+			return nil
+		}
+		if out != nil {
+			if err := out.Sync(); err != nil {
+				return err
+			}
+			dropCache(out, flushed, n-flushed)
+		}
+		dropCache(in, flushed, n-flushed)
+		flushed = n
+		return nil
+	}
+	for {
+		m, rerr := in.Read(buf)
+		if m > 0 {
+			if _, err := w.Write(buf[:m]); err != nil {
+				return n, err
+			}
+			n += int64(m)
+			if n-flushed >= copyChunk {
+				if err := flush(); err != nil {
+					return n, err
+				}
+			}
+		}
+		if errors.Is(rerr, io.EOF) {
+			return n, flush()
+		}
+		if rerr != nil {
+			return n, rerr
+		}
+	}
 }
 
 // identify reads, and copies into dir unless it is "", the database at path and its WAL and shared memory.
