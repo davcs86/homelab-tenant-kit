@@ -55,6 +55,9 @@ test('tokens', async ({ page, capture }) => {
 		await hydrated(page, '/account/tokens');
 		await create(page, MADE);
 		const sheet = page.getByRole('dialog', { name: 'New access token' });
+		// The sheet shows the token before the list behind it refreshes: wait for the new row, or the dates below are
+		// fixed before it renders and it shows the real expiry (kit main fdb0af0, desktop-dark: Jan 12, 2027).
+		await expect(page.getByRole('rowheader', { name: MADE, exact: true })).toBeVisible();
 		await serverDatesAtFixedNow(page);
 		await capture('03-created', { mask: [sheet.getByLabel('New token')] });
 
