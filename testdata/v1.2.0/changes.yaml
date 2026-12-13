@@ -7,10 +7,10 @@
 - path: tenantkit.sum
   configs: [api-ldap-postgres-existing, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-mcp-ldap]
   change: modified
-  reason: "Phase 5a Task 3: §6.8 :463-465 probe: records the digest of scripts/directory.sh above (TestPlatformDirectoryReadsHiddenSSOSub)"
+  reason: "Phase 5a Task 3: §6.8 :463-465 probe: records the digest of scripts/directory.sh above (TestPlatformDirectoryReadsHiddenSSOSub); Phase 5b Task 8: records the digests of scripts/smoke.sh and scripts/ui-e2e.sh above (TestSmokeGivesTheAPINamedServices, TestUIE2EGivesTheAPINamedServices)"
 - path: scripts/smoke.sh
   change: modified
-  reason: "Phase 5a Task 6: G15: the smoke runs at the manifest's mem_limit, read with go tool tenantkit manifest mem-limit api; a read that fails stops it before any container (TestSmokeUsesManifestMemLimit, TestManifestMemLimit; generated smoke at 96m unchanged for a default manifest); Phase 5a, owner decision 2026-12-11: when api/acl/roles.yaml declares service_classes, read at run time with go tool tenantkit roles service-classes, every serve the smoke starts gets a throwaway SERVICE_KEYS, a key of 32 or more characters for each class under its name, never printed, unless SMOKE_ENV gives its own; without classes nothing is set (TestSmokeGivesTheAPIServiceKeys, TestRolesServiceClassesCommand)"
+  reason: "Phase 5a Task 6: G15: the smoke runs at the manifest's mem_limit, read with go tool tenantkit manifest mem-limit api; a read that fails stops it before any container (TestSmokeUsesManifestMemLimit, TestManifestMemLimit; generated smoke at 96m unchanged for a default manifest); Phase 5a, owner decision 2026-12-11: when api/acl/roles.yaml declares service_classes, read at run time with go tool tenantkit roles service-classes, every serve the smoke starts gets a throwaway SERVICE_KEYS, a key of 32 or more characters for each class under its name, never printed, unless SMOKE_ENV gives its own; without classes nothing is set (TestSmokeGivesTheAPIServiceKeys, TestRolesServiceClassesCommand); Phase 5b Task 8: every serve run's throwaway SERVICE_KEYS also keys each SMOKE_SERVICES name:class, and a bad entry stops the smoke before any container (TestSmokeGivesTheAPINamedServices)"
 - path: .github/workflows/ci.yml
   change: modified
   reason: "Phase 5a Task 6: G15: the image job sets up Go, which the smokes need to read the manifest's mem_limit with go tool tenantkit (TestSmokeUsesManifestMemLimit)"
@@ -83,7 +83,7 @@
 - path: scripts/ui-e2e.sh
   configs: [api-ui-local-sso, api-ui-mcp-sso, api-ui-mcp-sso-existing]
   change: modified
-  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, links three people to the stub provider with admin create-external, holding no role, for views.ts and admin.spec.ts (admin.spec.ts)"
+  reason: "Phase 5a Task 14: G24, OQ-23: unlink and relink on the generic users screen: with sso, links three people to the stub provider with admin create-external, holding no role, for views.ts and admin.spec.ts (admin.spec.ts); Phase 5b Task 8: the throwaway SERVICE_KEYS also keys each SMOKE_SERVICES name:class, and a bad entry stops the script before serve (TestUIE2EGivesTheAPINamedServices)"
 - path: scripts/ui-e2e.sh
   configs: [api-ui-local, api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-local-repos, api-ui-local-sso, api-ui-mcp-ldap, api-ui-mcp-local, api-ui-mcp-local-ports, api-ui-mcp-postgres, api-ui-mcp-sso, api-ui-mcp-sso-existing]
   change: modified
@@ -116,3 +116,6 @@
 - path: .agents/skills/add-rpc/SKILL.md
   change: modified
   reason: "Kit v1.3.3, owner-approved refusals: the vendored add-rpc skill teaches rpc.Refuse, whose message is exactly a stable error name, with WithField, WithRetryAfter and WithQuota (google.rpc BadRequest, RetryInfo, QuotaFailure), and tenant-kit-server's refusalOf that reads them (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestRefuseRoundTrip, TestRefusalWireFixture, refusal.test.ts)"
+- path: scripts/smoke-contract.sh
+  change: modified
+  reason: "Phase 5b Task 8: the contract declares SMOKE_SERVICES=() with its comment, services of the tenant's own beyond one per class that get a throwaway key (TestUIE2EGivesTheAPINamedServices, TestSmokeGivesTheAPINamedServices)"

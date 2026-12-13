@@ -3,6 +3,7 @@ package scaffold
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -335,5 +336,106 @@ func TestUIE2EGivesTheAPISmokeEnv(t *testing.T) {
 	got, printed, err = envOf(t, "SMOKE_ENV=(not-a-setting)\n")
 	if err == nil || len(got) != 0 || !strings.Contains(printed, "not NAME=value") {
 		t.Errorf("an entry that is not NAME=value: err %v, serve started %t, output %q; want a stop before serve", err, len(got) != 0, printed)
+	}
+}
+
+// namedServices parses raw, a SERVICE_KEYS serve accepts for keyedClasses, into name → class, checking every key has
+// 32 or more characters and is its own.
+func namedServices(t *testing.T, raw string) map[string]string {
+	t.Helper()
+	var classes strings.Builder
+	for _, c := range keyedClasses {
+		classes.WriteString("  " + c + ": [item:read]\n")
+	}
+	roles, err := acl.LoadRoles(fstest.MapFS{"roles.yaml": {Data: []byte("roles:\n  admin: [item:read]\nservice_classes:\n" + classes.String())}}, "roles.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rpc.ParseServiceKeys(raw, roles); err != nil {
+		t.Fatalf("serve would refuse the generated SERVICE_KEYS: %v", err)
+	}
+	var entries map[string]struct{ Key, Class string }
+	if err := json.Unmarshal([]byte(raw), &entries); err != nil {
+		t.Fatal(err)
+	}
+	out, seen := map[string]string{}, map[string]bool{}
+	for name, e := range entries {
+		out[name] = e.Class
+		if len(e.Key) < 32 || seen[e.Key] {
+			t.Errorf("service %s has a key of %d characters or another service's key", name, len(e.Key))
+		}
+		seen[e.Key] = true
+	}
+	return out
+}
+
+// badServiceEntries are SMOKE_SERVICES entries the scripts refuse: no class, a name that is not a service name, a class
+// roles.yaml does not declare, a class's own name, and a name given twice.
+var badServiceEntries = map[string]string{
+	"no class":       "SMOKE_SERVICES=(ops)\n",
+	"bad name":       "SMOKE_SERVICES=(Ops:app)\n",
+	"unknown class":  "SMOKE_SERVICES=(ops:relay)\n",
+	"a class's name": "SMOKE_SERVICES=(app:smtp-relay)\n",
+	"twice":          "SMOKE_SERVICES=(ops:app ops:smtp-relay)\n",
+}
+
+// TestUIE2EGivesTheAPINamedServices (Phase 5b, Task 8): scripts/smoke-contract.sh's SMOKE_SERVICES (name:class) adds a
+// throwaway key under each name, of its class, next to the one per class, for a serve that needs a service by name;
+// no key is printed, and an entry that is not name:class of a declared class, or names a service twice, stops the
+// script before serve.
+func TestUIE2EGivesTheAPINamedServices(t *testing.T) {
+	classes := "SERVICE_CLASSES=" + strings.Join(keyedClasses, " ")
+	stdout, stderr, keys, err := runE2EWith(t, uiConfig, "SMOKE_SERVICES=(ops:app relay.1:smtp-relay)\n", classes)
+	if err != nil {
+		t.Fatalf("ui-e2e: %v\nstdout:\n%s\nstderr:\n%s", err, stdout, stderr)
+	}
+	if keys == nil {
+		t.Fatal("serve got no SERVICE_KEYS")
+	}
+	want := map[string]string{"app": "app", "smtp-relay": "smtp-relay", "ops": "app", "relay.1": "smtp-relay"}
+	if got := namedServices(t, *keys); !maps.Equal(got, want) {
+		t.Errorf("SERVICE_KEYS services %v, want %v", got, want)
+	}
+	if strings.Contains(stdout+stderr, `"key"`) {
+		t.Error("ui-e2e printed a service key")
+	}
+	for name, contract := range badServiceEntries {
+		_, stderr, keys, err := runE2EWith(t, uiConfig, contract, classes)
+		if err == nil || keys != nil || !strings.Contains(stderr, "SMOKE_SERVICES") {
+			t.Errorf("%s: err %v, serve started %t, stderr %q; want a stop before serve", name, err, keys != nil, stderr)
+		}
+	}
+}
+
+// TestSmokeGivesTheAPINamedServices (Phase 5b, Task 8): the smoke's serve runs get SMOKE_SERVICES' named keys too, and
+// a bad entry stops the smoke before any container.
+func TestSmokeGivesTheAPINamedServices(t *testing.T) {
+	classes := "SERVICE_CLASSES=" + strings.Join(keyedClasses, " ")
+	stdout, stderr, log, err := runSmoke(t, baseConfig, []byte(otherContract+"SMOKE_SERVICES=(ops:app)\n"), classes)
+	if err != nil {
+		t.Fatalf("smoke: %v\nstdout:\n%s\nstderr:\n%s\ncalls:\n%s", err, stdout, stderr, log)
+	}
+	runs := servingRuns(log)
+	if len(runs) == 0 {
+		t.Fatalf("no docker run starts serve:\n%s", log)
+	}
+	for _, run := range runs {
+		values := envValues(run, "SERVICE_KEYS")
+		if len(values) != 1 {
+			t.Fatalf("a run that starts serve passes SERVICE_KEYS %d times, want once:\n  %s", len(values), run)
+		}
+		want := map[string]string{"app": "app", "smtp-relay": "smtp-relay", "ops": "app"}
+		if got := namedServices(t, values[0]); !maps.Equal(got, want) {
+			t.Errorf("SERVICE_KEYS services %v, want %v", got, want)
+		}
+	}
+	if strings.Contains(stdout+stderr, `"key"`) {
+		t.Error("the smoke printed a service key")
+	}
+	for name, entry := range badServiceEntries {
+		_, stderr, log, err := runSmoke(t, baseConfig, []byte(otherContract+entry), classes)
+		if err == nil || len(servingRuns(log)) != 0 || !strings.Contains(stderr, "SMOKE_SERVICES") {
+			t.Errorf("%s: err %v, %d serve runs, stderr %q; want a stop before any container", name, err, len(servingRuns(log)), stderr)
+		}
 	}
 }
