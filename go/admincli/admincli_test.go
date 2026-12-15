@@ -120,7 +120,7 @@ func TestDisableRevokesSessionsAndEnableRestoresLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.db.Writer().Exec("INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ('h', $1, 'local', $2)", res.Subject, time.Now().Add(time.Hour).Unix()); err != nil {
+	if _, err := c.db.Writer().Exec("INSERT INTO sessions (token_hash, id, user_id, source, created_at, last_seen_at, expires_at) VALUES ('h', 'h', $1, 'local', 0, 0, $2)", res.Subject, time.Now().Add(time.Hour).Unix()); err != nil {
 		t.Fatal(err)
 	}
 	c.must(t, "", "disable", "ana")

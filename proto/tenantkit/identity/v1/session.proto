@@ -34,6 +34,17 @@ service SessionService {
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse) {
     option (tenantkit.auth.v1.access) = {authenticated: true};
   }
+
+  // The caller's own live sessions, newest first; only a signed-in session may ask.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option (tenantkit.auth.v1.access) = {authenticated: true};
+  }
+
+  // Ends one of the caller's own sessions, the calling one included. An id that is not the caller's answers NotFound,
+  // exactly as an unknown id does.
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse) {
+    option (tenantkit.auth.v1.access) = {authenticated: true};
+  }
 }
 
 message User {
@@ -56,6 +67,11 @@ message SignInRequest {
   string client_address = 3 [
     (buf.validate.field).required = true,
     (buf.validate.field).string.max_bytes = 64
+  ];
+  // A coarse name for the browser, such as "Firefox on Linux", that the session list shows; empty when none.
+  string device_label = 4 [
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (buf.validate.field).string.pattern = "^[A-Za-z0-9 ]{1,48}$"
   ];
 }
 
@@ -99,6 +115,11 @@ message CreateOIDCSessionRequest {
   }];
   // The browser's current session, when the person is linking their account; it is replaced.
   string link_session_token = 5 [(buf.validate.field).string.max_bytes = 128];
+  // A coarse name for the browser, such as "Firefox on Linux", that the session list shows; empty when none.
+  string device_label = 6 [
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (buf.validate.field).string.pattern = "^[A-Za-z0-9 ]{1,48}$"
+  ];
 }
 
 message CreateOIDCSessionResponse {
@@ -112,6 +133,11 @@ message WhoAmIRequest {}
 
 message WhoAmIResponse {
   User user = 1;
+  // When the calling session ends; unset for a caller without a session.
+  google.protobuf.Timestamp expires_at = 2;
+  // The calling session's expiry moves with use (tenantkit.yaml's sessions): the UI server re-sets its cookie to
+  // expires_at on each answer.
+  bool sliding = 3;
 }
 
 message ChangePasswordRequest {
@@ -126,3 +152,31 @@ message ChangePasswordRequest {
 }
 
 message ChangePasswordResponse {}
+
+// Never carries the session's token.
+message SessionInfo {
+  string id = 1;
+  // Empty when none was sent.
+  string device_label = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // The last touch of a sliding session; its creation otherwise.
+  google.protobuf.Timestamp last_seen_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  // The session making this call.
+  bool current = 6;
+}
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  repeated SessionInfo sessions = 1;
+}
+
+message RevokeSessionRequest {
+  string session_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_len = 64
+  ];
+}
+
+message RevokeSessionResponse {}

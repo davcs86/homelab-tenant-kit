@@ -39,6 +39,11 @@ var v11Coverage = []v11Key{
 	// each needs the ui part (decision 24).
 	{"ui.user_screens", []string{"false"}, [][]string{{"api", "ui"}}},
 	{"ui.token_screen", []string{"false"}, [][]string{{"api", "ui"}}},
+	// v1.4 (Phase 6 Task A2): api-ui-local-sso-v14, happybabytracker's lifetimes (§6.8 :466-468).
+	{"sessions.ttl", nil, [][]string{{"api", "ui"}}},
+	{"sessions.sliding", nil, [][]string{{"api", "ui"}}},
+	{"sessions.touch_interval", nil, [][]string{{"api", "ui"}}},
+	{"sessions.roles", nil, [][]string{{"api", "ui"}}},
 }
 
 type v11Key struct {

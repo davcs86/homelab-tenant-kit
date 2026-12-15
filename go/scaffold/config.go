@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -51,6 +52,146 @@ type Config struct {
 	Directory Directory `yaml:"directory"`
 	// UI switches the kit's generic screens (spec 2026-12-09 G23, decision 24); each needs the ui part.
 	UI UI `yaml:"ui"`
+	// Sessions are the sessions' lifetimes (spec 2026-12-09 G17, §6.8, v1.4); unset, 12 hours and fixed, as before.
+	Sessions Sessions `yaml:"sessions"`
+}
+
+// Sessions is sessions: ttl (12h unless set), sliding (false unless set) and touch_interval (1h unless set), and in
+// roles a policy per role, each field it leaves out taking the top level's. A user's session lasts the shortest of
+// their roles' policies, the top level standing for a role roles does not name; a sliding session's expiry moves on a
+// use at most once per touch interval. Every role roles names must be one api/acl/roles.yaml defines (check).
+type Sessions struct {
+	TTL           time.Duration            `yaml:"ttl"`
+	Sliding       bool                     `yaml:"sliding"`
+	TouchInterval time.Duration            `yaml:"touch_interval"`
+	Roles         map[string]SessionPolicy `yaml:"roles"`
+}
+
+// SessionPolicy is one sessions.roles entry; a field it leaves out takes the top level's.
+type SessionPolicy struct {
+	TTL           time.Duration `yaml:"ttl"`
+	Sliding       *bool         `yaml:"sliding"`
+	TouchInterval time.Duration `yaml:"touch_interval"`
+}
+
+// SessionLifetime is a policy with every field resolved, as the API's session manager takes it.
+type SessionLifetime struct {
+	TTL           time.Duration
+	Sliding       bool
+	TouchInterval time.Duration
+}
+
+// Defaults of sessions: v1.3.5's fixed 12 hours, and happybabytracker's hourly touch.
+const (
+	defaultSessionTTL    = 12 * time.Hour
+	defaultTouchInterval = time.Hour
+)
+
+// SessionsSet reports whether tenantkit.yaml sets anything under sessions; unset, main.go renders as before v1.4.
+func (c Config) SessionsSet() bool {
+	s := c.Sessions
+	return s.TTL != 0 || s.Sliding || s.TouchInterval != 0 || len(s.Roles) > 0
+}
+
+// SessionPolicies resolves sessions: the top level's policy and each role's.
+func (c Config) SessionPolicies() (SessionLifetime, map[string]SessionLifetime) {
+	s := c.Sessions
+	def := SessionLifetime{TTL: cmp.Or(s.TTL, defaultSessionTTL), Sliding: s.Sliding, TouchInterval: cmp.Or(s.TouchInterval, defaultTouchInterval)}
+	roles := map[string]SessionLifetime{}
+	for name, r := range s.Roles {
+		p := SessionLifetime{TTL: cmp.Or(r.TTL, def.TTL), Sliding: def.Sliding, TouchInterval: cmp.Or(r.TouchInterval, def.TouchInterval)}
+		if r.Sliding != nil {
+			p.Sliding = *r.Sliding
+		}
+		roles[name] = p
+	}
+	return def, roles
+}
+
+// sessionProblems refuses a lifetime or touch interval that is not positive whole seconds, and a sliding policy whose
+// touch interval is not shorter than its lifetime.
+func (c Config) sessionProblems() []error {
+	var errs []error
+	durations := func(key string, ttl, touch time.Duration) {
+		for _, d := range []struct {
+			key string
+			v   time.Duration
+		}{{key + ".ttl", ttl}, {key + ".touch_interval", touch}} {
+			switch {
+			case d.v < 0:
+				errs = append(errs, fmt.Errorf("%s %v must be positive", d.key, d.v))
+			case d.v%time.Second != 0:
+				errs = append(errs, fmt.Errorf("%s %v must be whole seconds", d.key, d.v))
+			}
+		}
+	}
+	shorter := func(key string, p SessionLifetime) {
+		if p.Sliding && p.TouchInterval >= p.TTL && p.TTL > 0 && p.TouchInterval > 0 {
+			errs = append(errs, fmt.Errorf("%s.touch_interval %v must be shorter than %s.ttl %v", key, p.TouchInterval, key, p.TTL))
+		}
+	}
+	durations("sessions", c.Sessions.TTL, c.Sessions.TouchInterval)
+	def, roles := c.SessionPolicies()
+	shorter("sessions", def)
+	for _, name := range slices.Sorted(maps.Keys(c.Sessions.Roles)) {
+		r := c.Sessions.Roles[name]
+		durations("sessions.roles."+name, r.TTL, r.TouchInterval)
+		shorter("sessions.roles."+name, roles[name])
+	}
+	return errs
+}
+
+// sessionRoleProblems names each role sessions.roles names that RolesFile does not define.
+func (c Config) sessionRoleProblems(roles []string) []string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(c.Sessions.Roles)) {
+		if !slices.Contains(roles, name) {
+			out = append(out, fmt.Sprintf("%s: sessions.roles names %q, which %s does not define", ConfigFile, name, RolesFile))
+		}
+	}
+	return out
+}
+
+// goDuration spells d as a Go expression: whole hours, else whole minutes, else seconds.
+func goDuration(d time.Duration) string {
+	switch {
+	case d%time.Hour == 0:
+		return fmt.Sprintf("%d * time.Hour", d/time.Hour)
+	case d%time.Minute == 0:
+		return fmt.Sprintf("%d * time.Minute", d/time.Minute)
+	}
+	return fmt.Sprintf("%d * time.Second", d/time.Second)
+}
+
+// goPolicy spells p as the fields of a session.Policy literal, its lifetime as ttl.
+func goPolicy(p SessionLifetime, ttl string) string {
+	out := "TTL: " + ttl
+	if p.Sliding {
+		out += ", Sliding: true"
+	}
+	return out + ", TouchInterval: " + goDuration(p.TouchInterval)
+}
+
+// SessionTTLGo is main.go's sessionTTL: sessions.ttl, 12 hours unless set.
+func (c Config) SessionTTLGo() string {
+	def, _ := c.SessionPolicies()
+	return goDuration(def.TTL)
+}
+
+// SessionPolicyGo is main.go's sessionPolicy, the top level of sessions.
+func (c Config) SessionPolicyGo() string {
+	def, _ := c.SessionPolicies()
+	return "session.Policy{" + goPolicy(def, "sessionTTL") + "}"
+}
+
+// SessionRolePoliciesGo is main.go's sessionRolePolicies, sessions.roles by name.
+func (c Config) SessionRolePoliciesGo() string {
+	_, roles := c.SessionPolicies()
+	var entries []string
+	for _, name := range slices.Sorted(maps.Keys(roles)) {
+		entries = append(entries, fmt.Sprintf("%q: {%s}", name, goPolicy(roles[name], goDuration(roles[name].TTL))))
+	}
+	return "map[string]session.Policy{" + strings.Join(entries, ", ") + "}"
 }
 
 // UI is ui: user_screens (the users and roles screens, with their form pages) and token_screen (the access-token
@@ -305,6 +446,7 @@ func (c Config) validate() error {
 			errs = append(errs, fmt.Errorf("%s is set but parts has no ui", k.key))
 		}
 	}
+	errs = append(errs, c.sessionProblems()...)
 	switch {
 	case c.Directory.LDAP && !c.hasDirectorySource():
 		errs = append(errs, errors.New("directory.ldap needs sso or ldap among identity: roles are re-read from their groups"))

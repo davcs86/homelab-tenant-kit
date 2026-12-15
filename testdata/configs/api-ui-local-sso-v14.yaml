@@ -16,3 +16,4 @@ store_options: {secure_delete: true}
 audit: {usernames: hashed}
 directory: {ldap: true}
 ui: {token_screen: false}
+sessions: {ttl: 720h, sliding: true, touch_interval: 1h, roles: {admin: {ttl: 12h, sliding: false}}}

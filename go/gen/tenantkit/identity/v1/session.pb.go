@@ -98,6 +98,8 @@ type SignInRequest struct {
 	Password string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	// The browser's address: sign-in failures are limited per address and per username.
 	ClientAddress string `protobuf:"bytes,3,opt,name=client_address,json=clientAddress,proto3" json:"client_address,omitempty"`
+	// A coarse name for the browser, such as "Firefox on Linux", that the session list shows; empty when none.
+	DeviceLabel   string `protobuf:"bytes,4,opt,name=device_label,json=deviceLabel,proto3" json:"device_label,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -149,6 +151,13 @@ func (x *SignInRequest) GetPassword() string {
 func (x *SignInRequest) GetClientAddress() string {
 	if x != nil {
 		return x.ClientAddress
+	}
+	return ""
+}
+
+func (x *SignInRequest) GetDeviceLabel() string {
+	if x != nil {
+		return x.DeviceLabel
 	}
 	return ""
 }
@@ -305,8 +314,10 @@ type CreateOIDCSessionRequest struct {
 	Groups []string `protobuf:"bytes,4,rep,name=groups,proto3" json:"groups,omitempty"`
 	// The browser's current session, when the person is linking their account; it is replaced.
 	LinkSessionToken string `protobuf:"bytes,5,opt,name=link_session_token,json=linkSessionToken,proto3" json:"link_session_token,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// A coarse name for the browser, such as "Firefox on Linux", that the session list shows; empty when none.
+	DeviceLabel   string `protobuf:"bytes,6,opt,name=device_label,json=deviceLabel,proto3" json:"device_label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateOIDCSessionRequest) Reset() {
@@ -370,6 +381,13 @@ func (x *CreateOIDCSessionRequest) GetGroups() []string {
 func (x *CreateOIDCSessionRequest) GetLinkSessionToken() string {
 	if x != nil {
 		return x.LinkSessionToken
+	}
+	return ""
+}
+
+func (x *CreateOIDCSessionRequest) GetDeviceLabel() string {
+	if x != nil {
+		return x.DeviceLabel
 	}
 	return ""
 }
@@ -472,8 +490,13 @@ func (*WhoAmIRequest) Descriptor() ([]byte, []int) {
 }
 
 type WhoAmIResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	User  *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// When the calling session ends; unset for a caller without a session.
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// The calling session's expiry moves with use (tenantkit.yaml's sessions): the UI server re-sets its cookie to
+	// expires_at on each answer.
+	Sliding       bool `protobuf:"varint,3,opt,name=sliding,proto3" json:"sliding,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -513,6 +536,20 @@ func (x *WhoAmIResponse) GetUser() *User {
 		return x.User
 	}
 	return nil
+}
+
+func (x *WhoAmIResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *WhoAmIResponse) GetSliding() bool {
+	if x != nil {
+		return x.Sliding
+	}
+	return false
 }
 
 type ChangePasswordRequest struct {
@@ -603,6 +640,254 @@ func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
 	return file_tenantkit_identity_v1_session_proto_rawDescGZIP(), []int{10}
 }
 
+// Never carries the session's token.
+type SessionInfo struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Empty when none was sent.
+	DeviceLabel string                 `protobuf:"bytes,2,opt,name=device_label,json=deviceLabel,proto3" json:"device_label,omitempty"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The last touch of a sliding session; its creation otherwise.
+	LastSeenAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	ExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// The session making this call.
+	Current       bool `protobuf:"varint,6,opt,name=current,proto3" json:"current,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionInfo) Reset() {
+	*x = SessionInfo{}
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionInfo) ProtoMessage() {}
+
+func (x *SessionInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionInfo.ProtoReflect.Descriptor instead.
+func (*SessionInfo) Descriptor() ([]byte, []int) {
+	return file_tenantkit_identity_v1_session_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SessionInfo) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SessionInfo) GetDeviceLabel() string {
+	if x != nil {
+		return x.DeviceLabel
+	}
+	return ""
+}
+
+func (x *SessionInfo) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *SessionInfo) GetLastSeenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeenAt
+	}
+	return nil
+}
+
+func (x *SessionInfo) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *SessionInfo) GetCurrent() bool {
+	if x != nil {
+		return x.Current
+	}
+	return false
+}
+
+type ListSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSessionsRequest) Reset() {
+	*x = ListSessionsRequest{}
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSessionsRequest) ProtoMessage() {}
+
+func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
+func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_tenantkit_identity_v1_session_proto_rawDescGZIP(), []int{12}
+}
+
+type ListSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sessions      []*SessionInfo         `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSessionsResponse) Reset() {
+	*x = ListSessionsResponse{}
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSessionsResponse) ProtoMessage() {}
+
+func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
+func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_tenantkit_identity_v1_session_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ListSessionsResponse) GetSessions() []*SessionInfo {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
+type RevokeSessionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeSessionRequest) Reset() {
+	*x = RevokeSessionRequest{}
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeSessionRequest) ProtoMessage() {}
+
+func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
+func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
+	return file_tenantkit_identity_v1_session_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RevokeSessionRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type RevokeSessionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeSessionResponse) Reset() {
+	*x = RevokeSessionResponse{}
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeSessionResponse) ProtoMessage() {}
+
+func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_identity_v1_session_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeSessionResponse.ProtoReflect.Descriptor instead.
+func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
+	return file_tenantkit_identity_v1_session_proto_rawDescGZIP(), []int{15}
+}
+
 var File_tenantkit_identity_v1_session_proto protoreflect.FileDescriptor
 
 const file_tenantkit_identity_v1_session_proto_rawDesc = "" +
@@ -612,13 +897,14 @@ const file_tenantkit_identity_v1_session_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x14\n" +
 	"\x05roles\x18\x03 \x03(\tR\x05roles\x12 \n" +
-	"\vpermissions\x18\x04 \x03(\tR\vpermissions\"\x93\x01\n" +
+	"\vpermissions\x18\x04 \x03(\tR\vpermissions\"\xd6\x01\n" +
 	"\rSignInRequest\x12&\n" +
 	"\busername\x18\x01 \x01(\tB\n" +
 	"\xbaH\a\xc8\x01\x01r\x02\x18@R\busername\x12'\n" +
 	"\bpassword\x18\x02 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\x80\bR\bpassword\x121\n" +
 	"\x0eclient_address\x18\x03 \x01(\tB\n" +
-	"\xbaH\a\xc8\x01\x01r\x02(@R\rclientAddress\"\xa1\x01\n" +
+	"\xbaH\a\xc8\x01\x01r\x02(@R\rclientAddress\x12A\n" +
+	"\fdevice_label\x18\x04 \x01(\tB\x1e\xbaH\x1b\xd8\x01\x01r\x162\x14^[A-Za-z0-9 ]{1,48}$R\vdeviceLabel\"\xa1\x01\n" +
 	"\x0eSignInResponse\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x129\n" +
 	"\n" +
@@ -626,31 +912,55 @@ const file_tenantkit_identity_v1_session_proto_rawDesc = "" +
 	"\x04user\x18\x03 \x01(\v2\x1b.tenantkit.identity.v1.UserR\x04user\"B\n" +
 	"\x0eSignOutRequest\x120\n" +
 	"\rsession_token\x18\x01 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\x80\x01R\fsessionToken\"\x11\n" +
-	"\x0fSignOutResponse\"\xf0\x01\n" +
+	"\x0fSignOutResponse\"\xb3\x02\n" +
 	"\x18CreateOIDCSessionRequest\x12#\n" +
 	"\x06issuer\x18\x01 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\x80\x04R\x06issuer\x12%\n" +
 	"\asubject\x18\x02 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\xff\x01R\asubject\x12$\n" +
 	"\busername\x18\x03 \x01(\tB\b\xbaH\x05r\x03(\xff\x01R\busername\x12*\n" +
 	"\x06groups\x18\x04 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\x80\x02\"\ar\x05\x10\x01(\xff\x01R\x06groups\x126\n" +
-	"\x12link_session_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03(\x80\x01R\x10linkSessionToken\"\xac\x01\n" +
+	"\x12link_session_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03(\x80\x01R\x10linkSessionToken\x12A\n" +
+	"\fdevice_label\x18\x06 \x01(\tB\x1e\xbaH\x1b\xd8\x01\x01r\x162\x14^[A-Za-z0-9 ]{1,48}$R\vdeviceLabel\"\xac\x01\n" +
 	"\x19CreateOIDCSessionResponse\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x129\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12/\n" +
 	"\x04user\x18\x03 \x01(\v2\x1b.tenantkit.identity.v1.UserR\x04user\"\x0f\n" +
-	"\rWhoAmIRequest\"A\n" +
+	"\rWhoAmIRequest\"\x96\x01\n" +
 	"\x0eWhoAmIResponse\x12/\n" +
-	"\x04user\x18\x01 \x01(\v2\x1b.tenantkit.identity.v1.UserR\x04user\"\x7f\n" +
+	"\x04user\x18\x01 \x01(\v2\x1b.tenantkit.identity.v1.UserR\x04user\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x18\n" +
+	"\asliding\x18\x03 \x01(\bR\asliding\"\x7f\n" +
 	"\x15ChangePasswordRequest\x126\n" +
 	"\x10current_password\x18\x01 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\x80\bR\x0fcurrentPassword\x12.\n" +
 	"\fnew_password\x18\x02 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\x80\bR\vnewPassword\"\x18\n" +
-	"\x16ChangePasswordResponse2\xa7\x04\n" +
+	"\x16ChangePasswordResponse\"\x8e\x02\n" +
+	"\vSessionInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fdevice_label\x18\x02 \x01(\tR\vdeviceLabel\x129\n" +
+	"\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
+	"\flast_seen_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastSeenAt\x129\n" +
+	"\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x18\n" +
+	"\acurrent\x18\x06 \x01(\bR\acurrent\"\x15\n" +
+	"\x13ListSessionsRequest\"V\n" +
+	"\x14ListSessionsResponse\x12>\n" +
+	"\bsessions\x18\x01 \x03(\v2\".tenantkit.identity.v1.SessionInfoR\bsessions\"A\n" +
+	"\x14RevokeSessionRequest\x12)\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tB\n" +
+	"\xbaH\a\xc8\x01\x01r\x02\x18@R\tsessionId\"\x17\n" +
+	"\x15RevokeSessionResponse2\x8c\x06\n" +
 	"\x0eSessionService\x12]\n" +
 	"\x06SignIn\x12$.tenantkit.identity.v1.SignInRequest\x1a%.tenantkit.identity.v1.SignInResponse\"\x06\x8a\xb5\x18\x02\x18\x01\x12`\n" +
 	"\aSignOut\x12%.tenantkit.identity.v1.SignOutRequest\x1a&.tenantkit.identity.v1.SignOutResponse\"\x06\x8a\xb5\x18\x02\x18\x01\x12~\n" +
 	"\x11CreateOIDCSession\x12/.tenantkit.identity.v1.CreateOIDCSessionRequest\x1a0.tenantkit.identity.v1.CreateOIDCSessionResponse\"\x06\x8a\xb5\x18\x02\x18\x01\x12]\n" +
 	"\x06WhoAmI\x12$.tenantkit.identity.v1.WhoAmIRequest\x1a%.tenantkit.identity.v1.WhoAmIResponse\"\x06\x8a\xb5\x18\x02(\x01\x12u\n" +
-	"\x0eChangePassword\x12,.tenantkit.identity.v1.ChangePasswordRequest\x1a-.tenantkit.identity.v1.ChangePasswordResponse\"\x06\x8a\xb5\x18\x02(\x01BOZMgithub.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1;identityv1b\x06proto3"
+	"\x0eChangePassword\x12,.tenantkit.identity.v1.ChangePasswordRequest\x1a-.tenantkit.identity.v1.ChangePasswordResponse\"\x06\x8a\xb5\x18\x02(\x01\x12o\n" +
+	"\fListSessions\x12*.tenantkit.identity.v1.ListSessionsRequest\x1a+.tenantkit.identity.v1.ListSessionsResponse\"\x06\x8a\xb5\x18\x02(\x01\x12r\n" +
+	"\rRevokeSession\x12+.tenantkit.identity.v1.RevokeSessionRequest\x1a,.tenantkit.identity.v1.RevokeSessionResponse\"\x06\x8a\xb5\x18\x02(\x01BOZMgithub.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_tenantkit_identity_v1_session_proto_rawDescOnce sync.Once
@@ -664,7 +974,7 @@ func file_tenantkit_identity_v1_session_proto_rawDescGZIP() []byte {
 	return file_tenantkit_identity_v1_session_proto_rawDescData
 }
 
-var file_tenantkit_identity_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_tenantkit_identity_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_tenantkit_identity_v1_session_proto_goTypes = []any{
 	(*User)(nil),                      // 0: tenantkit.identity.v1.User
 	(*SignInRequest)(nil),             // 1: tenantkit.identity.v1.SignInRequest
@@ -677,29 +987,43 @@ var file_tenantkit_identity_v1_session_proto_goTypes = []any{
 	(*WhoAmIResponse)(nil),            // 8: tenantkit.identity.v1.WhoAmIResponse
 	(*ChangePasswordRequest)(nil),     // 9: tenantkit.identity.v1.ChangePasswordRequest
 	(*ChangePasswordResponse)(nil),    // 10: tenantkit.identity.v1.ChangePasswordResponse
-	(*timestamppb.Timestamp)(nil),     // 11: google.protobuf.Timestamp
+	(*SessionInfo)(nil),               // 11: tenantkit.identity.v1.SessionInfo
+	(*ListSessionsRequest)(nil),       // 12: tenantkit.identity.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),      // 13: tenantkit.identity.v1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),      // 14: tenantkit.identity.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),     // 15: tenantkit.identity.v1.RevokeSessionResponse
+	(*timestamppb.Timestamp)(nil),     // 16: google.protobuf.Timestamp
 }
 var file_tenantkit_identity_v1_session_proto_depIdxs = []int32{
-	11, // 0: tenantkit.identity.v1.SignInResponse.expires_at:type_name -> google.protobuf.Timestamp
+	16, // 0: tenantkit.identity.v1.SignInResponse.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: tenantkit.identity.v1.SignInResponse.user:type_name -> tenantkit.identity.v1.User
-	11, // 2: tenantkit.identity.v1.CreateOIDCSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
+	16, // 2: tenantkit.identity.v1.CreateOIDCSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 3: tenantkit.identity.v1.CreateOIDCSessionResponse.user:type_name -> tenantkit.identity.v1.User
 	0,  // 4: tenantkit.identity.v1.WhoAmIResponse.user:type_name -> tenantkit.identity.v1.User
-	1,  // 5: tenantkit.identity.v1.SessionService.SignIn:input_type -> tenantkit.identity.v1.SignInRequest
-	3,  // 6: tenantkit.identity.v1.SessionService.SignOut:input_type -> tenantkit.identity.v1.SignOutRequest
-	5,  // 7: tenantkit.identity.v1.SessionService.CreateOIDCSession:input_type -> tenantkit.identity.v1.CreateOIDCSessionRequest
-	7,  // 8: tenantkit.identity.v1.SessionService.WhoAmI:input_type -> tenantkit.identity.v1.WhoAmIRequest
-	9,  // 9: tenantkit.identity.v1.SessionService.ChangePassword:input_type -> tenantkit.identity.v1.ChangePasswordRequest
-	2,  // 10: tenantkit.identity.v1.SessionService.SignIn:output_type -> tenantkit.identity.v1.SignInResponse
-	4,  // 11: tenantkit.identity.v1.SessionService.SignOut:output_type -> tenantkit.identity.v1.SignOutResponse
-	6,  // 12: tenantkit.identity.v1.SessionService.CreateOIDCSession:output_type -> tenantkit.identity.v1.CreateOIDCSessionResponse
-	8,  // 13: tenantkit.identity.v1.SessionService.WhoAmI:output_type -> tenantkit.identity.v1.WhoAmIResponse
-	10, // 14: tenantkit.identity.v1.SessionService.ChangePassword:output_type -> tenantkit.identity.v1.ChangePasswordResponse
-	10, // [10:15] is the sub-list for method output_type
-	5,  // [5:10] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	16, // 5: tenantkit.identity.v1.WhoAmIResponse.expires_at:type_name -> google.protobuf.Timestamp
+	16, // 6: tenantkit.identity.v1.SessionInfo.created_at:type_name -> google.protobuf.Timestamp
+	16, // 7: tenantkit.identity.v1.SessionInfo.last_seen_at:type_name -> google.protobuf.Timestamp
+	16, // 8: tenantkit.identity.v1.SessionInfo.expires_at:type_name -> google.protobuf.Timestamp
+	11, // 9: tenantkit.identity.v1.ListSessionsResponse.sessions:type_name -> tenantkit.identity.v1.SessionInfo
+	1,  // 10: tenantkit.identity.v1.SessionService.SignIn:input_type -> tenantkit.identity.v1.SignInRequest
+	3,  // 11: tenantkit.identity.v1.SessionService.SignOut:input_type -> tenantkit.identity.v1.SignOutRequest
+	5,  // 12: tenantkit.identity.v1.SessionService.CreateOIDCSession:input_type -> tenantkit.identity.v1.CreateOIDCSessionRequest
+	7,  // 13: tenantkit.identity.v1.SessionService.WhoAmI:input_type -> tenantkit.identity.v1.WhoAmIRequest
+	9,  // 14: tenantkit.identity.v1.SessionService.ChangePassword:input_type -> tenantkit.identity.v1.ChangePasswordRequest
+	12, // 15: tenantkit.identity.v1.SessionService.ListSessions:input_type -> tenantkit.identity.v1.ListSessionsRequest
+	14, // 16: tenantkit.identity.v1.SessionService.RevokeSession:input_type -> tenantkit.identity.v1.RevokeSessionRequest
+	2,  // 17: tenantkit.identity.v1.SessionService.SignIn:output_type -> tenantkit.identity.v1.SignInResponse
+	4,  // 18: tenantkit.identity.v1.SessionService.SignOut:output_type -> tenantkit.identity.v1.SignOutResponse
+	6,  // 19: tenantkit.identity.v1.SessionService.CreateOIDCSession:output_type -> tenantkit.identity.v1.CreateOIDCSessionResponse
+	8,  // 20: tenantkit.identity.v1.SessionService.WhoAmI:output_type -> tenantkit.identity.v1.WhoAmIResponse
+	10, // 21: tenantkit.identity.v1.SessionService.ChangePassword:output_type -> tenantkit.identity.v1.ChangePasswordResponse
+	13, // 22: tenantkit.identity.v1.SessionService.ListSessions:output_type -> tenantkit.identity.v1.ListSessionsResponse
+	15, // 23: tenantkit.identity.v1.SessionService.RevokeSession:output_type -> tenantkit.identity.v1.RevokeSessionResponse
+	17, // [17:24] is the sub-list for method output_type
+	10, // [10:17] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_tenantkit_identity_v1_session_proto_init() }
@@ -713,7 +1037,7 @@ func file_tenantkit_identity_v1_session_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tenantkit_identity_v1_session_proto_rawDesc), len(file_tenantkit_identity_v1_session_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

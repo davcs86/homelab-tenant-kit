@@ -105,7 +105,7 @@ func (w *world) user(name string, roles ...string) string {
 	id := person(w.t, w.db, name)
 	inTx(w.t, w.db, func(tx *sql.Tx) error { return acl.SetDirectoryRoles(context.Background(), tx, id, roles) })
 	exec(w.t, w.db, `UPDATE users SET signed_in_at = $1 WHERE id = $2`, w.now.Add(-time.Hour).Unix(), id)
-	exec(w.t, w.db, `INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ($1, $2, 'oidc', $3)`,
+	exec(w.t, w.db, `INSERT INTO sessions (token_hash, id, user_id, source, created_at, last_seen_at, expires_at) VALUES ($1, $1, $2, 'oidc', 0, 0, $3)`,
 		"h-"+id, id, w.now.Add(12*time.Hour).Unix())
 	return id
 }
