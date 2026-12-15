@@ -30,6 +30,8 @@ var Methods = map[string]rpc.MethodAccess{
 	"/tenantkit.identity.v1.SessionService/CreateOIDCSession": {Service: true},
 	"/tenantkit.identity.v1.SessionService/WhoAmI":            {Authenticated: true},
 	"/tenantkit.identity.v1.SessionService/ChangePassword":    {Authenticated: true},
+	"/tenantkit.identity.v1.SessionService/ListSessions":      {Authenticated: true},
+	"/tenantkit.identity.v1.SessionService/RevokeSession":     {Authenticated: true},
 }
 
 // MCPTools is mcp_tools.gen.json: the package's methods exposed as MCP tools.

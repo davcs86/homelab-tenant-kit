@@ -182,6 +182,7 @@ func Check(dir string) ([]string, error) {
 	problems = append(problems, manifest...)
 	if roles, err := roleNames(dir); err == nil {
 		problems = append(problems, cfg.roleProblems(roles)...)
+		problems = append(problems, cfg.sessionRoleProblems(roles)...)
 	}
 	if scopes, err := scopeNames(dir); err == nil {
 		problems = append(problems, cfg.roleScopeProblems(scopes)...)

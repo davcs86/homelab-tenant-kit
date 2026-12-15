@@ -4,6 +4,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import type { ApiClient } from './client.js';
 import { sessionCookie } from './cookie.js';
+import { deviceLabel } from './device-label.js';
 import { toHttpError } from './errors.js';
 import type { User } from './gen/tenantkit/identity/v1/session_pb.js';
 
@@ -28,7 +29,11 @@ export const auth = {
 	): Promise<User> {
 		const res = await api
 			.forService(event)
-			.session.signIn({ ...credentials, clientAddress: event.getClientAddress() })
+			.session.signIn({
+				...credentials,
+				clientAddress: event.getClientAddress(),
+				deviceLabel: deviceLabel(event.request.headers.get('user-agent') ?? '')
+			})
 			.catch((err: unknown) => {
 				throw toHttpError(err);
 			});
@@ -50,9 +55,13 @@ export const auth = {
 		}
 	},
 
-	/** The signed-in user, or null. An unreachable API throws a 503 and keeps the cookie. */
+	/**
+	 * The signed-in user, or null. An unreachable API throws a 503 and keeps the cookie. A sliding session's cookie is
+	 * re-set to the expiry the API answers, so it follows the session's slide.
+	 */
 	async currentUser(event: RequestEvent, api: ApiClient): Promise<User | null> {
-		if (sessionCookie.read(event.cookies, api.appName) === undefined) {
+		const token = sessionCookie.read(event.cookies, api.appName);
+		if (token === undefined) {
 			if (event.cookies.get(sessionCookie.name(api.appName)) !== undefined) {
 				sessionCookie.clear(event.cookies, api.appName);
 			}
@@ -60,6 +69,9 @@ export const auth = {
 		}
 		try {
 			const res = await api.forRequest(event).session.whoAmI({});
+			if (res.user && res.sliding && res.expiresAt) {
+				sessionCookie.set(event.cookies, token, timestampDate(res.expiresAt), api.appName);
+			}
 			return res.user ?? null;
 		} catch (err) {
 			if (err instanceof ConnectError && err.code === Code.Unauthenticated) {

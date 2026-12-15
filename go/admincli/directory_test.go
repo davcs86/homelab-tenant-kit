@@ -145,7 +145,7 @@ func (c *dirCLI) user(name string, signedIn time.Duration, roles ...string) stri
 		c.t.Fatal(err)
 	}
 	c.exec(`UPDATE users SET signed_in_at = $1 WHERE id = $2`, c.now.Add(-signedIn).Unix(), id)
-	c.exec(`INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ($1, $2, 'oidc', 9e9)`, "h-"+id, id)
+	c.exec(`INSERT INTO sessions (token_hash, id, user_id, source, created_at, last_seen_at, expires_at) VALUES ($1, $1, $2, 'oidc', 0, 0, 9e9)`, "h-"+id, id)
 	return id
 }
 

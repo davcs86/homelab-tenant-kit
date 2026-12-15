@@ -1,7 +1,10 @@
 // Package principal is the caller of an RPC as the interceptor chain established it.
 package principal
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Kind is what sort of caller a principal is. The zero value is Anonymous.
 type Kind int
@@ -38,6 +41,11 @@ type Principal struct {
 	Scopes       []string
 	// Session is true only for a user signed in with a session, never for an access token.
 	Session bool
+	// SessionID, SessionExpires and SessionSliding describe that session: its id, when it ends, and whether its
+	// expiry moves with use (tenantkit.yaml's sessions).
+	SessionID      string
+	SessionExpires time.Time
+	SessionSliding bool
 }
 
 type ctxKey struct{}

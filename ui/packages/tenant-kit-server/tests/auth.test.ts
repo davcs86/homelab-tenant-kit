@@ -36,6 +36,7 @@ beforeAll(async () => {
 afterAll(() => stub.close());
 beforeEach(() => {
 	stub.state.fail = undefined;
+	stub.state.whoAmI = undefined;
 });
 
 const signedIn = () => fakeEvent({ cookies: { [COOKIE]: SESSION_TOKEN } });
@@ -55,6 +56,17 @@ describe('auth', () => {
 				opts: { path: '/', httpOnly: true, secure: true, sameSite: 'lax', expires: EXPIRES_AT }
 			}
 		]);
+	});
+
+	it('signIn sends the device label named from the User-Agent, never its text', async () => {
+		const { event } = fakeEvent({
+			headers: {
+				'user-agent':
+					'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+			}
+		});
+		await auth.signIn(event, api, { username: USERNAME, password: PASSWORD });
+		expect(stub.state.seen.at(-1)!.body).toMatchObject({ deviceLabel: 'Chrome on Mac' });
 	});
 
 	it('a failed sign-in exposes a status and a fixed text only', async () => {
@@ -103,6 +115,28 @@ describe('auth', () => {
 	it('currentUser returns the user for a valid session', async () => {
 		const user = await auth.currentUser(signedIn().event, api);
 		expect(user?.username).toBe(USERNAME);
+	});
+
+	it("currentUser re-sets the cookie to a sliding session's new expiry", async () => {
+		const moved = new Date('2030-02-01T03:04:05Z');
+		stub.state.whoAmI = { expiresAt: moved, sliding: true };
+		const { event, calls } = signedIn();
+		expect((await auth.currentUser(event, api))?.id).toBe(USER.id);
+		expect(calls).toEqual([
+			{
+				op: 'set',
+				name: COOKIE,
+				value: SESSION_TOKEN,
+				opts: { path: '/', httpOnly: true, secure: true, sameSite: 'lax', expires: moved }
+			}
+		]);
+	});
+
+	it("currentUser leaves a fixed session's cookie alone", async () => {
+		stub.state.whoAmI = { expiresAt: EXPIRES_AT, sliding: false };
+		const { event, calls } = signedIn();
+		expect((await auth.currentUser(event, api))?.id).toBe(USER.id);
+		expect(calls).toEqual([]);
 	});
 
 	it('currentUser clears the cookie on unauthenticated', async () => {

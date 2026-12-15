@@ -240,7 +240,7 @@ func (s *Service) SignIn(ctx context.Context, req *connect.Request[identityv1.Si
 	if s.source != nil {
 		var res identity.Result
 		if res, err = s.source.Authenticate(ctx, m.GetUsername(), m.GetPassword()); err == nil {
-			return s.signInLocal(ctx, res, at, keys)
+			return s.signInLocal(ctx, res, m.GetDeviceLabel(), at, keys)
 		}
 	}
 	switch {
@@ -257,7 +257,7 @@ func (s *Service) SignIn(ctx context.Context, req *connect.Request[identityv1.Si
 	return s.signInDirectory(ctx, m, began, at, keys, s.source != nil)
 }
 
-func (s *Service) signInLocal(ctx context.Context, res identity.Result, at time.Time, keys []string) (*connect.Response[identityv1.SignInResponse], error) {
+func (s *Service) signInLocal(ctx context.Context, res identity.Result, label string, at time.Time, keys []string) (*connect.Response[identityv1.SignInResponse], error) {
 	userID, err := identity.FindUser(ctx, s.db, res)
 	switch {
 	case errors.Is(err, identity.ErrDisabled), errors.Is(err, identity.ErrNoUser):
@@ -266,7 +266,7 @@ func (s *Service) signInLocal(ctx context.Context, res identity.Result, at time.
 	case err != nil:
 		return nil, s.internal(ctx, "find user", err)
 	}
-	user, token, expires, err := s.newSession(ctx, userID, res.Issuer)
+	user, token, expires, err := s.newSession(ctx, userID, res.Issuer, label)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +321,7 @@ func (s *Service) signInDirectory(ctx context.Context, m *identityv1.SignInReque
 	case err != nil:
 		return nil, s.internal(ctx, "admit", err)
 	}
-	user, token, expires, err := s.newSession(ctx, adm.ID, res.Issuer)
+	user, token, expires, err := s.newSession(ctx, adm.ID, res.Issuer, m.GetDeviceLabel())
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +369,7 @@ func (s *Service) CreateOIDCSession(ctx context.Context, req *connect.Request[id
 	}
 	res := identity.Result{Issuer: m.GetIssuer(), Subject: m.GetSubject(), Username: m.GetUsername(), Groups: m.GetGroups()}
 	if token := m.GetLinkSessionToken(); token != "" {
-		return s.link(ctx, token, res)
+		return s.link(ctx, token, res, m.GetDeviceLabel())
 	}
 	adm, err := s.admin.Admit(ctx, res, s.oidc.GroupPrefix, s.oidc.Accounts, true)
 	switch {
@@ -384,11 +384,11 @@ func (s *Service) CreateOIDCSession(ctx context.Context, req *connect.Request[id
 	case err != nil:
 		return nil, s.internal(ctx, "admit", err)
 	}
-	return s.startSession(ctx, adm.ID, res.Issuer)
+	return s.startSession(ctx, adm.ID, res.Issuer, m.GetDeviceLabel())
 }
 
 // link gives the user of the session token the identity res and replaces that session with a new one.
-func (s *Service) link(ctx context.Context, token string, res identity.Result) (*connect.Response[identityv1.CreateOIDCSessionResponse], error) {
+func (s *Service) link(ctx context.Context, token string, res identity.Result, label string) (*connect.Response[identityv1.CreateOIDCSessionResponse], error) {
 	p, err := s.sessions.Resolve(ctx, token)
 	switch {
 	case errors.Is(err, session.ErrInvalid):
@@ -413,7 +413,7 @@ func (s *Service) link(ctx context.Context, token string, res identity.Result) (
 	case err != nil:
 		return nil, s.internal(ctx, "link", err)
 	}
-	out, err := s.startSession(ctx, p.UserID, res.Issuer)
+	out, err := s.startSession(ctx, p.UserID, res.Issuer, label)
 	if err != nil {
 		return nil, err
 	}
@@ -426,16 +426,17 @@ func (s *Service) link(ctx context.Context, token string, res identity.Result) (
 }
 
 // startSession creates a session for userID and answers CreateOIDCSession.
-func (s *Service) startSession(ctx context.Context, userID, issuer string) (*connect.Response[identityv1.CreateOIDCSessionResponse], error) {
-	user, token, expires, err := s.newSession(ctx, userID, issuer)
+func (s *Service) startSession(ctx context.Context, userID, issuer, label string) (*connect.Response[identityv1.CreateOIDCSessionResponse], error) {
+	user, token, expires, err := s.newSession(ctx, userID, issuer, label)
 	if err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&identityv1.CreateOIDCSessionResponse{SessionToken: token, ExpiresAt: timestamppb.New(expires), User: user}), nil
 }
 
-// newSession creates a session for userID, its user and roles read first so no stored session's token is lost.
-func (s *Service) newSession(ctx context.Context, userID, issuer string) (*identityv1.User, string, time.Time, error) {
+// newSession creates a session for userID from the device label, its user and roles read first so no stored session's
+// token is lost.
+func (s *Service) newSession(ctx context.Context, userID, issuer, label string) (*identityv1.User, string, time.Time, error) {
 	u, err := identity.Lookup(ctx, s.db, userID)
 	if err != nil {
 		return nil, "", time.Time{}, s.internal(ctx, "read user", err)
@@ -444,7 +445,7 @@ func (s *Service) newSession(ctx context.Context, userID, issuer string) (*ident
 	if err != nil {
 		return nil, "", time.Time{}, s.internal(ctx, "read roles", err)
 	}
-	token, expires, err := s.sessions.Create(ctx, userID, issuer)
+	token, expires, err := s.sessions.CreateWith(ctx, userID, issuer, session.Meta{DeviceLabel: label})
 	if err != nil {
 		return nil, "", time.Time{}, s.internal(ctx, "create session", err)
 	}
@@ -458,15 +459,59 @@ func (s *Service) SignOut(ctx context.Context, req *connect.Request[identityv1.S
 	return connect.NewResponse(&identityv1.SignOutResponse{}), nil
 }
 
-// WhoAmI answers from the principal, whose roles the chain read on this call.
+// WhoAmI answers from the principal, whose roles the chain read on this call, and, for a session, its expiry as this
+// call left it.
 func (s *Service) WhoAmI(ctx context.Context, _ *connect.Request[identityv1.WhoAmIRequest]) (*connect.Response[identityv1.WhoAmIResponse], error) {
 	p := principal.FromContext(ctx)
 	if p.Kind != principal.User {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
 	}
-	return connect.NewResponse(&identityv1.WhoAmIResponse{User: &identityv1.User{
+	out := &identityv1.WhoAmIResponse{User: &identityv1.User{
 		Id: p.UserID, Username: p.Username, Roles: p.Roles, Permissions: s.roles.Permissions(p.Roles, p.Scopes),
-	}}), nil
+	}}
+	if p.Session {
+		out.ExpiresAt, out.Sliding = timestamppb.New(p.SessionExpires), p.SessionSliding
+	}
+	return connect.NewResponse(out), nil
+}
+
+// errNeedsSession refuses a caller without a signed-in session: the internal token alone, or an access token.
+func errNeedsSession() error {
+	return connect.NewError(connect.CodePermissionDenied, errors.New("this needs a signed-in session"))
+}
+
+// ListSessions answers the caller's own live sessions, marking the calling one.
+func (s *Service) ListSessions(ctx context.Context, _ *connect.Request[identityv1.ListSessionsRequest]) (*connect.Response[identityv1.ListSessionsResponse], error) {
+	p := principal.FromContext(ctx)
+	if p.Kind != principal.User || !p.Session {
+		return nil, errNeedsSession()
+	}
+	list, err := s.sessions.List(ctx, p.UserID)
+	if err != nil {
+		return nil, s.internal(ctx, "list sessions", err)
+	}
+	out := make([]*identityv1.SessionInfo, len(list))
+	for i, in := range list {
+		out[i] = &identityv1.SessionInfo{Id: in.ID, DeviceLabel: in.DeviceLabel, CreatedAt: timestamppb.New(in.CreatedAt),
+			LastSeenAt: timestamppb.New(in.LastSeenAt), ExpiresAt: timestamppb.New(in.ExpiresAt), Current: in.ID == p.SessionID}
+	}
+	return connect.NewResponse(&identityv1.ListSessionsResponse{Sessions: out}), nil
+}
+
+// RevokeSession ends one of the caller's own sessions; any other id answers NotFound.
+func (s *Service) RevokeSession(ctx context.Context, req *connect.Request[identityv1.RevokeSessionRequest]) (*connect.Response[identityv1.RevokeSessionResponse], error) {
+	p := principal.FromContext(ctx)
+	if p.Kind != principal.User || !p.Session {
+		return nil, errNeedsSession()
+	}
+	err := s.sessions.RevokeOwn(ctx, p.UserID, req.Msg.GetSessionId())
+	switch {
+	case errors.Is(err, session.ErrNoSession):
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("no such session"))
+	case err != nil:
+		return nil, s.internal(ctx, "revoke session", err)
+	}
+	return connect.NewResponse(&identityv1.RevokeSessionResponse{}), nil
 }
 
 func (s *Service) ChangePassword(ctx context.Context, req *connect.Request[identityv1.ChangePasswordRequest]) (*connect.Response[identityv1.ChangePasswordResponse], error) {

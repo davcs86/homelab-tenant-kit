@@ -37,7 +37,7 @@ func (e *env) ssoUser(t *testing.T, name string, roles ...string) string {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.db.Writer().Exec(`INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ($1, $2, 'oidc', 9e9)`,
+	if _, err := e.db.Writer().Exec(`INSERT INTO sessions (token_hash, id, user_id, source, created_at, last_seen_at, expires_at) VALUES ($1, $1, $2, 'oidc', 0, 0, 9e9)`,
 		"h-"+id, id); err != nil {
 		t.Fatal(err)
 	}

@@ -88,6 +88,19 @@ describe('oidc sign-in', () => {
 		expect(created()[0].headers['x-session-token']).toBeUndefined();
 	});
 
+	it("sends the device label named from the callback's User-Agent", async () => {
+		const b = await begin();
+		const ev = fakeEvent({
+			cookies: b.cookies,
+			url: b.callback.href,
+			headers: {
+				'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0'
+			}
+		});
+		expect((await b.flow.callback(ev.event, api)).ok).toBe(true);
+		expect(created()[0].body).toMatchObject({ deviceLabel: 'Firefox on Linux' });
+	});
+
 	it('replaces a session the browser already held and ends it at the API', async () => {
 		const held = { [SESSION]: SESSION_TOKEN };
 		const b = await begin(undefined, 'login', held);
