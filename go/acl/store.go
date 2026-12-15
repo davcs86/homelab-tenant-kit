@@ -84,6 +84,40 @@ func (a *dbAuthorizer) Visible(ctx context.Context, p principal.Principal, permi
 	return false, ids, nil
 }
 
+// NotFound implements NotFoundAuthorizer.
+func (a *dbAuthorizer) NotFound(ctx context.Context, p principal.Principal, permission, resourceType, resourceID string) (bool, error) {
+	if ok, err := a.couldHoldGrants(ctx, p, permission, resourceType); !ok || err != nil {
+		return false, err
+	}
+	var held bool
+	if err := a.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM grants WHERE user_id = $1 AND resource_type = $2 AND resource_id = $3)`,
+		p.UserID, resourceType, resourceID).Scan(&held); err != nil {
+		return false, fmt.Errorf("acl: read grants: %w", err)
+	}
+	return !held, nil
+}
+
+// EmptyList implements NotFoundAuthorizer.
+func (a *dbAuthorizer) EmptyList(ctx context.Context, p principal.Principal, permission, resourceType string) (bool, error) {
+	return a.couldHoldGrants(ctx, p, permission, resourceType)
+}
+
+// couldHoldGrants reports whether resourceType is deny_as_not_found and p could hold grants on it: an enabled user,
+// whose scopes, if any, cover permission, holding a role a grant may give.
+func (a *dbAuthorizer) couldHoldGrants(ctx context.Context, p principal.Principal, permission, resourceType string) (bool, error) {
+	if !a.roles.DeniesAsNotFound(resourceType) || p.Kind != principal.User || !a.inScope(p, permission) ||
+		!a.roles.couldHoldGrants(p.Roles) {
+		return false, nil
+	}
+	var enabled bool
+	if err := a.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND disabled = FALSE)`,
+		p.UserID).Scan(&enabled); err != nil {
+		return false, fmt.Errorf("acl: read users: %w", err)
+	}
+	return enabled, nil
+}
+
 // serviceAllows is a service principal's permission: its class's when it has one (a keyed service), else its services
 // entry's by name.
 func (a *dbAuthorizer) serviceAllows(p principal.Principal, permission string) bool {
