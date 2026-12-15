@@ -45,7 +45,7 @@ func (r *recorder) hook(ctx context.Context, tx *sql.Tx, userID string, oldRoles
 
 func addSession(t *testing.T, db *store.DB, userID, hash string) {
 	t.Helper()
-	if _, err := db.Writer().Exec(`INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ($1, $2, 'oidc', 9e9)`,
+	if _, err := db.Writer().Exec(`INSERT INTO sessions (token_hash, id, user_id, source, created_at, last_seen_at, expires_at) VALUES ($1, $1, $2, 'oidc', 0, 0, 9e9)`,
 		hash, userID); err != nil {
 		t.Fatal(err)
 	}

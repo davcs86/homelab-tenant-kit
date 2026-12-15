@@ -4,6 +4,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import type { ApiClient } from '../client.js';
 import { sessionCookie } from '../cookie.js';
+import { deviceLabel } from '../device-label.js';
 import { lastManagerRefused } from '../errors.js';
 import {
 	createRelyingParty,
@@ -220,7 +221,8 @@ export function createOidcFlow(
 			try {
 				res = await api.forService(event).session.createOIDCSession({
 					...r.proven,
-					linkSessionToken: txn.purpose === 'link' ? current : ''
+					linkSessionToken: txn.purpose === 'link' ? current : '',
+					deviceLabel: deviceLabel(event.request.headers.get('user-agent') ?? '')
 				});
 			} catch (err) {
 				const code = err instanceof ConnectError ? err.code : Code.Unknown;

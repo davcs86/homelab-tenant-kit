@@ -59,8 +59,16 @@ const (
 	listenAddr        = ":[[.APIPort]]"
 [[- end]]
 	readHeaderTimeout = 10 * time.Second
-	sessionTTL        = 12 * time.Hour
+	sessionTTL        = [[.SessionTTLGo]]
 )
+[[- if .SessionsSet]]
+
+// sessionPolicy and sessionRolePolicies are tenantkit.yaml's sessions (spec 2026-12-09 §6.8): the lifetime of a session
+// whose user holds no role sessionRolePolicies names, and each named role's; of a user's roles, the shortest wins.
+var sessionPolicy = [[.SessionPolicyGo]]
+
+var sessionRolePolicies = [[.SessionRolePoliciesGo]]
+[[- end]]
 [[- if .Directory]]
 
 // The directory's kit tasks and caches (spec 2026-12-09 decision 20, decision 26, OQ-12): tenantkit-cleanup runs the due
@@ -599,7 +607,7 @@ func newAPIMux(db *store.DB, roles acl.RoleSet, svc *service.Service, internalTo
 	if err != nil {
 		return nil, fmt.Errorf("config: INTERNAL_API_TOKEN: %w", err)
 	}
-	sessions, err := session.NewManager(db, internal, sessionTTL[[if .Directory]], session.WithRoleCheck(roleCheck)[[end]])
+	sessions, err := session.NewManager(db, internal, sessionTTL[[if .Directory]], session.WithRoleCheck(roleCheck)[[end]][[if .SessionsSet]], session.WithPolicies(sessionPolicy, sessionRolePolicies), session.WithLogger(log)[[end]])
 	if err != nil {
 		return nil, err
 	}

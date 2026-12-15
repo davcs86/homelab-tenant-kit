@@ -46,6 +46,8 @@ export async function startStubApi() {
 		fail: undefined as Code | undefined,
 		// CreateOIDCSession's own refusal; lastManager adds the LAST_MANAGER detail.
 		oidc: undefined as { code: Code; lastManager?: boolean } | undefined,
+		// WhoAmI's session expiry and whether it slides; unset, it answers the user only.
+		whoAmI: undefined as { expiresAt: Date; sliding: boolean } | undefined,
 		seen: [] as Seen[]
 	};
 	let current: Record<string, string[]> = {};
@@ -106,7 +108,10 @@ export async function startStubApi() {
 					if (ctx.requestHeader.get('x-session-token') !== SESSION_TOKEN) {
 						throw new ConnectError('no session', Code.Unauthenticated);
 					}
-					return { user: USER };
+					const w = state.whoAmI;
+					return w
+						? { user: USER, expiresAt: timestampFromDate(w.expiresAt), sliding: w.sliding }
+						: { user: USER };
 				},
 				createOIDCSession(req) {
 					record('CreateOIDCSession', req);
@@ -132,7 +137,9 @@ export async function startStubApi() {
 						user: USER
 					};
 				},
-				changePassword: unimplemented
+				changePassword: unimplemented,
+				listSessions: unimplemented,
+				revokeSession: unimplemented
 			});
 		}
 	});

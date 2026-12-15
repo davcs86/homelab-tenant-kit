@@ -154,7 +154,14 @@ func (c *chain) admit(ctx context.Context, req connect.AnyRequest, who *principa
 			return ctx, connect.NewError(connect.CodeInternal, errors.New("authorization failed"))
 		}
 		if !all && len(ids) == 0 {
-			return ctx, denied()
+			// A deny_as_not_found type's list succeeds empty for a caller who could hold grants on it.
+			empty, err := c.emptyList(ctx, p, rule)
+			if err != nil {
+				return ctx, connect.NewError(connect.CodeInternal, errors.New("authorization failed"))
+			}
+			if !empty {
+				return ctx, denied()
+			}
 		}
 		return context.WithValue(ctx, visibleKey{}, visibility{all: all, ids: slices.Clone(ids)}), nil
 	}
@@ -172,13 +179,44 @@ func (c *chain) admit(ctx context.Context, req connect.AnyRequest, who *principa
 		return ctx, connect.NewError(connect.CodeInternal, errors.New("authorization failed"))
 	}
 	if !allowed {
+		hidden, err := c.hides(ctx, p, rule, resourceID)
+		if err != nil {
+			return ctx, connect.NewError(connect.CodeInternal, errors.New("authorization failed"))
+		}
+		if hidden {
+			return ctx, notFound()
+		}
 		return ctx, denied()
 	}
 	return ctx, nil
 }
 
+// hides reports whether the authorizer turns a refusal on rule's resource type into NotFound.
+func (c *chain) hides(ctx context.Context, p principal.Principal, rule MethodAccess, resourceID string) (bool, error) {
+	nf, ok := c.authz.(acl.NotFoundAuthorizer)
+	if !ok || rule.ResourceType == "" {
+		return false, nil
+	}
+	return nf.NotFound(ctx, p, rule.Permission, rule.ResourceType, resourceID)
+}
+
+// emptyList reports whether the authorizer lets a list of rule's resource type that shows p nothing succeed empty.
+func (c *chain) emptyList(ctx context.Context, p principal.Principal, rule MethodAccess) (bool, error) {
+	nf, ok := c.authz.(acl.NotFoundAuthorizer)
+	if !ok {
+		return false, nil
+	}
+	return nf.EmptyList(ctx, p, rule.Permission, rule.ResourceType)
+}
+
 func denied() error {
 	return connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
+}
+
+// notFound is the one answer, the same for every deny_as_not_found type, to a resource the caller holds no grant on
+// and to one that does not exist: no detail tells them apart.
+func notFound() error {
+	return connect.NewError(connect.CodeNotFound, errors.New("not found"))
 }
 
 // authenticate returns the first principal an authenticator vouches for, or an anonymous one.

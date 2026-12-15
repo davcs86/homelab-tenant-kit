@@ -57,7 +57,7 @@ func (s *signer) holder(name string, roles ...string) string {
 		s.t.Fatal(err)
 	}
 	for _, h := range []string{"a", "b"} {
-		exec(s.t, s.db, `INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ($1, $2, 'oidc', $3)`,
+		exec(s.t, s.db, `INSERT INTO sessions (token_hash, id, user_id, source, created_at, last_seen_at, expires_at) VALUES ($1, $1, $2, 'oidc', 0, 0, $3)`,
 			h+"-"+a.ID, a.ID, time.Now().Add(12*time.Hour).Unix())
 	}
 	return a.ID

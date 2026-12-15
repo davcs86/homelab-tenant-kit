@@ -182,11 +182,13 @@ func Check(dir string) ([]string, error) {
 	problems = append(problems, manifest...)
 	if roles, err := roleNames(dir); err == nil {
 		problems = append(problems, cfg.roleProblems(roles)...)
+		problems = append(problems, cfg.sessionRoleProblems(roles)...)
 	}
 	if scopes, err := scopeNames(dir); err == nil {
 		problems = append(problems, cfg.roleScopeProblems(scopes)...)
 	}
 	problems = append(problems, retiredRoleProblems(dir)...)
+	problems = append(problems, resourceTypeProblems(dir)...)
 	problems = append(problems, uiPinProblems(dir, cfg)...)
 	if v, err := requiredKit(dir); err != nil {
 		problems = append(problems, "go.mod: "+err.Error())

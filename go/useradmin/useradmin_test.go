@@ -50,7 +50,7 @@ func TestDisableRevokesSessionsAndAccessTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Writer().ExecContext(ctx, "INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ('h', $1, 'local', 9e9)", id); err != nil {
+	if _, err := db.Writer().ExecContext(ctx, "INSERT INTO sessions (token_hash, id, user_id, source, created_at, last_seen_at, expires_at) VALUES ('h', 'h', $1, 'local', 0, 0, 9e9)", id); err != nil {
 		t.Fatal(err)
 	}
 	if err := useradmin.New(db, acl.RoleSet{}, nil).SetDisabled(ctx, useradmin.HostOperator, id, true); err != nil {
@@ -472,7 +472,7 @@ func TestDisableRunsTheHookInItsTransaction(t *testing.T) {
 	create(t, db, "keeper", "admin")
 	admin := useradmin.New(db, rs, nil)
 	ana := signIn(t, admin, "s-ana", "t-reader")
-	if _, err := db.Writer().ExecContext(ctx, "INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ('h', $1, 'oidc', 9e9)", ana); err != nil {
+	if _, err := db.Writer().ExecContext(ctx, "INSERT INTO sessions (token_hash, id, user_id, source, created_at, last_seen_at, expires_at) VALUES ('h', 'h', $1, 'oidc', 0, 0, 9e9)", ana); err != nil {
 		t.Fatal(err)
 	}
 	tx, err := db.Writer().BeginTx(ctx, nil)
