@@ -1,9 +1,12 @@
 <script lang="ts">
-	import { AppShell[[if or .TokenScreen .UserScreens]], drawerRoutes[[end]] } from '@hom3lab/tenant-kit-ui';
+[[- if or .TokenScreen .UserScreens]]
+	import { drawerRoutes } from '@hom3lab/tenant-kit-ui';
+[[- end]]
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
+	import Layout from '../../lib/slots/Layout.svelte';
 
-	let { [[if .UserScreens]]data, [[end]]children } = $props();
+	let { data, children } = $props();
 
 	const entries = $derived([
 		{ href: '/account', label: 'Account' },
@@ -40,6 +43,7 @@
 [[- end]]
 </script>
 
-<AppShell {appName} {entries}[[if or .TokenScreen .UserScreens]] {drawer}[[end]]>
+<!-- The app's shell (lib/slots/Layout.svelte): the kit's AppShell unless the app draws its own. -->
+<Layout {appName} {entries}[[if or .TokenScreen .UserScreens]] {drawer}[[end]] user={data.user}>
 	{@render children()}
-</AppShell>
+</Layout>

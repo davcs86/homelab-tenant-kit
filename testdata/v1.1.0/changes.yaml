@@ -217,3 +217,15 @@
 - path: scripts/smoke-contract.sh
   change: modified
   reason: "Phase 5b Task 8: the contract declares SMOKE_SERVICES=() with its comment, services of the tenant's own beyond one per class that get a throwaway key (TestUIE2EGivesTheAPINamedServices, TestSmokeGivesTheAPINamedServices)"
+- path: ui/src/lib/slots/Layout.svelte
+  change: added
+  reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned layout slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default draws the kit's AppShell with what the layout hands it (TestUISlots, TestUpgradeAddsUISlotsOnce)"
+- path: ui/src/lib/slots/account.ts
+  change: added
+  reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned account sections slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default lists no section (TestUISlots, TestUpgradeAddsUISlotsOnce)"
+- path: ui/src/lib/slots/handle.ts
+  change: added
+  reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned server hook slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default passes each request on (TestUISlots, TestUpgradeAddsUISlotsOnce)"
+- path: ui/src/routes/(app)/account/+page.server.ts
+  change: modified
+  reason: "Phase 6 Task A8: G23 v1.4: the account page's load also returns sections, each section's load run with the signed-in person's API clients (none by default); without local or sso the page gains that load (TestUISlots; account.spec.ts unchanged; slots.spec.ts on api-ui-local-sso-v14's overlay)"

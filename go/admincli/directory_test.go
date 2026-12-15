@@ -78,6 +78,9 @@ type dirCLI struct {
 	stdout bytes.Buffer
 	stderr bytes.Buffer
 	log    bytes.Buffer
+
+	// unlinkOff is tenantkit.yaml's admin_cli.unlink false.
+	unlinkOff bool
 }
 
 func newDirCLI(t *testing.T) *dirCLI {
@@ -87,7 +90,7 @@ func newDirCLI(t *testing.T) *dirCLI {
 
 func (c *dirCLI) env() admincli.Env {
 	env := admincli.Env{DB: c.db, Roles: c.rs, Stdin: strings.NewReader(""), Stdout: &c.stdout, Stderr: &c.stderr,
-		UsesDirectory: true, Tenant: "ref", Issuer: dirIssuer,
+		UsesDirectory: true, Tenant: "ref", Issuer: dirIssuer, UnlinkOff: c.unlinkOff,
 		RoleLoss: func(ctx context.Context, tx *sql.Tx, userID string, oldRoles, newRoles []string) error {
 			c.hooks = append(c.hooks, append([]string{userID}, oldRoles...))
 			return nil
@@ -496,6 +499,37 @@ func TestEnableDirectoryUserResolvesFirst(t *testing.T) {
 		t.Fatal("a person the directory did not answer for was enabled")
 	}
 	c.noNames("ana", "bo", "cy")
+}
+
+// TestCLIUnlinkOff: with tenantkit.yaml's admin_cli.unlink false (§8.3 :792-793) unlink refuses before it reads its
+// arguments, naming the tenant and its own way to unlink, and changes nothing: the identity, the sessions and the
+// roles stay, and no role-loss hook runs. relink is not switched off.
+func TestCLIUnlinkOff(t *testing.T) {
+	c := newDirCLI(t)
+	c.noDir = true
+	c.unlinkOff = true
+	ana := c.user("ana", time.Hour, "reader")
+	for _, args := range [][]string{{"unlink", "ana"}, {"unlink", "ana", "--issuer", dirIssuer}, {"unlink"}, {"unlink", "nobody"}} {
+		err := c.run(args...)
+		if err == nil {
+			t.Fatalf("%v accepted with unlink off", args)
+		}
+		for _, want := range []string{"unlink is off for ref", "admin_cli.unlink", "ref's own"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%v: %q does not say %q", args, err, want)
+			}
+		}
+	}
+	if n, s := c.count(`SELECT count(*) FROM identities WHERE user_id = $1`, ana), c.count(`SELECT count(*) FROM sessions WHERE user_id = $1`, ana); n != 1 || s != 1 {
+		t.Fatalf("ana after a refused unlink: %d identities, %d sessions", n, s)
+	}
+	if len(c.hooks) != 0 {
+		t.Fatalf("a refused unlink ran the hook: %v", c.hooks)
+	}
+	c.must("relink", "ana", "--issuer", dirIssuer, "--subject", "sub-ana-new")
+	c.unlinkOff = false
+	c.must("unlink", "ana")
+	c.noNames("ana")
 }
 
 // TestCLIUnlinkAndRelink: unlink removes the configured single sign-on issuer's identity unless --issuer names another;

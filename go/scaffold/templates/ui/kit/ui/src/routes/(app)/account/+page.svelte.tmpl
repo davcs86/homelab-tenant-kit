@@ -1,7 +1,8 @@
 <script lang="ts">
 	[[if .HasLocal]]import { applyAction, deserialize } from '$app/forms';
-	[[end]]import { AccountScreen } from '@hom3lab/tenant-kit-ui';
+	[[end]]import { AccountScreen, Card } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../lib/app.js';
+	import { sections } from '../../../lib/slots/account.js';
 [[- if .HasLocal]]
 
 	// With JavaScript the callbacks post the action; without it the forms post and the answer comes back as form.
@@ -86,3 +87,18 @@
 <!-- Passwords are kept by the directory: none is changed here. -->
 <AccountScreen user={data.user} {busy} {saved} {error} passwordChange={false} onChangePassword={() => {}} />
 [[- end]]
+<!-- The app's own sections (lib/slots/account.ts), after the kit's, each given what its load returned. -->
+{#if sections.length > 0}
+	<div class="mt-4 flex flex-col gap-4">
+		{#each sections as section (section.id)}
+			<Card.Root class="max-w-md">
+				<Card.Header>
+					<Card.Title>{section.title}</Card.Title>
+				</Card.Header>
+				<Card.Content>
+					<section.component data={data.sections[section.id]} />
+				</Card.Content>
+			</Card.Root>
+		{/each}
+	</div>
+{/if}

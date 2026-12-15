@@ -253,3 +253,15 @@
 - path: .agents/skills/add-rpc/SKILL.md
   change: modified
   reason: "Kit v1.3.3, owner-approved refusals: the vendored add-rpc skill teaches rpc.Refuse, whose message is exactly a stable error name, with WithField, WithRetryAfter and WithQuota (google.rpc BadRequest, RetryInfo, QuotaFailure), and tenant-kit-server's refusalOf that reads them (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copies equal to the kit's; TestRefuseRoundTrip, TestRefusalWireFixture, refusal.test.ts)"
+- path: ui/src/lib/slots/Layout.svelte
+  change: added
+  reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned layout slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default draws the kit's AppShell with what the layout hands it (TestUISlots, TestUpgradeAddsUISlotsOnce)"
+- path: ui/src/lib/slots/account.ts
+  change: added
+  reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned account sections slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default lists no section (TestUISlots, TestUpgradeAddsUISlotsOnce)"
+- path: ui/src/lib/slots/handle.ts
+  change: added
+  reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned server hook slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default passes each request on (TestUISlots, TestUpgradeAddsUISlotsOnce)"
+- path: ui/src/routes/(app)/account/+page.server.ts
+  change: modified
+  reason: "Phase 6 Task A8: G23 v1.4: the account page's load also returns sections, each section's load run with the signed-in person's API clients (none by default); without local or sso the page gains that load (TestUISlots; account.spec.ts unchanged; slots.spec.ts on api-ui-local-sso-v14's overlay)"

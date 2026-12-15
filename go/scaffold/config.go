@@ -51,14 +51,27 @@ type Config struct {
 	Directory Directory `yaml:"directory"`
 	// UI switches the kit's generic screens (spec 2026-12-09 G23, decision 24); each needs the ui part.
 	UI UI `yaml:"ui"`
+	// AdminCLI switches verbs of the API's admin CLI (spec 2026-12-09 §8.3, v1.4).
+	AdminCLI AdminCLI `yaml:"admin_cli"`
 }
+
+// AdminCLI is admin_cli: unlink false makes `admin unlink` refuse, for a tenant that unlinks people only through its
+// own path, which also removes what the tenant keeps for them; unset or true keeps the verb.
+type AdminCLI struct {
+	Unlink *bool `yaml:"unlink"`
+}
+
+// UnlinkOff reports whether admin_cli.unlink is false.
+func (c Config) UnlinkOff() bool { return c.AdminCLI.Unlink != nil && !*c.AdminCLI.Unlink }
 
 // UI is ui: user_screens (the users and roles screens, with their form pages) and token_screen (the access-token
 // screen), each on unless set false. A screen that is off renders no route, navigation entry or end-to-end test; the
-// API's RPCs and the admin CLI stay.
+// API's RPCs and the admin CLI stay. public_paths (v1.4) are the tenant's paths an anonymous visitor reaches besides
+// the kit's: an exact path, or a pattern ending in /* for every path below it.
 type UI struct {
-	UserScreens *bool `yaml:"user_screens"`
-	TokenScreen *bool `yaml:"token_screen"`
+	UserScreens *bool    `yaml:"user_screens"`
+	TokenScreen *bool    `yaml:"token_screen"`
+	PublicPaths []string `yaml:"public_paths"`
 }
 
 // UserScreens reports whether the UI renders the users and roles screens: unless ui.user_screens is false.
@@ -192,6 +205,9 @@ var (
 	registryPattern   = regexp.MustCompile(`^[a-z0-9]+([.-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*$`)
 	repositoryPattern = regexp.MustCompile(`^[a-z0-9]+([.-][a-z0-9]+)*\.[a-z]{2,}(/[A-Za-z0-9._-]+)+$`)
 	modulePattern     = regexp.MustCompile(`^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$`)
+	// publicPath is a ui.public_paths entry: an absolute path of one or more segments of unreserved characters, and
+	// for a pattern a last segment of *. It refuses / and /*, which would open every page.
+	publicPath = regexp.MustCompile(`^(/[A-Za-z0-9._~-]+)+(/\*)?$`)
 	// scopeToken is RFC 6749's scope-token.
 	scopeToken = regexp.MustCompile(`^[\x21\x23-\x5B\x5D-\x7E]+$`)
 	// bindVariable is a bind entry's variable name.
@@ -300,11 +316,12 @@ func (c Config) validate() error {
 	for _, k := range []struct {
 		key string
 		set bool
-	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}} {
+	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}, {"ui.public_paths", c.UI.PublicPaths != nil}} {
 		if k.set && !slices.Contains(c.Parts, "ui") {
 			errs = append(errs, fmt.Errorf("%s is set but parts has no ui", k.key))
 		}
 	}
+	errs = append(errs, c.publicPathProblems()...)
 	switch {
 	case c.Directory.LDAP && !c.hasDirectorySource():
 		errs = append(errs, errors.New("directory.ldap needs sso or ldap among identity: roles are re-read from their groups"))
@@ -313,6 +330,37 @@ func (c Config) validate() error {
 		errs = append(errs, errors.New("directory.ldap with the mcp part "+notAvailable))
 	}
 	return errors.Join(errs...)
+}
+
+// publicPathProblems refuses a ui.public_paths entry that is not an absolute path of unreserved characters, with * only
+// as a whole last segment, or that has a . or .. segment, which a URL never keeps; / and /* are not paths it accepts.
+// A repeat is refused too.
+func (c Config) publicPathProblems() []error {
+	var errs []error
+	for i, p := range c.UI.PublicPaths {
+		dots := slices.ContainsFunc(strings.Split(p, "/"), func(s string) bool { return s == "." || s == ".." })
+		switch {
+		case !publicPath.MatchString(p) || dots:
+			errs = append(errs, fmt.Errorf("ui.public_paths %q must be a path such as /theme, or a pattern such as /invite/* for "+
+				"every path below /invite/; not / or /*, and no . or .. segment", p))
+		case slices.Contains(c.UI.PublicPaths[:i], p):
+			errs = append(errs, fmt.Errorf("ui.public_paths %q is listed twice", p))
+		}
+	}
+	return errs
+}
+
+// PublicPaths splits ui.public_paths into its exact paths and, for each pattern, the prefix it admits below: the
+// pattern without its *.
+func (c Config) PublicPaths() (exact, under []string) {
+	for _, p := range c.UI.PublicPaths {
+		if prefix, ok := strings.CutSuffix(p, "*"); ok {
+			under = append(under, prefix)
+		} else {
+			exact = append(exact, p)
+		}
+	}
+	return exact, under
 }
 
 // repositoryProblems refuses an image.repositories key other than api and ui, a key without its part, and a value

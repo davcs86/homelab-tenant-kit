@@ -39,6 +39,9 @@ var v11Coverage = []v11Key{
 	// each needs the ui part (decision 24).
 	{"ui.user_screens", []string{"false"}, [][]string{{"api", "ui"}}},
 	{"ui.token_screen", []string{"false"}, [][]string{{"api", "ui"}}},
+	// v1.4 (Phase 6 Task A8): api-ui-local-sso-v14. Public paths need the ui part (G23); the CLI switch any parts.
+	{"ui.public_paths", nil, [][]string{{"api", "ui"}}},
+	{"admin_cli.unlink", []string{"false"}, [][]string{{"api", "ui"}}},
 }
 
 type v11Key struct {
