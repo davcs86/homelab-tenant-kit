@@ -18,7 +18,9 @@ kit, opt-in, so later tenants get it too, and picked the "shell plus outbox" sha
 - The kit's rule stays: the UI server is the only code that talks to the API on behalf of a browser.
 - A queued write is never lost silently and never applied twice: not by a retry, a second tab, a crash between the
   API's commit and the browser's acknowledgement, or a session that ended while offline.
-- A tenant without the key is byte-for-byte what the kit generates today, apart from one kit migration.
+- A tenant without the key behaves as it does today. Its generated files change only in the kit-owned places this
+  document names (the hooks' `(public)` pass-through, the chain's wiring in `main.go`, the generated tables, one kit
+  migration); `upgrade-from` stays green. No gate proves byte identity.
 - A tenant can declare pages reachable without a session (trackstand's shared-ride page needs one; § 9).
 
 ## Non-goals
@@ -30,6 +32,11 @@ kit, opt-in, so later tenants get it too, and picked the "shell plus outbox" sha
   the app is open.
 - Server-to-browser sync (pulling changes). A tenant reads through its ordinary pages or its own RPCs.
 - Native wrappers, and any promise about iOS browsers other than "degrades to online-only without a service worker".
+- Turning the key on in a tenant that was generated without it. The owner asked for new tenants; `tenantkit
+  upgrade` writes absent tenant-owned files only for files a later kit introduced (`go/scaffold/repo.go`), so a
+  later switch would leave the kit-owned files importing tenant files that do not exist. `tenantkit check` and
+  `upgrade` refuse the key when the tenant-owned offline files are absent, saying so. (My call; a `tenantkit add
+  offline` can follow when an existing tenant needs it.)
 - Encrypting the local store. It is as private as the browser profile (§ 8).
 
 ## Anti-goals
@@ -70,9 +77,9 @@ kit, opt-in, so later tenants get it too, and picked the "shell plus outbox" sha
 `ui: {offline: true}` in `tenantkit.yaml`. Refused without the `ui` part. Unset or `false`: nothing below is
 generated except § 5's migration and chain step, which every tenant carries and which do nothing without the header.
 
-Templates live in a new set `go/scaffold/templates/ui-offline/` (kit-owned and tenant-owned halves, as `ui-sso`).
-Turning the key on in an existing tenant follows whatever `ui.user_screens` does today (edit the key, `tenantkit
-upgrade`); `tenantkit check` fails until `platform-tenant.yml` holds the entry of § 6.
+Templates live in a new set `go/scaffold/templates/ui-offline/`, with a kit-owned and a tenant-owned half. The key
+is set when the tenant is generated (`tenantkit new`; Non-goals). `tenantkit check` fails until
+`platform-tenant.yml` holds the entry of § 6.
 
 ### 2. Shell: service worker and manifest
 
@@ -100,7 +107,8 @@ Icons are tenant-owned files under `ui/static/icons/` (192, 512, maskable 512), 
 
 ### 3. Who is signed in, offline
 
-Kit-owned `GET /offline/identity` (session required) returns `{userId, username, permissions}`. The shell calls it on
+Kit-owned `GET /offline/identity` (session required; without one it answers 401, as `/offline/outbox` does, where
+other paths redirect to `/login`) returns `{userId, username, permissions}`. The shell calls it on
 every online start and stores the answer in the kit's own IndexedDB database. Offline, the shell and the offline
 routes read that record.
 
@@ -128,9 +136,13 @@ release pipeline; my call). Browser-only; it imports nothing from `tenant-kit-se
   generated schema so a field that does not exist fails at enqueue. An entry whose encoded size exceeds 48 KB is
   refused at enqueue (`too_large`): the tenant splits its data across entries.
 - **Order.** Entries drain strictly in enqueue order, one batch in flight. A batch is up to 50 entries and 56 KB.
-- **States.** `waiting` → `sent` (acknowledged; the entry is deleted) or `refused` (permanent; kept, shown to the
-  person, skipped by the drain so it never blocks later entries). The outbox as a whole is `idle`, `draining`,
-  `offline`, `backing_off` or `sign_in`.
+- **States.** `waiting` → `sent` (acknowledged; the entry is deleted), `refused` (the API said no for good; kept,
+  shown to the person, skipped by the drain so it never blocks later entries) or `stuck`. An entry is `stuck` after
+  5 consecutive `server_error` results (§ 5): it stays at the head and **blocks the queue**, because skipping it
+  would send its dependents to an API that then refuses them for good. The sync sheet shows it with "Try again",
+  "Discard" and "Copy details"; nothing is dropped without the person. Network failures, timeouts and
+  `unavailable` never count toward `stuck`: an outage of any length loses nothing. The outbox as a whole is `idle`,
+  `draining`, `offline`, `backing_off`, `sign_in` or `blocked`.
 - **Triggers.** After an enqueue, on the `online` event, when the page becomes visible, and on a timer while entries
   wait: backoff from 2 s doubling to 5 min, with jitter, reset by a success.
 - **One drainer.** The Web Locks API (`navigator.locks`) elects the draining tab; without it, a lease row in the
@@ -169,7 +181,8 @@ Body `{entries: [{id, userId, method, body, createdAt}]}`, at most 50 entries. F
 | success, first time | `applied` + response JSON | next entry |
 | success, key seen | `duplicate` + the stored response JSON | next entry |
 | `unauthenticated` | — | answer 401 for the batch; earlier results stand |
-| `unavailable`, `deadline_exceeded`, `aborted`, `resource_exhausted`, `internal`, `unknown`, timeout | `retry` (+ retry-after seconds when the refusal has them) | stop; later entries are `not_attempted` |
+| `unavailable`, `deadline_exceeded`, `aborted`, `resource_exhausted`, timeout | `retry` (+ retry-after seconds when the refusal has them) | stop; later entries are `not_attempted` |
+| `internal`, `unknown`, `data_loss`, `unimplemented` | `server_error` (retried like `retry`; the fifth in a row makes the entry `stuck`, § 4) | stop; later entries are `not_attempted` |
 | anything else (`invalid_argument`, `not_found`, `permission_denied`, `failed_precondition`, `already_exists`, …) | `refused` + the refusal's name and field | next entry |
 
 The route holds no state and may be retried whole.
@@ -186,9 +199,13 @@ The route holds no state and may be retried whole.
   response is returned and the handler does not run. The log line carries `replayed: true`.
 - Key present, different method or hash: refused `idempotency_key_reused` (`failed_precondition`).
 - Key absent: the handler runs. **The key row and the handler's writes commit in one transaction**: the handler does
-  its writes through `rpc.ReplayTx(ctx, func(tx) error)`, which opens the transaction on the store's writer, runs the
-  function, inserts the key row with the response the handler returns, and commits. Only a success is stored; a
-  refused call leaves nothing, so its retry runs again and is refused again.
+  its writes inside `rpc.ReplayTx(ctx, func(tx *sql.Tx) (proto.Message, error))` and returns what it returns. The
+  helper opens the transaction on the store's writer, runs the function, inserts the key row with the returned
+  response, commits, and hands the response back. The callback returns the response because the alternative, a
+  transaction the chain commits after the handler returns, would deadlock SQLite's single writer connection the
+  first time a handler touched `db.Writer()` (`go/store/store.go`). Store functions called inside therefore take the
+  `*sql.Tx`. The chain gains the store (`rpc.WithReplay(db, ReplayMethods)`, wired in the kit-owned `main.go`). Only
+  a success is stored; a refused call leaves nothing, so its retry runs again and is refused again.
 - A replay-marked handler that returns success for a keyed call without having used `rpc.ReplayTx` fails the call
   with `internal` and one ERROR line naming the method: a programming error, caught by the tenant's first test of
   that method. Without a key the same handler runs as any other (`rpc.ReplayTx` is then a plain transaction), so a
@@ -213,6 +230,13 @@ No new image, service, secret, volume or platform change; `platform-drift` is un
   JavaScript. With JavaScript off it shows one kit notice, "This screen needs JavaScript", and nothing else. Every
   screen outside the group keeps the rule, and so do the kit's own forms. What the API accepts is unchanged by where
   a command was queued.
+- **Section 8.2 gains a second table for `(offline)` screens (owner decision):** today it says "Optimistic UI is not
+  used for writes whose refusal is possible" and fixes the offline sentence as "No connection, so this wasn't
+  saved". An outbox write is the opposite: saved on the device at once, sent later, possibly refused later. Proposed
+  fixed wording, used only under the group: saved offline, "Saved on this phone. It will be sent when you're back
+  online."; sent, no message (the sync status changes); refused later, "This couldn't be saved to your account:
+  <the refusal's sentence>. It's kept here until you discard it."; stuck, "Something went wrong on our side and
+  this hasn't been sent. Try again, or discard it." Screens outside the group keep 8.2 as it is.
 - New component `SyncStatus` (`@hom3lab/tenant-kit-ui`), in the shell header only when `ui.offline` is on: one word
   and a count, never colour alone (principle 2): "Synced", "N waiting", "Offline · N waiting", "Sign in to sync",
   "N not accepted".
@@ -238,10 +262,18 @@ No new image, service, secret, volume or platform change; `platform-drift` is un
 ### 9. Public pages (rides in the same release; independent of `ui.offline`)
 
 Pages under the route group `ui/src/routes/(public)/` are reachable without a session: the kit's `signedIn` handle
-lets through any request whose route id is inside the group. Their server code calls the API with `api.forService`,
-so only RPCs whose `access` is `public` answer. `originGuard` still applies. The group is always available (no key);
-a tenant with no such directory is unchanged. `tenantkit check` refuses a page in the group that imports the session
-user. Rate limits for such paths are the manifest's `rate_limits`, as for login.
+lets through any request whose route id is inside the group. `originGuard` still applies. The group is always
+available (no key); a tenant with no such directory is unchanged.
+
+Their server code must not use the UI server's own privilege: `api.forService` and `api.forRequest` send the internal
+token, whose principal passes every `service` rule and any permission `roles.yaml` gives the internal service
+(`go/rpc/chain.go`, `go/acl/store.go`). `tenant-kit-server` gains `api.anonymous()`: the same typed clients with no
+`Authorization` header, so the API sees an anonymous caller and only RPCs whose `access` is `public` answer.
+`tenantkit check` refuses a file under the group that references `forService`, `forRequest`, `locals.user` or the
+internal token. That check is a lint, not a boundary (a helper module outside the group can still be imported): the
+`add-screen` skill says so, and a tenant's review covers it. The API cannot see the visitor's address on an anonymous
+call (it trusts `X-Client-Address` only beside the internal token), so throttling such pages is the manifest's
+`rate_limits` at the edge, as for login.
 
 ### 10. Failure modes
 
@@ -266,11 +298,17 @@ user. Rate limits for such paths are the manifest's `rate_limits`, as for login.
 - `protoc-gen-tenantkit` goldens for the option and its refusals; `refsvc` gains one replay-marked method.
 - `tenant-kit-ui/offline`: store and outbox against `fake-indexeddb`: atomic write, order, states, backoff, lock and
   lease election, `onApplied`, user partition, sign-out.
-- Generated tenant (`ui.offline` on): the sample `Item` gets one offline page and one replay-marked RPC. New
-  `e2e/offline.spec.ts`: load, go offline (Playwright), reload an offline route, create, see "1 waiting", go online,
-  see it on the server-rendered list exactly once; the same batch posted twice; session ended mid-drain; a refused
-  entry in the sync sheet; a non-offline route offline shows the kit page; the never-cached list; a waiting worker
-  does not reload the page. `nojs.spec.ts` gains the JavaScript notice.
+- `tenant-kit-server`: the upload route against the in-process API stub: every row of § 5's table, `wrong_user`,
+  the same batch posted twice, 401 mid-batch; `api.anonymous()` reaches a `public` method and no other.
+- Generated tenant, kit-owned and independent of the sample (a tenant deletes the sample; trackstand will):
+  `e2e/offline.spec.ts`: load, go offline (Playwright), an offline route still renders; a non-offline route shows the
+  kit page; the never-cached list; a waiting worker does not reload the page; the empty sync sheet; a batch naming
+  a method that is not replay-marked is `not_replayable`. `nojs.spec.ts` gains the JavaScript notice.
+- Generated tenant, tenant-owned and written once, only with the key: the sample's `CreateItem` is replay-marked and
+  uses `rpc.ReplayTx` (a conditional in the tenant-owned sample templates, as for `HasSSO`); a server-rendered
+  `(app)/items` list and an `(offline)/items/new` page; `e2e/offline-items.spec.ts`: create offline, see
+  "1 waiting", go online, see the item on the list exactly once; session ended mid-drain; a refused entry and a
+  stuck entry in the sync sheet. Kit CI runs it on every generated tenant with the key.
 - Covering set: two new configurations (`api-ui-local-offline`, `api-ui-sso-postgres-offline`);
   `coverage_test.go` requires the key. The cross product is unchanged. `upgrade-from` must stay green.
 - Reference tenant: baselines for the sync status states and the sync sheet (updated by hand, as its README says).
@@ -290,3 +328,15 @@ user. Rate limits for such paths are the manifest's `rate_limits`, as for login.
 1. Principle 4's exception for `(offline)` screens (§ 7).
 2. Sign-out with unsent changes: the two-choice prompt (§ 3), rather than refusing sign-out or discarding.
 3. Retention of 90 days for idempotency keys, fixed, not configurable (§ 5).
+4. Section 8.2's second table and its four sentences for `(offline)` screens (§ 7).
+
+## Calls made in writing this (mine; say if any is wrong)
+
+- The browser library is a subpath of `@hom3lab/tenant-kit-ui`, not a third npm package (§ 4).
+- The key is for tenants generated with it; switching it on later is refused for now (Non-goals).
+- A server error that repeats five times blocks the queue and asks the person, rather than being skipped or
+  dropped (§ 4).
+- `rpc.ReplayTx`'s callback returns the response (§ 5).
+- Public pages get an anonymous API client instead of the UI server's internal one (§ 9).
+- The offline key is covered by two covering-set configurations, not by the cross product (§ 11).
+- The public-pages group ships in this release and document although it does not depend on the key (§ 9).
