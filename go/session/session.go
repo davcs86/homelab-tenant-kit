@@ -215,13 +215,35 @@ func (m *Manager) Create(ctx context.Context, userID, source string) (string, ti
 }
 
 // CreateWith is Create recording meta with the session.
-func (m *Manager) CreateWith(ctx context.Context, userID, source string, meta Meta) (string, time.Time, error) {
+func (m *Manager) CreateWith(ctx context.Context, userID, source string, meta Meta) (token string, expires time.Time, err error) {
+	tx, err := m.db.Writer().BeginTx(ctx, nil)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("session: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	if token, expires, err = m.CreateTx(ctx, tx, userID, source, meta); err != nil {
+		return "", time.Time{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return "", time.Time{}, fmt.Errorf("session: %w", err)
+	}
+	return token, expires, nil
+}
+
+// CreateTx is CreateWith inside the caller's tx: the session exists only if the caller commits, and its lifetime
+// follows the user's roles as tx reads them, so a user created or admitted earlier in tx gets their roles' policy. An
+// SSO invitation spends its token, admits the person and starts their session in one transaction this way.
+func (m *Manager) CreateTx(ctx context.Context, tx *sql.Tx, userID, source string, meta Meta) (string, time.Time, error) {
 	if meta.DeviceLabel != "" && !deviceLabel.MatchString(meta.DeviceLabel) {
 		return "", time.Time{}, ErrDeviceLabel
 	}
 	policy := m.def
 	if len(m.roles) > 0 {
-		roles, err := acl.UserRoles(ctx, m.db, userID)
+		roles, err := acl.UserRolesTx(ctx, tx, userID)
 		if err != nil {
 			return "", time.Time{}, err
 		}
@@ -237,12 +259,11 @@ func (m *Manager) CreateWith(ctx context.Context, userID, source string, meta Me
 	}
 	now := m.now()
 	expires := time.Unix(now.Add(policy.TTL).Unix(), 0)
-	w := m.db.Writer()
-	if _, err := w.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= $1`, now.Unix()); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= $1`, now.Unix()); err != nil {
 		return "", time.Time{}, fmt.Errorf("session: purge expired: %w", err)
 	}
 	// The user row is held until the insert commits: a concurrent disable then revokes this session too.
-	res, err := w.ExecContext(ctx, `INSERT INTO sessions (token_hash, id, user_id, source, device_label, created_at, last_seen_at, expires_at)
+	res, err := tx.ExecContext(ctx, `INSERT INTO sessions (token_hash, id, user_id, source, device_label, created_at, last_seen_at, expires_at)
 		SELECT $1, $2, id, $3, $4, $5, $5, $6 FROM users WHERE id = $7 AND disabled = FALSE`+m.db.ForShare(),
 		hash, hex.EncodeToString(raw[:]), source, sql.NullString{String: meta.DeviceLabel, Valid: meta.DeviceLabel != ""},
 		now.Unix(), expires.Unix(), userID)

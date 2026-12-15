@@ -174,7 +174,7 @@ func Outcome(err error) string {
 	case errors.Is(err, identity.ErrNoUser), errors.Is(err, session.ErrNoToken), errors.Is(err, ErrNoIdentity),
 		errors.Is(err, directory.ErrNoCleanup):
 		return "not_found"
-	case errors.Is(err, local.ErrUsernameTaken), errors.Is(err, session.ErrTokenNameTaken),
+	case errors.Is(err, local.ErrUsernameTaken), errors.Is(err, identity.ErrUsernameTaken), errors.Is(err, session.ErrTokenNameTaken),
 		errors.Is(err, identity.ErrIdentityTaken), errors.Is(err, identity.ErrLinkRequired), errors.Is(err, identity.ErrAlreadyLinked):
 		return "exists"
 	case errors.Is(err, identity.ErrNoRole):
@@ -274,28 +274,32 @@ func (a *Admin) LinkSignedIn(ctx context.Context, userID string, res identity.Re
 // change would leave no manager.
 func (a *Admin) SetDisabled(ctx context.Context, actor Actor, userID string, disabled bool) (err error) {
 	defer func() { a.Audit(ctx, actor, "SetUserDisabled", userID, err) }()
-	return a.guarded(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE users SET disabled = $1, updated_at = $3 WHERE id = $2`, disabled, userID, time.Now().Unix())
-		if err != nil {
-			return fmt.Errorf("useradmin: update user: %w", err)
-		}
-		if n, err := res.RowsAffected(); err != nil {
-			return fmt.Errorf("useradmin: update user: %w", err)
-		} else if n == 0 {
-			return identity.ErrNoUser
-		}
-		if !disabled {
-			return nil
-		}
-		if err := identity.RevokeAll(ctx, tx, userID); err != nil {
-			return err
-		}
-		current, err := acl.UserRolesTx(ctx, tx, userID)
-		if err != nil {
-			return err
-		}
-		return a.cleanUp(ctx, tx, userID, current)
-	})
+	return a.guarded(ctx, func(tx *sql.Tx) error { return a.SetDisabledTx(ctx, tx, userID, disabled) })
+}
+
+// SetDisabledTx is SetDisabled's change inside tx, with no audit line: run it in Guarded's change, which guards and
+// audits it, beside the tenant's own writes.
+func (a *Admin) SetDisabledTx(ctx context.Context, tx *sql.Tx, userID string, disabled bool) error {
+	res, err := tx.ExecContext(ctx, `UPDATE users SET disabled = $1, updated_at = $3 WHERE id = $2`, disabled, userID, time.Now().Unix())
+	if err != nil {
+		return fmt.Errorf("useradmin: update user: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("useradmin: update user: %w", err)
+	} else if n == 0 {
+		return identity.ErrNoUser
+	}
+	if !disabled {
+		return nil
+	}
+	if err := identity.RevokeAll(ctx, tx, userID); err != nil {
+		return err
+	}
+	current, err := acl.UserRolesTx(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	return a.cleanUp(ctx, tx, userID, current)
 }
 
 // cleanUp runs, inside tx, the cleanup of a user who loses every role, current being the roles they held: the hook with
@@ -327,47 +331,54 @@ func (a *Admin) Unlink(ctx context.Context, actor Actor, userID, issuer string) 
 	if issuer == identity.LocalIssuer {
 		return identity.ErrLocalIssuer
 	}
-	return a.guarded(ctx, func(tx *sql.Tx) error {
-		if err := exists(ctx, tx, userID); err != nil {
-			return err
+	return a.guarded(ctx, func(tx *sql.Tx) error { return a.UnlinkTx(ctx, tx, userID, issuer) })
+}
+
+// UnlinkTx is Unlink's change inside tx, with no audit line: run it in Guarded's change, which guards and audits it,
+// beside the tenant's own writes.
+func (a *Admin) UnlinkTx(ctx context.Context, tx *sql.Tx, userID, issuer string) error {
+	if issuer == identity.LocalIssuer {
+		return identity.ErrLocalIssuer
+	}
+	if err := exists(ctx, tx, userID); err != nil {
+		return err
+	}
+	current, err := acl.UserRolesTx(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
+	if err != nil {
+		return fmt.Errorf("useradmin: unlink: %w", err)
+	}
+	removed, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("useradmin: unlink: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+		return fmt.Errorf("useradmin: end the sessions: %w", err)
+	}
+	if removed == 0 {
+		return nil
+	}
+	if err := identity.Touch(ctx, tx, userID, time.Now()); err != nil {
+		return err
+	}
+	var others bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer <> $2)`,
+		userID, identity.LocalIssuer).Scan(&others); err != nil {
+		return fmt.Errorf("useradmin: read identities: %w", err)
+	}
+	if others {
+		return nil
+	}
+	for _, q := range []string{`DELETE FROM directory_roles WHERE user_id = $1`, `DELETE FROM assignments WHERE user_id = $1`,
+		`DELETE FROM tenantkit_directory_hold WHERE user_id = $1`} {
+		if _, err := tx.ExecContext(ctx, q, userID); err != nil {
+			return fmt.Errorf("useradmin: clear the roles: %w", err)
 		}
-		current, err := acl.UserRolesTx(ctx, tx, userID)
-		if err != nil {
-			return err
-		}
-		res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
-		if err != nil {
-			return fmt.Errorf("useradmin: unlink: %w", err)
-		}
-		removed, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("useradmin: unlink: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
-			return fmt.Errorf("useradmin: end the sessions: %w", err)
-		}
-		if removed == 0 {
-			return nil
-		}
-		if err := identity.Touch(ctx, tx, userID, time.Now()); err != nil {
-			return err
-		}
-		var others bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer <> $2)`,
-			userID, identity.LocalIssuer).Scan(&others); err != nil {
-			return fmt.Errorf("useradmin: read identities: %w", err)
-		}
-		if others {
-			return nil
-		}
-		for _, q := range []string{`DELETE FROM directory_roles WHERE user_id = $1`, `DELETE FROM assignments WHERE user_id = $1`,
-			`DELETE FROM tenantkit_directory_hold WHERE user_id = $1`} {
-			if _, err := tx.ExecContext(ctx, q, userID); err != nil {
-				return fmt.Errorf("useradmin: clear the roles: %w", err)
-			}
-		}
-		return a.cleanUp(ctx, tx, userID, current)
-	})
+	}
+	return a.cleanUp(ctx, tx, userID, current)
 }
 
 // Relink replaces userID's identity from issuer with one whose subject is subject, in one transaction (spec 2026-12-09
@@ -377,27 +388,41 @@ func (a *Admin) Unlink(ctx context.Context, actor Actor, userID, issuer string) 
 // identity from issuer, and identity.ErrIdentityTaken when another user holds the new one.
 func (a *Admin) Relink(ctx context.Context, actor Actor, userID, issuer, subject string) (err error) {
 	defer func() { a.Audit(ctx, actor, "RelinkIdentity", userID, err) }()
+	if err := checkRelink(issuer, subject); err != nil {
+		return err
+	}
+	return a.guarded(ctx, func(tx *sql.Tx) error { return a.RelinkTx(ctx, tx, userID, issuer, subject) })
+}
+
+// RelinkTx is Relink's change inside tx, with no audit line: run it in Guarded's change, which guards and audits it,
+// beside the tenant's own writes.
+func (a *Admin) RelinkTx(ctx context.Context, tx *sql.Tx, userID, issuer, subject string) error {
+	if err := checkRelink(issuer, subject); err != nil {
+		return err
+	}
+	if err := exists(ctx, tx, userID); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
+	if err != nil {
+		return fmt.Errorf("useradmin: relink: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("useradmin: relink: %w", err)
+	} else if n == 0 {
+		return ErrNoIdentity
+	}
+	return identity.Link(ctx, tx, userID, issuer, subject)
+}
+
+func checkRelink(issuer, subject string) error {
 	switch {
 	case issuer == identity.LocalIssuer:
 		return identity.ErrLocalIssuer
 	case issuer == "" || subject == "":
 		return errors.New("useradmin: a relink needs the issuer and the new subject")
 	}
-	return a.guarded(ctx, func(tx *sql.Tx) error {
-		if err := exists(ctx, tx, userID); err != nil {
-			return err
-		}
-		res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
-		if err != nil {
-			return fmt.Errorf("useradmin: relink: %w", err)
-		}
-		if n, err := res.RowsAffected(); err != nil {
-			return fmt.Errorf("useradmin: relink: %w", err)
-		} else if n == 0 {
-			return ErrNoIdentity
-		}
-		return identity.Link(ctx, tx, userID, issuer, subject)
-	})
+	return nil
 }
 
 // RevokeRole removes a role from a user; removing a role the user lacks is not an error. It returns
@@ -479,6 +504,15 @@ func (a *Admin) CreateToken(ctx context.Context, actor Actor, userID, name strin
 func (a *Admin) RevokeToken(ctx context.Context, actor Actor, userID, id string) (err error) {
 	defer func() { a.Audit(ctx, actor, "RevokeToken", id, err) }()
 	return session.NewTokens(a.db).Revoke(ctx, userID, id)
+}
+
+// Guarded runs change in one write transaction behind the last-manager guard and writes one audit line for it, naming
+// actor, action and target, an id: it is how a tenant runs UnlinkTx, SetDisabledTx or RelinkTx, with the role-loss hook
+// they run, and its own writes, all committed or none. Any error from change rolls everything back; a change that
+// leaves no manager is ErrLastManager.
+func (a *Admin) Guarded(ctx context.Context, actor Actor, action, target string, change func(tx *sql.Tx) error) (err error) {
+	defer func() { a.Audit(ctx, actor, action, target, err) }()
+	return a.guarded(ctx, change)
 }
 
 // guardLock serialises every guarded change, so each counts managers after the last one committed.

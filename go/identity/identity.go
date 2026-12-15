@@ -246,17 +246,13 @@ type Admitted struct {
 // A change to a holder's roles, cleared or recorded, is told to a.Changes in the same transaction.
 func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 	res := a.Result
-	if res.Issuer == "" || res.Subject == "" || res.Issuer == LocalIssuer {
-		return Admitted{}, errors.New("identity: admission needs an external issuer and a subject")
-	}
-	accounts, err := ParseExternalAccounts(string(a.Accounts))
-	if err != nil {
+	if _, err := checkAdmission(a); err != nil {
 		return Admitted{}, err
 	}
 	var out Admitted
 	var disabled bool
 	// Outside the transaction only a found holder is final: the reads are not one snapshot.
-	err = db.Reader().QueryRowContext(ctx, `SELECT u.id, u.username, u.disabled FROM identities i JOIN users u ON u.id = i.user_id
+	err := db.Reader().QueryRowContext(ctx, `SELECT u.id, u.username, u.disabled FROM identities i JOIN users u ON u.id = i.user_id
 		WHERE i.issuer = $1 AND i.subject = $2`, res.Issuer, res.Subject).Scan(&out.ID, &out.Username, &disabled)
 	switch {
 	case err == nil && disabled:
@@ -268,39 +264,14 @@ func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 	}
 	var noRole bool
 	err = writeTx(ctx, db, func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, `SELECT u.id, u.username, u.disabled FROM identities i JOIN users u ON u.id = i.user_id
-			WHERE i.issuer = $1 AND i.subject = $2`, res.Issuer, res.Subject).Scan(&out.ID, &out.Username, &disabled)
-		switch {
-		case err == nil && disabled:
-			return ErrDisabled
-		case err == nil:
-		case !errors.Is(err, sql.ErrNoRows):
-			return fmt.Errorf("identity: read identities: %w", err)
-		case accounts != ProvisionAccounts:
-			return ErrNotLinked
-		case len(a.Roles) == 0:
-			return ErrNoRole
-		default:
-			if out.ID, err = createExternal(ctx, tx, res.Username, res.Issuer, res.Subject); err != nil {
-				return err
-			}
-			out.Username, out.Created = FoldUsername(res.Username), true
-		}
-		now := time.Now()
-		// A holder in no role group keeps no stale roles: they are cleared and committed, then the person refused.
-		if len(a.Roles) == 0 {
+		var err error
+		out, err = AdmitTx(ctx, tx, a)
+		// The holder's cleared roles are committed, then the person refused.
+		if errors.Is(err, ErrNoRole) {
 			noRole = true
-			return setRoles(ctx, tx, out.ID, nil, a.Changes, now)
-		}
-		if !a.Record && !out.Created {
 			return nil
 		}
-		if a.Record {
-			if err := RecordSignIn(ctx, tx, out.ID, res.Issuer, res.Subject, a.DirectoryUserID, now); err != nil {
-				return err
-			}
-		}
-		return setRoles(ctx, tx, out.ID, a.Roles, a.Changes, now)
+		return err
 	})
 	// Losing a race to a concurrent first use: the winner's committed user is the answer.
 	if errors.Is(err, ErrLinkRequired) || errors.Is(err, ErrIdentityTaken) {
@@ -311,12 +282,73 @@ func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 		}
 	}
 	if err == nil && noRole {
-		return Admitted{ID: out.ID, Username: out.Username}, ErrNoRole
+		return out, ErrNoRole
 	}
 	if err != nil {
 		return Admitted{}, err
 	}
 	return out, nil
+}
+
+// AdmitTx is Admit's decision made inside the caller's tx, so that one transaction can also, say, spend an invitation
+// and start the person's session (Manager.CreateTx). Its refusals are Admit's, and ErrNoRole comes with the holder's id
+// and username after their roles are cleared in tx: they stay cleared only if the caller commits. It does not retry a
+// lost race to a concurrent first use: ErrLinkRequired or ErrIdentityTaken then leaves tx unusable on PostgreSQL, and
+// the caller retries in a new transaction.
+func AdmitTx(ctx context.Context, tx *sql.Tx, a Admission) (Admitted, error) {
+	res := a.Result
+	accounts, err := checkAdmission(a)
+	if err != nil {
+		return Admitted{}, err
+	}
+	var out Admitted
+	var disabled bool
+	err = tx.QueryRowContext(ctx, `SELECT u.id, u.username, u.disabled FROM identities i JOIN users u ON u.id = i.user_id
+		WHERE i.issuer = $1 AND i.subject = $2`, res.Issuer, res.Subject).Scan(&out.ID, &out.Username, &disabled)
+	switch {
+	case err == nil && disabled:
+		return Admitted{}, ErrDisabled
+	case err == nil:
+	case !errors.Is(err, sql.ErrNoRows):
+		return Admitted{}, fmt.Errorf("identity: read identities: %w", err)
+	case accounts != ProvisionAccounts:
+		return Admitted{}, ErrNotLinked
+	case len(a.Roles) == 0:
+		return Admitted{}, ErrNoRole
+	default:
+		if out.ID, err = createExternal(ctx, tx, res.Username, res.Issuer, res.Subject); err != nil {
+			return Admitted{}, err
+		}
+		out.Username, out.Created = FoldUsername(res.Username), true
+	}
+	now := time.Now()
+	// A holder in no role group keeps no stale roles: they are cleared, then the person refused.
+	if len(a.Roles) == 0 {
+		if err := setRoles(ctx, tx, out.ID, nil, a.Changes, now); err != nil {
+			return Admitted{}, err
+		}
+		return Admitted{ID: out.ID, Username: out.Username}, ErrNoRole
+	}
+	if !a.Record && !out.Created {
+		return out, nil
+	}
+	if a.Record {
+		if err := RecordSignIn(ctx, tx, out.ID, res.Issuer, res.Subject, a.DirectoryUserID, now); err != nil {
+			return Admitted{}, err
+		}
+	}
+	if err := setRoles(ctx, tx, out.ID, a.Roles, a.Changes, now); err != nil {
+		return Admitted{}, err
+	}
+	return out, nil
+}
+
+// checkAdmission refuses an admission with no external issuer or subject, or with an unknown accounts setting.
+func checkAdmission(a Admission) (ExternalAccounts, error) {
+	if a.Issuer == "" || a.Subject == "" || a.Issuer == LocalIssuer {
+		return "", errors.New("identity: admission needs an external issuer and a subject")
+	}
+	return ParseExternalAccounts(string(a.Accounts))
 }
 
 // RecordSignIn records, inside tx, a sign-in through a directory source: the LLDAP user id directoryUserID on the
@@ -457,6 +489,60 @@ func createExternal(ctx context.Context, tx *sql.Tx, username, issuer, subject s
 	if username == "" {
 		return "", ErrNoUsername
 	}
+	id, err := createUser(ctx, tx, username)
+	if errors.Is(err, ErrUsernameTaken) {
+		return "", ErrLinkRequired
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO identities (user_id, issuer, subject) VALUES ($1, $2, $3)`, id, issuer, subject); err != nil {
+		if store.IsUniqueViolation(err) {
+			return "", ErrIdentityTaken
+		}
+		return "", fmt.Errorf("identity: create identity: %w", err)
+	}
+	return id, nil
+}
+
+// ErrUsernameTaken refuses to create a user whose username, ignoring ASCII case, another user holds.
+var ErrUsernameTaken = errors.New("identity: the username is taken")
+
+// CreateUserTx adds, inside tx, a user named username, folded, holding no identity, password or session, and assigns
+// them roles, which acl.UserRoles reads until an external identity is linked (OQ-7). It returns the new user's id. An
+// unknown role is acl.ErrUnknownRole, a username that does not match UsernamePattern once folded is ErrUsernameFormat,
+// and a username in use is ErrUsernameTaken; the caller rolls tx back on any error.
+func CreateUserTx(ctx context.Context, tx *sql.Tx, username string, roles ...string) (string, error) {
+	id, err := createUser(ctx, tx, username)
+	if err != nil {
+		return "", err
+	}
+	for _, role := range roles {
+		res, err := tx.ExecContext(ctx, `INSERT INTO assignments (user_id, role) SELECT $1, name FROM roles WHERE name = $2
+			ON CONFLICT DO NOTHING`, id, role)
+		if err != nil {
+			return "", fmt.Errorf("identity: assign role: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return "", fmt.Errorf("identity: assign role: %w", err)
+		}
+		if n > 0 {
+			continue
+		}
+		var known bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM roles WHERE name = $1)`, role).Scan(&known); err != nil {
+			return "", fmt.Errorf("identity: read roles: %w", err)
+		}
+		if !known {
+			return "", fmt.Errorf("%w %q", acl.ErrUnknownRole, role)
+		}
+	}
+	return id, nil
+}
+
+// createUser adds the users row for username, folded, inside tx.
+func createUser(ctx context.Context, tx *sql.Tx, username string) (string, error) {
 	// Any non-ASCII byte is refused before the case change: Unicode case folding maps distinct names to one.
 	for i := range len(username) {
 		if username[i] >= utf8.RuneSelf {
@@ -472,25 +558,19 @@ func createExternal(ctx context.Context, tx *sql.Tx, username, issuer, subject s
 		return "", fmt.Errorf("identity: read users: %w", err)
 	}
 	if taken {
-		return "", ErrLinkRequired
+		return "", ErrUsernameTaken
 	}
 	id, err := NewUserID()
 	if err != nil {
 		return "", err
 	}
-	// A concurrent transaction can take the username or the identity after the checks: the constraints refuse.
+	// A concurrent transaction can take the username after the check: the constraint refuses.
 	now := time.Now().Unix()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO users (id, username, created_at, updated_at) VALUES ($1, $2, $3, $3)`, id, username, now); err != nil {
 		if store.IsUniqueViolation(err) {
-			return "", ErrLinkRequired
+			return "", ErrUsernameTaken
 		}
 		return "", fmt.Errorf("identity: create user: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO identities (user_id, issuer, subject) VALUES ($1, $2, $3)`, id, issuer, subject); err != nil {
-		if store.IsUniqueViolation(err) {
-			return "", ErrIdentityTaken
-		}
-		return "", fmt.Errorf("identity: create identity: %w", err)
 	}
 	return id, nil
 }
