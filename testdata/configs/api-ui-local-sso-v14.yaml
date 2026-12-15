@@ -15,5 +15,6 @@ bind: {api: API_ADDR, probe: PROBE_ADDR, relay: {env: RELAY_ADDR, when_unset: of
 store_options: {secure_delete: true}
 audit: {usernames: hashed}
 directory: {ldap: true}
-ui: {token_screen: false}
+ui: {token_screen: false, public_paths: [/theme, /invite/*, /reset/*, /healthz/reminders]}
+admin_cli: {unlink: false}
 sessions: {ttl: 720h, sliding: true, touch_interval: 1h, roles: {admin: {ttl: 12h, sliding: false}}}

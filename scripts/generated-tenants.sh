@@ -21,6 +21,26 @@ generate() {
   "$KIT/scripts/retry-on-go-network.sh" --clean "$2" -- "$STATE/bin/tenantkit" new --config "$1" --kit-path "$KIT/go" "$2"
 }
 
+# overlay <config> <dir>: a covering configuration's own tenant-owned files (testdata/overlays/<name>/, see its
+# README; a test names another directory in GENERATED_TENANTS_OVERLAYS), laid over its tenant so the tenant's own steps
+# exercise what the kit lets a tenant replace. A path the tenant's tenantkit.sum lists as kit-owned, tenantkit.yaml or
+# tenantkit.sum is refused.
+overlay() {
+  local from rel owned
+  from="${GENERATED_TENANTS_OVERLAYS:-$KIT/testdata/overlays}/$(basename "$1" .yaml)"
+  [ -d "$from" ] || return 0
+  owned="$({ sed -n 's/^[0-9a-f]\{64\}  //p' "$2/tenantkit.sum"; printf '%s\n' tenantkit.sum tenantkit.yaml; } | sort -u)"
+  while IFS= read -r -d '' rel; do
+    rel="${rel#./}"
+    if grep -qxF -- "$rel" <<<"$owned"; then
+      echo "overlay: $from holds $rel, which the kit owns" >&2
+      return 1
+    fi
+  done < <(cd "$from" && find . -type f -print0)
+  step "overlay: $(basename "$from")"
+  cp -R "$from/." "$2/"
+}
+
 # codegen_image <config>: the codegen image at the tag the tenant runs, which `tenantkit new` already generates with:
 # loaded by the workflow, or built here once.
 codegen_image() {
@@ -147,6 +167,7 @@ one() {
   codegen_image "$config"
   step "generate"
   generate "$config" "$dir"
+  overlay "$config" "$dir"
   cd "$dir"
   mod_download
   steps_always

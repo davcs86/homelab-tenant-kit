@@ -1,3 +1,26 @@
 # Differences from the v1.3.5 render that the regeneration test allows; each names its reason (a spec item or task,
 # and a behavioural test). Empty at v1.3.5: every configuration renders the bytes it rendered at the tag.
-[]
+- path: ui/src/hooks.server.ts
+  change: modified
+  reason: "Phase 6 Task A8: G23 v1.4, OQ-12: the tenant's own handle (the ui/src/lib/slots/handle.ts slot) runs after sessionHandle and before signedIn; ui.public_paths, when set, join PUBLIC (exact paths) and PUBLIC_UNDER (patterns ending in /*); unset, PUBLIC is unchanged and the default handle passes every request on (TestUISlots, TestUIPublicPaths; auth.spec.ts with api-ui-local-sso-v14's public paths; the kit's end-to-end specs unchanged)"
+- path: ui/src/routes/(app)/+layout.svelte
+  change: modified
+  reason: "Phase 6 Task A8: G23 v1.4: the layout draws the tenant-owned Layout slot (ui/src/lib/slots/Layout.svelte), handing it the app name, the kit's entries, its drawer pages and the signed-in user, instead of AppShell; the default Layout draws the same AppShell, so the shell is unchanged (TestUISlots; shell.spec.ts, a11y.spec.ts and the reference tenant's visual baselines unchanged; slots.spec.ts on api-ui-local-sso-v14's overlay)"
+- path: ui/src/routes/(app)/account/+page.svelte
+  change: modified
+  reason: "Phase 6 Task A8: G23 v1.4: after AccountScreen the account page draws each section of the tenant-owned ui/src/lib/slots/account.ts in a card titled by it, given its load's data; the default has none, so nothing more is drawn (TestUISlots; account.spec.ts and the visual baselines unchanged; slots.spec.ts on api-ui-local-sso-v14's overlay)"
+- path: ui/src/routes/(app)/account/+page.server.ts
+  change: modified
+  reason: "Phase 6 Task A8: G23 v1.4: the account page's load also returns sections, each section's load run with the signed-in person's API clients (none by default); without local or sso the page gains that load (TestUISlots; account.spec.ts unchanged; slots.spec.ts on api-ui-local-sso-v14's overlay)"
+- path: ui/src/lib/slots/Layout.svelte
+  change: added
+  reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned layout slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default draws the kit's AppShell with what the layout hands it (TestUISlots, TestUpgradeAddsUISlotsOnce)"
+- path: ui/src/lib/slots/account.ts
+  change: added
+  reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned account sections slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default lists no section (TestUISlots, TestUpgradeAddsUISlotsOnce)"
+- path: ui/src/lib/slots/handle.ts
+  change: added
+  reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned server hook slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default passes each request on (TestUISlots, TestUpgradeAddsUISlotsOnce)"
+- path: tenantkit.sum
+  change: modified
+  reason: "Phase 6 Task A8: G23 v1.4: records the digests of ui/src/hooks.server.ts, the (app) layout and the account page above (TestUISlots)"

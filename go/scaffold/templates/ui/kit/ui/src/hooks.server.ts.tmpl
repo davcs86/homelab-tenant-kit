@@ -3,19 +3,35 @@ import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
 import { originGuard, sessionHandle } from '@hom3lab/tenant-kit-server';
 import { readTheme, THEME_RESOLVE_SCRIPT } from '@hom3lab/tenant-kit-ui';
 import { server } from './lib/server/api.js';
+import { handle as tenantHandle } from './lib/slots/handle.js';
 
 // Reachable without a session; every other path redirects an anonymous visitor to /login.
+[[- if .UI.PublicPaths]]
+// The app's own, tenantkit.yaml's ui.public_paths, follow the kit's; PUBLIC_UNDER admits every path below a pattern.
+[[- end]]
 const PUBLIC = new Set([
 	'/login',
 	'/logout',
 	'/healthz',
 	'/healthz/api'[[if .HasSSO]],
 	'/auth/login',
-	'/auth/callback'[[end]]
+	'/auth/callback'[[end]][[range .PublicExact]],
+	'[[.]]'[[end]]
 ]);
+[[- if .PublicUnder]]
+const PUBLIC_UNDER = [ [[- range $i, $p := .PublicUnder]][[if $i]], [[end]]'[[$p]]'[[end -]] ];
+[[- end]]
 
 const signedIn: Handle = async ({ event, resolve }) => {
+[[- if .PublicUnder]]
+	const path = event.url.pathname;
+	if (
+		!(PUBLIC.has(path) || PUBLIC_UNDER.some((under) => path.startsWith(under))) &&
+		(await event.locals.user) === null
+	) {
+[[- else]]
 	if (!PUBLIC.has(event.url.pathname) && (await event.locals.user) === null) {
+[[- end]]
 		redirect(303, '/login');
 	}
 	return resolve(event);
@@ -41,7 +57,9 @@ export const init: ServerInit = () => {
 export const handle: Handle = (input) => {
 	if (!handler) {
 		const { env, api } = server();
-		handler = sequence(originGuard(env.origin), sessionHandle(api), signedIn, theme);
+		// The app's own handle (lib/slots/handle.ts) sees the session the kit read, before an anonymous visitor is sent
+		// to /login.
+		handler = sequence(originGuard(env.origin), sessionHandle(api), tenantHandle, signedIn, theme);
 	}
 	return handler(input);
 };

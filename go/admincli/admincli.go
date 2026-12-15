@@ -3,6 +3,7 @@ package admincli
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -46,6 +47,7 @@ const usage = `usage: admin <verb>
   unlink <username> [--issuer <issuer>]                   removes the identity and ends the user's sessions
       the issuer defaults to the service's single sign-on issuer (with tenantkit.yaml's directory); removing the
       user's last identity from a directory or a provider also runs the role-loss hook and clears their roles
+      refused when tenantkit.yaml sets admin_cli.unlink false: the tenant unlinks people its own way
   relink <username> --issuer <issuer> --subject <subject> replaces the identity from the issuer, keeping the roles
 With tenantkit.yaml's directory, in the running API container (docker compose exec <tenant>-api):
   enable <username>                      a directory user is resolved first and must hold a role
@@ -80,6 +82,9 @@ type Env struct {
 	Cleanup       *directory.Runner
 	// Issuer is the identity unlink removes when --issuer is not given; empty, --issuer is needed.
 	Issuer string
+	// UnlinkOff is tenantkit.yaml's admin_cli.unlink false: unlink refuses, naming Tenant, which unlinks people through
+	// its own path (spec 2026-12-09 §8.3).
+	UnlinkOff bool
 }
 
 // needsDirectory refuses verb unless the directory's refresher and runner are here.
@@ -259,6 +264,11 @@ func run(ctx context.Context, env Env, args []string) error {
 	case "create-external", "link":
 		return external(ctx, env, verb, rest)
 	case "unlink":
+		if env.UnlinkOff {
+			tenant := cmp.Or(env.Tenant, "this tenant")
+			return fmt.Errorf("admin: unlink is off for %s (tenantkit.yaml admin_cli.unlink: false): unlink people through "+
+				"%s's own admin path, which also removes what %s keeps for them", tenant, tenant, tenant)
+		}
 		return unlink(ctx, env, rest)
 	case "relink":
 		return relink(ctx, env, rest)

@@ -40,7 +40,10 @@ generate() {
   cp "$1" "$2/tenantkit.yaml"
   for f in $(sed -n 's/^# files: //p' "$1"); do mkdir -p "$2/$(dirname "$f")"; echo "$f" >"$2/$f"; done
 }
-steps_always() { echo "always $(sed -n 's/^name: //p' tenantkit.yaml)" >>"$CALLS"; }
+steps_always() {
+  echo "always $(sed -n 's/^name: //p' tenantkit.yaml)" >>"$CALLS"
+  [ ! -f ui/slot.ts ] || echo "overlaid $(sed -n 's/^name: //p' tenantkit.yaml)" >>"$CALLS"
+}
 steps_code() {
   local name does
   name="$(sed -n 's/^name: //p' tenantkit.yaml)"
@@ -123,6 +126,16 @@ check "its log says so" grep -q "timed out" "$WORK/run/state/logs/a.log"
 run 1 "$(config a api/a.go leak)" "$(config b api/b.go)"
 check "a container left running fails its tenant and is removed" eval 'row a failed && row b passed && [ "$(calls "docker rm container-of-a")" = 1 ]'
 check "a container that ran before is not touched" eval '! grep -q "docker rm.*service" "$CALLS"'
+
+mkdir -p "$WORK/overlays/o/ui" "$WORK/overlays/k"
+echo slot >"$WORK/overlays/o/ui/slot.ts"
+echo "name: k" >"$WORK/overlays/k/tenantkit.yaml"
+export GENERATED_TENANTS_OVERLAYS="$WORK/overlays"
+run 1 "$(config o api/o.go)" "$(config k api/k.go)" "$(config a api/a.go)"
+check "a configuration's overlay is laid over its tenant before its steps" test "$(calls 'overlaid o')$(calls 'overlaid a')" = 10
+check "an overlay holding a kit-owned path fails its tenant" eval 'row k failed && grep -q "which the kit owns" "$WORK/run/state/logs/k.log"'
+check "and the next runs" row a passed
+unset GENERATED_TENANTS_OVERLAYS
 
 code=0
 "$BASH" "$SCRIPT" "$WORK/run" >/dev/null 2>&1 || code=$?
