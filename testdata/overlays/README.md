@@ -10,4 +10,6 @@ exercise what the kit lets a tenant replace, which the kit's own defaults cannot
   replaces the three defaults: a layout that adds a line naming the user it is handed, an account section whose load
   asks the API who the session's person is, and a handle that answers `/tenant-handle` itself.
   `ui/e2e/slots.spec.ts` checks each. The configuration's `ui.public_paths` are checked by the kit's own
-  `auth.spec.ts`.
+  `auth.spec.ts`. It also holds a tenant page for kit v1.4's tenant SSO purpose (spec 2026-12-09 G26, Phase 6 Task
+  A7): `ui/src/routes/invite/[token]/sso/` starts `{ tenant: 'invite' }` and shows the claims it opens, and
+  `ui/e2e/sso-purpose.spec.ts` checks the round trip on the stub provider, single use and a refusal's way back.

@@ -19,7 +19,11 @@ export type OidcConfig = {
 	scopes?: string;
 };
 
-export type Purpose = 'login' | 'link';
+/**
+ * A sign-in, a link to the signed-in user, or a tenant's own purpose: the provider's fresh proof of a person, handed
+ * as sealed claims to a tenant page instead of a session (spec 2026-12-09 G26).
+ */
+export type Purpose = 'login' | 'link' | { tenant: string };
 
 /** What a sign-in at the provider proved. */
 export type Proven = { issuer: string; subject: string; username: string; groups: string[] };
@@ -44,7 +48,9 @@ export type RelyingParty = {
 	finish(
 		callback: URL,
 		txn: { purpose: Purpose; state: string; nonce: string; verifier: string; startedAt: number }
-	): Promise<{ ok: true; proven: Proven } | { ok: false; code: RefusalCode }>;
+	): Promise<
+		{ ok: true; proven: Proven; authTime: number | null } | { ok: false; code: RefusalCode }
+	>;
 };
 
 export const CALLBACK_PATH = '/auth/callback';
@@ -290,9 +296,10 @@ export function createRelyingParty(config: OidcConfig, deps: Deps = {}): Relying
 		) {
 			return 'id_token';
 		}
-		// A link asked for max_age, so auth_time is required (OIDC Core 3.1.2.1) and must be since the link started.
+		// A link or a tenant purpose asked for max_age, so auth_time is required (OIDC Core 3.1.2.1) and must be since
+		// the flow started.
 		if (
-			txn.purpose === 'link' &&
+			txn.purpose !== 'login' &&
 			(!num(claims.auth_time) ||
 				(claims.auth_time as number) < txn.startedAt - AUTH_TIME_SKEW_S ||
 				(claims.auth_time as number) > nowS + CLOCK_SKEW_S)
@@ -324,7 +331,7 @@ export function createRelyingParty(config: OidcConfig, deps: Deps = {}): Relying
 				code_challenge: b64url(createHash('sha256').update(verifier).digest()),
 				code_challenge_method: 'S256'
 			};
-			if (purpose === 'link') {
+			if (purpose !== 'login') {
 				params.prompt = 'login';
 				params.max_age = '1';
 			}
@@ -413,7 +420,8 @@ export function createRelyingParty(config: OidcConfig, deps: Deps = {}): Relying
 			}
 			return {
 				ok: true,
-				proven: { issuer: config.issuer, subject: sub, username: username ?? '', groups }
+				proven: { issuer: config.issuer, subject: sub, username: username ?? '', groups },
+				authTime: typeof claims.auth_time === 'number' ? claims.auth_time : null
 			};
 		}
 	};

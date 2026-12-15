@@ -52,7 +52,7 @@ export const handle = sequence(originGuard(env.origin), sessionHandle(api));
 | `toHttpError(err)`                                             | The SvelteKit error for a failed call: 400, 401, 403, 404, 409 (exists, precondition), 429, 503 (unavailable, timeout, network) or 500, with a fixed message                                                                                                                                       |
 | `lastManagerRefused(err)`                                      | Whether a failed call is the API refusing a change that would leave no enabled user able to manage users                                                                                                                                                                                           |
 | `refusalOf(err)`                                               | The API's refusal (`rpc.Refuse`): `{ code, name, field?, retryAfterSeconds?, quota? }`, from its message and first google.rpc `BadRequest`, `RetryInfo` (seconds, rounded up) and `QuotaFailure`, else `undefined`; with `BadRequestSchema`, `RetryInfoSchema`, `QuotaFailureSchema`               |
-| `createOidcFlow(config)`                                       | Single sign-on as an OpenID Connect relying party (see below): `start(event, purpose, returnTo?)` and `callback(event, api)`                                                                                                                                                                       |
+| `createOidcFlow(config)`                                       | Single sign-on as an OpenID Connect relying party (see below): `start(event, purpose, returnTo?)`, `callback(event, api)` and `claims(event, name)`                                                                                                                                                |
 | `safeReturnTo(value, origin, fallback?)`                       | `value` if it is a path on `origin` (not under `/auth/`), else `fallback`: never a full, protocol-relative or backslash URL                                                                                                                                                                        |
 | `checkIssuer(issuer)`                                          | Throws unless the issuer is https (http only on a loopback host) with no trailing slash, query or fragment                                                                                                                                                                                         |
 | `PermTenantkitUsersRead`, `PermTenantkitUsersManage`           | The kit's user-administration permissions                                                                                                                                                                                                                                                          |
@@ -80,13 +80,32 @@ party: authorization code flow with PKCE (S256), `state` and `nonce`, redirect U
   transaction is missing, expired, already spent or another one's: a second tab's start replaces the first's, and a
   stray navigation to the callback spends a pending one; both fail closed and the person starts again) or `failed`.
   Every refusal logs one line with an enumerated code only.
+- A tenant purpose, `start(event, { tenant: name }, returnTo)` (spec 2026-12-09 G26), is how a tenant page, an SSO
+  invitation's say, has the person prove who they are without signing in. `name` is 1 to 32 of `a-z`, `0-9` and `-`,
+  starting with a letter. `returnTo` is required: a same-origin path, not under `/auth/`, whose path a cookie's `Path`
+  can name (no `;` or `,`); otherwise `start` returns null. The provider is asked for a fresh sign-in as for a link,
+  and `auth_time` is checked as for a link. The callback asks the API nothing and sets no session: it seals
+  `{ iss, sub, preferred_username, groups, auth_time }` (under a key derived from `sealKey` for claims only, so a
+  transaction cookie never opens as claims) into `__Secure-<appName>_sso_<name>` (`Path=` the return path, `HttpOnly`,
+  `Secure`, `SameSite=Lax`, 300 s) and returns `{ ok: true, purpose, to: returnTo }`. A refusal returns its `reason`
+  with `to`, the return path with `sso=<reason>` added, so the callback route sends the person back to the tenant's
+  page. Claims that do not fit one cookie are refused (`failed`), never cut.
+- `claims(event, name)`, on the return path, clears the cookie and returns the claims, or null when it is absent,
+  expired, sealed for another purpose or path, tampered with, or already opened. The page hands them to its own
+  service-only RPC, which decides (`useradmin.Admin.AdmitTx` and `session.Manager.CreateTx` in one transaction).
 
 Security notes:
 
 - Single use of a transaction is remembered in this process's memory only. After a restart, or across several UI
   processes, a replayed callback inside the cookie's 600 s is stopped only by the provider's one-time code and the
   PKCE verifier, not by the relying party.
-- Both cookies use the `__Host-` prefix, so a sibling subdomain cannot plant or overwrite them. They were
+- A tenant purpose's claims open once per value **in this process's memory**, as a transaction's single use: the
+  cookie is cleared at its first opening and its id spent. A client that kept the value can replay it within its
+  300 s to another UI process, or after a restart, and get the same claims again: the claims of the person who signed
+  in at the provider, for the same page. They are proof of identity, not permission: the tenant's RPC must spend
+  what the page redeems (an invitation's token) atomically, in the transaction that admits the person. That spend is
+  the replay guard.
+- The session and transaction cookies use the `__Host-` prefix, so a sibling subdomain cannot plant or overwrite them. They were
   `__Secure-`: after upgrading, every existing session ends once, since the old cookie is no longer read.
 
 Discovery, every endpoint and the keys must be on the issuer's origin; plain http is accepted only for a loopback
