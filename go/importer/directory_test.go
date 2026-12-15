@@ -9,8 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/ldap"
 	"github.com/davcs86/homelab-tenant-kit/go/importer"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
 )
 
 // fakeDirectory answers by subject; resolveErr and probeErr make it fail as an unreachable directory does.
@@ -242,4 +244,70 @@ func TestRehearsalWithoutDirectorySkipsIt(t *testing.T) {
 	if !strings.Contains(out.String(), "directory_unresolved 0b5c3e9a-2222-4aaa-8bbb-000000000002") {
 		t.Fatalf("--import-check --directory printed:\n%s", out.String())
 	}
+}
+
+// rulesDirectory is fakeDirectory that, as *ldap.Directory does, says which role set its answers are of.
+type rulesDirectory struct {
+	*fakeDirectory
+	rs acl.RoleSet
+}
+
+func (d rulesDirectory) RoleSet() acl.RoleSet { return d.rs }
+
+// TestDirectoryPreFlightRefusesAConflict is the pre-flight's row (spec 2026-12-09 §6.9, §7.2): an imported directory
+// user whose groups give both roles of an exclusive pair is refused with directory_mismatch, as directory_conflict, by
+// id and counts only; with the import's transaction, so is one given a role that can never hold grants while holding an
+// imported grant.
+func TestDirectoryPreFlightRefusesAConflict(t *testing.T) {
+	ctx := context.Background()
+	const ana, bo = "0b5c3e9a-1111-4aaa-8bbb-000000000001", "0b5c3e9a-2222-4aaa-8bbb-000000000002"
+	rs := kittest.Roles(t, `roles:
+  admin: [x:manage]
+  viewer: [x:read]
+  guardian: [x:write]
+grant_only:
+  guardian: {holders: [viewer]}
+exclusive:
+  - [admin, viewer]
+`)
+	refused := func(t *testing.T, problems []importer.Problem, err error, ids ...string) {
+		t.Helper()
+		var r *importer.Refusal
+		if !errors.As(err, &r) || r.Code != importer.CodeDirectoryMismatch || r.Counts["directory_mismatched"] != int64(len(ids)) {
+			t.Fatalf("err %v, want %s for %d", err, importer.CodeDirectoryMismatch, len(ids))
+		}
+		var want []importer.Problem
+		for _, id := range ids {
+			want = append(want, importer.Problem{Code: "directory_conflict", ID: id})
+		}
+		if !slices.Equal(problems, want) {
+			t.Fatalf("problems %v, want %v", problems, want)
+		}
+	}
+	// ana's entry gives admin and viewer.
+	problems, err := importer.DirectoryPreFlight(ctx, nil, rulesDirectory{matching(), rs}, legacyUsers())
+	refused(t, problems, err, ana)
+	// Without the rules, the same entries pass, as before.
+	if problems, err := importer.DirectoryPreFlight(ctx, nil, matching(), legacyUsers()); err != nil || len(problems) > 0 {
+		t.Fatalf("without rules: problems %v, err %v", problems, err)
+	}
+
+	// bo, an admin, holds an imported grant.
+	db := rolesDB(t)
+	if _, err := db.Writer().Exec(`INSERT INTO roles (name) VALUES ('guardian')`); err != nil {
+		t.Fatal(err)
+	}
+	inTx(t, db, func(tx *sql.Tx) {
+		if _, err := importer.ImportUsers(ctx, tx, legacyUsers(), userOpts); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(`INSERT INTO grants (user_id, resource_type, resource_id, role) VALUES ($1, 'kid', 'k1', 'guardian')`, bo); err != nil {
+			t.Fatal(err)
+		}
+		dir := matching()
+		dir.entries["sub-ana"] = ldap.Answer{Found: true, EntryUUID: "uuid-ana", UID: "ana", InPeople: true, InTenant: true,
+			Roles: []string{"admin"}}
+		problems, err := importer.DirectoryPreFlight(ctx, tx, rulesDirectory{dir, rs}, legacyUsers())
+		refused(t, problems, err, bo)
+	})
 }

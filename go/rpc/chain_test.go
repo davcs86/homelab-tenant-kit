@@ -418,3 +418,50 @@ func TestOneLogLinePerCallWithTraceID(t *testing.T) {
 		t.Fatalf("log carries a header value or request body:\n%s", e.logs)
 	}
 }
+
+// resolvingAuthz is roleAuthz that, as the kit's authorizer does (acl.RoleResolver), counts only some of a user's
+// roles: never one named in dropped.
+type resolvingAuthz struct {
+	*roleAuthz
+	dropped []string
+	err     error
+}
+
+func (a resolvingAuthz) HeldRoles(_ context.Context, p principal.Principal) ([]string, error) {
+	return slices.DeleteFunc(slices.Clone(p.Roles), func(r string) bool { return slices.Contains(a.dropped, r) }), a.err
+}
+
+// TestChainPutsTheHeldRolesOnThePrincipal: with an acl.RoleResolver, the principal the authorizer and the method see
+// holds only the roles that count (spec 2026-12-09 §6.9); a failure to resolve them is Internal.
+func TestChainPutsTheHeldRolesOnThePrincipal(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		dropped []string
+		err     error
+		want    connect.Code
+	}{
+		{"every role counts", nil, nil, 0},
+		{"editor does not count", []string{"editor"}, nil, connect.CodePermissionDenied},
+		{"the roles cannot be read", nil, errors.New("boom"), connect.CodeInternal},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			authz := &roleAuthz{roles: map[string][]string{"editor": {refv1.PermReportRead, refv1.PermReportWrite}}}
+			opt := rpc.NewHandler(refv1.Methods, []rpc.Authenticator{headerAuth{}}, resolvingAuthz{authz, tc.dropped, tc.err},
+				rpc.WithLogger(slog.New(slog.NewJSONHandler(&syncBuffer{}, nil))))
+			mux := http.NewServeMux()
+			mux.Handle(refv1connect.NewReportServiceHandler(refsvc.NewServer(), opt))
+			ts := httptest.NewServer(mux)
+			t.Cleanup(ts.Close)
+			client := refv1connect.NewReportServiceClient(ts.Client(), ts.URL)
+			_, err := client.UpdateReport(context.Background(), withHeaders(&refv1.UpdateReportRequest{ReportId: "r1", Title: "x"},
+				"x-test-user", "u1", "x-test-roles", "editor"))
+			if tc.want == 0 {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			wantCode(t, err, tc.want)
+		})
+	}
+}

@@ -189,6 +189,7 @@ func Check(dir string) ([]string, error) {
 	}
 	problems = append(problems, retiredRoleProblems(dir)...)
 	problems = append(problems, resourceTypeProblems(dir)...)
+	problems = append(problems, grantOnlyRoleProblems(dir)...)
 	problems = append(problems, uiPinProblems(dir, cfg)...)
 	if v, err := requiredKit(dir); err != nil {
 		problems = append(problems, "go.mod: "+err.Error())

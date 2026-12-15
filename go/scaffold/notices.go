@@ -34,8 +34,56 @@ func Notices(dir string) []string {
 			" add both to a role, for example:\n    admin: [<its permissions>, "+identityv1.PermTenantkitUsersRead+", "+
 			identityv1.PermTenantkitUsersManage+"]")
 	}
-	if n := roleGroupNotice(dir, slices.Sorted(maps.Keys(roles))); n != "" {
+	if n := roleGroupNotice(dir, groupRoles(dir, roles)); n != "" {
 		out = append(out, n)
+	}
+	return out
+}
+
+// grantOnlyRoles are the roles RolesFile's grant_only lists, sorted; none when it cannot be read.
+func grantOnlyRoles(dir string) []string {
+	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(RolesFile)))
+	if err != nil {
+		return nil
+	}
+	var f struct {
+		GrantOnly map[string]any `yaml:"grant_only"`
+	}
+	if yaml.Unmarshal(b, &f) != nil {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(f.GrantOnly))
+}
+
+// groupRoles are the names of roles, sorted, but the grant-only ones: a directory group may give each of them.
+func groupRoles(dir string, roles map[string][]string) []string {
+	grantOnly := grantOnlyRoles(dir)
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(roles)), func(r string) bool { return slices.Contains(grantOnly, r) })
+}
+
+// grantOnlyRoleProblems names each grant-only role platform-tenant.yml's roles lists: the platform would make it a
+// directory group, and only a grant may give it (spec 2026-12-09 §6.9).
+func grantOnlyRoleProblems(dir string) []string {
+	grantOnly := grantOnlyRoles(dir)
+	if len(grantOnly) == 0 {
+		return nil
+	}
+	b, err := os.ReadFile(filepath.Join(dir, ManifestFile))
+	if err != nil {
+		return nil
+	}
+	var m struct {
+		Roles []string `yaml:"roles"`
+	}
+	if yaml.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	var out []string
+	for _, r := range m.Roles {
+		if slices.Contains(grantOnly, r) {
+			out = append(out, fmt.Sprintf("%s: roles lists %q, which %s makes grant-only: only a grant gives it, never a "+
+				"directory group; remove it from roles", ManifestFile, r, RolesFile))
+		}
 	}
 	return out
 }
@@ -54,10 +102,10 @@ func readRoles(dir string) (map[string][]string, error) {
 	return f.Roles, nil
 }
 
-// roleNames are the roles RolesFile defines, sorted.
+// roleNames are the roles RolesFile defines that a directory group may give, sorted: every role but a grant-only one.
 func roleNames(dir string) ([]string, error) {
 	roles, err := readRoles(dir)
-	return slices.Sorted(maps.Keys(roles)), err
+	return groupRoles(dir, roles), err
 }
 
 // scopeNames are the scopes RolesFile declares, sorted.

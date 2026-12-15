@@ -316,7 +316,7 @@ func (s *Service) signInDirectory(ctx context.Context, m *identityv1.SignInReque
 	case errors.Is(err, identity.ErrNoRole):
 		return nil, errNoRole()
 	case errors.Is(err, identity.ErrDisabled), errors.Is(err, identity.ErrNotLinked),
-		errors.Is(err, identity.ErrNoUsername), errors.Is(err, identity.ErrUsernameFormat):
+		errors.Is(err, identity.ErrNoUsername), errors.Is(err, identity.ErrUsernameFormat), errors.Is(err, acl.ErrRoleConflict):
 		return nil, errNoAccess()
 	case err != nil:
 		return nil, s.internal(ctx, "admit", err)
@@ -379,7 +379,7 @@ func (s *Service) CreateOIDCSession(ctx context.Context, req *connect.Request[id
 	case errors.Is(err, identity.ErrNoRole):
 		return nil, errNoRole()
 	case errors.Is(err, identity.ErrDisabled), errors.Is(err, identity.ErrNotLinked),
-		errors.Is(err, identity.ErrNoUsername), errors.Is(err, identity.ErrUsernameFormat):
+		errors.Is(err, identity.ErrNoUsername), errors.Is(err, identity.ErrUsernameFormat), errors.Is(err, acl.ErrRoleConflict):
 		return nil, errNoAccess()
 	case err != nil:
 		return nil, s.internal(ctx, "admit", err)
@@ -400,7 +400,7 @@ func (s *Service) link(ctx context.Context, token string, res identity.Result, l
 	switch {
 	case errors.Is(err, identity.ErrIdentityTaken), errors.Is(err, identity.ErrAlreadyLinked):
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("this account is already linked"))
-	case errors.Is(err, identity.ErrNoRole):
+	case errors.Is(err, identity.ErrNoRole), errors.Is(err, acl.ErrRoleConflict):
 		return nil, errNoAccess()
 	case errors.Is(err, useradmin.ErrLastManager):
 		e := connect.NewError(connect.CodeFailedPrecondition, errors.New("no other enabled user would be able to manage users"))
@@ -435,7 +435,8 @@ func (s *Service) startSession(ctx context.Context, userID, issuer, label string
 }
 
 // newSession creates a session for userID from the device label, its user and roles read first so no stored session's
-// token is lost.
+// token is lost. A user whose roles conflict (roles.yaml's exclusive, or a role that can never hold grants meeting one)
+// gets none, and the refusal is audited by id (spec 2026-12-09 §6.9); the roles reported are those that count.
 func (s *Service) newSession(ctx context.Context, userID, issuer, label string) (*identityv1.User, string, time.Time, error) {
 	u, err := identity.Lookup(ctx, s.db, userID)
 	if err != nil {
@@ -445,6 +446,15 @@ func (s *Service) newSession(ctx context.Context, userID, issuer, label string) 
 	if err != nil {
 		return nil, "", time.Time{}, s.internal(ctx, "read roles", err)
 	}
+	conflict, err := s.roles.Conflicted(ctx, s.db.Reader(), userID, roles)
+	if err != nil {
+		return nil, "", time.Time{}, s.internal(ctx, "read roles", err)
+	}
+	if conflict {
+		s.admin.Audit(ctx, useradmin.UserActor(userID), "SignIn", userID, acl.ErrRoleConflict)
+		return nil, "", time.Time{}, errNoAccess()
+	}
+	roles = s.roles.Effective(roles)
 	token, expires, err := s.sessions.CreateWith(ctx, userID, issuer, session.Meta{DeviceLabel: label})
 	if err != nil {
 		return nil, "", time.Time{}, s.internal(ctx, "create session", err)

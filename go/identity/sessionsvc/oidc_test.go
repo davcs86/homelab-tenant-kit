@@ -39,7 +39,13 @@ type oidcEnv struct {
 
 func newOIDCEnv(t *testing.T, authMode string, accounts identity.ExternalAccounts, opts ...Option) *oidcEnv {
 	t.Helper()
-	db, roles := kittest.OpenWith(t, kittest.AdminRolesYAML)
+	return newOIDCEnvWith(t, kittest.AdminRolesYAML, io.Discard, authMode, accounts, opts...)
+}
+
+// newOIDCEnvWith is newOIDCEnv with rolesYAML as roles.yaml, logging to w.
+func newOIDCEnvWith(t *testing.T, rolesYAML string, w io.Writer, authMode string, accounts identity.ExternalAccounts, opts ...Option) *oidcEnv {
+	t.Helper()
+	db, roles := kittest.OpenWith(t, rolesYAML)
 	internal, err := rpc.InternalTokenAuthenticator(internalToken)
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +54,7 @@ func newOIDCEnv(t *testing.T, authMode string, accounts identity.ExternalAccount
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	log := slog.New(slog.NewJSONHandler(w, nil))
 	svc, err := New(db, local.NewSource(db), sessions, roles, authMode, log,
 		append([]Option{WithOIDC(OIDC{Issuer: ssoIssuer, GroupPrefix: prefix, Accounts: accounts})}, opts...)...)
 	if err != nil {

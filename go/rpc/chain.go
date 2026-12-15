@@ -119,6 +119,13 @@ func (c *chain) admit(ctx context.Context, req connect.AnyRequest, who *principa
 	if err != nil {
 		return ctx, err
 	}
+	// Only the roles that count reach the authorizer and the method (roles.yaml's grant_only and exclusive).
+	if rr, ok := c.authz.(acl.RoleResolver); ok && p.Kind == principal.User {
+		if p.Roles, err = rr.HeldRoles(ctx, p); err != nil {
+			*who = p
+			return ctx, connect.NewError(connect.CodeInternal, errors.New("authorization failed"))
+		}
+	}
 	*who = p
 	if !rule.Public && p.Kind == principal.Anonymous {
 		return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
