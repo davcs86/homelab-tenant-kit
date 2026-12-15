@@ -10,7 +10,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
 	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
@@ -117,9 +116,6 @@ func Create(ctx context.Context, db *store.DB, username, password string, roles 
 	if err != nil {
 		return "", err
 	}
-	if id, err = identity.NewUserID(); err != nil {
-		return "", err
-	}
 	tx, err := db.Writer().BeginTx(ctx, nil)
 	if err != nil {
 		return "", fmt.Errorf("local: %w", err)
@@ -129,42 +125,14 @@ func Create(ctx context.Context, db *store.DB, username, password string, roles 
 			_ = tx.Rollback()
 		}
 	}()
-	var taken bool
-	if err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE username = $1)`, username).Scan(&taken); err != nil {
-		return "", fmt.Errorf("local: read users: %w", err)
-	}
-	if taken {
-		return "", takenError(username)
-	}
-	now := time.Now().Unix()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO users (id, username, created_at, updated_at) VALUES ($1, $2, $3, $3)`, id, username, now); err != nil {
-		if store.IsUniqueViolation(err) {
+	if id, err = identity.CreateUserTx(ctx, tx, username, roles...); err != nil {
+		if errors.Is(err, identity.ErrUsernameTaken) {
 			return "", takenError(username)
 		}
-		return "", fmt.Errorf("local: create user: %w", err)
+		return "", err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO identities (user_id, issuer, subject, secret_hash) VALUES ($1, 'local', $2, $3)`, id, id, hash); err != nil {
 		return "", fmt.Errorf("local: create identity: %w", err)
-	}
-	for _, role := range roles {
-		var res sql.Result
-		if res, err = tx.ExecContext(ctx, `INSERT INTO assignments (user_id, role) SELECT $1, name FROM roles WHERE name = $2
-			ON CONFLICT DO NOTHING`, id, role); err != nil {
-			return "", fmt.Errorf("local: assign role: %w", err)
-		}
-		var n int64
-		if n, err = res.RowsAffected(); err != nil {
-			return "", fmt.Errorf("local: assign role: %w", err)
-		}
-		if n == 0 {
-			var known bool
-			if err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM roles WHERE name = $1)`, role).Scan(&known); err != nil {
-				return "", fmt.Errorf("local: read roles: %w", err)
-			}
-			if !known {
-				return "", fmt.Errorf("%w %q", acl.ErrUnknownRole, role)
-			}
-		}
 	}
 	if err = tx.Commit(); err != nil {
 		return "", fmt.Errorf("local: %w", err)
@@ -178,6 +146,7 @@ func ChangePassword(ctx context.Context, db *store.DB, userID, password, keepSes
 	if err := checkPassword(password); err != nil {
 		return err
 	}
+	// The hash is computed before the write transaction opens, so it is not held for the hash's cost.
 	hash, err := hashPassword(ctx, password)
 	if err != nil {
 		return err
@@ -191,8 +160,33 @@ func ChangePassword(ctx context.Context, db *store.DB, userID, password, keepSes
 			_ = tx.Rollback()
 		}
 	}()
+	if err = setHash(ctx, tx, userID, hash, keepSession); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("local: %w", err)
+	}
+	return nil
+}
+
+// SetPasswordTx is ChangePassword inside the caller's tx: the password, the user's change time, and the end of their
+// access tokens and of every session but keepSession commit or roll back with the caller's other writes. It hashes the
+// password inside tx, so tx is held for the hash's cost. A user with no local identity is identity.ErrNoUser.
+func SetPasswordTx(ctx context.Context, tx *sql.Tx, userID, password, keepSession string) error {
+	if err := checkPassword(password); err != nil {
+		return err
+	}
+	hash, err := hashPassword(ctx, password)
+	if err != nil {
+		return err
+	}
+	return setHash(ctx, tx, userID, hash, keepSession)
+}
+
+// setHash stores hash as userID's local password inside tx and ends their other sessions and access tokens.
+func setHash(ctx context.Context, tx *sql.Tx, userID, hash, keepSession string) error {
 	var id string
-	err = tx.QueryRowContext(ctx, `UPDATE identities SET secret_hash = $1
+	err := tx.QueryRowContext(ctx, `UPDATE identities SET secret_hash = $1
 		WHERE issuer = 'local' AND user_id = $2 RETURNING user_id`, hash, userID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return identity.ErrNoUser
@@ -200,14 +194,8 @@ func ChangePassword(ctx context.Context, db *store.DB, userID, password, keepSes
 	if err != nil {
 		return fmt.Errorf("local: set password: %w", err)
 	}
-	if err = identity.Touch(ctx, tx, id, time.Now()); err != nil {
+	if err := identity.Touch(ctx, tx, id, time.Now()); err != nil {
 		return err
 	}
-	if err = identity.RevokeAllExcept(ctx, tx, id, keepSession); err != nil {
-		return err
-	}
-	if err = tx.Commit(); err != nil {
-		return fmt.Errorf("local: %w", err)
-	}
-	return nil
+	return identity.RevokeAllExcept(ctx, tx, id, keepSession)
 }
