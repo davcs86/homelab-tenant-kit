@@ -319,9 +319,11 @@ func (c Config) ModulePath() string {
 	return c.Repository
 }
 
-// ACL holds the access-control choices.
+// ACL holds the access-control choices. OneRolePerResource (v1.4) lets a user hold at most one role on a resource: the
+// kit's migration stream kit_one_role_per_resource adds a unique index on grants (spec 2026-12-09 §6.9).
 type ACL struct {
-	ResourceGrants bool `yaml:"resource_grants"`
+	ResourceGrants     bool `yaml:"resource_grants"`
+	OneRolePerResource bool `yaml:"one_role_per_resource"`
 }
 
 // The values this kit version generates. Known values that are not available yet are refused by name.

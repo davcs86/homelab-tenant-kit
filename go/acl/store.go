@@ -251,8 +251,12 @@ func Assign(ctx context.Context, db *store.DB, userID, role string) error {
 
 // CheckRole returns ErrUnknownRole unless role is in the roles table.
 func CheckRole(ctx context.Context, db *store.DB, role string) error {
+	return checkRole(ctx, db.Reader(), role)
+}
+
+func checkRole(ctx context.Context, q RowQuerier, role string) error {
 	var ok bool
-	if err := db.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM roles WHERE name = $1)`, role).Scan(&ok); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM roles WHERE name = $1)`, role).Scan(&ok); err != nil {
 		return fmt.Errorf("acl: read roles: %w", err)
 	}
 	if !ok {

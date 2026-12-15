@@ -47,6 +47,8 @@ var v11Coverage = []v11Key{
 	{"sessions.sliding", nil, [][]string{{"api", "ui"}}},
 	{"sessions.touch_interval", nil, [][]string{{"api", "ui"}}},
 	{"sessions.roles", nil, [][]string{{"api", "ui"}}},
+	// v1.4 (Phase 6 Task A6): api-ui-local-sso-v14, happybabytracker's one role per kid (§6.9).
+	{"acl.one_role_per_resource", nil, [][]string{{"api", "ui"}}},
 }
 
 type v11Key struct {

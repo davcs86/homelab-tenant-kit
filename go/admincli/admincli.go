@@ -73,6 +73,9 @@ type Env struct {
 	// RoleLoss is the tenant's role-loss hook, which disable and the last unlink run inside their transaction, and a
 	// pending cleanup's apply runs (spec 2026-12-09 decision 26).
 	RoleLoss directory.Hook
+	// PreChange is the tenant's pre-change hook, which disable, assign, revoke, grant, ungrant and the last unlink run
+	// first inside their transaction (spec 2026-12-09 §6.9, G19).
+	PreChange acl.PreChangeHook
 	// UsesDirectory is tenantkit.yaml's directory; Tenant is the tenant's name, which a refusal of a verb needing the
 	// directory names. Directory and Cleanup are the directory's refresher and cleanup runner, nil in a process without
 	// the directory's settings (a network-less admin service, spec 2026-12-09 §6.8): there those verbs are refused.
@@ -141,6 +144,9 @@ func ops(env Env) *useradmin.Admin {
 	}
 	if env.RoleLoss != nil {
 		opts = append(opts, useradmin.WithRoleLossHook(env.RoleLoss))
+	}
+	if env.PreChange != nil {
+		opts = append(opts, useradmin.WithPreChangeHook(env.PreChange))
 	}
 	return useradmin.New(env.DB, env.Roles, slog.New(slog.NewJSONHandler(w, nil)), opts...)
 }
@@ -253,6 +259,10 @@ func run(ctx context.Context, env Env, args []string) error {
 		}
 		if verb == "grant" {
 			err = ops(env).Grant(ctx, useradmin.HostOperator, id, pos[1], pos[2], pos[3])
+			// A target acl.GrantTx refuses answers exactly as an unknown username (spec 2026-12-09 §6.9).
+			if errors.Is(err, acl.ErrNoTarget) {
+				err = identity.ErrNoUser
+			}
 		} else {
 			err = ops(env).Ungrant(ctx, useradmin.HostOperator, id, pos[1], pos[2], pos[3])
 		}

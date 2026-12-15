@@ -16,15 +16,21 @@ import (
 //go:embed *.sql
 var files embed.FS
 
-// Run applies the kit's stream, then the tenant's, then makes the role tables equal to roles. It refuses, changing
+// Run applies the kit's stream, [[if .ACL.OneRolePerResource]]then acl.one_role_per_resource's, [[end]]then the tenant's, then makes the role tables equal to roles. It refuses, changing
 // no role, when that would delete a role still held that roles.yaml does not list under retired_roles.
 func Run(ctx context.Context, db *store.DB, roles acl.RoleSet) (err error) {
 	kitStream, err := kit.Stream(db.Dialect())
 	if err != nil {
 		return err
 	}
+[[- if .ACL.OneRolePerResource]]
+	oneRole, err := kit.OneRolePerResource(db.Dialect())
+	if err != nil {
+		return err
+	}
+[[- end]]
 	tenant := migrate.Stream{Name: "tenant", FS: files, Dialect: db.Dialect()}
-	if err := migrate.Run(ctx, db, kitStream, tenant); err != nil {
+	if err := migrate.Run(ctx, db, kitStream, [[if .ACL.OneRolePerResource]]oneRole, [[end]]tenant); err != nil {
 		return err
 	}
 	tx, err := db.Writer().BeginTx(ctx, nil)

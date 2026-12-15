@@ -268,3 +268,6 @@
 - path: ui/src/routes/auth/callback/+server.ts
   change: modified
   reason: "Phase 6 Task A7: G26, OQ-6: a tenant purpose's refusal goes back to the tenant's own page (the flow's return path with sso=<reason>), not to /login; a sign-in's and a link's outcomes route as before, and a tenant purpose's success already went to its return path (TestSSOCallbackSendsATenantPurposeBackToItsPage; tenant-kit-server's oidc.test.ts 'oidc tenant purpose'; sso.spec.ts unchanged; sso-purpose.spec.ts on api-ui-local-sso-v14's overlay)"
+- path: api/internal/hooks/prechange.go
+  change: added
+  reason: "Phase 6 Task A6: G19, §6.9 :493-502: the tenant-owned pre-change hook, written once (tenantFilesSince v1.4.0) and never rewritten; its default allows every change, so disable, assign, revoke, grant, ungrant and the last unlink behave as before (TestPreChangeHookTemplate, TestUpgradeAddsPreChangeHookOnce; TestPreChangeRunsFirstOnEachPath, TestPreChangeErrorRollsBack)"

@@ -37,7 +37,9 @@ type Service struct {
 	noLocal bool
 	// roleLoss is the tenant's role-loss hook, which a disable runs.
 	roleLoss directory.Hook
-	log      *slog.Logger
+	// preChange is the tenant's pre-change hook, which each change to a person's access runs first.
+	preChange acl.PreChangeHook
+	log       *slog.Logger
 }
 
 // Option configures New.
@@ -50,6 +52,10 @@ func WithoutLocalSource() Option { return func(s *Service) { s.noLocal = true } 
 // WithRoleLossHook has a disable run h, the tenant's role-loss hook, inside its transaction (spec 2026-12-09
 // decision 26); a hook error aborts the disable.
 func WithRoleLossHook(h directory.Hook) Option { return func(s *Service) { s.roleLoss = h } }
+
+// WithPreChangeHook has h, the tenant's pre-change hook, run first inside the transaction of each change to a person's
+// access (useradmin.WithPreChangeHook); a hook error aborts the change.
+func WithPreChangeHook(h acl.PreChangeHook) Option { return func(s *Service) { s.preChange = h } }
 
 var (
 	_ identityv1connect.AdminServiceHandler       = (*Service)(nil)
@@ -78,6 +84,9 @@ func New(db *store.DB, roles acl.RoleSet, authMode string, log *slog.Logger, opt
 	}
 	if s.roleLoss != nil {
 		adminOpts = append(adminOpts, useradmin.WithRoleLossHook(s.roleLoss))
+	}
+	if s.preChange != nil {
+		adminOpts = append(adminOpts, useradmin.WithPreChangeHook(s.preChange))
 	}
 	s.ops = useradmin.New(db, roles, log, adminOpts...)
 	return s, nil
@@ -340,7 +349,8 @@ func (s *Service) fail(ctx context.Context, op string, err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("scope %q is not declared", undeclared.Scope))
 	case errors.As(err, &empty):
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("scope %q grants no permission", empty.Scope))
-	case errors.Is(err, identity.ErrNoUser):
+	case errors.Is(err, identity.ErrNoUser), errors.Is(err, acl.ErrNoTarget):
+		// A grant's target that acl.GrantTx refuses answers exactly as an unknown user (spec 2026-12-09 §6.9).
 		return connect.NewError(connect.CodeNotFound, errors.New("no such user"))
 	case errors.Is(err, useradmin.ErrNoIdentity):
 		return connect.NewError(connect.CodeNotFound, errors.New("the user holds no identity from this issuer"))
