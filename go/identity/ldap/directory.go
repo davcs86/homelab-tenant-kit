@@ -27,6 +27,10 @@ type Directory struct {
 	roles acl.RoleSet
 }
 
+// RoleSet is the role set the directory's answers map groups to: with it, role refresh and the import's pre-flight apply
+// roles.yaml's grant_only and exclusive (spec 2026-12-09 §6.9).
+func (d *Directory) RoleSet() acl.RoleSet { return d.roles }
+
 // NewDirectory checks s as New does and returns the directory of the tenant named tenant; roles maps the groups
 // <tenant>-<role> of an answer to the tenant's roles.
 func NewDirectory(s Settings, tenant string, roles acl.RoleSet) (*Directory, error) {

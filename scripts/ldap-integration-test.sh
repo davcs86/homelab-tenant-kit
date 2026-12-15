@@ -24,20 +24,20 @@ bash "$WORK/directory.sh" attribute "$WORK/directory"
 : >"$WORK/directory/people"
 chmod 600 "$WORK/directory/people"
 # ana may sign in with single sign-on (sso_people) and has an sso-sub; bob has an sso-sub but is not in sso_people;
-# carol has neither.
-for spec in "ana ref ref-editor sso_people" "bob ref" "carol ref-editor"; do
+# carol has neither; dee, with an sso-sub, is in two role groups a roles.yaml may make exclusive.
+for spec in "ana ref ref-editor sso_people" "bob ref" "carol ref-editor" "dee ref ref-editor ref-reader sso_people"; do
   read -r uid groups <<<"$spec"
   # shellcheck disable=SC2086 # the groups are words
   echo "$uid=$(bash "$WORK/directory.sh" person "$WORK/directory" "$uid" $groups)" >>"$WORK/directory/people"
 done
-for uid in ana bob; do
+for uid in ana bob dee; do
   sub="$(cat /proc/sys/kernel/random/uuid)"
   bash "$WORK/directory.sh" set-sub "$WORK/directory" "$uid" "$sub"
   echo "$uid.sso-sub=$sub" >>"$WORK/directory/people"
 done
 
 tests=(TestPlatformDirectory TestPlatformDirectoryReadsHiddenSSOSub TestPlatformDirectoryResolves TestPlatformRefreshSeesARemoval
-  TestPlatformImportPreFlight)
+  TestPlatformImportPreFlight TestPlatformRoleRules)
 out="$(cd "$KIT/go" && TENANTKIT_TEST_LDAP="$WORK/directory" go test -count=1 -v \
   -run "^($(IFS='|'; echo "${tests[*]}"))\$" ./identity/ldap 2>&1)" || { echo "$out"; exit 1; }
 echo "$out"
@@ -50,3 +50,4 @@ echo "PASS the read-only bind account reads the hidden sso-sub, entryUUID and ss
 echo "PASS the directory resolves people by entryUUID, sso-sub and user id, and its sanity probe holds"
 echo "PASS one role-refresh pass revokes a person removed from the directory, and only with a passing probe"
 echo "PASS the import's directory pre-flight records who passes and refuses, by id only, who does not"
+echo "PASS with exclusive roles, a refresh ends a conflicted person's sessions only and the pre-flight refuses them"

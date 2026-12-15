@@ -101,3 +101,51 @@ func TestCheckRefusesAGlobalRoleOnADenyAsNotFoundType(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckKeepsGrantOnlyRolesOutOfTheManifest: a grant-only role is given by a grant, never by a directory group (spec
+// 2026-12-09 §6.9). Check refuses platform-tenant.yml's roles naming one, does not ask for one there, and does not hold
+// its name to the platform's group pattern. With grant_only, a grant-only role may hold what a deny_as_not_found type's
+// methods use; the other roles still may not.
+func TestCheckKeepsGrantOnlyRolesOutOfTheManifest(t *testing.T) {
+	dir := newRepo(t, ssoConfigs["local and sso"])
+	if problems, err := Check(dir); err != nil || len(problems) > 0 {
+		t.Fatalf("fresh repository: problems %v, err %v", problems, err)
+	}
+	writeFile(t, filepath.Join(dir, filepath.FromSlash(RolesFile)), `roles:
+  admin: [item:write, tenantkit_users:read, tenantkit_users:manage]
+  member: [audit:read]
+  care_giver: [item:read]
+grant_only:
+  care_giver: {holders: [member]}
+exclusive:
+  - [admin, member]
+resource_types:
+  item: {deny_as_not_found: true}
+`)
+	problems, err := Check(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) > 0 {
+		t.Fatalf("problems %q, want none", problems)
+	}
+	if n := roleGroupNotices(dir); len(n) != 0 {
+		t.Fatalf("notices %q, want none: no group gives a grant-only role", n)
+	}
+
+	path := filepath.Join(dir, ManifestFile)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, strings.Replace(string(b), "roles: [admin, member]", "roles: [admin, care_giver, member]", 1))
+	problems, err = Check(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ManifestFile + `: roles lists "care_giver", which ` + RolesFile + ` makes grant-only: only a grant gives it, ` +
+		`never a directory group; remove it from roles`
+	if !slices.Equal(problems, []string{want}) {
+		t.Fatalf("problems %q, want %q", problems, want)
+	}
+}

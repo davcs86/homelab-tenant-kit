@@ -3,6 +3,7 @@
 package useradmin
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -179,13 +180,16 @@ func Outcome(err error) string {
 		return "exists"
 	case errors.Is(err, identity.ErrNoRole):
 		return "no_role"
+	case errors.Is(err, acl.ErrRoleConflict):
+		return "role_conflict"
 	case errors.Is(err, identity.ErrNotLinked):
 		return "not_linked"
 	case errors.Is(err, identity.ErrDisabled):
 		return "disabled"
 	case errors.Is(err, acl.ErrDirectoryUser):
 		return "directory_user"
-	case errors.As(err, &undeclared), errors.As(err, &empty), errors.Is(err, acl.ErrUnknownRole), errors.Is(err, local.ErrPasswordLength),
+	case errors.As(err, &undeclared), errors.As(err, &empty), errors.Is(err, acl.ErrUnknownRole), errors.Is(err, acl.ErrGrantOnly),
+		errors.Is(err, local.ErrPasswordLength),
 		errors.Is(err, local.ErrUsernameFormat), errors.Is(err, identity.ErrNoUsername), errors.Is(err, identity.ErrLocalIssuer),
 		errors.Is(err, identity.ErrUsernameFormat):
 		return "invalid"
@@ -193,9 +197,13 @@ func Outcome(err error) string {
 	return "error"
 }
 
-// CreateUser adds a local user with a password and roles; it returns the new user's id.
+// CreateUser adds a local user with a password and roles; it returns the new user's id. A grant-only role is refused
+// with acl.ErrGrantOnly, and both roles of an exclusive pair with acl.ErrRoleConflict (spec 2026-12-09 §6.9).
 func (a *Admin) CreateUser(ctx context.Context, actor Actor, username, password string, roles ...string) (id string, err error) {
 	defer func() { a.Audit(ctx, actor, "CreateUser", id, err) }()
+	if err := a.roles.CheckRoles(roles); err != nil {
+		return "", err
+	}
 	return local.Create(ctx, a.db, username, password, roles...)
 }
 
@@ -223,7 +231,7 @@ func (a *Admin) Admit(ctx context.Context, res identity.Result, groupPrefix stri
 		}
 	}()
 	adm, err = identity.Admit(ctx, a.db, identity.Admission{Result: res, Roles: a.roles.GroupRoles(groupPrefix, res.Groups),
-		Accounts: accounts, Record: record, DirectoryUserID: directoryUserID(res, record), Changes: a.signInChanges})
+		Rules: a.roles, Accounts: accounts, Record: record, DirectoryUserID: directoryUserID(res, record), Changes: a.signInChanges})
 	return adm, err
 }
 
@@ -247,8 +255,9 @@ func (a *Admin) Withdraw(ctx context.Context, res identity.Result) error {
 }
 
 // LinkSignedIn gives the signed-in user userID the identity res, which they have just proved at the provider, and
-// records the roles res.Groups map to. A person holding none of the tenant's role groups is identity.ErrNoRole; a
-// link that would leave no manager is ErrLastManager. Either changes nothing.
+// records the roles res.Groups map to. A person holding none of the tenant's role groups is identity.ErrNoRole; one
+// whose roles conflict (acl.RoleSet.Conflicted) is acl.ErrRoleConflict; a link that would leave no manager is
+// ErrLastManager. Each changes nothing.
 func (a *Admin) LinkSignedIn(ctx context.Context, userID string, res identity.Result, groupPrefix string) (err error) {
 	defer func() { a.Audit(ctx, UserActor(userID), "LinkIdentity", userID, err) }()
 	roles := a.roles.GroupRoles(groupPrefix, res.Groups)
@@ -263,7 +272,13 @@ func (a *Admin) LinkSignedIn(ctx context.Context, userID string, res identity.Re
 		if err := identity.RecordSignIn(ctx, tx, userID, res.Issuer, res.Subject, directoryUserID(res, true), time.Now()); err != nil {
 			return err
 		}
-		return acl.SetDirectoryRoles(ctx, tx, userID, roles)
+		if err := acl.SetDirectoryRoles(ctx, tx, userID, roles); err != nil {
+			return err
+		}
+		if conflict, err := a.roles.Conflicted(ctx, tx, userID, roles); err != nil || conflict {
+			return cmp.Or(err, acl.ErrRoleConflict)
+		}
+		return nil
 	})
 }
 
@@ -440,13 +455,14 @@ func (a *Admin) RevokeRole(ctx context.Context, actor Actor, userID, role string
 	})
 }
 
-// AssignRole gives a local user a role from the role set; holding it already is not an error.
+// AssignRole gives a local user a role from the role set; holding it already is not an error. roles.yaml's rules
+// refuse a grant-only role and a role conflicting with those held (acl.RoleSet.Assign).
 func (a *Admin) AssignRole(ctx context.Context, actor Actor, userID, role string) (err error) {
 	defer func() { a.Audit(ctx, actor, "AssignRole", userID, err) }()
 	if _, err := a.Get(ctx, userID); err != nil {
 		return err
 	}
-	return acl.Assign(ctx, a.db, userID, role)
+	return a.roles.Assign(ctx, a.db, userID, role)
 }
 
 // Grant gives a user a role on one resource, whatever the user's identity source.

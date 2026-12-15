@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/ldap"
 )
@@ -28,7 +29,9 @@ type Directory interface {
 //
 // A probe that fails, a directory that cannot answer and an ambiguous answer decide nothing: the refusal is
 // directory_unavailable, retried at the next start. Anyone unresolved, out of a group or without the implied role
-// refuses with directory_mismatch. Either refusal carries counts only; the problems name user ids, for the terminal.
+// refuses with directory_mismatch, as does anyone whose roles conflict (roles.yaml's exclusive, or, with tx, a role that
+// can never hold grants while holding an imported one; §6.9), when dir says its role set (*ldap.Directory's RoleSet).
+// Either refusal carries counts only; the problems name user ids, for the terminal.
 func DirectoryPreFlight(ctx context.Context, tx *sql.Tx, dir Directory, users []ImportedUser) ([]Problem, error) {
 	unavailable := func(counts Counts) error {
 		if err := ctx.Err(); err != nil {
@@ -49,6 +52,10 @@ func DirectoryPreFlight(ctx context.Context, tx *sql.Tx, dir Directory, users []
 	type found struct {
 		answer ldap.Answer
 		ext    ExternalIdentity
+	}
+	var rules acl.RoleSet
+	if r, ok := dir.(interface{ RoleSet() acl.RoleSet }); ok {
+		rules = r.RoleSet()
 	}
 	var problems []Problem
 	resolved := map[string]found{}
@@ -77,6 +84,14 @@ func DirectoryPreFlight(ctx context.Context, tx *sql.Tx, dir Directory, users []
 			problem = "directory_groups"
 		case u.Role != "" && !slices.Contains(entry.answer.Roles, u.Role):
 			problem = "directory_role"
+		default:
+			conflict, err := conflicted(ctx, tx, rules, u.ID, entry.answer.Roles)
+			if err != nil {
+				return nil, err
+			}
+			if conflict {
+				problem = "directory_conflict"
+			}
 		}
 		if problem != "" {
 			problems = append(problems, Problem{Code: problem, ID: u.ID})
@@ -104,6 +119,15 @@ func DirectoryPreFlight(ctx context.Context, tx *sql.Tx, dir Directory, users []
 		}
 	}
 	return nil, nil
+}
+
+// conflicted reports whether roles, which the directory gives userID, conflict: with tx, as acl.RoleSet.Conflicted
+// says, over the grants imported in it; without one (migrate --import-check), when they hold both of an exclusive pair.
+func conflicted(ctx context.Context, tx *sql.Tx, rules acl.RoleSet, userID string, roles []string) (bool, error) {
+	if tx == nil {
+		return errors.Is(rules.CheckRoles(roles), acl.ErrRoleConflict), nil
+	}
+	return rules.Conflicted(ctx, tx, userID, roles)
 }
 
 // directoryStep runs the directory pre-flight over src's users: a source that lists no users cannot be checked.

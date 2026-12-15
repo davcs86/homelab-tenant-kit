@@ -226,6 +226,10 @@ type Admission struct {
 	DirectoryUserID string
 	// Changes, when set, is told of a change this admission makes to a holder's roles, in its transaction.
 	Changes RoleChange
+	// Rules are roles.yaml's grant_only and exclusive (spec 2026-12-09 §6.9): a person whose Roles conflict
+	// (acl.RoleSet.Conflicted) is refused with acl.ErrRoleConflict. A new person is not created; a holder's Roles are
+	// recorded, when Record is set, and the change told, as for one in no role group.
+	Rules acl.RoleSet
 }
 
 // RoleChange is told, inside the transaction that makes it, of a change a sign-in makes to a holder's roles: from the
@@ -242,7 +246,8 @@ type Admitted struct {
 }
 
 // Admit lets in the enabled holder of the identity, or creates one under ProvisionAccounts, given a role. Refusals write
-// nothing but a holder's cleared roles: ErrNoRole (with the holder's id), ErrDisabled, ErrNotLinked, ErrLinkRequired.
+// nothing but a holder's cleared or conflicting roles: ErrNoRole and acl.ErrRoleConflict (each with the holder's id),
+// ErrDisabled, ErrNotLinked, ErrLinkRequired.
 // A change to a holder's roles, cleared or recorded, is told to a.Changes in the same transaction.
 func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 	res := a.Result
@@ -258,11 +263,18 @@ func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 	case err == nil && disabled:
 		return Admitted{}, ErrDisabled
 	case err == nil && !a.Record && len(a.Roles) > 0:
+		conflict, err := a.Rules.Conflicted(ctx, db.Reader(), out.ID, a.Roles)
+		switch {
+		case err != nil:
+			return Admitted{}, err
+		case conflict:
+			return out, acl.ErrRoleConflict
+		}
 		return out, nil
 	case err != nil && !errors.Is(err, sql.ErrNoRows):
 		return Admitted{}, fmt.Errorf("identity: read identities: %w", err)
 	}
-	var noRole bool
+	var noRole, conflict bool
 	err = writeTx(ctx, db, func(tx *sql.Tx) error {
 		var err error
 		out, err = AdmitTx(ctx, tx, a)
@@ -271,18 +283,26 @@ func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 			noRole = true
 			return nil
 		}
+		// So are a conflicted holder's roles (an id comes only with roles recorded in tx).
+		if errors.Is(err, acl.ErrRoleConflict) && out.ID != "" {
+			conflict = true
+			return nil
+		}
 		return err
 	})
 	// Losing a race to a concurrent first use: the winner's committed user is the answer.
 	if errors.Is(err, ErrLinkRequired) || errors.Is(err, ErrIdentityTaken) {
 		if again, aerr := Admit(ctx, db, Admission{Result: res, Roles: a.Roles, Accounts: ExistingAccounts, Record: a.Record,
-			DirectoryUserID: a.DirectoryUserID, Changes: a.Changes}); aerr == nil ||
-			errors.Is(aerr, ErrDisabled) {
+			DirectoryUserID: a.DirectoryUserID, Changes: a.Changes, Rules: a.Rules}); aerr == nil ||
+			errors.Is(aerr, ErrDisabled) || errors.Is(aerr, acl.ErrRoleConflict) {
 			return again, aerr
 		}
 	}
 	if err == nil && noRole {
 		return out, ErrNoRole
+	}
+	if err == nil && conflict {
+		return out, acl.ErrRoleConflict
 	}
 	if err != nil {
 		return Admitted{}, err
@@ -292,7 +312,8 @@ func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 
 // AdmitTx is Admit's decision made inside the caller's tx, so that one transaction can also, say, spend an invitation
 // and start the person's session (Manager.CreateTx). Its refusals are Admit's, and ErrNoRole comes with the holder's id
-// and username after their roles are cleared in tx: they stay cleared only if the caller commits. It does not retry a
+// and username after their roles are cleared in tx: they stay cleared only if the caller commits; acl.ErrRoleConflict
+// likewise, after a conflicted holder's roles are recorded (Admission.Rules). It does not retry a
 // lost race to a concurrent first use: ErrLinkRequired or ErrIdentityTaken then leaves tx unusable on PostgreSQL, and
 // the caller retries in a new transaction.
 func AdmitTx(ctx context.Context, tx *sql.Tx, a Admission) (Admitted, error) {
@@ -315,6 +336,9 @@ func AdmitTx(ctx context.Context, tx *sql.Tx, a Admission) (Admitted, error) {
 		return Admitted{}, ErrNotLinked
 	case len(a.Roles) == 0:
 		return Admitted{}, ErrNoRole
+	case errors.Is(a.Rules.CheckRoles(a.Roles), acl.ErrRoleConflict):
+		// A new person whose roles conflict is not created (spec 2026-12-09 §6.9); a new user holds no grant.
+		return Admitted{}, acl.ErrRoleConflict
 	default:
 		if out.ID, err = createExternal(ctx, tx, res.Username, res.Issuer, res.Subject); err != nil {
 			return Admitted{}, err
@@ -328,6 +352,21 @@ func AdmitTx(ctx context.Context, tx *sql.Tx, a Admission) (Admitted, error) {
 			return Admitted{}, err
 		}
 		return Admitted{ID: out.ID, Username: out.Username}, ErrNoRole
+	}
+	// A holder whose roles conflict is refused (spec 2026-12-09 §6.9). With Record, the roles are recorded as their
+	// source gives them, so the change ends their sessions, and acl.ErrRoleConflict comes with the holder's id: they stay
+	// recorded only if the caller commits. Without Record nothing is written.
+	conflict, err := a.Rules.Conflicted(ctx, tx, out.ID, a.Roles)
+	switch {
+	case err != nil:
+		return Admitted{}, err
+	case conflict && !a.Record:
+		return Admitted{}, acl.ErrRoleConflict
+	case conflict:
+		if err := setRoles(ctx, tx, out.ID, a.Roles, a.Changes, now); err != nil {
+			return Admitted{}, err
+		}
+		return Admitted{ID: out.ID, Username: out.Username}, acl.ErrRoleConflict
 	}
 	if !a.Record && !out.Created {
 		return out, nil
@@ -511,7 +550,8 @@ var ErrUsernameTaken = errors.New("identity: the username is taken")
 // CreateUserTx adds, inside tx, a user named username, folded, holding no identity, password or session, and assigns
 // them roles, which acl.UserRoles reads until an external identity is linked (OQ-7). It returns the new user's id. An
 // unknown role is acl.ErrUnknownRole, a username that does not match UsernamePattern once folded is ErrUsernameFormat,
-// and a username in use is ErrUsernameTaken; the caller rolls tx back on any error.
+// and a username in use is ErrUsernameTaken; the caller rolls tx back on any error. roles.yaml's grant_only and exclusive
+// are the caller's to apply first, with acl.RoleSet.CheckRoles, as useradmin's CreateUser does (spec 2026-12-09 §6.9).
 func CreateUserTx(ctx context.Context, tx *sql.Tx, username string, roles ...string) (string, error) {
 	id, err := createUser(ctx, tx, username)
 	if err != nil {

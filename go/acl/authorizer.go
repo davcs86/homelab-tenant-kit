@@ -27,3 +27,11 @@ type NotFoundAuthorizer interface {
 	// deny_as_not_found and p could hold grants on it.
 	EmptyList(ctx context.Context, p principal.Principal, permission, resourceType string) (bool, error)
 }
+
+// RoleResolver is an Authorizer that says which of a user principal's roles count (spec 2026-12-09 §6.9): never a
+// grant-only role, neither of an exclusive pair held together, and not a role that can never hold grants while the user
+// holds one. The interceptor chain puts those roles on the principal, so a service method sees only them.
+type RoleResolver interface {
+	Authorizer
+	HeldRoles(ctx context.Context, p principal.Principal) ([]string, error)
+}

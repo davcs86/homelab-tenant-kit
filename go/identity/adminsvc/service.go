@@ -356,6 +356,10 @@ func (s *Service) fail(ctx context.Context, op string, err error) error {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the user's roles come from directory groups"))
 	case errors.Is(err, acl.ErrUnknownRole):
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("unknown role"))
+	case errors.Is(err, acl.ErrGrantOnly):
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("the role is given only by a grant"))
+	case errors.Is(err, acl.ErrRoleConflict):
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the role conflicts with the user's roles or grants"))
 	case errors.Is(err, local.ErrPasswordLength), errors.Is(err, local.ErrUsernameFormat):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}

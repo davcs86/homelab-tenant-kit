@@ -60,7 +60,8 @@ func notFoundStack(t *testing.T) (*stack, map[string]string) {
 }
 
 // TestDenyAsNotFound is the chain's table for a deny_as_not_found type, one row per case of spec §6.9. The exclusive
-// partner's row (PermissionDenied, lists included) needs roles.yaml's exclusive, which a later task adds.
+// partner's row (PermissionDenied, lists included) needs roles.yaml's grant_only and exclusive: it is in
+// TestDenyAsNotFoundWithRoleRules.
 func TestDenyAsNotFound(t *testing.T) {
 	s, toks := notFoundStack(t)
 	ctx := context.Background()
@@ -146,6 +147,88 @@ func TestDenyAsNotFoundListsSucceedEmpty(t *testing.T) {
 	d.user(t, "fay", "member")
 	_, err = d.list(t, d.login(t, "fay"))
 	wantCode(t, err, connect.CodePermissionDenied)
+}
+
+// TestDenyAsNotFoundWithRoleRules is the chain's table with grant_only and exclusive (spec 2026-12-09 §6.9): "a caller
+// who could hold grants" is exactly a holder of a holder role, holding it without a conflict. pam and pia are parents;
+// pam holds guardian on r3 and caregiver on r2. ada is the admin, exclusive with parent. cid holds admin and parent
+// (assigned before exclusive existed) and guardian on r3; abe holds admin and, from before, guardian on r3; vic holds
+// viewer, no holder role, and guardian on r3; gus holds guardian by assignment only. Each session is made directly, as
+// a session from before the rules would be.
+func TestDenyAsNotFoundWithRoleRules(t *testing.T) {
+	s := newStackWith(t, familyRoles)
+	ctx := context.Background()
+	toks := map[string]string{}
+	for name, roles := range map[string][]string{"pam": {"parent"}, "pia": {"parent"}, "ada": {"admin"},
+		"cid": {"admin", "parent"}, "abe": {"admin"}, "vic": {"viewer"}, "gus": {"guardian"}, "pog": {"parent", "guardian"}} {
+		id := s.user(t, name, roles...) // acl.Assign: no rules, as data from before them
+		switch name {
+		case "pam":
+			ok(t, acl.Grant(ctx, s.db, id, "report", "r3", "guardian"))
+			ok(t, acl.Grant(ctx, s.db, id, "report", "r2", "caregiver"))
+		case "cid", "abe", "vic":
+			ok(t, acl.Grant(ctx, s.db, id, "report", "r3", "guardian"))
+		}
+		toks[name] = s.login(t, name)
+	}
+	for _, tc := range []struct {
+		name, user, id string
+		want           connect.Code // 0: allowed
+	}{
+		{"parent, guardian of it", "pam", "r3", 0},
+		{"parent, caregiver of it: a grant holder lacking the permission", "pam", "r2", connect.CodePermissionDenied},
+		{"parent, no grant on it", "pam", "r1", connect.CodeNotFound},
+		{"parent, an unknown one", "pia", "r404", connect.CodeNotFound},
+		{"exclusive partner", "ada", "r1", connect.CodePermissionDenied},
+		{"exclusive partner, an unknown one", "ada", "r404", connect.CodePermissionDenied},
+		{"both of an exclusive pair hold neither, so the grant is not evaluated", "cid", "r3", connect.CodePermissionDenied},
+		{"both of an exclusive pair, no grant on it", "cid", "r1", connect.CodePermissionDenied},
+		{"admin holding a grant", "abe", "r3", connect.CodePermissionDenied},
+		{"no holder role: a grant of a grant-only role is not evaluated", "vic", "r3", connect.CodePermissionDenied},
+		{"a grant-only role by assignment is never global", "gus", "r1", connect.CodePermissionDenied},
+		{"a parent's grant-only role by assignment is never global", "pog", "r1", connect.CodeNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := s.update(toks[tc.user], tc.id)
+			if tc.want == 0 {
+				ok(t, err)
+				return
+			}
+			wantCode(t, err, tc.want)
+		})
+	}
+	for user, want := range map[string]connect.Code{"pia": 0, "pam": 0, "ada": connect.CodePermissionDenied,
+		"cid": connect.CodePermissionDenied, "abe": connect.CodePermissionDenied, "vic": connect.CodePermissionDenied} {
+		got, err := s.list(t, toks[user])
+		if want != 0 {
+			wantCode(t, err, want)
+			continue
+		}
+		ok(t, err)
+		if wantIDs := map[string][]string{"pia": nil, "pam": {"r2", "r3"}}[user]; !slices.Equal(got, wantIDs) {
+			t.Errorf("%s lists %v, want %v", user, got, wantIDs)
+		}
+	}
+
+	// The chain puts on the principal only the roles that count.
+	rr, isRR := s.authz.(acl.RoleResolver)
+	if !isRR {
+		t.Fatal("the kit's authorizer does not resolve roles")
+	}
+	for user, want := range map[string][]string{"pam": {"parent"}, "cid": nil, "abe": nil, "ada": {"admin"}, "pog": {"parent"}} {
+		got, err := rr.HeldRoles(ctx, principal.Principal{Kind: principal.User, UserID: userID(t, s, user), Roles: rolesOf(t, s, user)})
+		ok(t, err)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s holds %v, want %v", user, got, want)
+		}
+	}
+}
+
+func rolesOf(t *testing.T, s *stack, username string) []string {
+	t.Helper()
+	roles, err := acl.UserRoles(context.Background(), s.db, userID(t, s, username))
+	ok(t, err)
+	return roles
 }
 
 // TestNotFoundIsTheSameBytesForUnknownAndUngranted: on the Connect and the gRPC protocol, a resource that exists but is
