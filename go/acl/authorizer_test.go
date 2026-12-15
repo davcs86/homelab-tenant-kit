@@ -37,12 +37,19 @@ type stack struct {
 	rs     acl.RoleSet
 	authz  acl.Authorizer
 	mgr    *session.Manager
+	ts     *httptest.Server
 	client refv1connect.ReportServiceClient
 }
 
 func newStack(t *testing.T) *stack {
 	t.Helper()
-	db, rs := kittest.Open(t)
+	return newStackWith(t, kittest.RolesYAML)
+}
+
+// newStackWith is newStack with rolesYAML as roles.yaml.
+func newStackWith(t *testing.T, rolesYAML string) *stack {
+	t.Helper()
+	db, rs := kittest.OpenWith(t, rolesYAML)
 	internal, err := rpc.InternalTokenAuthenticator(internalToken)
 	if err != nil {
 		t.Fatal(err)
@@ -56,9 +63,12 @@ func newStack(t *testing.T) *stack {
 		rpc.WithLogger(slog.New(slog.NewJSONHandler(io.Discard, nil))))
 	mux := http.NewServeMux()
 	mux.Handle(refv1connect.NewReportServiceHandler(refsvc.NewServer(), opt))
-	ts := httptest.NewServer(mux)
+	// HTTP/2 over TLS, so the same server also answers the gRPC protocol.
+	ts := httptest.NewUnstartedServer(mux)
+	ts.EnableHTTP2 = true
+	ts.StartTLS()
 	t.Cleanup(ts.Close)
-	return &stack{db: db, rs: rs, authz: authz, mgr: mgr, client: refv1connect.NewReportServiceClient(ts.Client(), ts.URL)}
+	return &stack{db: db, rs: rs, authz: authz, mgr: mgr, ts: ts, client: refv1connect.NewReportServiceClient(ts.Client(), ts.URL)}
 }
 
 // user creates a local user holding roles and returns its id.

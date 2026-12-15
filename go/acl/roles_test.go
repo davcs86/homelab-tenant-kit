@@ -30,6 +30,7 @@ func TestLoadRolesRefusesBadFiles(t *testing.T) {
 		"duplicate perm":     "roles: {a: [x:read, x:read]}\n",
 		"not yaml":           "roles: [\n",
 		"bad retired name":   "roles: {a: [x:read]}\nretired_roles: [\"B C\"]\n",
+		"unknown type key":   "roles: {a: [x:read]}\nresource_types: {kid: {hide: true}}\n",
 	} {
 		if _, err := load(yaml); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -275,5 +276,47 @@ func TestRefusalNamesNoUser(t *testing.T) {
 		if strings.Contains(err.Error(), w) {
 			t.Errorf("the refusal names %q: %v", w, err)
 		}
+	}
+}
+
+// TestResourceTypes: roles.yaml's resource_types names the types that answer NotFound for no grant (spec §6.9).
+func TestResourceTypes(t *testing.T) {
+	rs := kittest.Roles(t, kittest.RolesYAML+"resource_types:\n  report: {deny_as_not_found: true}\n  invoice: {}\n")
+	if !rs.DeniesAsNotFound("report") || rs.DeniesAsNotFound("invoice") || rs.DeniesAsNotFound("kid") || rs.DeniesAsNotFound("") {
+		t.Fatal("deny_as_not_found not read per type")
+	}
+	if kittest.Roles(t, kittest.RolesYAML).DeniesAsNotFound("report") {
+		t.Fatal("a roles.yaml without resource_types hides a type")
+	}
+}
+
+// TestResourceTypeProblems: a role that holds a permission a method of a deny_as_not_found type uses is refused; only
+// a grant may give one (spec §6.9). Until grant_only exists, every role is such a role.
+func TestResourceTypeProblems(t *testing.T) {
+	rs := kittest.Roles(t, `roles:
+  reader: [report:read]
+  editor: [report:read, report:write]
+  auditor: [audit:read, invoice:read]
+resource_types:
+  report: {deny_as_not_found: true}
+  invoice: {}
+`)
+	uses := []acl.MethodUse{
+		{Permission: "report:read", ResourceType: "report"},
+		{Permission: "report:write", ResourceType: "report"},
+		{Permission: "invoice:read", ResourceType: "invoice"},
+		{Permission: "audit:read"},
+	}
+	want := []string{
+		`role "editor" holds report:read, report:write, which methods of resource type "report" use; ` +
+			`report answers NotFound for no grant (deny_as_not_found), so only a grant may give them`,
+		`role "reader" holds report:read, which methods of resource type "report" use; ` +
+			`report answers NotFound for no grant (deny_as_not_found), so only a grant may give them`,
+	}
+	if got := rs.ResourceTypeProblems(uses); !slices.Equal(got, want) {
+		t.Fatalf("problems:\n%q\nwant:\n%q", got, want)
+	}
+	if got := kittest.Roles(t, kittest.RolesYAML).ResourceTypeProblems(uses); len(got) > 0 {
+		t.Fatalf("without resource_types: %q", got)
 	}
 }
