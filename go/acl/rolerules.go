@@ -200,27 +200,24 @@ const assignLock = "tenantkit.acl.assign"
 // §6.9): ErrGrantOnly for a grant-only role, and ErrRoleConflict for the partner of an exclusive role the user holds,
 // or a role that can never hold grants for a user holding one. A refusal writes nothing. Assigning a role the user holds
 // is not an error.
-func (rs RoleSet) Assign(ctx context.Context, db *store.DB, userID, role string) (err error) {
-	if err := CheckRole(ctx, db, role); err != nil {
+func (rs RoleSet) Assign(ctx context.Context, db *store.DB, userID, role string) error {
+	return inTx(ctx, db, func(tx *sql.Tx) error { return rs.AssignTx(ctx, db, tx, userID, role) })
+}
+
+// AssignTx is Assign inside tx, a write transaction of db, beside the caller's own writes; it holds the assignment lock
+// until tx ends.
+func (rs RoleSet) AssignTx(ctx context.Context, db *store.DB, tx *sql.Tx, userID, role string) error {
+	if err := checkRole(ctx, tx, role); err != nil {
 		return err
 	}
 	if rs.IsGrantOnly(role) {
 		return fmt.Errorf("%w: %q", ErrGrantOnly, role)
 	}
-	tx, err := db.Writer().BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("acl: assign: %w", err)
-	}
-	defer func() {
-		if err != nil {
-			_ = tx.Rollback()
-		}
-	}()
-	if err = db.LockTx(ctx, tx, assignLock); err != nil {
+	if err := db.LockTx(ctx, tx, assignLock); err != nil {
 		return err
 	}
 	var directory bool
-	if err = tx.QueryRowContext(ctx,
+	if err := tx.QueryRowContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer <> 'local')`, userID).Scan(&directory); err != nil {
 		return fmt.Errorf("acl: read identities: %w", err)
 	}
@@ -243,11 +240,8 @@ func (rs RoleSet) Assign(ctx context.Context, db *store.DB, userID, role string)
 	if after && !before {
 		return fmt.Errorf("%w: %q", ErrRoleConflict, role)
 	}
-	if _, err = tx.ExecContext(ctx,
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO assignments (user_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING`, userID, role); err != nil {
-		return fmt.Errorf("acl: assign: %w", err)
-	}
-	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("acl: assign: %w", err)
 	}
 	return nil

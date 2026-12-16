@@ -387,16 +387,18 @@ jobs:
           npm ci --prefix codegen --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/codegen/node_modules/.bin" >> "$GITHUB_PATH"
       - run: corepack enable
-      - name: The adds each release expects (v1.1.0 and v1.2.0 add only v1.3.0's role-loss hook; v1.3.5 adds none; with a UI, v1.4.0's three UI slots too)
+      - name: The adds each release expects (v1.1.0 and v1.2.0 add v1.3.0's role-loss hook; every release adds v1.4.0's pre-change hook; with a UI, v1.4.0's three UI slots too)
         run: |
-          test "$(scripts/upgrade-from-test.sh --expect-only v1.3.5)" = "(none)"
-          test "$(scripts/upgrade-from-test.sh --expect-only v1.3.5 ui | wc -l)" -eq 3
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.3.5)" = "api/internal/hooks/prechange.go"
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.3.5 ui | wc -l)" -eq 4
           scripts/upgrade-from-test.sh --expect-only v1.3.5 ui | grep -qx ui/src/lib/slots/handle.ts
-          test "$(scripts/upgrade-from-test.sh --expect-only v1.0.0 ui | wc -l)" -eq 8
-          test "$(scripts/upgrade-from-test.sh --expect-only v1.2.0)" = "api/internal/hooks/roleloss.go"
-          test "$(scripts/upgrade-from-test.sh --expect-only v1.1.0)" = "api/internal/hooks/roleloss.go"
-          test "$(scripts/upgrade-from-test.sh --expect-only v1.0.0 | wc -l)" -eq 5
+          scripts/upgrade-from-test.sh --expect-only v1.3.5 ui | grep -qx api/internal/hooks/prechange.go
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.0.0 ui | wc -l)" -eq 9
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.2.0)" = "$(printf '%s\n' api/internal/hooks/prechange.go api/internal/hooks/roleloss.go)"
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.1.0)" = "$(printf '%s\n' api/internal/hooks/prechange.go api/internal/hooks/roleloss.go)"
+          test "$(scripts/upgrade-from-test.sh --expect-only v1.0.0 | wc -l)" -eq 6
           scripts/upgrade-from-test.sh --expect-only v1.0.0 | grep -qx api/internal/hooks/roleloss.go
+          scripts/upgrade-from-test.sh --expect-only v1.0.0 | grep -qx api/internal/hooks/prechange.go
           if scripts/upgrade-from-test.sh --expect-only v0.0.0 2>/dev/null; then exit 1; fi
       - name: tenantkit upgrade from ${{ matrix.ref }}, then check, go test, the image, its smoke test and the UI
         env:

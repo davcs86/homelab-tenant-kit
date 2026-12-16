@@ -5,7 +5,7 @@ image: {registry: ghcr.io/example}
 parts: [api, ui]
 store: sqlite
 identity: [local, sso]
-acl: {resource_grants: true}
+acl: {resource_grants: true, one_role_per_resource: true}
 service_auth: token
 external_accounts: existing
 exposure: public
