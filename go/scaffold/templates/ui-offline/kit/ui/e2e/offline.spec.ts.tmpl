@@ -127,17 +127,9 @@ test('the worker caches build files, static files, the shell and the offline pag
 	}
 });
 
-test('a newer worker waits, and the page reloads only after "Update ready"', async ({ page }) => {
-	await signIn(page, person);
-	await workerActive(page);
-	// A page the worker controls, as every page after the first visit.
-	await page.goto('/');
-	await expect
-		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
-		.toBe(true);
-	await page.evaluate(() => ((window as unknown as { e2eMark: number }).e2eMark = 1));
-	// The worker under another URL is a new version to the browser, as a deploy's would be.
-	await page.evaluate(async () => {
+/** Registers the worker under another URL, a new version to the browser as a deploy's would be, until it waits. */
+const newerWorkerWaits = (page: Page) =>
+	page.evaluate(async () => {
 		const reg = await navigator.serviceWorker.register('/service-worker.js?e2e=newer', {
 			type: 'module'
 		});
@@ -147,6 +139,17 @@ test('a newer worker waits, and the page reloads only after "Update ready"', asy
 				const t = setInterval(() => installed() && (clearInterval(t), resolve()), 50);
 			});
 	});
+
+test('a newer worker waits, and the page reloads only after "Update ready"', async ({ page }) => {
+	await signIn(page, person);
+	await workerActive(page);
+	// A page the worker controls, as every page after the first visit.
+	await page.goto('/');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	await page.evaluate(() => ((window as unknown as { e2eMark: number }).e2eMark = 1));
+	await newerWorkerWaits(page);
 	await page.waitForTimeout(1000);
 	const marked = () => page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark);
 	expect(await marked(), 'the page reloaded on its own').toBe(1);
@@ -164,6 +167,35 @@ test('a newer worker waits, and the page reloads only after "Update ready"', asy
 			page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting ?? null)
 		)
 		.toBeNull();
+});
+
+test('"Update ready" shows for a worker that was already installing when the page first looked', async ({
+	page
+}) => {
+	await signIn(page, person);
+	await workerActive(page);
+	// The page's first look at its registration is answered only once the newer worker has begun to install.
+	await page.addInitScript(() => {
+		const container = ServiceWorkerContainer.prototype;
+		const real = container.getRegistration;
+		container.getRegistration = async function (...args) {
+			const reg = await real.apply(this, args);
+			if (reg && !reg.installing && !reg.waiting)
+				await new Promise((resolve) =>
+					reg.addEventListener('updatefound', resolve, { once: true })
+				);
+			return reg;
+		};
+	});
+	await page.goto('/');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	await newerWorkerWaits(page);
+	await page.getByRole('link', { name: 'Synced' }).click();
+	await expect(page).toHaveURL('/offline/sync');
+	await expect(page.getByRole('button', { name: 'Update ready' })).toBeVisible();
 });
 
 test('the sync sheet is empty when nothing waits', async ({ page }) => {

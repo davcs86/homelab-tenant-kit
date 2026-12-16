@@ -15,7 +15,8 @@
 
 	// The kit's offline wiring inside a layout: it keeps the outbox draining, hands out sync for the Layout slot, asks
 	// before a sign-out that would leave changes behind, and offers a reload when the device's storage stopped.
-	let { sync = $bindable() }: { sync?: Sync } = $props();
+	// userId is the user the server rendered the page for; the (offline) pages have none.
+	let { sync = $bindable(), userId }: { sync?: Sync; userId?: string } = $props();
 
 	let keep = $state(0);
 	let asking = $state(false);
@@ -30,12 +31,14 @@
 		}
 	}
 
-	onMount(() => {
+	onMount(watchUpdates);
+
+	// Runs again when the server names another user: that person's store and outbox replace the first one's.
+	$effect(() => {
 		let gone = false;
 		let release: (() => void) | undefined;
 		let unsubscribe: (() => void) | undefined;
-		watchUpdates();
-		offline().then(
+		offline(userId).then(
 			(o) => {
 				if (gone || 'reason' in o) return;
 				opened = o;
@@ -50,6 +53,8 @@
 			gone = true;
 			unsubscribe?.();
 			release?.();
+			opened = undefined;
+			sync = undefined;
 		};
 	});
 </script>

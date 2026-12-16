@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
 import {
+	announceIdentity,
 	createOutbox,
 	OfflineError,
 	openStore,
@@ -22,7 +23,7 @@ export type NoIdentity = { reason: 'no_identity'; signedOut: boolean };
 /** What the kit's layouts hand the Layout slot once the page runs: the outbox's status and the sign-out to use. */
 export type Sync = { status: OutboxStatus; href: string; signOut: () => void };
 
-const IDENTITY_TIMEOUT_MS = 3_000;
+const OPEN_TIMEOUT_MS = 3_000;
 
 /** Set when this device's storage stopped answering (another tab upgraded the schema): only a reload helps. */
 export const storageLost = writable(false);
@@ -54,7 +55,7 @@ async function fetchIdentity(): Promise<Identity | 'unauthenticated' | undefined
 		const res = await fetch('/offline/identity', {
 			credentials: 'same-origin',
 			headers: { accept: 'application/json' },
-			signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS)
+			signal: AbortSignal.timeout(OPEN_TIMEOUT_MS)
 		});
 		if (res.status === 401) return 'unauthenticated';
 		const data: unknown = res.ok ? await res.json() : undefined;
@@ -71,13 +72,31 @@ async function fetchIdentity(): Promise<Identity | 'unauthenticated' | undefined
 	}
 }
 
+// The user the server last named to this document: a rendered page's, or /offline/identity's answer.
+let known: string | undefined;
+
+/** Leaves this document for one the server renders for whoever is signed in now; never resolves. */
+function reload(): Promise<never> {
+	location.reload();
+	return new Promise<never>(() => undefined);
+}
+
 async function open(): Promise<Offline | NoIdentity> {
 	const fetched = navigator.onLine === false ? undefined : await fetchIdentity();
+	const answered = fetched !== undefined && fetched !== 'unauthenticated';
 	let identity: Identity | undefined;
-	if (fetched !== undefined && fetched !== 'unauthenticated') {
+	if (answered) {
+		// The session changed after the server rendered this page for someone else.
+		if (known !== undefined && fetched.userId !== known) return reload();
+		known = fetched.userId;
 		await writeIdentity(appName, fetched);
+		announceIdentity(appName, fetched.userId);
 		identity = fetched;
-	} else identity = await readIdentity(appName);
+	} else {
+		// The cached identity stands in only for a server that did not answer, never against what it said.
+		const cached = await readIdentity(appName);
+		if (cached && (known === undefined || cached.userId === known)) identity = cached;
+	}
 	if (!identity) return { reason: 'no_identity', signedOut: fetched === 'unauthenticated' };
 	const store = await openStore({
 		app: appName,
@@ -86,23 +105,30 @@ async function open(): Promise<Offline | NoIdentity> {
 		collections,
 		migrate
 	});
-	const outbox = createOutbox({ app: appName, store });
+	// Another person signed in: their page is a new document, and this one's entries stay in this database.
+	const outbox = createOutbox({ app: appName, store, cached: !answered, onOtherUser: reload });
 	for (const [procedure, handler] of Object.entries(applied)) outbox.onApplied(procedure, handler);
 	outbox.start();
-	// The session ended: the outbox waits in sign_in for the same person.
-	if (fetched === 'unauthenticated') void outbox.refreshIdentity();
 	return { store: watched(store), outbox, identity };
 }
 
 let opened: Promise<Offline | NoIdentity> | undefined;
 
 /**
- * The signed-in person's local store and outbox, opened once per page from the identity the session gives, or the
- * one cached on this device when the session cannot be asked; no_identity when no one has signed in here.
+ * The signed-in person's local store and outbox. userId is the user the server rendered the page for: the store is
+ * theirs or none. Without it, the session's identity, or the one cached on this device when the server cannot be asked.
  */
-export function offline(): Promise<Offline | NoIdentity> {
-	opened ??= open().catch(lost);
-	return opened;
+export async function offline(userId?: string): Promise<Offline | NoIdentity> {
+	if (userId !== undefined) known = userId;
+	for (;;) {
+		const mine = (opened ??= open().catch(lost));
+		const o = await mine;
+		// No identity is asked again; a store opened for someone else is left, its outbox stopped.
+		if (!('reason' in o) && (known === undefined || o.identity.userId === known)) return o;
+		if (opened === mine) opened = undefined;
+		if ('reason' in o) return o;
+		o.outbox.stop();
+	}
 }
 
 let holders = 0;
@@ -130,9 +156,10 @@ export function watchUpdates(): void {
 	void sw.getRegistration().then((reg) => {
 		if (!reg) return;
 		const check = () => updateReady.set(reg.waiting !== null && sw.controller !== null);
-		reg.addEventListener('updatefound', () =>
-			reg.installing?.addEventListener('statechange', check)
-		);
+		const watch = () => reg.installing?.addEventListener('statechange', check);
+		reg.addEventListener('updatefound', watch);
+		// A worker already installing announced itself before this listened.
+		watch();
 		check();
 	});
 }

@@ -28,9 +28,9 @@
 | `ui/src/routes/layout.css`, `ui/src/app.html` | Token overrides; the page shell (keep `data-theme="%theme%"`) | you |
 | `ui/src/lib/gen/` | TypeScript for your contracts, from `tenantkit gen` | generated |
 [[- if .Offline]]
-| `ui/src/routes/(offline)/` | Pages that work with no connection, client-rendered; the layout and `offline/` (the sync page) the kit's | mixed |
+| `ui/src/routes/(offline)/` | Pages that work with no connection, client-rendered; the layout and `offline/` (the sync page and the cached shell) the kit's | mixed |
 | `ui/src/lib/offline/collections.ts`, `ui/src/lib/offline/app.ts`, `ui/src/lib/slots/worker.ts` | What the device keeps (collections, version, migration, the sync sheet's names, the applied handlers); the app's name on the device; your own worker code | you |
-| `ui/src/service-worker/`, `ui/src/lib/offline/` (but the two above), `ui/src/routes/offline/` | The service worker, the store and outbox wiring, `/offline/identity` and `/offline/outbox` | kit |
+| `ui/src/service-worker/`, `ui/src/lib/offline/` (but the two above), `ui/src/lib/server/offline.ts`, `ui/src/routes/offline/`, `ui/src/routes/manifest.webmanifest/` | The service worker, the store and outbox wiring, `/offline/identity` and `/offline/outbox` with their handlers, the "You are offline" page, the web manifest | kit |
 [[- end]]
 [[- end]]
 [[- if .HasMCP]]

@@ -52,7 +52,7 @@
 
 <!-- The app's shell (lib/slots/Layout.svelte): the kit's AppShell unless the app draws its own. -->
 [[- if .Offline]]
-<SyncHost bind:sync />
+<SyncHost bind:sync userId={data.user.id} />
 [[- end]]
 <Layout {appName} {entries}[[if or .TokenScreen .UserScreens]] {drawer}[[end]] user={data.user}[[if .Offline]] {sync}[[end]]>
 	{@render children()}

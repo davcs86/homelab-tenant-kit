@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { origin, person, signIn } from './env';
+import { [[if not .HasPassword]]atProvider, [[end]]member, origin, person, signIn } from './env';
 import { viewport, WIDTHS } from './views';
 
 // The sample's offline path (spec 2026-12-15 §11): an item added on /items/new is saved on the device, waits, and
@@ -36,6 +36,84 @@ const onDevice = (page: Page) =>
 			db.close();
 		}
 	}, 'tk:[[.Name]]:u:');
+
+type Held = { items: { title: string }[]; entries: { userId: string; body: { title: string } }[] };
+
+/** Every person's database on this device, by name: their items store and their outbox entries. */
+const everyone = (page: Page) =>
+	page.evaluate(async (prefix) => {
+		const held: Record<string, unknown> = {};
+		for (const { name } of await indexedDB.databases()) {
+			if (!name?.startsWith(prefix)) continue;
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open(name);
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const all = (store: string) =>
+				new Promise<unknown[]>((resolve, reject) => {
+					const get = db.transaction(store).objectStore(store).getAll();
+					get.onsuccess = () => resolve(get.result);
+					get.onerror = () => reject(get.error);
+				});
+			try {
+				held[name] = { items: await all('items'), entries: await all('__outbox') };
+			} finally {
+				db.close();
+			}
+		}
+		return held;
+	}, 'tk:[[.Name]]:u:') as Promise<Record<string, Held>>;
+
+/**
+ * What the device holds once a second person has added mine: the first person's change is still theirs alone, in
+ * their own database, and no database mixes two people's entries.
+ */
+async function expectApart(page: Page, first: string, title: string, mine: string) {
+	const held = Object.values(await everyone(page));
+	const theirs = held.filter((d) => JSON.stringify(d).includes(title));
+	expect(theirs).toHaveLength(1);
+	expect(theirs[0].items).toEqual([expect.objectContaining({ title })]);
+	expect(theirs[0].entries).toEqual([expect.objectContaining({ userId: first })]);
+	for (const d of held) expect(new Set(d.entries.map((e) => e.userId)).size).toBeLessThanOrEqual(1);
+	for (const d of held)
+		for (const e of d.entries) if (e.body.title === mine) expect(e.userId).not.toBe(first);
+}
+
+type Upload = { users: string[]; status: number };
+
+/** Records every upload that reaches the route: whose entries it carried and how it was answered. */
+async function recordUploads(context: BrowserContext, held: () => boolean = () => false) {
+	const uploads: Upload[] = [];
+	await context.route('**/offline/outbox', async (route) => {
+		if (held()) return route.abort('failed');
+		const { entries } = route.request().postDataJSON() as { entries: { userId: string }[] };
+		const response = await route.fetch();
+		uploads.push({ users: entries.map((e) => e.userId), status: response.status() });
+		await route.fulfill({ response });
+	});
+	return uploads;
+}
+
+type Marked = { e2eMark?: number };
+/** A mark on the document: it is gone once the document was loaded again. */
+const mark = (page: Page) => page.evaluate(() => ((window as unknown as Marked).e2eMark = 1));
+const marked = (page: Page) => page.evaluate(() => (window as unknown as Marked).e2eMark);
+
+/** Signs in on the sign-in page the app's own links led to, as a person does: no fresh load of /login. */
+async function signInHere(page: Page, who: typeof person) {
+	await expect(page).toHaveURL(/\/login(\?|$)/);
+[[- if .HasPassword]]
+	await page.getByLabel('Username').fill(who.username);
+	await page.getByLabel('Password').fill(who.password);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+[[- else]]
+	await atProvider(who);
+	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+[[- end]]
+}
+
+const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 
 /** Waits until this page's origin has an active worker, so the (offline) pages load with the network gone. */
 async function workerActive(page: Page) {
@@ -173,12 +251,16 @@ test('when the answer to the first upload is lost, the second delivery adds noth
 	await listedOnce(page, title);
 });
 
-test('the session ends mid-drain: "Sign in to sync", then "Synced" after signing in', async ({
+test('the session ends mid-drain: "Sign in to sync", then "Synced" in every tab after signing in from its link', async ({
 	page,
 	context
 }) => {
 	const title = newTitle();
 	await addItem(page, context, title, true);
+	// A second open tab, on a page the worker serves with the network gone.
+	const second = await context.newPage();
+	await second.goto('/items/new');
+	await expect(status(second, 'Offline · 1 waiting')).toBeVisible();
 	let uploads = 0;
 	// The first upload is under way when the session ends: it leaves without the cookie, as the jar now has none.
 	await context.route('**/offline/outbox', async (route) => {
@@ -191,13 +273,136 @@ test('the session ends mid-drain: "Sign in to sync", then "Synced" after signing
 		await route.fulfill({ response });
 	});
 	await context.setOffline(false);
-	await expect(status(page, 'Sign in to sync')).toBeVisible();
-	expect(uploads).toBe(1);
+	for (const tab of [page, second]) await expect(status(tab, 'Sign in to sync')).toBeVisible();
+	// Signed out, no tab sends again: not at the first backoff's 2 s either.
+	const sent = uploads;
+	await page.waitForTimeout(2_500);
+	expect(uploads).toBe(sent);
 	expect((await onDevice(page)).entries).toHaveLength(1);
 	await context.unrouteAll();
+	for (const tab of [page, second]) await mark(tab);
+
+	await status(page, 'Sign in to sync').click();
+	await signInHere(page, person);
+	await expect(page).toHaveURL('/');
+	await expect(status(page, 'Synced')).toBeVisible();
+	await expect(status(second, 'Synced')).toBeVisible();
+[[- if .HasPassword]]
+	// The password form's redirect is the client's: the outbox resumed in the document that had paused.
+	expect(await marked(page), 'the tab that signed in was loaded again').toBe(1);
+[[- end]]
+	expect(await marked(second), 'the second tab was loaded again').toBe(1);
+	await listedOnce(page, title);
+});
+
+test("another person signs in from the status link: their own store, and the first person's change waits for them", async ({
+	page,
+	context
+}) => {
+	const title = newTitle();
+	const mine = newTitle();
+	await addItem(page, context, title, true);
+	await expect(status(page, 'Offline · 1 waiting')).toBeVisible();
+	const first = ((await onDevice(page)).entries[0] as { userId: string }).userId;
+	const uploads = await recordUploads(context);
+	// The first person's session ends with the app open, and the next upload says so.
+	await context.clearCookies();
+	await context.setOffline(false);
+	await expect(status(page, 'Sign in to sync')).toBeVisible();
+	await mark(page);
+
+	await status(page, 'Sign in to sync').click();
+	await signInHere(page, member);
+	await expect(page).toHaveURL('/');
+	// The second person's own outbox: nothing of theirs waits, and nobody is asked to sign in.
+	await expect(status(page, 'Synced')).toBeVisible();
+	const asSecond = uploads.length;
+	await primary(page).getByRole('link', { name: 'Add item', exact: true }).click();
+	await page.getByLabel('Title').fill(mine);
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	// Sent under their own session; whether the API takes it is their role's business.
+	await expect(status(page, /^(Synced|1 not accepted)$/)).toBeVisible();
+	await expectApart(page, first, title, mine);
+	expect(uploads.slice(asSecond).filter((u) => u.users.includes(first))).toEqual([]);
+
+	// The first person comes back the same way: a link, the sign-in page, and their change is sent once.
+	await context.clearCookies();
+	await primary(page).getByRole('link', { name: 'Items', exact: true }).click();
+	await signInHere(page, person);
+	await expect(page).toHaveURL('/items');
+	await expect(status(page, 'Synced')).toBeVisible();
+	expect(uploads.filter((u) => u.users.includes(first) && u.status === 200)).toHaveLength(1);
+[[- if .HasPassword]]
+	expect(await marked(page), 'a sign-in loaded the document again').toBe(1);
+[[- end]]
+	await listedOnce(page, title);
+});
+
+test("another person signs in in a second tab: the first tab leaves the first person's store", async ({
+	page,
+	context
+}) => {
+	const title = newTitle();
+	const mine = newTitle();
+	let held = true;
+	// No upload gets through while the first person is signed in: their change waits.
+	const uploads = await recordUploads(context, () => held);
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 waiting')).toBeVisible();
+	const first = ((await onDevice(page)).entries[0] as { userId: string }).userId;
+	await mark(page);
+
+	const second = await context.newPage();
+	await second.goto('/');
+	await primary(second).getByRole('button', { name: 'Sign out' }).click();
+	await second
+		.getByRole('alertdialog', { name: 'Sign out with unsent changes?' })
+		.getByRole('button', { name: 'Sign out and keep 1 change on this device' })
+		.click();
+	await expect(second).toHaveURL(/\/login/);
+	await signIn(second, member);
+	await expect(status(second, 'Synced')).toBeVisible();
+
+	// The first tab still showed the first person's page: it is loaded again, for whoever is signed in now.
+	await expect(status(page, 'Synced')).toBeVisible();
+	expect(await marked(page), 'the first tab kept its document').toBeUndefined();
+	held = false;
+	await page.getByLabel('Title').fill(mine);
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	await expect(status(page, /^(Synced|1 not accepted)$/)).toBeVisible();
+	await expectApart(page, first, title, mine);
+	// The route refuses the first person's entries under this session, should a tab still send them.
+	expect(uploads.filter((u) => u.users.includes(first) && u.status !== 409)).toEqual([]);
+
+	await context.clearCookies();
+	await primary(page).getByRole('link', { name: 'Items', exact: true }).click();
+	await signInHere(page, person);
+	await expect(page).toHaveURL('/items');
+	await expect(status(page, 'Synced')).toBeVisible();
+	expect(uploads.filter((u) => u.users.includes(first) && u.status === 200)).toHaveLength(1);
+	await listedOnce(page, title);
+});
+
+test('the identity cached for one person never opens their store on a page rendered for another', async ({
+	page,
+	context
+}) => {
 	await signIn(page, person);
 	await expect(status(page, 'Synced')).toBeVisible();
-	await listedOnce(page, title);
+	// The first person's session ends, their identity still cached; then the server cannot say who is signed in.
+	await context.clearCookies();
+	await context.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
+	await signIn(page, member);
+	await primary(page).getByRole('link', { name: 'Add item', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Sign in needs a connection' })).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveCount(0);
+
+	await context.unrouteAll();
+	await page.goto('/items/new');
+	await expect(status(page, 'Synced')).toBeVisible();
+	await expect(page.getByLabel('Title')).toBeVisible();
 });
 
 test('a change the API refuses is not accepted, and Discard removes it', async ({ page }) => {

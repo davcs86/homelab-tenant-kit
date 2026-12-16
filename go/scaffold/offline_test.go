@@ -134,7 +134,9 @@ func TestOfflineOnRendersTheSet(t *testing.T) {
 		}
 	}
 	has("buf.gen.yaml", "opt: [module=github.com/example/reports/gen, emit=ts]\n    out: ui/src/lib/gen")
-	has("ui/src/routes/(app)/+layout.svelte", "<SyncHost bind:sync />", " {sync}")
+	// The store is opened for the user the server rendered the page for.
+	has("ui/src/routes/(app)/+layout.server.ts", "user: { id: user.id, username: user.username, roles: user.roles }")
+	has("ui/src/routes/(app)/+layout.svelte", "<SyncHost bind:sync userId={data.user.id} />", " {sync}")
 	has("ui/src/lib/slots/Layout.svelte", "<SyncStatus status={sync.status} href={sync.href} />", "onSignOut={sync?.signOut}")
 	has("platform-tenant.yml", "ui: {service: ui, port: 3000, body_limit: 64KB}")
 	has("ui/src/service-worker/index.ts", "import './kit.js';\nimport '../lib/slots/worker.js';")
