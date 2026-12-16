@@ -24,3 +24,10 @@ exercise what the kit lets a tenant replace, which the kit's own defaults cannot
   keeps `admin` and `member` without user administration and adds a grant-only `caregiver`. The generated
   `TestSignInGivesASessionForTheAPI` still signs in and calls `WhoAmI`, and skips its `ListUsers` subtest; the smoke
   test makes its first person with `admin`, the first role listed.
+- `api-ui-local-sso-v13/`: kit v1.4.2's account-section API (owner decision 2026-12-16). Its `ui/src/lib/slots/account.ts`
+  takes `AccountSection` from the kit's `lib/account-sections.ts`: `nickname` has an action of its own, with a refusal,
+  and `with-role` is shown only to a person holding a role. `ui/e2e/account-sections.spec.ts` checks that a section's
+  answer reaches that section only, never the password card, and that the hidden section is not drawn and its action
+  answers 404; the kit's `account.spec.ts` and `nojs.spec.ts` then change the password through `?/password`.
+  `api-ui-local-sso-v14/`'s `account.ts` keeps its own pre-v1.4.2 section type, so the same release runs a section that
+  does not know the new fields, unchanged.
