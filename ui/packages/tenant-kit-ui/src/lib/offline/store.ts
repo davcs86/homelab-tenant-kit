@@ -1,0 +1,231 @@
+import type { Message } from '@bufbuild/protobuf';
+import type { GenMessage } from '@bufbuild/protobuf/codegenv2';
+import {
+	buildEntry,
+	matches,
+	OUTBOX_STORE,
+	type Entry,
+	type EntryFilter,
+	type EntryState
+} from './entries.js';
+import { classify, done, OfflineError, request } from './errors.js';
+import { persistOnce } from './identity.js';
+
+export type Collections = Record<
+	string,
+	{ keyPath: string | string[]; indexes?: Record<string, string | string[]> }
+>;
+
+export type OpenOptions = {
+	app: string;
+	userId: string;
+	version: number;
+	collections: Collections;
+	migrate?: (db: IDBDatabase, from: number) => void;
+};
+
+export interface WriteTx {
+	put(collection: string, value: unknown): void;
+	delete(collection: string, key: IDBValidKey): void;
+	enqueue<Req extends Message>(
+		method: { procedure: string; input: GenMessage<Req> },
+		message: Req,
+		opts?: { group?: string }
+	): string;
+}
+
+export interface Store {
+	write<T>(fn: (tx: WriteTx) => T | Promise<T>): Promise<T>;
+	read<T>(collection: string, key: IDBValidKey): Promise<T | undefined>;
+	list<T>(
+		collection: string,
+		opts?: { index?: string; range?: IDBKeyRange; limit?: number }
+	): Promise<T[]>;
+	entries(filter?: { group?: string; states?: EntryState[] }): Promise<Entry[]>;
+	discard(filter: { group?: string; ids?: string[]; states?: EntryState[] }): Promise<number>;
+	destroy(): Promise<void>;
+}
+
+type Op =
+	| { kind: 'put'; collection: string; value: unknown }
+	| { kind: 'delete'; collection: string; key: IDBValidKey }
+	| { kind: 'enqueue'; entry: Entry };
+
+export const userDatabaseName = (app: string, userId: string) => `tk:${app}:u:${userId}`;
+
+function createStores(db: IDBDatabase, tx: IDBTransaction, collections: Collections) {
+	if (!db.objectStoreNames.contains(OUTBOX_STORE)) {
+		const outbox = db.createObjectStore(OUTBOX_STORE, { autoIncrement: true });
+		outbox.createIndex('id', 'id', { unique: true });
+	}
+	for (const [name, spec] of Object.entries(collections)) {
+		const store = db.objectStoreNames.contains(name)
+			? tx.objectStore(name)
+			: db.createObjectStore(name, { keyPath: spec.keyPath });
+		for (const [index, path] of Object.entries(spec.indexes ?? {}))
+			if (!store.indexNames.contains(index)) store.createIndex(index, path);
+	}
+}
+
+function openDatabase(o: OpenOptions): Promise<IDBDatabase> {
+	return new Promise((resolve, reject) => {
+		let open: IDBOpenDBRequest;
+		try {
+			open = indexedDB.open(userDatabaseName(o.app, o.userId), o.version);
+		} catch (e) {
+			reject(classify(e));
+			return;
+		}
+		open.onupgradeneeded = (event) => {
+			try {
+				createStores(open.result, open.transaction!, o.collections);
+				o.migrate?.(open.result, event.oldVersion);
+			} catch (e) {
+				open.transaction?.abort();
+				reject(classify(e));
+			}
+		};
+		open.onsuccess = () => {
+			// A newer tab upgrading the schema must not wait on this one.
+			open.result.onversionchange = () => open.result.close();
+			resolve(open.result);
+		};
+		open.onerror = () => reject(classify(open.error));
+		open.onblocked = () =>
+			reject(new OfflineError('storage_unavailable', 'the database is blocked by another tab'));
+	});
+}
+
+/**
+ * Opens the current user's database. A `write` callback only records operations, which are applied in one
+ * IndexedDB transaction after it settles: it may await anything, and a throw anywhere leaves nothing behind.
+ */
+export async function openStore(o: OpenOptions): Promise<Store> {
+	if (OUTBOX_STORE in o.collections)
+		throw new OfflineError('schema', `${OUTBOX_STORE} is reserved for the outbox`);
+	const db = await openDatabase(o);
+	const declared = new Set(Object.keys(o.collections));
+	const known = (name: string) => {
+		if (!declared.has(name)) throw new OfflineError('schema', `unknown collection ${name}`);
+		return name;
+	};
+
+	const run = async <T>(fn: () => Promise<T>): Promise<T> => {
+		try {
+			return await fn();
+		} catch (e) {
+			throw classify(e);
+		}
+	};
+
+	const apply = (ops: Op[]): Promise<void> => {
+		if (ops.length === 0) return Promise.resolve();
+		const names = new Set(ops.map((op) => (op.kind === 'enqueue' ? OUTBOX_STORE : op.collection)));
+		const tx = db.transaction([...names], 'readwrite');
+		const finished = done(tx);
+		try {
+			for (const op of ops) {
+				if (op.kind === 'put') tx.objectStore(op.collection).put(op.value);
+				else if (op.kind === 'delete') tx.objectStore(op.collection).delete(op.key);
+				else tx.objectStore(OUTBOX_STORE).add(op.entry);
+			}
+		} catch (e) {
+			finished.catch(() => undefined);
+			tx.abort();
+			throw e;
+		}
+		return finished;
+	};
+
+	let persisted = false;
+
+	return {
+		write: (fn) =>
+			run(async () => {
+				const ops: Op[] = [];
+				let open = true;
+				const live = () => {
+					if (!open) throw new OfflineError('schema', 'the write transaction has finished');
+				};
+				const tx: WriteTx = {
+					put(collection, value) {
+						live();
+						ops.push({ kind: 'put', collection: known(collection), value });
+					},
+					delete(collection, key) {
+						live();
+						ops.push({ kind: 'delete', collection: known(collection), key });
+					},
+					enqueue(method, message, opts) {
+						live();
+						const entry = buildEntry(o.userId, method, message, opts?.group);
+						ops.push({ kind: 'enqueue', entry });
+						return entry.id;
+					}
+				};
+				let result: Awaited<ReturnType<typeof fn>>;
+				try {
+					result = await fn(tx);
+				} finally {
+					open = false;
+				}
+				await apply(ops);
+				if (!persisted) {
+					persisted = true;
+					void persistOnce(o.app);
+				}
+				return result as never;
+			}),
+
+		read: (collection, key) =>
+			run(async () => {
+				const tx = db.transaction(known(collection), 'readonly');
+				return await request(tx.objectStore(collection).get(key));
+			}),
+
+		list: (collection, opts) =>
+			run(async () => {
+				const tx = db.transaction(known(collection), 'readonly');
+				const store = tx.objectStore(collection);
+				const source = opts?.index ? store.index(opts.index) : store;
+				return await request(source.getAll(opts?.range, opts?.limit));
+			}),
+
+		entries: (filter = {}) =>
+			run(async () => {
+				const tx = db.transaction(OUTBOX_STORE, 'readonly');
+				const all = await request<Entry[]>(tx.objectStore(OUTBOX_STORE).getAll());
+				return all.filter((e) => matches(e, filter));
+			}),
+
+		discard: (filter: EntryFilter) =>
+			run(async () => {
+				const tx = db.transaction(OUTBOX_STORE, 'readwrite');
+				const finished = done(tx);
+				let count = 0;
+				const cursor = tx.objectStore(OUTBOX_STORE).openCursor();
+				cursor.onsuccess = () => {
+					const c = cursor.result;
+					if (!c) return;
+					if (matches(c.value as Entry, filter)) {
+						c.delete();
+						count++;
+					}
+					c.continue();
+				};
+				await finished;
+				return count;
+			}),
+
+		destroy: () =>
+			run(
+				() =>
+					new Promise<void>((resolve, reject) => {
+						db.close();
+						const del = indexedDB.deleteDatabase(userDatabaseName(o.app, o.userId));
+						del.onsuccess = () => resolve();
+						del.onerror = () => reject(classify(del.error));
+					})
+			)
+	};
+}

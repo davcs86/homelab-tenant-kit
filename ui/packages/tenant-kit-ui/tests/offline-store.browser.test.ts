@@ -1,0 +1,364 @@
+import { create, createFileRegistry, type Message } from '@bufbuild/protobuf';
+import type { GenMessage } from '@bufbuild/protobuf/codegenv2';
+import {
+	FieldDescriptorProto_Label,
+	FieldDescriptorProto_Type,
+	FileDescriptorProtoSchema
+} from '@bufbuild/protobuf/wkt';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { uploadSize } from '../src/lib/offline/entries';
+import { readPersistAnswer } from '../src/lib/offline/identity';
+import {
+	OfflineError,
+	openStore,
+	readIdentity,
+	writeIdentity,
+	type Identity,
+	type Store
+} from '../src/lib/offline';
+
+// A one-field message built at test time, so the test needs no generated code.
+const registry = createFileRegistry(
+	create(FileDescriptorProtoSchema, {
+		name: 'offline/v1/test.proto',
+		package: 'offline.v1',
+		syntax: 'proto3',
+		messageType: [
+			{
+				name: 'Note',
+				field: [
+					{
+						name: 'text',
+						number: 1,
+						label: FieldDescriptorProto_Label.OPTIONAL,
+						type: FieldDescriptorProto_Type.STRING,
+						jsonName: 'text'
+					}
+				]
+			}
+		]
+	}),
+	() => undefined
+);
+type Note = Message<'offline.v1.Note'> & { text: string };
+const NoteSchema = registry.getMessage('offline.v1.Note') as unknown as GenMessage<Note>;
+const save = { procedure: '/offline.v1.NoteService/Save', input: NoteSchema };
+const note = (text: string) => create(NoteSchema, { text });
+
+const collections = { notes: { keyPath: 'id', indexes: { byTitle: 'title' } } };
+let counter = 0;
+const freshApp = () => `app${Date.now()}-${counter++}`;
+const open = (app: string, userId = 'u1', version = 1) =>
+	openStore({ app, userId, version, collections });
+
+const opened: Store[] = [];
+const track = async (p: Promise<Store>) => {
+	const s = await p;
+	opened.push(s);
+	return s;
+};
+afterEach(async () => {
+	for (const s of opened.splice(0)) await s.destroy().catch(() => undefined);
+});
+
+describe('write', () => {
+	it('commits a row and its entry together', async () => {
+		const store = await track(open(freshApp()));
+		const id = await store.write((tx) => {
+			tx.put('notes', { id: 'a', title: 'one' });
+			return tx.enqueue(save, note('one'), { group: 'g' });
+		});
+		expect(await store.read('notes', 'a')).toEqual({ id: 'a', title: 'one' });
+		const entries = await store.entries();
+		expect(entries).toHaveLength(1);
+		expect(entries[0]).toMatchObject({
+			id,
+			userId: 'u1',
+			method: '/offline.v1.NoteService/Save',
+			body: { text: 'one' },
+			state: 'waiting',
+			attempts: 0,
+			serverErrors: 0,
+			group: 'g'
+		});
+		expect(new Date(entries[0].createdAt).toISOString()).toBe(entries[0].createdAt);
+	});
+
+	it('leaves neither when the callback throws', async () => {
+		const store = await track(open(freshApp()));
+		await expect(
+			store.write((tx) => {
+				tx.put('notes', { id: 'a' });
+				tx.enqueue(save, note('x'));
+				throw new Error('boom');
+			})
+		).rejects.toThrow('boom');
+		expect(await store.read('notes', 'a')).toBeUndefined();
+		expect(await store.entries()).toEqual([]);
+	});
+
+	it('leaves nothing when the callback throws after awaiting, and commits whole when it awaits something unrelated', async () => {
+		const store = await track(open(freshApp()));
+		await expect(
+			store.write(async (tx) => {
+				tx.put('notes', { id: 'a' });
+				await new Promise((r) => setTimeout(r, 20));
+				tx.enqueue(save, note('x'));
+				throw new Error('late');
+			})
+		).rejects.toThrow('late');
+		expect(await store.list('notes')).toEqual([]);
+		expect(await store.entries()).toEqual([]);
+
+		await store.write(async (tx) => {
+			tx.put('notes', { id: 'b' });
+			await new Promise((r) => setTimeout(r, 20));
+			tx.enqueue(save, note('y'));
+		});
+		expect(await store.read('notes', 'b')).toEqual({ id: 'b' });
+		expect(await store.entries()).toHaveLength(1);
+	});
+
+	it('refuses a transaction used after the write finished, and an unknown collection', async () => {
+		const store = await track(open(freshApp()));
+		let kept!: Parameters<Parameters<Store['write']>[0]>[0];
+		await store.write((tx) => {
+			kept = tx;
+		});
+		expect(() => kept.put('notes', { id: 'late' })).toThrow(OfflineError);
+		await expect(store.write((tx) => tx.put('nope', {}))).rejects.toMatchObject({ code: 'schema' });
+		await expect(store.write((tx) => tx.put('__outbox', {}))).rejects.toMatchObject({
+			code: 'schema'
+		});
+		expect(await store.list('notes')).toEqual([]);
+	});
+
+	it('returns entries in enqueue order across writes', async () => {
+		const store = await track(open(freshApp()));
+		for (let i = 0; i < 12; i++)
+			await store.write((tx) => {
+				tx.enqueue(save, note(`a${i}`));
+				tx.enqueue(save, note(`b${i}`));
+			});
+		const texts = (await store.entries()).map((e) => (e.body as { text: string }).text);
+		expect(texts).toEqual(Array.from({ length: 12 }, (_, i) => [`a${i}`, `b${i}`]).flat());
+	});
+
+	it('generates 22-character base64url ids, all different', async () => {
+		const store = await track(open(freshApp()));
+		const ids = await store.write((tx) =>
+			Array.from({ length: 200 }, () => tx.enqueue(save, note('x')))
+		);
+		for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]{22}$/);
+		expect(new Set(ids).size).toBe(200);
+	});
+});
+
+describe('enqueue limits', () => {
+	it('accepts an entry of exactly 48 000 bytes and refuses one byte more, storing nothing', async () => {
+		const store = await track(open(freshApp()));
+		await store.write((tx) => tx.enqueue(save, note('x')));
+		const [one] = await store.entries();
+		const overhead = uploadSize(one) - 1;
+		await store.discard({});
+
+		await store.write((tx) => tx.enqueue(save, note('x'.repeat(48_000 - overhead))));
+		const [exact] = await store.entries();
+		expect(uploadSize(exact)).toBe(48_000);
+		await store.discard({});
+
+		await expect(
+			store.write((tx) => {
+				tx.put('notes', { id: 'a' });
+				tx.enqueue(save, note('x'.repeat(48_000 - overhead + 1)));
+			})
+		).rejects.toMatchObject({ code: 'too_large' });
+		expect(await store.entries()).toEqual([]);
+		expect(await store.list('notes')).toEqual([]);
+	});
+
+	it('counts UTF-8 bytes, not characters', async () => {
+		const store = await track(open(freshApp()));
+		await expect(
+			store.write((tx) => tx.enqueue(save, note('é'.repeat(24_000))))
+		).rejects.toMatchObject({ code: 'too_large' });
+	});
+
+	it('throws schema for a message that does not match the schema', async () => {
+		const store = await track(open(freshApp()));
+		const bad = { $typeName: 'offline.v1.Note', text: 5 } as unknown as Note;
+		await expect(store.write((tx) => tx.enqueue(save, bad))).rejects.toMatchObject({
+			code: 'schema'
+		});
+		expect(await store.entries()).toEqual([]);
+	});
+});
+
+describe('isolation and groups', () => {
+	it('keeps two users apart', async () => {
+		const app = freshApp();
+		const a = await track(open(app, 'alice'));
+		const b = await track(open(app, 'bob'));
+		await a.write((tx) => {
+			tx.put('notes', { id: 'n', title: 'alice' });
+			tx.enqueue(save, note('alice'));
+		});
+		expect(await b.read('notes', 'n')).toBeUndefined();
+		expect(await b.list('notes')).toEqual([]);
+		expect(await b.entries()).toEqual([]);
+		expect(await a.entries()).toHaveLength(1);
+		expect((await a.entries())[0].userId).toBe('alice');
+	});
+
+	it('lists, filters and discards by group and state in one pass', async () => {
+		const store = await track(open(freshApp()));
+		await store.write((tx) => {
+			tx.enqueue(save, note('1'), { group: 'ride' });
+			tx.enqueue(save, note('2'), { group: 'ride' });
+			tx.enqueue(save, note('3'), { group: 'other' });
+			tx.enqueue(save, note('4'));
+		});
+		expect(await store.entries({ group: 'ride' })).toHaveLength(2);
+		expect(await store.entries({ states: ['refused'] })).toEqual([]);
+		expect(await store.discard({ group: 'ride', states: ['refused'] })).toBe(0);
+		expect(await store.discard({ group: 'ride', states: ['waiting'] })).toBe(2);
+		const left = await store.entries();
+		expect(left.map((e) => e.group)).toEqual(['other', undefined]);
+		expect(await store.discard({ ids: [left[1].id] })).toBe(1);
+		expect(await store.entries()).toHaveLength(1);
+	});
+
+	it('lists by index and range, with a limit', async () => {
+		const store = await track(open(freshApp()));
+		await store.write((tx) => {
+			for (const [id, title] of [
+				['1', 'b'],
+				['2', 'a'],
+				['3', 'c']
+			])
+				tx.put('notes', { id, title });
+		});
+		expect(
+			(await store.list<{ id: string }>('notes', { index: 'byTitle' })).map((r) => r.id)
+		).toEqual(['2', '1', '3']);
+		expect(await store.list('notes', { limit: 2 })).toHaveLength(2);
+		expect(
+			await store.list('notes', { index: 'byTitle', range: IDBKeyRange.lowerBound('b') })
+		).toHaveLength(2);
+	});
+
+	it('destroy removes the database', async () => {
+		const app = freshApp();
+		const store = await open(app);
+		await store.write((tx) => tx.put('notes', { id: 'a' }));
+		await store.destroy();
+		const names = (await indexedDB.databases()).map((d) => d.name);
+		expect(names).not.toContain(`tk:${app}:u:u1`);
+		const again = await track(open(app));
+		expect(await again.list('notes')).toEqual([]);
+	});
+
+	it('upgrades a database to a new version, adding a collection and running migrate', async () => {
+		const app = freshApp();
+		const v1 = await open(app);
+		await v1.write((tx) => tx.put('notes', { id: 'keep' }));
+		await v1.write((tx) => tx.enqueue(save, note('kept')));
+		const froms: number[] = [];
+		const v2 = await track(
+			openStore({
+				app,
+				userId: 'u1',
+				version: 2,
+				collections: { ...collections, rides: { keyPath: 'id' } },
+				migrate: (_db, from) => froms.push(from)
+			})
+		);
+		expect(froms).toEqual([1]);
+		await v2.write((tx) => tx.put('rides', { id: 'r' }));
+		expect(await v2.read('notes', 'keep')).toEqual({ id: 'keep' });
+		expect(await v2.entries()).toHaveLength(1);
+	});
+});
+
+describe('identity and persistence', () => {
+	const identity: Identity = {
+		userId: 'u1',
+		username: 'ana',
+		permissions: ['a.read'],
+		sessionExpiresAt: null,
+		sliding: true,
+		fetchedAt: '2026-12-16T00:00:00.000Z'
+	};
+
+	it('round-trips and clears with null', async () => {
+		const app = freshApp();
+		expect(await readIdentity(app)).toBeUndefined();
+		await writeIdentity(app, identity);
+		expect(await readIdentity(app)).toEqual(identity);
+		await writeIdentity(app, { ...identity, username: 'bo' });
+		expect((await readIdentity(app))?.username).toBe('bo');
+		await writeIdentity(app, null);
+		expect(await readIdentity(app)).toBeUndefined();
+	});
+
+	it('asks the browser to persist once and records the answer in the kit database', async () => {
+		const app = freshApp();
+		const persist = vi.spyOn(navigator.storage, 'persist').mockResolvedValue(true);
+		const store = await track(open(app));
+		await store.write((tx) => tx.put('notes', { id: 'a' }));
+		await store.write((tx) => tx.put('notes', { id: 'b' }));
+		await vi.waitFor(async () =>
+			expect(await readPersistAnswer(app)).toMatchObject({ granted: true })
+		);
+		const second = await track(open(app, 'u2'));
+		await second.write((tx) => tx.put('notes', { id: 'c' }));
+		expect(persist).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('storage failures', () => {
+	it('rejects openStore with storage_unavailable when indexedDB.open throws or fails', async () => {
+		const spy = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+			throw new DOMException('denied', 'SecurityError');
+		});
+		await expect(open(freshApp())).rejects.toMatchObject({ code: 'storage_unavailable' });
+		spy.mockImplementation(() => {
+			const req = {} as IDBOpenDBRequest;
+			setTimeout(() => {
+				Object.defineProperty(req, 'error', { value: new DOMException('x', 'UnknownError') });
+				req.onerror?.(new Event('error'));
+			});
+			return req;
+		});
+		await expect(open(freshApp())).rejects.toMatchObject({ code: 'storage_unavailable' });
+	});
+
+	it('rejects a write aborted by QuotaExceededError with storage_unavailable and stores nothing', async () => {
+		const store = await track(open(freshApp()));
+		const real = IDBDatabase.prototype.transaction;
+		vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
+			this: IDBDatabase,
+			...args: Parameters<IDBDatabase['transaction']>
+		) {
+			const tx = real.apply(this, args);
+			if (args[1] === 'readwrite') {
+				Object.defineProperty(tx, 'error', {
+					value: new DOMException('full', 'QuotaExceededError')
+				});
+				queueMicrotask(() => tx.abort());
+			}
+			return tx;
+		});
+		const err = await store
+			.write((tx) => {
+				tx.put('notes', { id: 'a' });
+				tx.enqueue(save, note('x'));
+			})
+			.catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(OfflineError);
+		expect(err).toMatchObject({ code: 'storage_unavailable' });
+		vi.restoreAllMocks();
+		expect(await store.list('notes')).toEqual([]);
+		expect(await store.entries()).toEqual([]);
+	});
+});

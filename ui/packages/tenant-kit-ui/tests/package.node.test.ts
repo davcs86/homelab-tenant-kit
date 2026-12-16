@@ -116,6 +116,8 @@ describe('package', () => {
 				pkg.exports['./palette'].default,
 				pkg.exports['./theme'].types,
 				pkg.exports['./theme'].default,
+				pkg.exports['./offline'].types,
+				pkg.exports['./offline'].default,
 				pkg.exports['./tokens.css'],
 				pkg.exports['./tailwind.css']
 			]) {
@@ -182,6 +184,13 @@ describe('package', () => {
 				read: 'light',
 				fallback: 'auto'
 			});
+			// The offline library has no components and no $app imports: it loads in plain Node (its browser APIs are
+			// touched only when called), and it is no part of the root export.
+			expect(Object.keys(pkg.exports['./offline']).sort()).toEqual(['default', 'types']);
+			const offline = await import(join(pkgDir, pkg.exports['./offline'].default));
+			expect(Object.keys(offline).sort()).toEqual(
+				['OfflineError', 'openStore', 'readIdentity', 'writeIdentity'].sort()
+			);
 			const types = readFileSync(join(pkgDir, pkg.exports['.'].types), 'utf8');
 			for (const screen of ['Login', 'Account', 'Users', 'Roles', 'AccessTokens']) {
 				expect(types).toContain(`${screen}Screen`);
