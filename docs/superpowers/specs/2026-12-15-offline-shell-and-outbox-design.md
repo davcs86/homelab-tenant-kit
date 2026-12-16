@@ -93,6 +93,10 @@ Kit-owned `ui/src/service-worker.ts`, built and registered by SvelteKit.
   for 3 s, then answers with the cached shell; the client router renders the route from the URL.
 - **Every other navigation** goes to the network only. When it fails, the worker answers with a kit page: "You are
   offline", listing the offline routes (the group's entries in the tenant's `nav.ts`).
+- **Reading the server from an offline page.** No server load, but a page may `fetch` the tenant's own JSON
+  endpoints, which live outside the group under `/api/` (tenant-owned `+server.ts` files, session required). The
+  kit's `signedIn` handle answers 401 there, not the redirect to `/login`, so client code can tell. The worker never
+  caches them; what a page keeps, it puts in the local store.
 - **Never cached:** any HTML but the shell, `__data.json`, any response to a request with a body, anything under
   `/offline/` (§ 3, § 4). The shell holds no person's data.
 - **Updates.** A new worker waits. The shell shows "Update ready" (an action in the sync sheet, § 7); it activates on
@@ -108,7 +112,7 @@ Icons are tenant-owned files under `ui/static/icons/` (192, 512, maskable 512), 
 ### 3. Who is signed in, offline
 
 Kit-owned `GET /offline/identity` (session required; without one it answers 401, as `/offline/outbox` does, where
-other paths redirect to `/login`) returns `{userId, username, permissions}`. The shell calls it on
+other paths redirect to `/login`) returns `{userId, username, permissions, sessionExpiresAt}`. The shell calls it on
 every online start and stores the answer in the kit's own IndexedDB database. Offline, the shell and the offline
 routes read that record.
 
@@ -131,7 +135,10 @@ release pipeline; my call). Browser-only; it imports nothing from `tenant-kit-se
   The tenant declares its collections (key path, indexes) in tenant-owned `ui/src/lib/offline/collections.ts`.
 - `store.write(fn)`: one IndexedDB transaction in which the tenant changes its collections **and** enqueues outbox
   entries. A local change and the command that carries it to the server commit together or not at all.
-- An entry: `{id, userId, method, body, createdAt, state, attempts, refusal?}`. `id` is 128 random bits (the
+- An entry: `{id, userId, method, body, createdAt, state, attempts, refusal?, group?}`. `group` is a tenant's tag
+  for entries that belong together (trackstand: one ride). `outbox.entries({group})` lists them and
+  `outbox.discard({group, states})` removes them in one transaction, so a tenant can offer one repair action for a
+  whole group; the sync sheet shows a group as one row with a count. `id` is 128 random bits (the
   idempotency key). `method` is a fully qualified RPC name; `body` is the request as protobuf JSON, built from the
   generated schema so a field that does not exist fails at enqueue. An entry whose encoded size exceeds 48 KB is
   refused at enqueue (`too_large`): the tenant splits its data across entries.
@@ -239,7 +246,8 @@ No new image, service, secret, volume or platform change; `platform-drift` is un
   this hasn't been sent. Try again, or discard it." Screens outside the group keep 8.2 as it is.
 - New component `SyncStatus` (`@hom3lab/tenant-kit-ui`), in the shell header only when `ui.offline` is on: one word
   and a count, never colour alone (principle 2): "Synced", "N waiting", "Offline · N waiting", "Sign in to sync",
-  "N not accepted".
+  "N not accepted". Its "Sign in" action can be deferred by the tenant (`deferSignIn`, with the tenant's
+  sentence): a sign-in navigates away, which a screen in the middle of something (trackstand: a ride) must not.
 - It opens the kit-owned **sync sheet** (`/offline/sync` is its page, inside the group): waiting entries (method's
   display name, age), refused entries with the refusal's words and two actions, "Discard" and "Copy details", and
   "Update ready" when a worker waits. Display names come from a tenant-owned map in `collections.ts`; a method
