@@ -182,11 +182,14 @@ func Check(dir string) ([]string, error) {
 	problems = append(problems, manifest...)
 	if roles, err := roleNames(dir); err == nil {
 		problems = append(problems, cfg.roleProblems(roles)...)
+		problems = append(problems, cfg.sessionRoleProblems(roles)...)
 	}
 	if scopes, err := scopeNames(dir); err == nil {
 		problems = append(problems, cfg.roleScopeProblems(scopes)...)
 	}
 	problems = append(problems, retiredRoleProblems(dir)...)
+	problems = append(problems, resourceTypeProblems(dir)...)
+	problems = append(problems, grantOnlyRoleProblems(dir)...)
 	problems = append(problems, uiPinProblems(dir, cfg)...)
 	if v, err := requiredKit(dir); err != nil {
 		problems = append(problems, "go.mod: "+err.Error())
@@ -480,11 +483,16 @@ func Upgrade(ctx context.Context, dir, version string) error {
 // tenantFilesSince names the kit version that introduced each tenant-owned path after v1.0.0; v1.0.0 wrote every
 // other one. TestTenantFilesSinceIsComplete holds it to the v1.0.0 renders.
 var tenantFilesSince = map[string]string{
+	"api/internal/hooks/prechange.go":     "v1.4.0",
 	"api/internal/hooks/roleloss.go":      "v1.3.0",
+	"api/internal/hooks/usercreated.go":   "v1.4.2",
 	"api/internal/legacy/import.go":       "v1.1.0",
 	"api/internal/listeners/listeners.go": "v1.1.0",
 	"api/internal/tasks/tasks.go":         "v1.1.0",
 	"scripts/smoke-contract.sh":           "v1.1.0",
+	"ui/src/lib/slots/Layout.svelte":      "v1.4.0",
+	"ui/src/lib/slots/account.ts":         "v1.4.0",
+	"ui/src/lib/slots/handle.ts":          "v1.4.0",
 }
 
 // tenantFileSince is the kit version that introduced the tenant-owned path p.

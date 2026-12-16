@@ -10,6 +10,7 @@ export { healthRoutes } from './health.js';
 export {
 	createOidcFlow,
 	safeReturnTo,
+	type OidcClaims,
 	type OidcFailure,
 	type OidcFlow,
 	type OidcFlowConfig,

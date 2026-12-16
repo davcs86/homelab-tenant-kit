@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tenantkit/identity/v1/session.proto.
  */
 export const file_tenantkit_identity_v1_session: GenFile = /*@__PURE__*/
-  fileDesc("CiN0ZW5hbnRraXQvaWRlbnRpdHkvdjEvc2Vzc2lvbi5wcm90bxIVdGVuYW50a2l0LmlkZW50aXR5LnYxIkgKBFVzZXISCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSDQoFcm9sZXMYAyADKAkSEwoLcGVybWlzc2lvbnMYBCADKAkicAoNU2lnbkluUmVxdWVzdBIcCgh1c2VybmFtZRgBIAEoCUIKukgHyAEBcgIYQBIdCghwYXNzd29yZBgCIAEoCUILukgIyAEBcgMogAgSIgoOY2xpZW50X2FkZHJlc3MYAyABKAlCCrpIB8gBAXICKEAiggEKDlNpZ25JblJlc3BvbnNlEhUKDXNlc3Npb25fdG9rZW4YASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKQoEdXNlchgDIAEoCzIbLnRlbmFudGtpdC5pZGVudGl0eS52MS5Vc2VyIjQKDlNpZ25PdXRSZXF1ZXN0EiIKDXNlc3Npb25fdG9rZW4YASABKAlCC7pICMgBAXIDKIABIhEKD1NpZ25PdXRSZXNwb25zZSK7AQoYQ3JlYXRlT0lEQ1Nlc3Npb25SZXF1ZXN0EhsKBmlzc3VlchgBIAEoCUILukgIyAEBcgMogAQSHAoHc3ViamVjdBgCIAEoCUILukgIyAEBcgMo/wESGgoIdXNlcm5hbWUYAyABKAlCCLpIBXIDKP8BEiIKBmdyb3VwcxgEIAMoCUISukgPkgEMEIACIgdyBRABKP8BEiQKEmxpbmtfc2Vzc2lvbl90b2tlbhgFIAEoCUIIukgFcgMogAEijQEKGUNyZWF0ZU9JRENTZXNzaW9uUmVzcG9uc2USFQoNc2Vzc2lvbl90b2tlbhgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIpCgR1c2VyGAMgASgLMhsudGVuYW50a2l0LmlkZW50aXR5LnYxLlVzZXIiDwoNV2hvQW1JUmVxdWVzdCI7Cg5XaG9BbUlSZXNwb25zZRIpCgR1c2VyGAEgASgLMhsudGVuYW50a2l0LmlkZW50aXR5LnYxLlVzZXIiYQoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EiUKEGN1cnJlbnRfcGFzc3dvcmQYASABKAlCC7pICMgBAXIDKIAIEiEKDG5ld19wYXNzd29yZBgCIAEoCUILukgIyAEBcgMogAgiGAoWQ2hhbmdlUGFzc3dvcmRSZXNwb25zZTKnBAoOU2Vzc2lvblNlcnZpY2USXQoGU2lnbkluEiQudGVuYW50a2l0LmlkZW50aXR5LnYxLlNpZ25JblJlcXVlc3QaJS50ZW5hbnRraXQuaWRlbnRpdHkudjEuU2lnbkluUmVzcG9uc2UiBoq1GAIYARJgCgdTaWduT3V0EiUudGVuYW50a2l0LmlkZW50aXR5LnYxLlNpZ25PdXRSZXF1ZXN0GiYudGVuYW50a2l0LmlkZW50aXR5LnYxLlNpZ25PdXRSZXNwb25zZSIGirUYAhgBEn4KEUNyZWF0ZU9JRENTZXNzaW9uEi8udGVuYW50a2l0LmlkZW50aXR5LnYxLkNyZWF0ZU9JRENTZXNzaW9uUmVxdWVzdBowLnRlbmFudGtpdC5pZGVudGl0eS52MS5DcmVhdGVPSURDU2Vzc2lvblJlc3BvbnNlIgaKtRgCGAESXQoGV2hvQW1JEiQudGVuYW50a2l0LmlkZW50aXR5LnYxLldob0FtSVJlcXVlc3QaJS50ZW5hbnRraXQuaWRlbnRpdHkudjEuV2hvQW1JUmVzcG9uc2UiBoq1GAIoARJ1Cg5DaGFuZ2VQYXNzd29yZBIsLnRlbmFudGtpdC5pZGVudGl0eS52MS5DaGFuZ2VQYXNzd29yZFJlcXVlc3QaLS50ZW5hbnRraXQuaWRlbnRpdHkudjEuQ2hhbmdlUGFzc3dvcmRSZXNwb25zZSIGirUYAigBQk9aTWdpdGh1Yi5jb20vZGF2Y3M4Ni9ob21lbGFiLXRlbmFudC1raXQvZ28vZ2VuL3RlbmFudGtpdC9pZGVudGl0eS92MTtpZGVudGl0eXYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp, file_tenantkit_auth_v1_options]);
+  fileDesc("CiN0ZW5hbnRraXQvaWRlbnRpdHkvdjEvc2Vzc2lvbi5wcm90bxIVdGVuYW50a2l0LmlkZW50aXR5LnYxIkgKBFVzZXISCgoCaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSDQoFcm9sZXMYAyADKAkSEwoLcGVybWlzc2lvbnMYBCADKAkipgEKDVNpZ25JblJlcXVlc3QSHAoIdXNlcm5hbWUYASABKAlCCrpIB8gBAXICGEASHQoIcGFzc3dvcmQYAiABKAlCC7pICMgBAXIDKIAIEiIKDmNsaWVudF9hZGRyZXNzGAMgASgJQgq6SAfIAQFyAihAEjQKDGRldmljZV9sYWJlbBgEIAEoCUIeukgb2AEBchYyFF5bQS1aYS16MC05IF17MSw0OH0kIoIBCg5TaWduSW5SZXNwb25zZRIVCg1zZXNzaW9uX3Rva2VuGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBHVzZXIYAyABKAsyGy50ZW5hbnRraXQuaWRlbnRpdHkudjEuVXNlciI0Cg5TaWduT3V0UmVxdWVzdBIiCg1zZXNzaW9uX3Rva2VuGAEgASgJQgu6SAjIAQFyAyiAASIRCg9TaWduT3V0UmVzcG9uc2Ui8QEKGENyZWF0ZU9JRENTZXNzaW9uUmVxdWVzdBIbCgZpc3N1ZXIYASABKAlCC7pICMgBAXIDKIAEEhwKB3N1YmplY3QYAiABKAlCC7pICMgBAXIDKP8BEhoKCHVzZXJuYW1lGAMgASgJQgi6SAVyAyj/ARIiCgZncm91cHMYBCADKAlCErpID5IBDBCAAiIHcgUQASj/ARIkChJsaW5rX3Nlc3Npb25fdG9rZW4YBSABKAlCCLpIBXIDKIABEjQKDGRldmljZV9sYWJlbBgGIAEoCUIeukgb2AEBchYyFF5bQS1aYS16MC05IF17MSw0OH0kIo0BChlDcmVhdGVPSURDU2Vzc2lvblJlc3BvbnNlEhUKDXNlc3Npb25fdG9rZW4YASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKQoEdXNlchgDIAEoCzIbLnRlbmFudGtpdC5pZGVudGl0eS52MS5Vc2VyIg8KDVdob0FtSVJlcXVlc3QifAoOV2hvQW1JUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLnRlbmFudGtpdC5pZGVudGl0eS52MS5Vc2VyEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3NsaWRpbmcYAyABKAgiYQoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EiUKEGN1cnJlbnRfcGFzc3dvcmQYASABKAlCC7pICMgBAXIDKIAIEiEKDG5ld19wYXNzd29yZBgCIAEoCUILukgIyAEBcgMogAgiGAoWQ2hhbmdlUGFzc3dvcmRSZXNwb25zZSLSAQoLU2Vzc2lvbkluZm8SCgoCaWQYASABKAkSFAoMZGV2aWNlX2xhYmVsGAIgASgJEi4KCmNyZWF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3Rfc2Vlbl9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHY3VycmVudBgGIAEoCCIVChNMaXN0U2Vzc2lvbnNSZXF1ZXN0IkwKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEjQKCHNlc3Npb25zGAEgAygLMiIudGVuYW50a2l0LmlkZW50aXR5LnYxLlNlc3Npb25JbmZvIjYKFFJldm9rZVNlc3Npb25SZXF1ZXN0Eh4KCnNlc3Npb25faWQYASABKAlCCrpIB8gBAXICGEAiFwoVUmV2b2tlU2Vzc2lvblJlc3BvbnNlMowGCg5TZXNzaW9uU2VydmljZRJdCgZTaWduSW4SJC50ZW5hbnRraXQuaWRlbnRpdHkudjEuU2lnbkluUmVxdWVzdBolLnRlbmFudGtpdC5pZGVudGl0eS52MS5TaWduSW5SZXNwb25zZSIGirUYAhgBEmAKB1NpZ25PdXQSJS50ZW5hbnRraXQuaWRlbnRpdHkudjEuU2lnbk91dFJlcXVlc3QaJi50ZW5hbnRraXQuaWRlbnRpdHkudjEuU2lnbk91dFJlc3BvbnNlIgaKtRgCGAESfgoRQ3JlYXRlT0lEQ1Nlc3Npb24SLy50ZW5hbnRraXQuaWRlbnRpdHkudjEuQ3JlYXRlT0lEQ1Nlc3Npb25SZXF1ZXN0GjAudGVuYW50a2l0LmlkZW50aXR5LnYxLkNyZWF0ZU9JRENTZXNzaW9uUmVzcG9uc2UiBoq1GAIYARJdCgZXaG9BbUkSJC50ZW5hbnRraXQuaWRlbnRpdHkudjEuV2hvQW1JUmVxdWVzdBolLnRlbmFudGtpdC5pZGVudGl0eS52MS5XaG9BbUlSZXNwb25zZSIGirUYAigBEnUKDkNoYW5nZVBhc3N3b3JkEiwudGVuYW50a2l0LmlkZW50aXR5LnYxLkNoYW5nZVBhc3N3b3JkUmVxdWVzdBotLnRlbmFudGtpdC5pZGVudGl0eS52MS5DaGFuZ2VQYXNzd29yZFJlc3BvbnNlIgaKtRgCKAESbwoMTGlzdFNlc3Npb25zEioudGVuYW50a2l0LmlkZW50aXR5LnYxLkxpc3RTZXNzaW9uc1JlcXVlc3QaKy50ZW5hbnRraXQuaWRlbnRpdHkudjEuTGlzdFNlc3Npb25zUmVzcG9uc2UiBoq1GAIoARJyCg1SZXZva2VTZXNzaW9uEisudGVuYW50a2l0LmlkZW50aXR5LnYxLlJldm9rZVNlc3Npb25SZXF1ZXN0GiwudGVuYW50a2l0LmlkZW50aXR5LnYxLlJldm9rZVNlc3Npb25SZXNwb25zZSIGirUYAigBQk9aTWdpdGh1Yi5jb20vZGF2Y3M4Ni9ob21lbGFiLXRlbmFudC1raXQvZ28vZ2VuL3RlbmFudGtpdC9pZGVudGl0eS92MTtpZGVudGl0eXYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp, file_tenantkit_auth_v1_options]);
 
 /**
  * @generated from message tenantkit.identity.v1.User
@@ -68,6 +68,13 @@ export type SignInRequest = Message<"tenantkit.identity.v1.SignInRequest"> & {
    * @generated from field: string client_address = 3;
    */
   clientAddress: string;
+
+  /**
+   * A coarse name for the browser, such as "Firefox on Linux", that the session list shows; empty when none.
+   *
+   * @generated from field: string device_label = 4;
+   */
+  deviceLabel: string;
 };
 
 /**
@@ -172,6 +179,13 @@ export type CreateOIDCSessionRequest = Message<"tenantkit.identity.v1.CreateOIDC
    * @generated from field: string link_session_token = 5;
    */
   linkSessionToken: string;
+
+  /**
+   * A coarse name for the browser, such as "Firefox on Linux", that the session list shows; empty when none.
+   *
+   * @generated from field: string device_label = 6;
+   */
+  deviceLabel: string;
 };
 
 /**
@@ -231,6 +245,21 @@ export type WhoAmIResponse = Message<"tenantkit.identity.v1.WhoAmIResponse"> & {
    * @generated from field: tenantkit.identity.v1.User user = 1;
    */
   user?: User | undefined;
+
+  /**
+   * When the calling session ends; unset for a caller without a session.
+   *
+   * @generated from field: google.protobuf.Timestamp expires_at = 2;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * The calling session's expiry moves with use (tenantkit.yaml's sessions): the UI server re-sets its cookie to
+   * expires_at on each answer.
+   *
+   * @generated from field: bool sliding = 3;
+   */
+  sliding: boolean;
 };
 
 /**
@@ -274,6 +303,116 @@ export type ChangePasswordResponse = Message<"tenantkit.identity.v1.ChangePasswo
  */
 export const ChangePasswordResponseSchema: GenMessage<ChangePasswordResponse> = /*@__PURE__*/
   messageDesc(file_tenantkit_identity_v1_session, 10);
+
+/**
+ * Never carries the session's token.
+ *
+ * @generated from message tenantkit.identity.v1.SessionInfo
+ */
+export type SessionInfo = Message<"tenantkit.identity.v1.SessionInfo"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Empty when none was sent.
+   *
+   * @generated from field: string device_label = 2;
+   */
+  deviceLabel: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 3;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * The last touch of a sliding session; its creation otherwise.
+   *
+   * @generated from field: google.protobuf.Timestamp last_seen_at = 4;
+   */
+  lastSeenAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 5;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * The session making this call.
+   *
+   * @generated from field: bool current = 6;
+   */
+  current: boolean;
+};
+
+/**
+ * Describes the message tenantkit.identity.v1.SessionInfo.
+ * Use `create(SessionInfoSchema)` to create a new message.
+ */
+export const SessionInfoSchema: GenMessage<SessionInfo> = /*@__PURE__*/
+  messageDesc(file_tenantkit_identity_v1_session, 11);
+
+/**
+ * @generated from message tenantkit.identity.v1.ListSessionsRequest
+ */
+export type ListSessionsRequest = Message<"tenantkit.identity.v1.ListSessionsRequest"> & {
+};
+
+/**
+ * Describes the message tenantkit.identity.v1.ListSessionsRequest.
+ * Use `create(ListSessionsRequestSchema)` to create a new message.
+ */
+export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__PURE__*/
+  messageDesc(file_tenantkit_identity_v1_session, 12);
+
+/**
+ * @generated from message tenantkit.identity.v1.ListSessionsResponse
+ */
+export type ListSessionsResponse = Message<"tenantkit.identity.v1.ListSessionsResponse"> & {
+  /**
+   * @generated from field: repeated tenantkit.identity.v1.SessionInfo sessions = 1;
+   */
+  sessions: SessionInfo[];
+};
+
+/**
+ * Describes the message tenantkit.identity.v1.ListSessionsResponse.
+ * Use `create(ListSessionsResponseSchema)` to create a new message.
+ */
+export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
+  messageDesc(file_tenantkit_identity_v1_session, 13);
+
+/**
+ * @generated from message tenantkit.identity.v1.RevokeSessionRequest
+ */
+export type RevokeSessionRequest = Message<"tenantkit.identity.v1.RevokeSessionRequest"> & {
+  /**
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
+};
+
+/**
+ * Describes the message tenantkit.identity.v1.RevokeSessionRequest.
+ * Use `create(RevokeSessionRequestSchema)` to create a new message.
+ */
+export const RevokeSessionRequestSchema: GenMessage<RevokeSessionRequest> = /*@__PURE__*/
+  messageDesc(file_tenantkit_identity_v1_session, 14);
+
+/**
+ * @generated from message tenantkit.identity.v1.RevokeSessionResponse
+ */
+export type RevokeSessionResponse = Message<"tenantkit.identity.v1.RevokeSessionResponse"> & {
+};
+
+/**
+ * Describes the message tenantkit.identity.v1.RevokeSessionResponse.
+ * Use `create(RevokeSessionResponseSchema)` to create a new message.
+ */
+export const RevokeSessionResponseSchema: GenMessage<RevokeSessionResponse> = /*@__PURE__*/
+  messageDesc(file_tenantkit_identity_v1_session, 15);
 
 /**
  * Signing in and out, served by every tenant's API.
@@ -329,6 +468,27 @@ export const SessionService: GenService<{
     methodKind: "unary";
     input: typeof ChangePasswordRequestSchema;
     output: typeof ChangePasswordResponseSchema;
+  },
+  /**
+   * The caller's own live sessions, newest first; only a signed-in session may ask.
+   *
+   * @generated from rpc tenantkit.identity.v1.SessionService.ListSessions
+   */
+  listSessions: {
+    methodKind: "unary";
+    input: typeof ListSessionsRequestSchema;
+    output: typeof ListSessionsResponseSchema;
+  },
+  /**
+   * Ends one of the caller's own sessions, the calling one included. An id that is not the caller's answers NotFound,
+   * exactly as an unknown id does.
+   *
+   * @generated from rpc tenantkit.identity.v1.SessionService.RevokeSession
+   */
+  revokeSession: {
+    methodKind: "unary";
+    input: typeof RevokeSessionRequestSchema;
+    output: typeof RevokeSessionResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tenantkit_identity_v1_session, 0);

@@ -110,8 +110,14 @@ func req[T any](who caller, msg *T) *connect.Request[T] {
 // newEnv serves the admin, token and session services behind the kit's chain, as a generated API does.
 func newEnv(t *testing.T, authMode string, opts ...Option) *env {
 	t.Helper()
+	return newEnvWith(t, kittest.AdminRolesYAML, authMode, opts...)
+}
+
+// newEnvWith is newEnv with rolesYAML, which has the roles admin and reader, as roles.yaml.
+func newEnvWith(t *testing.T, rolesYAML, authMode string, opts ...Option) *env {
+	t.Helper()
 	ctx := context.Background()
-	db, roles := kittest.OpenWith(t, kittest.AdminRolesYAML)
+	db, roles := kittest.OpenWith(t, rolesYAML)
 	internal, err := rpc.InternalTokenAuthenticator(internalToken)
 	if err != nil {
 		t.Fatal(err)

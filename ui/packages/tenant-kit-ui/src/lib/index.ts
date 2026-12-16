@@ -34,7 +34,9 @@ export {
 	savedAs,
 	failedSave,
 	type DrawerLoader,
+	type DrawerMatcher,
 	type DrawerRoutes,
+	type DrawerRoutesOptions,
 	type DrawerState
 } from './patterns/drawer.js';
 export { default as DrawerHost } from './patterns/DrawerHost.svelte';

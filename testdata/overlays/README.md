@@ -1,0 +1,26 @@
+# Covering-configuration overlays
+
+`scripts/generated-tenants.sh` lays `overlays/<name>/` over the tenant it generates from `configs/<name>.yaml`, right
+after `tenantkit new` and before the tenant's own steps (freshness, `tenantkit check`, Go tests, the image, the UI's
+`pnpm check` and end-to-end tests). An overlay holds **tenant-owned files only**: the script refuses a path the
+tenant's `tenantkit.sum` lists as kit-owned, `tenantkit.yaml` and `tenantkit.sum`. It lets a covering configuration
+exercise what the kit lets a tenant replace, which the kit's own defaults cannot show.
+
+- `api-ui-local-sso-v14/`: kit v1.4's UI slots (spec 2026-12-09 G23, Phase 6 Task A8). Its `ui/src/lib/slots/`
+  replaces the three defaults: a layout that adds a line naming the user it is handed, an account section whose load
+  asks the API who the session's person is, and a handle that answers `/tenant-handle` itself.
+  `ui/e2e/slots.spec.ts` checks each. The configuration's `ui.public_paths` are checked by the kit's own
+  `auth.spec.ts`. It also holds a tenant page for kit v1.4's tenant SSO purpose (spec 2026-12-09 G26, Phase 6 Task
+  A7): `ui/src/routes/invite/[token]/sso/` starts `{ tenant: 'invite' }` and shows the claims it opens, and
+  `ui/e2e/sso-purpose.spec.ts` checks the round trip on the stub provider, single use and a refusal's way back. For
+  kit v1.4.2's `ui.e2e_role` (Phase 6 Task B9) its `api/acl/roles.yaml` adds `reader`, the configuration's
+  `ui.e2e_role`, and its handle answers 404 at `/` to a person holding `member`, the first role without user
+  administration, as happybabytracker confines its admin: the kit's own specs that sign in a role's group
+  (`sso.spec.ts`) pass only because the tests give their people `reader`. Its `ui/src/service-worker/` is a service
+  worker typed as a worker by its own `tsconfig.json` (`ExtendableEvent`), which `pnpm check` passes only while the
+  kit's `ui/tsconfig.json` leaves the directory out (kit v1.4.2).
+- `api-local-grants/`: a role set in which no role holds `tenantkit_users:read` or `tenantkit_users:manage` (kit
+  v1.4.1, Phase 6 Task B4): valid, with `tenantkit check`'s notice, as happybabytracker's is. Its `api/acl/roles.yaml`
+  keeps `admin` and `member` without user administration and adds a grant-only `caregiver`. The generated
+  `TestSignInGivesASessionForTheAPI` still signs in and calls `WhoAmI`, and skips its `ListUsers` subtest; the smoke
+  test makes its first person with `admin`, the first role listed.

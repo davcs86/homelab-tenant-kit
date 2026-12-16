@@ -39,6 +39,19 @@ var v11Coverage = []v11Key{
 	// each needs the ui part (decision 24).
 	{"ui.user_screens", []string{"false"}, [][]string{{"api", "ui"}}},
 	{"ui.token_screen", []string{"false"}, [][]string{{"api", "ui"}}},
+	// v1.4 (Phase 6 Task A8): api-ui-local-sso-v14. Public paths need the ui part (G23); the CLI switch any parts.
+	{"ui.public_paths", nil, [][]string{{"api", "ui"}}},
+	{"admin_cli.unlink", []string{"false"}, [][]string{{"api", "ui"}}},
+	// v1.4 (Phase 6 Task A2): api-ui-local-sso-v14, happybabytracker's lifetimes (§6.8 :466-468).
+	{"sessions.ttl", nil, [][]string{{"api", "ui"}}},
+	{"sessions.sliding", nil, [][]string{{"api", "ui"}}},
+	{"sessions.touch_interval", nil, [][]string{{"api", "ui"}}},
+	{"sessions.roles", nil, [][]string{{"api", "ui"}}},
+	// v1.4 (Phase 6 Task A6): api-ui-local-sso-v14, happybabytracker's one role per kid (§6.9).
+	{"acl.one_role_per_resource", nil, [][]string{{"api", "ui"}}},
+	// v1.4.2 (Phase 6 Task B9): api-ui-local-sso-v14, whose overlay confines member, the first role without user
+	// administration, as happybabytracker confines its admin.
+	{"ui.e2e_role", nil, [][]string{{"api", "ui"}}},
 }
 
 type v11Key struct {

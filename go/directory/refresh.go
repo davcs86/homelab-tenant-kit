@@ -1,6 +1,7 @@
 package directory
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -103,6 +104,11 @@ func (r *Refresher) OnSessionUse(ctx context.Context, userID string, signedInAt 
 	if err != nil {
 		return err
 	}
+	// A person whose roles conflict (roles.yaml's exclusive, or admin with a grant) is refused at refresh (spec
+	// 2026-12-09 §6.9): they sign in again once the directory resolves it.
+	if conflict, err := rules(r.Directory).Conflicted(ctx, r.DB.Reader(), userID, current); err != nil || conflict {
+		return cmp.Or(err, session.ErrInvalid)
+	}
 	revokes := func(v Verdict) bool { return v.Positive || loses(current, v.Roles) }
 	v, err := r.Check(ctx, userID, false)
 	if err == nil && revokes(v) && (v.Cached || !after(v.At, signedInAt)) {
@@ -124,11 +130,11 @@ func (r *Refresher) OnSessionUse(ctx context.Context, userID string, signedInAt 
 	if v.Cached && slices.Equal(current, v.Roles) {
 		return nil
 	}
-	ended, err := r.apply(ctx, userID, v, true)
+	a, err := r.apply(ctx, userID, v, true)
 	if err != nil {
 		return err
 	}
-	if ended {
+	if a.ended() {
 		r.Log.InfoContext(ctx, "directory: a session's use found a role change; the sessions ended", slog.Int("changed", 1))
 		return session.ErrInvalid
 	}
@@ -202,17 +208,20 @@ func (r *Refresher) Pass(ctx context.Context) error {
 		}
 	}
 	hold := OverCap(len(losers), len(ids))
-	changed := 0
+	changed, conflicted := 0, 0
 	for _, a := range answered {
 		if hold && slices.Contains(losers, a.id) {
 			continue
 		}
-		ended, err := r.apply(ctx, a.id, a.v, true)
+		res, err := r.apply(ctx, a.id, a.v, true)
 		if err != nil {
 			return err
 		}
-		if ended {
+		if res.changed {
 			changed++
+		}
+		if res.conflicted {
+			conflicted++
 		}
 	}
 	if hold {
@@ -227,19 +236,27 @@ func (r *Refresher) Pass(ctx context.Context) error {
 		return err
 	}
 	r.Log.InfoContext(ctx, "directory: pass", slog.Int("directory_users", len(ids)), slog.Int("checked", len(answered)),
-		slog.Int("changed", changed), slog.Int("unavailable", unavailable), slog.Int("unresolved", unresolved),
-		slog.Int("expired", expired))
+		slog.Int("changed", changed), slog.Int("conflicted", conflicted), slog.Int("unavailable", unavailable),
+		slog.Int("unresolved", unresolved), slog.Int("expired", expired))
 	return nil
 }
+
+// applied is what apply did: the role set changed, or the roles the directory gives conflict (roles.yaml's exclusive, or
+// a role that can never hold grants while the person holds one, spec 2026-12-09 §6.9).
+type applied struct{ changed, conflicted bool }
+
+// ended reports whether apply ended the person's sessions.
+func (a applied) ended() bool { return a.changed || a.conflicted }
 
 // apply records v for userID in one transaction (decision 20): a positive answer or a changed role set replaces the
 // directory roles, ends the sessions (access tokens read their roles on each call, OQ-14) and, with losses set, records
 // a cleanup of each lost role; the check counts as successful, the entry it resolved to and its user id are stored, and
-// the person leaves the hold table. ended reports whether the sessions ended. A disabled user is left alone.
-func (r *Refresher) apply(ctx context.Context, userID string, v Verdict, losses bool) (ended bool, err error) {
+// the person leaves the hold table. A conflict in the new roles ends the sessions only: it is no loss, so it records no
+// cleanup (§6.8). A disabled user is left alone.
+func (r *Refresher) apply(ctx context.Context, userID string, v Verdict, losses bool) (out applied, err error) {
 	tx, err := r.DB.Writer().BeginTx(ctx, nil)
 	if err != nil {
-		return false, fmt.Errorf("directory: %w", err)
+		return applied{}, fmt.Errorf("directory: %w", err)
 	}
 	defer func() {
 		if err != nil {
@@ -247,53 +264,58 @@ func (r *Refresher) apply(ctx context.Context, userID string, v Verdict, losses 
 		}
 	}()
 	if err = r.DB.LockTx(ctx, tx, refreshLock); err != nil {
-		return false, err
+		return applied{}, err
 	}
 	var disabled bool
 	switch err = tx.QueryRowContext(ctx, `SELECT disabled FROM users WHERE id = $1`, userID).Scan(&disabled); {
 	case errors.Is(err, sql.ErrNoRows) || err == nil && disabled:
 		err = nil
-		return false, tx.Rollback()
+		return applied{}, tx.Rollback()
 	case err != nil:
-		return false, fmt.Errorf("directory: read the user: %w", err)
+		return applied{}, fmt.Errorf("directory: read the user: %w", err)
 	}
 	current, err := acl.UserRolesTx(ctx, tx, userID)
 	if err != nil {
-		return false, err
+		return applied{}, err
 	}
 	// Sorted here, whatever order the database's collation reads them in.
 	slices.Sort(current)
 	next := slices.Sorted(slices.Values(v.Roles))
-	if ended = v.Positive || !slices.Equal(current, next); ended {
+	if out.conflicted, err = rules(r.Directory).Conflicted(ctx, tx, userID, next); err != nil {
+		return applied{}, err
+	}
+	if out.changed = v.Positive || !slices.Equal(current, next); out.changed {
 		if err = acl.SetDirectoryRoles(ctx, tx, userID, next); err != nil {
-			return false, err
-		}
-		if _, err = tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
-			return false, fmt.Errorf("directory: end the sessions: %w", err)
+			return applied{}, err
 		}
 		if losses {
 			if err = Record(ctx, tx, userID, without(current, next), current, v.At); err != nil {
-				return false, err
+				return applied{}, err
 			}
 		}
 	}
+	if out.ended() {
+		if _, err = tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+			return applied{}, fmt.Errorf("directory: end the sessions: %w", err)
+		}
+	}
 	if _, err = tx.ExecContext(ctx, `UPDATE users SET checked_at = $1 WHERE id = $2`, v.At.Unix(), userID); err != nil {
-		return false, fmt.Errorf("directory: record the check: %w", err)
+		return applied{}, fmt.Errorf("directory: record the check: %w", err)
 	}
 	if a := v.answer; a.found {
 		if _, err = tx.ExecContext(ctx, `UPDATE identities SET entry_uuid = $1, directory_user_id = $2
 			WHERE user_id = $3 AND issuer = $4 AND subject = $5`, a.entry.EntryUUID, identity.FoldUsername(a.entry.UID),
 			userID, a.identity.Issuer, a.identity.Subject); err != nil {
-			return false, fmt.Errorf("directory: record the resolution: %w", err)
+			return applied{}, fmt.Errorf("directory: record the resolution: %w", err)
 		}
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM tenantkit_directory_hold WHERE user_id = $1`, userID); err != nil {
-		return false, fmt.Errorf("directory: clear a hold: %w", err)
+		return applied{}, fmt.Errorf("directory: clear a hold: %w", err)
 	}
 	if err = tx.Commit(); err != nil {
-		return false, fmt.Errorf("directory: %w", err)
+		return applied{}, fmt.Errorf("directory: %w", err)
 	}
-	return ended, nil
+	return out, nil
 }
 
 // hold writes the people a held pass would have revoked to the hold table, keeping an earlier hold's time.
@@ -446,3 +468,13 @@ func without(a, b []string) []string {
 
 // after reports whether an answer asked at at is newer than a sign-in at signedIn, to the second the sign-in is stored at.
 func after(at, signedIn time.Time) bool { return at.Unix() > signedIn.Unix() }
+
+// rules are roles.yaml's grant_only and exclusive as d, the directory's client, knows them (*ldap.Directory's RoleSet):
+// with them a refresh, the rollback re-check and the cleanup's fresh check apply spec 2026-12-09 §6.9. A directory that
+// does not say gives none, and every role set is as it was.
+func rules(d Directory) acl.RoleSet {
+	if r, ok := d.(interface{ RoleSet() acl.RoleSet }); ok {
+		return r.RoleSet()
+	}
+	return acl.RoleSet{}
+}

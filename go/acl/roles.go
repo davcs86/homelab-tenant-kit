@@ -31,6 +31,17 @@ type RoleSet struct {
 	services map[string][]string
 	classes  map[string][]string
 	retired  []string
+	types    map[string]ResourceType
+	// grantOnly is each grant-only role's holder roles; exclusive the pairs no one holds together (spec 2026-12-09 §6.9).
+	grantOnly map[string][]string
+	exclusive [][]string
+}
+
+// ResourceType is a resource_types entry of roles.yaml (spec 2026-12-09 §6.9).
+type ResourceType struct {
+	// DenyAsNotFound answers NotFound, not PermissionDenied, to a caller who could hold grants on the type but holds
+	// none on the resource, and lets that caller's list of the type succeed empty.
+	DenyAsNotFound bool `yaml:"deny_as_not_found"`
 }
 
 type rolesFile struct {
@@ -42,6 +53,12 @@ type rolesFile struct {
 	ServiceClasses map[string][]string `yaml:"service_classes"`
 	// Retired roles are deleted with their grants, assignments and directory roles; others still held are refused.
 	Retired []string `yaml:"retired_roles"`
+	// ResourceTypes are the resource types with their own denial rules, by the name methods give them.
+	ResourceTypes map[string]ResourceType `yaml:"resource_types"`
+	// GrantOnly are the roles only a grant gives, each to a user holding one of its holder roles.
+	GrantOnly map[string]GrantOnly `yaml:"grant_only"`
+	// Exclusive are the pairs of roles no one holds together: holding both is holding neither.
+	Exclusive [][]string `yaml:"exclusive"`
 }
 
 // ErrRoleInUse is CheckDeletions' refusal: the role set drops a role that still has rows.
@@ -81,7 +98,12 @@ func LoadRoles(fsys fs.FS, path string) (RoleSet, error) {
 			return RoleSet{}, fmt.Errorf("roles: %s: role %q is under both roles and retired_roles; remove it from one", path, name)
 		}
 	}
-	return RoleSet{roles: f.Roles, scopes: f.Scopes, services: f.Services, classes: f.ServiceClasses, retired: f.Retired}, nil
+	grantOnly, err := checkRoleRules(f)
+	if err != nil {
+		return RoleSet{}, fmt.Errorf("roles: %s: %w", path, err)
+	}
+	return RoleSet{roles: f.Roles, scopes: f.Scopes, services: f.Services, classes: f.ServiceClasses, retired: f.Retired,
+		types: f.ResourceTypes, grantOnly: grantOnly, exclusive: f.Exclusive}, nil
 }
 
 func check(section string, m map[string][]string) error {
@@ -160,6 +182,53 @@ func (rs RoleSet) CheckDeletions(ctx context.Context, tx *sql.Tx) error {
 		ErrRoleInUse, strings.Join(held, ", "))
 }
 
+// DeniesAsNotFound reports whether roles.yaml's resource_types marks resourceType deny_as_not_found.
+func (rs RoleSet) DeniesAsNotFound(resourceType string) bool {
+	return rs.types[resourceType].DenyAsNotFound
+}
+
+// couldHoldGrants reports whether a principal holding roles, the roles that count (Effective), could hold grants on a
+// deny_as_not_found type: it holds a holder role of a grant-only role. Without grant_only every role may be given by a
+// grant, so any role of the set will do.
+func (rs RoleSet) couldHoldGrants(roles []string) bool {
+	if len(rs.grantOnly) == 0 {
+		return slices.ContainsFunc(roles, func(r string) bool {
+			_, ok := rs.roles[r]
+			return ok
+		})
+	}
+	return slices.ContainsFunc(roles, rs.isHolder)
+}
+
+// MethodUse is the permission a method names and the resource type it names, if any.
+type MethodUse struct {
+	Permission, ResourceType string
+}
+
+// ResourceTypeProblems names, sorted, each role but a grant-only one that holds a permission a method of a
+// deny_as_not_found type uses: only a grant may give one (spec 2026-12-09 §6.9).
+func (rs RoleSet) ResourceTypeProblems(uses []MethodUse) []string {
+	var out []string
+	for _, role := range slices.Sorted(maps.Keys(rs.roles)) {
+		if rs.IsGrantOnly(role) {
+			continue
+		}
+		held := map[string][]string{} // type -> permissions
+		for _, u := range uses {
+			if rs.DeniesAsNotFound(u.ResourceType) && slices.Contains(rs.roles[role], u.Permission) &&
+				!slices.Contains(held[u.ResourceType], u.Permission) {
+				held[u.ResourceType] = append(held[u.ResourceType], u.Permission)
+			}
+		}
+		for _, typ := range slices.Sorted(maps.Keys(held)) {
+			slices.Sort(held[typ])
+			out = append(out, fmt.Sprintf("role %q holds %s, which methods of resource type %q use; %s answers NotFound "+
+				"for no grant (deny_as_not_found), so only a grant may give them", role, strings.Join(held[typ], ", "), typ, typ))
+		}
+	}
+	return out
+}
+
 // Scopes returns a copy of every scope's permissions, each list sorted, by scope name.
 func (rs RoleSet) Scopes() map[string][]string { return sortedCopy(rs.scopes) }
 
@@ -175,12 +244,12 @@ func sortedCopy(m map[string][]string) map[string][]string {
 }
 
 // GroupRoles returns, sorted and once each, the roles of the set that groups name as <prefix><role>; a group
-// of another tenant, or naming no role of the set, is ignored.
+// of another tenant, or naming no role of the set or a grant-only one, is ignored.
 func (rs RoleSet) GroupRoles(prefix string, groups []string) []string {
 	var roles []string
 	for _, g := range groups {
 		r, ok := strings.CutPrefix(g, prefix)
-		if _, known := rs.roles[r]; ok && known && !slices.Contains(roles, r) {
+		if _, known := rs.roles[r]; ok && known && !rs.IsGrantOnly(r) && !slices.Contains(roles, r) {
 			roles = append(roles, r)
 		}
 	}

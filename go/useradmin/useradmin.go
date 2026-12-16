@@ -3,6 +3,7 @@
 package useradmin
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -81,6 +82,8 @@ type Admin struct {
 	noLocalSignIn bool
 	// roleLoss is the tenant's role-loss hook, which a disable runs; nil runs none.
 	roleLoss directory.Hook
+	// preChange is the tenant's pre-change hook, which each change to a person's access runs first; nil runs none.
+	preChange acl.PreChangeHook
 	// signInChanges is told of a change a sign-in makes to a holder's roles; nil tells nothing.
 	signInChanges identity.RoleChange
 }
@@ -94,6 +97,11 @@ func WithoutLocalSignIn() Option { return func(a *Admin) { a.noLocalSignIn = tru
 
 // WithRoleLossHook has a disable run h, the tenant's role-loss hook, inside its transaction (spec 2026-12-09 decision 26).
 func WithRoleLossHook(h directory.Hook) Option { return func(a *Admin) { a.roleLoss = h } }
+
+// WithPreChangeHook has h, the tenant's pre-change hook, run first inside the transaction of a disable, an assignment,
+// a revocation, a grant, an ungrant and an unlink of the user's last single sign-on or directory identity, before
+// the role-loss hook; an error from h aborts the change (spec 2026-12-09 §6.9, G19).
+func WithPreChangeHook(h acl.PreChangeHook) Option { return func(a *Admin) { a.preChange = h } }
 
 // WithSignInChanges has Admit and Withdraw tell f, inside their transaction, of a change they make to a holder's roles:
 // with tenantkit.yaml's directory, directory.SignIn ends the person's sessions and records the delayed cleanup of a
@@ -171,21 +179,25 @@ func Outcome(err error) string {
 		return "denied"
 	case errors.As(err, &notLocal), errors.Is(err, ErrLocalUsersOff):
 		return "not_local"
-	case errors.Is(err, identity.ErrNoUser), errors.Is(err, session.ErrNoToken), errors.Is(err, ErrNoIdentity),
-		errors.Is(err, directory.ErrNoCleanup):
+	case errors.Is(err, identity.ErrNoUser), errors.Is(err, acl.ErrNoTarget), errors.Is(err, session.ErrNoToken),
+		errors.Is(err, ErrNoIdentity), errors.Is(err, directory.ErrNoCleanup):
 		return "not_found"
-	case errors.Is(err, local.ErrUsernameTaken), errors.Is(err, session.ErrTokenNameTaken),
-		errors.Is(err, identity.ErrIdentityTaken), errors.Is(err, identity.ErrLinkRequired), errors.Is(err, identity.ErrAlreadyLinked):
+	case errors.Is(err, local.ErrUsernameTaken), errors.Is(err, identity.ErrUsernameTaken), errors.Is(err, session.ErrTokenNameTaken),
+		errors.Is(err, identity.ErrIdentityTaken), errors.Is(err, identity.ErrLinkRequired), errors.Is(err, identity.ErrAlreadyLinked),
+		errors.Is(err, acl.ErrOneRolePerResource):
 		return "exists"
 	case errors.Is(err, identity.ErrNoRole):
 		return "no_role"
+	case errors.Is(err, acl.ErrRoleConflict):
+		return "role_conflict"
 	case errors.Is(err, identity.ErrNotLinked):
 		return "not_linked"
 	case errors.Is(err, identity.ErrDisabled):
 		return "disabled"
 	case errors.Is(err, acl.ErrDirectoryUser):
 		return "directory_user"
-	case errors.As(err, &undeclared), errors.As(err, &empty), errors.Is(err, acl.ErrUnknownRole), errors.Is(err, local.ErrPasswordLength),
+	case errors.As(err, &undeclared), errors.As(err, &empty), errors.Is(err, acl.ErrUnknownRole), errors.Is(err, acl.ErrGrantOnly),
+		errors.Is(err, local.ErrPasswordLength),
 		errors.Is(err, local.ErrUsernameFormat), errors.Is(err, identity.ErrNoUsername), errors.Is(err, identity.ErrLocalIssuer),
 		errors.Is(err, identity.ErrUsernameFormat):
 		return "invalid"
@@ -193,9 +205,13 @@ func Outcome(err error) string {
 	return "error"
 }
 
-// CreateUser adds a local user with a password and roles; it returns the new user's id.
+// CreateUser adds a local user with a password and roles; it returns the new user's id. A grant-only role is refused
+// with acl.ErrGrantOnly, and both roles of an exclusive pair with acl.ErrRoleConflict (spec 2026-12-09 §6.9).
 func (a *Admin) CreateUser(ctx context.Context, actor Actor, username, password string, roles ...string) (id string, err error) {
 	defer func() { a.Audit(ctx, actor, "CreateUser", id, err) }()
+	if err := a.roles.CheckRoles(roles); err != nil {
+		return "", err
+	}
 	return local.Create(ctx, a.db, username, password, roles...)
 }
 
@@ -223,8 +239,22 @@ func (a *Admin) Admit(ctx context.Context, res identity.Result, groupPrefix stri
 		}
 	}()
 	adm, err = identity.Admit(ctx, a.db, identity.Admission{Result: res, Roles: a.roles.GroupRoles(groupPrefix, res.Groups),
-		Accounts: accounts, Record: record, DirectoryUserID: directoryUserID(res, record), Changes: a.signInChanges})
+		Rules: a.roles, Accounts: accounts, Record: record, DirectoryUserID: directoryUserID(res, record), Changes: a.signInChanges})
 	return adm, err
+}
+
+// AdmitTx is Admit for a sign-in through the provider, made inside the caller's tx with identity.AdmitTx: the roles
+// res.Groups map to under groupPrefix, roles.yaml's rules, the sign-in change callback (WithSignInChanges), the record
+// and the directory user id are filled as Admit fills them, so a tenant cannot leave one out. It is how a tenant's
+// service-only RPC redeems an SSO invitation (spec 2026-12-09 G26): spend the invitation, identity.Link the claims'
+// identity to the user it names, AdmitTx, then session.Manager.CreateTx, in one transaction. It never creates a user
+// (identity.ExistingAccounts): an identity linked to nobody is identity.ErrNotLinked, so an invitation always names the
+// user it admits. Its refusals are identity.AdmitTx's, after which the caller rolls tx back; it writes no audit line,
+// so run it in Guarded's change or audit the redemption yourself.
+func (a *Admin) AdmitTx(ctx context.Context, tx *sql.Tx, res identity.Result, groupPrefix string) (identity.Admitted, error) {
+	return identity.AdmitTx(ctx, tx, identity.Admission{Result: res, Roles: a.roles.GroupRoles(groupPrefix, res.Groups),
+		Rules: a.roles, Accounts: identity.ExistingAccounts, Record: true, DirectoryUserID: directoryUserID(res, true),
+		Changes: a.signInChanges})
 }
 
 // directoryUserID is the LLDAP user id a recorded sign-in gives (spec 2026-12-09 decision 20): the username the source
@@ -247,8 +277,9 @@ func (a *Admin) Withdraw(ctx context.Context, res identity.Result) error {
 }
 
 // LinkSignedIn gives the signed-in user userID the identity res, which they have just proved at the provider, and
-// records the roles res.Groups map to. A person holding none of the tenant's role groups is identity.ErrNoRole; a
-// link that would leave no manager is ErrLastManager. Either changes nothing.
+// records the roles res.Groups map to. A person holding none of the tenant's role groups is identity.ErrNoRole; one
+// whose roles conflict (acl.RoleSet.Conflicted) is acl.ErrRoleConflict; a link that would leave no manager is
+// ErrLastManager. Each changes nothing.
 func (a *Admin) LinkSignedIn(ctx context.Context, userID string, res identity.Result, groupPrefix string) (err error) {
 	defer func() { a.Audit(ctx, UserActor(userID), "LinkIdentity", userID, err) }()
 	roles := a.roles.GroupRoles(groupPrefix, res.Groups)
@@ -263,7 +294,13 @@ func (a *Admin) LinkSignedIn(ctx context.Context, userID string, res identity.Re
 		if err := identity.RecordSignIn(ctx, tx, userID, res.Issuer, res.Subject, directoryUserID(res, true), time.Now()); err != nil {
 			return err
 		}
-		return acl.SetDirectoryRoles(ctx, tx, userID, roles)
+		if err := acl.SetDirectoryRoles(ctx, tx, userID, roles); err != nil {
+			return err
+		}
+		if conflict, err := a.roles.Conflicted(ctx, tx, userID, roles); err != nil || conflict {
+			return cmp.Or(err, acl.ErrRoleConflict)
+		}
+		return nil
 	})
 }
 
@@ -274,28 +311,40 @@ func (a *Admin) LinkSignedIn(ctx context.Context, userID string, res identity.Re
 // change would leave no manager.
 func (a *Admin) SetDisabled(ctx context.Context, actor Actor, userID string, disabled bool) (err error) {
 	defer func() { a.Audit(ctx, actor, "SetUserDisabled", userID, err) }()
-	return a.guarded(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE users SET disabled = $1, updated_at = $3 WHERE id = $2`, disabled, userID, time.Now().Unix())
-		if err != nil {
-			return fmt.Errorf("useradmin: update user: %w", err)
-		}
-		if n, err := res.RowsAffected(); err != nil {
-			return fmt.Errorf("useradmin: update user: %w", err)
-		} else if n == 0 {
-			return identity.ErrNoUser
-		}
-		if !disabled {
-			return nil
-		}
-		if err := identity.RevokeAll(ctx, tx, userID); err != nil {
+	return a.guarded(ctx, func(tx *sql.Tx) error { return a.SetDisabledTx(ctx, tx, userID, disabled) })
+}
+
+// SetDisabledTx is SetDisabled's change inside tx, with no audit line: run it in Guarded's change, which guards and
+// audits it, beside the tenant's own writes. A disable runs the pre-change hook first.
+func (a *Admin) SetDisabledTx(ctx context.Context, tx *sql.Tx, userID string, disabled bool) error {
+	if disabled {
+		if err := exists(ctx, tx, userID); err != nil {
 			return err
 		}
-		current, err := acl.UserRolesTx(ctx, tx, userID)
-		if err != nil {
+		if err := a.before(ctx, tx, acl.Change{Op: acl.OpDisable, UserID: userID}); err != nil {
 			return err
 		}
-		return a.cleanUp(ctx, tx, userID, current)
-	})
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE users SET disabled = $1, updated_at = $3 WHERE id = $2`, disabled, userID, time.Now().Unix())
+	if err != nil {
+		return fmt.Errorf("useradmin: update user: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("useradmin: update user: %w", err)
+	} else if n == 0 {
+		return identity.ErrNoUser
+	}
+	if !disabled {
+		return nil
+	}
+	if err := identity.RevokeAll(ctx, tx, userID); err != nil {
+		return err
+	}
+	current, err := acl.UserRolesTx(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	return a.cleanUp(ctx, tx, userID, current)
 }
 
 // cleanUp runs, inside tx, the cleanup of a user who loses every role, current being the roles they held: the hook with
@@ -313,6 +362,14 @@ func (a *Admin) cleanUp(ctx context.Context, tx *sql.Tx, userID string, current 
 	return a.roleLoss(ctx, tx, userID, slices.Compact(old), nil)
 }
 
+// before runs the pre-change hook, if any, on c inside tx.
+func (a *Admin) before(ctx context.Context, tx *sql.Tx, c acl.Change) error {
+	if a.preChange == nil {
+		return nil
+	}
+	return a.preChange(ctx, tx, c)
+}
+
 // ErrNoIdentity refuses a relink of a user who holds no identity from the issuer.
 var ErrNoIdentity = errors.New("useradmin: the user holds no identity from this issuer")
 
@@ -327,47 +384,66 @@ func (a *Admin) Unlink(ctx context.Context, actor Actor, userID, issuer string) 
 	if issuer == identity.LocalIssuer {
 		return identity.ErrLocalIssuer
 	}
-	return a.guarded(ctx, func(tx *sql.Tx) error {
-		if err := exists(ctx, tx, userID); err != nil {
+	return a.guarded(ctx, func(tx *sql.Tx) error { return a.UnlinkTx(ctx, tx, userID, issuer) })
+}
+
+// UnlinkTx is Unlink's change inside tx, with no audit line: run it in Guarded's change, which guards and audits it,
+// beside the tenant's own writes.
+func (a *Admin) UnlinkTx(ctx context.Context, tx *sql.Tx, userID, issuer string) error {
+	if issuer == identity.LocalIssuer {
+		return identity.ErrLocalIssuer
+	}
+	if err := exists(ctx, tx, userID); err != nil {
+		return err
+	}
+	// The pre-change hook runs first when this unlink removes the user's last identity from a directory or a provider.
+	var last bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer = $2)
+		AND NOT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer <> $2 AND issuer <> $3)`,
+		userID, issuer, identity.LocalIssuer).Scan(&last); err != nil {
+		return fmt.Errorf("useradmin: read identities: %w", err)
+	}
+	if last {
+		if err := a.before(ctx, tx, acl.Change{Op: acl.OpUnlink, UserID: userID}); err != nil {
 			return err
 		}
-		current, err := acl.UserRolesTx(ctx, tx, userID)
-		if err != nil {
-			return err
+	}
+	current, err := acl.UserRolesTx(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
+	if err != nil {
+		return fmt.Errorf("useradmin: unlink: %w", err)
+	}
+	removed, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("useradmin: unlink: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+		return fmt.Errorf("useradmin: end the sessions: %w", err)
+	}
+	if removed == 0 {
+		return nil
+	}
+	if err := identity.Touch(ctx, tx, userID, time.Now()); err != nil {
+		return err
+	}
+	var others bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer <> $2)`,
+		userID, identity.LocalIssuer).Scan(&others); err != nil {
+		return fmt.Errorf("useradmin: read identities: %w", err)
+	}
+	if others {
+		return nil
+	}
+	for _, q := range []string{`DELETE FROM directory_roles WHERE user_id = $1`, `DELETE FROM assignments WHERE user_id = $1`,
+		`DELETE FROM tenantkit_directory_hold WHERE user_id = $1`} {
+		if _, err := tx.ExecContext(ctx, q, userID); err != nil {
+			return fmt.Errorf("useradmin: clear the roles: %w", err)
 		}
-		res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
-		if err != nil {
-			return fmt.Errorf("useradmin: unlink: %w", err)
-		}
-		removed, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("useradmin: unlink: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
-			return fmt.Errorf("useradmin: end the sessions: %w", err)
-		}
-		if removed == 0 {
-			return nil
-		}
-		if err := identity.Touch(ctx, tx, userID, time.Now()); err != nil {
-			return err
-		}
-		var others bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer <> $2)`,
-			userID, identity.LocalIssuer).Scan(&others); err != nil {
-			return fmt.Errorf("useradmin: read identities: %w", err)
-		}
-		if others {
-			return nil
-		}
-		for _, q := range []string{`DELETE FROM directory_roles WHERE user_id = $1`, `DELETE FROM assignments WHERE user_id = $1`,
-			`DELETE FROM tenantkit_directory_hold WHERE user_id = $1`} {
-			if _, err := tx.ExecContext(ctx, q, userID); err != nil {
-				return fmt.Errorf("useradmin: clear the roles: %w", err)
-			}
-		}
-		return a.cleanUp(ctx, tx, userID, current)
-	})
+	}
+	return a.cleanUp(ctx, tx, userID, current)
 }
 
 // Relink replaces userID's identity from issuer with one whose subject is subject, in one transaction (spec 2026-12-09
@@ -377,27 +453,41 @@ func (a *Admin) Unlink(ctx context.Context, actor Actor, userID, issuer string) 
 // identity from issuer, and identity.ErrIdentityTaken when another user holds the new one.
 func (a *Admin) Relink(ctx context.Context, actor Actor, userID, issuer, subject string) (err error) {
 	defer func() { a.Audit(ctx, actor, "RelinkIdentity", userID, err) }()
+	if err := checkRelink(issuer, subject); err != nil {
+		return err
+	}
+	return a.guarded(ctx, func(tx *sql.Tx) error { return a.RelinkTx(ctx, tx, userID, issuer, subject) })
+}
+
+// RelinkTx is Relink's change inside tx, with no audit line: run it in Guarded's change, which guards and audits it,
+// beside the tenant's own writes.
+func (a *Admin) RelinkTx(ctx context.Context, tx *sql.Tx, userID, issuer, subject string) error {
+	if err := checkRelink(issuer, subject); err != nil {
+		return err
+	}
+	if err := exists(ctx, tx, userID); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
+	if err != nil {
+		return fmt.Errorf("useradmin: relink: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("useradmin: relink: %w", err)
+	} else if n == 0 {
+		return ErrNoIdentity
+	}
+	return identity.Link(ctx, tx, userID, issuer, subject)
+}
+
+func checkRelink(issuer, subject string) error {
 	switch {
 	case issuer == identity.LocalIssuer:
 		return identity.ErrLocalIssuer
 	case issuer == "" || subject == "":
 		return errors.New("useradmin: a relink needs the issuer and the new subject")
 	}
-	return a.guarded(ctx, func(tx *sql.Tx) error {
-		if err := exists(ctx, tx, userID); err != nil {
-			return err
-		}
-		res, err := tx.ExecContext(ctx, `DELETE FROM identities WHERE user_id = $1 AND issuer = $2`, userID, issuer)
-		if err != nil {
-			return fmt.Errorf("useradmin: relink: %w", err)
-		}
-		if n, err := res.RowsAffected(); err != nil {
-			return fmt.Errorf("useradmin: relink: %w", err)
-		} else if n == 0 {
-			return ErrNoIdentity
-		}
-		return identity.Link(ctx, tx, userID, issuer, subject)
-	})
+	return nil
 }
 
 // RevokeRole removes a role from a user; removing a role the user lacks is not an error. It returns
@@ -408,6 +498,9 @@ func (a *Admin) RevokeRole(ctx context.Context, actor Actor, userID, role string
 		if err := exists(ctx, tx, userID); err != nil {
 			return err
 		}
+		if err := a.before(ctx, tx, acl.Change{Op: acl.OpRevoke, UserID: userID, Role: role}); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM assignments WHERE user_id = $1 AND role = $2`, userID, role); err != nil {
 			return fmt.Errorf("useradmin: revoke role: %w", err)
 		}
@@ -415,25 +508,52 @@ func (a *Admin) RevokeRole(ctx context.Context, actor Actor, userID, role string
 	})
 }
 
-// AssignRole gives a local user a role from the role set; holding it already is not an error.
+// AssignRole gives a local user a role from the role set; holding it already is not an error. roles.yaml's rules
+// refuse a grant-only role and a role conflicting with those held (acl.RoleSet.AssignTx). The pre-change hook runs
+// first, in the same transaction.
 func (a *Admin) AssignRole(ctx context.Context, actor Actor, userID, role string) (err error) {
 	defer func() { a.Audit(ctx, actor, "AssignRole", userID, err) }()
 	if _, err := a.Get(ctx, userID); err != nil {
 		return err
 	}
-	return acl.Assign(ctx, a.db, userID, role)
+	return a.guarded(ctx, func(tx *sql.Tx) error {
+		if err := a.before(ctx, tx, acl.Change{Op: acl.OpAssign, UserID: userID, Role: role}); err != nil {
+			return err
+		}
+		return a.roles.AssignTx(ctx, a.db, tx, userID, role)
+	})
 }
 
-// Grant gives a user a role on one resource, whatever the user's identity source.
+// Grant gives a user a role on one resource, whatever the user's identity source, after the pre-change hook, in one
+// transaction (acl.GrantTx). A target GrantTx refuses (acl.ErrNoTarget) is audited as an unknown one is: unnamed.
 func (a *Admin) Grant(ctx context.Context, actor Actor, userID, resourceType, resourceID, role string) (err error) {
-	defer func() { a.Audit(ctx, actor, "Grant", userID, err) }()
-	return acl.Grant(ctx, a.db, userID, resourceType, resourceID, role)
+	defer func() {
+		target := userID
+		if errors.Is(err, acl.ErrNoTarget) {
+			target = ""
+		}
+		a.Audit(ctx, actor, "Grant", target, err)
+	}()
+	return a.guarded(ctx, func(tx *sql.Tx) error {
+		c := acl.Change{Op: acl.OpGrant, UserID: userID, Role: role, ResourceType: resourceType, ResourceID: resourceID}
+		if err := a.before(ctx, tx, c); err != nil {
+			return err
+		}
+		return acl.GrantTx(ctx, tx, a.roles, userID, resourceType, resourceID, role)
+	})
 }
 
-// Ungrant removes one grant; removing a grant that does not exist is not an error.
+// Ungrant removes one grant, after the pre-change hook, in one transaction; removing a grant that does not exist is not
+// an error.
 func (a *Admin) Ungrant(ctx context.Context, actor Actor, userID, resourceType, resourceID, role string) (err error) {
 	defer func() { a.Audit(ctx, actor, "Ungrant", userID, err) }()
-	return acl.Ungrant(ctx, a.db, userID, resourceType, resourceID, role)
+	return a.guarded(ctx, func(tx *sql.Tx) error {
+		c := acl.Change{Op: acl.OpUngrant, UserID: userID, Role: role, ResourceType: resourceType, ResourceID: resourceID}
+		if err := a.before(ctx, tx, c); err != nil {
+			return err
+		}
+		return acl.UngrantTx(ctx, tx, userID, resourceType, resourceID, role)
+	})
 }
 
 // ResetPassword replaces the local password of a user who has a local identity, whatever other
@@ -479,6 +599,15 @@ func (a *Admin) CreateToken(ctx context.Context, actor Actor, userID, name strin
 func (a *Admin) RevokeToken(ctx context.Context, actor Actor, userID, id string) (err error) {
 	defer func() { a.Audit(ctx, actor, "RevokeToken", id, err) }()
 	return session.NewTokens(a.db).Revoke(ctx, userID, id)
+}
+
+// Guarded runs change in one write transaction behind the last-manager guard and writes one audit line for it, naming
+// actor, action and target, an id: it is how a tenant runs UnlinkTx, SetDisabledTx or RelinkTx, with the role-loss hook
+// they run, and its own writes, all committed or none. Any error from change rolls everything back; a change that
+// leaves no manager is ErrLastManager.
+func (a *Admin) Guarded(ctx context.Context, actor Actor, action, target string, change func(tx *sql.Tx) error) (err error) {
+	defer func() { a.Audit(ctx, actor, action, target, err) }()
+	return a.guarded(ctx, change)
 }
 
 // guardLock serialises every guarded change, so each counts managers after the last one committed.

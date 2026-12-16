@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -51,14 +52,170 @@ type Config struct {
 	Directory Directory `yaml:"directory"`
 	// UI switches the kit's generic screens (spec 2026-12-09 G23, decision 24); each needs the ui part.
 	UI UI `yaml:"ui"`
+	// AdminCLI switches verbs of the API's admin CLI (spec 2026-12-09 §8.3, v1.4).
+	AdminCLI AdminCLI `yaml:"admin_cli"`
+	// Sessions are the sessions' lifetimes (spec 2026-12-09 G17, §6.8, v1.4); unset, 12 hours and fixed, as before.
+	Sessions Sessions `yaml:"sessions"`
 }
+
+// Sessions is sessions: ttl (12h unless set), sliding (false unless set) and touch_interval (1h unless set), and in
+// roles a policy per role, each field it leaves out taking the top level's. A user's session lasts the shortest of
+// their roles' policies, the top level standing for a role roles does not name; a sliding session's expiry moves on a
+// use at most once per touch interval. Every role roles names must be one api/acl/roles.yaml defines (check).
+type Sessions struct {
+	TTL           time.Duration            `yaml:"ttl"`
+	Sliding       bool                     `yaml:"sliding"`
+	TouchInterval time.Duration            `yaml:"touch_interval"`
+	Roles         map[string]SessionPolicy `yaml:"roles"`
+}
+
+// SessionPolicy is one sessions.roles entry; a field it leaves out takes the top level's.
+type SessionPolicy struct {
+	TTL           time.Duration `yaml:"ttl"`
+	Sliding       *bool         `yaml:"sliding"`
+	TouchInterval time.Duration `yaml:"touch_interval"`
+}
+
+// SessionLifetime is a policy with every field resolved, as the API's session manager takes it.
+type SessionLifetime struct {
+	TTL           time.Duration
+	Sliding       bool
+	TouchInterval time.Duration
+}
+
+// Defaults of sessions: v1.3.5's fixed 12 hours, and happybabytracker's hourly touch.
+const (
+	defaultSessionTTL    = 12 * time.Hour
+	defaultTouchInterval = time.Hour
+)
+
+// SessionsSet reports whether tenantkit.yaml sets anything under sessions; unset, main.go renders as before v1.4.
+func (c Config) SessionsSet() bool {
+	s := c.Sessions
+	return s.TTL != 0 || s.Sliding || s.TouchInterval != 0 || len(s.Roles) > 0
+}
+
+// SessionPolicies resolves sessions: the top level's policy and each role's.
+func (c Config) SessionPolicies() (SessionLifetime, map[string]SessionLifetime) {
+	s := c.Sessions
+	def := SessionLifetime{TTL: cmp.Or(s.TTL, defaultSessionTTL), Sliding: s.Sliding, TouchInterval: cmp.Or(s.TouchInterval, defaultTouchInterval)}
+	roles := map[string]SessionLifetime{}
+	for name, r := range s.Roles {
+		p := SessionLifetime{TTL: cmp.Or(r.TTL, def.TTL), Sliding: def.Sliding, TouchInterval: cmp.Or(r.TouchInterval, def.TouchInterval)}
+		if r.Sliding != nil {
+			p.Sliding = *r.Sliding
+		}
+		roles[name] = p
+	}
+	return def, roles
+}
+
+// sessionProblems refuses a lifetime or touch interval that is not positive whole seconds, and a sliding policy whose
+// touch interval is not shorter than its lifetime.
+func (c Config) sessionProblems() []error {
+	var errs []error
+	durations := func(key string, ttl, touch time.Duration) {
+		for _, d := range []struct {
+			key string
+			v   time.Duration
+		}{{key + ".ttl", ttl}, {key + ".touch_interval", touch}} {
+			switch {
+			case d.v < 0:
+				errs = append(errs, fmt.Errorf("%s %v must be positive", d.key, d.v))
+			case d.v%time.Second != 0:
+				errs = append(errs, fmt.Errorf("%s %v must be whole seconds", d.key, d.v))
+			}
+		}
+	}
+	shorter := func(key string, p SessionLifetime) {
+		if p.Sliding && p.TouchInterval >= p.TTL && p.TTL > 0 && p.TouchInterval > 0 {
+			errs = append(errs, fmt.Errorf("%s.touch_interval %v must be shorter than %s.ttl %v", key, p.TouchInterval, key, p.TTL))
+		}
+	}
+	durations("sessions", c.Sessions.TTL, c.Sessions.TouchInterval)
+	def, roles := c.SessionPolicies()
+	shorter("sessions", def)
+	for _, name := range slices.Sorted(maps.Keys(c.Sessions.Roles)) {
+		r := c.Sessions.Roles[name]
+		durations("sessions.roles."+name, r.TTL, r.TouchInterval)
+		shorter("sessions.roles."+name, roles[name])
+	}
+	return errs
+}
+
+// sessionRoleProblems names each role sessions.roles names that RolesFile does not define.
+func (c Config) sessionRoleProblems(roles []string) []string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(c.Sessions.Roles)) {
+		if !slices.Contains(roles, name) {
+			out = append(out, fmt.Sprintf("%s: sessions.roles names %q, which %s does not define", ConfigFile, name, RolesFile))
+		}
+	}
+	return out
+}
+
+// goDuration spells d as a Go expression: whole hours, else whole minutes, else seconds.
+func goDuration(d time.Duration) string {
+	switch {
+	case d%time.Hour == 0:
+		return fmt.Sprintf("%d * time.Hour", d/time.Hour)
+	case d%time.Minute == 0:
+		return fmt.Sprintf("%d * time.Minute", d/time.Minute)
+	}
+	return fmt.Sprintf("%d * time.Second", d/time.Second)
+}
+
+// goPolicy spells p as the fields of a session.Policy literal, its lifetime as ttl.
+func goPolicy(p SessionLifetime, ttl string) string {
+	out := "TTL: " + ttl
+	if p.Sliding {
+		out += ", Sliding: true"
+	}
+	return out + ", TouchInterval: " + goDuration(p.TouchInterval)
+}
+
+// SessionTTLGo is main.go's sessionTTL: sessions.ttl, 12 hours unless set.
+func (c Config) SessionTTLGo() string {
+	def, _ := c.SessionPolicies()
+	return goDuration(def.TTL)
+}
+
+// SessionPolicyGo is main.go's sessionPolicy, the top level of sessions.
+func (c Config) SessionPolicyGo() string {
+	def, _ := c.SessionPolicies()
+	return "session.Policy{" + goPolicy(def, "sessionTTL") + "}"
+}
+
+// SessionRolePoliciesGo is main.go's sessionRolePolicies, sessions.roles by name.
+func (c Config) SessionRolePoliciesGo() string {
+	_, roles := c.SessionPolicies()
+	var entries []string
+	for _, name := range slices.Sorted(maps.Keys(roles)) {
+		entries = append(entries, fmt.Sprintf("%q: {%s}", name, goPolicy(roles[name], goDuration(roles[name].TTL))))
+	}
+	return "map[string]session.Policy{" + strings.Join(entries, ", ") + "}"
+}
+
+// AdminCLI is admin_cli: unlink false makes `admin unlink` refuse, for a tenant that unlinks people only through its
+// own path, which also removes what the tenant keeps for them; unset or true keeps the verb.
+type AdminCLI struct {
+	Unlink *bool `yaml:"unlink"`
+}
+
+// UnlinkOff reports whether admin_cli.unlink is false.
+func (c Config) UnlinkOff() bool { return c.AdminCLI.Unlink != nil && !*c.AdminCLI.Unlink }
 
 // UI is ui: user_screens (the users and roles screens, with their form pages) and token_screen (the access-token
 // screen), each on unless set false. A screen that is off renders no route, navigation entry or end-to-end test; the
-// API's RPCs and the admin CLI stay.
+// API's RPCs and the admin CLI stay. public_paths (v1.4) are the tenant's paths an anonymous visitor reaches besides
+// the kit's: an exact path, or a pattern ending in /* for every path below it. e2e_role (v1.4.2) is the role without
+// user administration scripts/ui-e2e.sh gives the people its tests sign in: the member's, and the person's when no
+// role manages users; unset, the first such role api/acl/roles.yaml lists.
 type UI struct {
-	UserScreens *bool `yaml:"user_screens"`
-	TokenScreen *bool `yaml:"token_screen"`
+	UserScreens *bool    `yaml:"user_screens"`
+	TokenScreen *bool    `yaml:"token_screen"`
+	PublicPaths []string `yaml:"public_paths"`
+	E2ERole     string   `yaml:"e2e_role"`
 }
 
 // UserScreens reports whether the UI renders the users and roles screens: unless ui.user_screens is false.
@@ -165,9 +322,11 @@ func (c Config) ModulePath() string {
 	return c.Repository
 }
 
-// ACL holds the access-control choices.
+// ACL holds the access-control choices. OneRolePerResource (v1.4) lets a user hold at most one role on a resource: the
+// kit's migration stream kit_one_role_per_resource adds a unique index on grants (spec 2026-12-09 §6.9).
 type ACL struct {
-	ResourceGrants bool `yaml:"resource_grants"`
+	ResourceGrants     bool `yaml:"resource_grants"`
+	OneRolePerResource bool `yaml:"one_role_per_resource"`
 }
 
 // The values this kit version generates. Known values that are not available yet are refused by name.
@@ -192,6 +351,11 @@ var (
 	registryPattern   = regexp.MustCompile(`^[a-z0-9]+([.-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*$`)
 	repositoryPattern = regexp.MustCompile(`^[a-z0-9]+([.-][a-z0-9]+)*\.[a-z]{2,}(/[A-Za-z0-9._-]+)+$`)
 	modulePattern     = regexp.MustCompile(`^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$`)
+	// publicPath is a ui.public_paths entry: an absolute path of one or more segments of unreserved characters, and
+	// for a pattern a last segment of *. It refuses / and /*, which would open every page.
+	publicPath = regexp.MustCompile(`^(/[A-Za-z0-9._~-]+)+(/\*)?$`)
+	// roleName is a name acl accepts for a role of api/acl/roles.yaml (its namePattern); TestUIE2ERole holds them equal.
+	roleName = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 	// scopeToken is RFC 6749's scope-token.
 	scopeToken = regexp.MustCompile(`^[\x21\x23-\x5B\x5D-\x7E]+$`)
 	// bindVariable is a bind entry's variable name.
@@ -300,11 +464,16 @@ func (c Config) validate() error {
 	for _, k := range []struct {
 		key string
 		set bool
-	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}} {
+	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}, {"ui.public_paths", c.UI.PublicPaths != nil}, {"ui.e2e_role", c.UI.E2ERole != ""}} {
 		if k.set && !slices.Contains(c.Parts, "ui") {
 			errs = append(errs, fmt.Errorf("%s is set but parts has no ui", k.key))
 		}
 	}
+	errs = append(errs, c.publicPathProblems()...)
+	if r := c.UI.E2ERole; r != "" && !roleName.MatchString(r) {
+		errs = append(errs, fmt.Errorf("ui.e2e_role %q must be a role name of api/acl/roles.yaml, matching %s", r, roleName))
+	}
+	errs = append(errs, c.sessionProblems()...)
 	switch {
 	case c.Directory.LDAP && !c.hasDirectorySource():
 		errs = append(errs, errors.New("directory.ldap needs sso or ldap among identity: roles are re-read from their groups"))
@@ -313,6 +482,37 @@ func (c Config) validate() error {
 		errs = append(errs, errors.New("directory.ldap with the mcp part "+notAvailable))
 	}
 	return errors.Join(errs...)
+}
+
+// publicPathProblems refuses a ui.public_paths entry that is not an absolute path of unreserved characters, with * only
+// as a whole last segment, or that has a . or .. segment, which a URL never keeps; / and /* are not paths it accepts.
+// A repeat is refused too.
+func (c Config) publicPathProblems() []error {
+	var errs []error
+	for i, p := range c.UI.PublicPaths {
+		dots := slices.ContainsFunc(strings.Split(p, "/"), func(s string) bool { return s == "." || s == ".." })
+		switch {
+		case !publicPath.MatchString(p) || dots:
+			errs = append(errs, fmt.Errorf("ui.public_paths %q must be a path such as /theme, or a pattern such as /invite/* for "+
+				"every path below /invite/; not / or /*, and no . or .. segment", p))
+		case slices.Contains(c.UI.PublicPaths[:i], p):
+			errs = append(errs, fmt.Errorf("ui.public_paths %q is listed twice", p))
+		}
+	}
+	return errs
+}
+
+// PublicPaths splits ui.public_paths into its exact paths and, for each pattern, the prefix it admits below: the
+// pattern without its *.
+func (c Config) PublicPaths() (exact, under []string) {
+	for _, p := range c.UI.PublicPaths {
+		if prefix, ok := strings.CutSuffix(p, "*"); ok {
+			under = append(under, prefix)
+		} else {
+			exact = append(exact, p)
+		}
+	}
+	return exact, under
 }
 
 // repositoryProblems refuses an image.repositories key other than api and ui, a key without its part, and a value

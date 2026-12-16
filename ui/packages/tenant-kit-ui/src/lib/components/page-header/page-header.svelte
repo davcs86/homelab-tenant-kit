@@ -38,7 +38,9 @@
 		</a>
 	{/if}
 	<div class="flex min-w-0 flex-col gap-1">
-		<h1 class="text-(length:--font-size-title) leading-tight font-heading">{title}</h1>
+		<h1 class="text-(length:--font-size-title) leading-tight font-heading wrap-anywhere">
+			{title}
+		</h1>
 		{#if description}
 			<p class="text-sm text-muted-foreground">{description}</p>
 		{/if}

@@ -2,13 +2,19 @@
 import { fail } from '@sveltejs/kit';
 import { toHttpError } from '@hom3lab/tenant-kit-server';
 [[end -]]
-[[if or .HasLocal .HasSSO -]]
 import { server } from '../../../lib/server/api.js';
-import type { [[if .HasLocal]]Actions[[end]][[if and .HasLocal .HasSSO]], [[end]][[if .HasSSO]]PageServerLoad[[end]] } from './$types';
-[[- else -]]
+import { sections } from '../../../lib/slots/account.js';
+import type { [[if .HasLocal]]Actions, [[end]]PageServerLoad } from './$types';
+[[- if not (or .HasLocal .HasSSO)]]
+
 // Passwords are kept by the directory: the account page changes nothing here.
-export {};
 [[- end]]
+
+/** The app's account sections' data (lib/slots/account.ts), by id: what each one's load returned. */
+async function sectionData(event: Parameters<PageServerLoad>[0]): Promise<Record<string, unknown>> {
+	const api = server().api.forRequest(event);
+	return Object.fromEntries(await Promise.all(sections.map(async (s) => [s.id, await s.load?.(event, api)])));
+}
 [[- if .HasSSO]]
 
 // Each reason the single sign-on callback sends back here after a link, as the person reads it.
@@ -24,17 +30,21 @@ const LINK_MESSAGES: Record<string, string> = {
 	failed: 'Linking failed, try again'
 };
 
-export const load: PageServerLoad = ({ url }) => {
+export const load: PageServerLoad = async (event) => {
 	const { mode[[if .HasLocal]], offer[[end]] } = server();
-	const reason = url.searchParams.get('sso');
+	const reason = event.url.searchParams.get('sso');
 	return {
 		passwordChange: [[if .HasLocal]]offer.password[[else]]false[[end]],
 		ssoLink: mode === 'both',
 		ssoLinked: reason === 'linked',
 		ssoLinkError:
-			reason === null || reason === 'linked' ? undefined : (LINK_MESSAGES[reason] ?? LINK_MESSAGES.failed)
+			reason === null || reason === 'linked' ? undefined : (LINK_MESSAGES[reason] ?? LINK_MESSAGES.failed),
+		sections: await sectionData(event)
 	};
 };
+[[- else]]
+
+export const load: PageServerLoad = async (event) => ({ sections: await sectionData(event) });
 [[- end]]
 [[- if .HasLocal]]
 

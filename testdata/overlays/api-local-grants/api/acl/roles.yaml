@@ -1,0 +1,12 @@
+# A tenant-owned role set in which no role holds tenantkit_users:read or tenantkit_users:manage: valid, with a
+# notice from tenantkit check, and the kit's user-administration tests skip (happybabytracker's shape: an admin that
+# runs the app but not its users, a member, and a grant-only role given on one resource to a member).
+roles:
+  admin: [item:read, item:write]
+  member: [item:read]
+  caregiver: [item:read]
+grant_only:
+  caregiver: {holders: [member]}
+# Scopes a personal access token can carry, each a set of permissions.
+scopes:
+  items.read: [item:read]

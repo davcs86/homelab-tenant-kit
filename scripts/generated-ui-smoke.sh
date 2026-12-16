@@ -137,13 +137,16 @@ EOF
     expected="$(sort <<<"$expected")"
   fi
   # Without a role that lacks user administration, the tests that need one skip: single sign-on's, and, where no
-  # local account can be the member, the admin test's.
-  if [ "$MODE" = --without-member ]; then
+  # local account can be the member, the admin test's. A tenant's own role without it (one ui.e2e_role names, say)
+  # outlives the member's removal, and then nothing skips.
+  if [ "$MODE" = --without-member ] &&
+    ! sed -n '/^roles:/,/^[^ ]/p' "$roles" | grep -E '^  [a-z][a-z0-9_.-]*:' | grep -qv 'tenantkit_users:manage'; then
     if grep -Eq '^identity: *\[.*\bsso\b' "$TENANT/tenantkit.yaml"; then
       expected="$(sort <<'EOF'
 sso.spec.ts › the provider signs a person in, with a session token the browser did not hold
 sso.spec.ts › a callback is spent at its first use: replaying it signs nobody in
 sso.spec.ts › a cross-origin POST starts no sign-in and no link, even with the session
+sso.spec.ts › single sign-on returns to the page asked for, and never leaves the app
 EOF
 )"
       if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then

@@ -153,6 +153,9 @@ export const handle: Handle = ({ event, resolve }) => {
 | `resolvedTheme()`            | In the browser: `light` or `dark`, the theme the page shows                                        |
 | `THEME_RESOLVE_SCRIPT`       | The inline script that sets `data-resolved` before first paint                                     |
 
+Every name above also loads in Node, without Svelte, from `@hom3lab/tenant-kit-ui/theme`, for a tenant's own Node
+tests; the functions that need a page take its `document`.
+
 ## Components
 
 | Component                  | Notes                                                                                                                         |

@@ -59,7 +59,7 @@ func TestPlatformRefreshSeesARemoval(t *testing.T) {
 				}
 				write(t, db, func(tx *sql.Tx) error { return acl.SetDirectoryRoles(ctx, tx, id, []string{"editor"}) })
 				exec(t, db, `UPDATE users SET signed_in_at = $1 WHERE id = $2`, time.Now().Add(-time.Hour).Unix(), id)
-				exec(t, db, `INSERT INTO sessions (token_hash, user_id, source, expires_at) VALUES ($1, $2, 'oidc', $3)`,
+				exec(t, db, `INSERT INTO sessions (token_hash, id, user_id, source, created_at, last_seen_at, expires_at) VALUES ($1, $1, $2, 'oidc', 0, 0, $3)`,
 					"h-"+id, id, time.Now().Add(time.Hour).Unix())
 				return id
 			}

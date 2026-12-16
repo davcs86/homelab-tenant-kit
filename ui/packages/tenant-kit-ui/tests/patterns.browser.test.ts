@@ -74,14 +74,73 @@ describe('drawerRoutes', () => {
 		expect(routes.match('/users/new')).toBe(loader);
 	});
 
-	it('refuses rest parameters, matchers and optional parameters, naming the route', () => {
+	it('matches a [param=matcher] segment only where the matcher passed in takes it, decoded', () => {
+		const seen: string[] = [];
+		const tracker = (param: string) => {
+			seen.push(param);
+			return ['feed', 'sleep', 'nappy change'].includes(param);
+		};
+		const log = () => Promise.resolve({ default: NewUserPage });
+		const entry = () => Promise.resolve({ default: NewUserPage });
+		const routes = drawerRoutes(
+			{
+				'/src/routes/(app)/kids/[kid]/log/[tracker=tracker]/+page.svelte': log,
+				'/src/routes/(app)/kids/[kid]/log/[tracker=tracker]/[entry]/+page.svelte': entry
+			},
+			{ matchers: { tracker } }
+		);
+		expect(routes.match('/kids/k-1/log/feed')).toBe(log);
+		expect(routes.match('/kids/k-1/log/nappy%20change')).toBe(log);
+		expect(routes.match('/kids/k-1/log/sleep/e-9')).toBe(entry);
+		expect(seen).toContain('nappy change');
+		expect(routes.match('/kids/k-1/log/walk')).toBeUndefined();
+		expect(routes.match('/kids/k-1/log/walk/e-9')).toBeUndefined();
+		expect(routes.match('/kids/k-1/log/%E0%A4%A')).toBeUndefined();
+		expect(routes.match('/kids/k-1/log/feed/')).toBeUndefined();
+		expect(routes.match('/kids/k-1/log')).toBeUndefined();
+	});
+
+	it('prefers a fixed segment to a matcher, and a matcher to a plain parameter, as SvelteKit does', () => {
+		const fixed = () => Promise.resolve({ default: NewUserPage });
+		const matched = () => Promise.resolve({ default: NewUserPage });
+		const param = () => Promise.resolve({ default: NewUserPage });
+		const routes = drawerRoutes(
+			{
+				'/src/routes/log/[any]/+page.svelte': param,
+				'/src/routes/log/[kind=kind]/+page.svelte': matched,
+				'/src/routes/log/settings/+page.svelte': fixed
+			},
+			{ matchers: { kind: (p) => p !== 'other' } }
+		);
+		expect(routes.match('/log/settings')).toBe(fixed);
+		expect(routes.match('/log/feed')).toBe(matched);
+		expect(routes.match('/log/other')).toBe(param);
+	});
+
+	it('takes another base with matchers, and a base alone as before', () => {
+		const routes = drawerRoutes(pages('./routes/log/[kind=kind]/+page.svelte'), {
+			base: './routes',
+			matchers: { kind: () => true }
+		});
+		expect(routes.match('/log/feed')).toBe(loader);
+	});
+
+	it('refuses a matcher it was not given, naming the route and the matcher', () => {
+		const id = '/src/routes/log/[kind=kind]/+page.svelte';
+		expect(() => drawerRoutes(pages(id))).toThrow(`${id}: [kind=kind] needs the kind matcher`);
+		expect(() => drawerRoutes(pages(id), { matchers: { other: () => true } })).toThrow(
+			`${id}: [kind=kind] needs the kind matcher`
+		);
+	});
+
+	it('refuses rest parameters and optional parameters, naming the route', () => {
 		for (const id of [
 			'/src/routes/files/[...path]/+page.svelte',
-			'/src/routes/log/[kind=kind]/+page.svelte',
 			'/src/routes/[[lang]]/about/+page.svelte',
-			'/src/routes/v[n]/+page.svelte'
+			'/src/routes/v[n]/+page.svelte',
+			'/src/routes/log/[kind=]/+page.svelte'
 		]) {
-			expect(() => drawerRoutes(pages(id)), id).toThrow(id);
+			expect(() => drawerRoutes(pages(id), { matchers: { kind: () => true } }), id).toThrow(id);
 		}
 		expect(() => drawerRoutes(pages('/elsewhere/users/+page.svelte'))).toThrow(
 			'/elsewhere/users/+page.svelte'

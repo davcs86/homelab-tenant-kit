@@ -96,7 +96,9 @@ func ask(ctx context.Context, d Directory, persons []ldap.Person, probe func(con
 
 // Fresh is the cleanup runner's fresh check (decision 26): the role set the directory confirms for userID now. It needs
 // a passing sanity probe first; then the user's identities are resolved as ask does. No entry for a person once
-// resolved, or one out of sso_people or the tenant's group, confirms no role; otherwise the entry's roles. A failing
+// resolved, or one out of sso_people or the tenant's group, confirms no role; otherwise the entry's roles, an exclusive
+// conflict or admin held with a grant counting as holding neither role (acl.RoleSet.HeldRoles), so a conflict never
+// blocks the cleanup. A failing
 // probe, a directory that cannot answer, an ambiguous answer, identities resolving to different entries and a person
 // never resolved and not found are each an error that decides nothing.
 func Fresh(ctx context.Context, db *store.DB, d Directory, userID string) ([]string, error) {
@@ -114,7 +116,7 @@ func Fresh(ctx context.Context, db *store.DB, d Directory, userID string) ([]str
 	if err != nil {
 		return nil, err
 	}
-	return a.roles(), nil
+	return rules(d).HeldRoles(ctx, db.Reader(), userID, a.roles())
 }
 
 // roles is the role set an answer confirms (decision 20): none for no entry, or one out of sso_people or the tenant's

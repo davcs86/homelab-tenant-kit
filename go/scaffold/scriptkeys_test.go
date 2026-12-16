@@ -158,7 +158,7 @@ func TestSmokeGivesTheAPIServiceKeys(t *testing.T) {
 }
 
 // e2eStubs stand in for go, curl, pnpm and node so that scripts/ui-e2e.sh runs without a browser: go build writes an
-// API that answers the admin CLI as a fresh tenant does and, at serve, writes the SERVICE_KEYS it was given, if any, to
+// API that answers the admin CLI as a fresh tenant does (admin roles: ADMIN_ROLES's lines instead, when set) and, at serve, writes the SERVICE_KEYS it was given, if any, to
 // KEYS_OUT, and its whole environment to ENV_OUT when set, logs a line, then waits to be stopped; go tool tenantkit roles service-classes prints the words of SERVICE_CLASSES, or
 // fails with ROLES_FAIL; curl and node succeed; pnpm succeeds, except that with PLAYWRIGHT_FAIL a playwright test run
 // leaves a failed test's screenshot in ui/test-results and fails, as Playwright does.
@@ -169,7 +169,9 @@ build)
   cat >"$2" <<'API'
 #!/usr/bin/env bash
 case "$1 ${2:-}" in
-"admin roles") echo "NAME PERMISSIONS"; echo "admin item:read,tenantkit_users:manage"; echo "member item:read" ;;
+"admin roles")
+  echo "NAME PERMISSIONS"
+  if [ -n "${ADMIN_ROLES:-}" ]; then printf '%s\n' "$ADMIN_ROLES"; else echo "admin item:read,tenantkit_users:manage"; echo "member item:read"; fi ;;
 "admin create") cat >/dev/null ;;
 "serve ")
   if [ "${SERVICE_KEYS+set}" = set ]; then printf '%s' "$SERVICE_KEYS" >"$KEYS_OUT"; fi

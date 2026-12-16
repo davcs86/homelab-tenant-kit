@@ -59,8 +59,16 @@ const (
 	listenAddr        = ":[[.APIPort]]"
 [[- end]]
 	readHeaderTimeout = 10 * time.Second
-	sessionTTL        = 12 * time.Hour
+	sessionTTL        = [[.SessionTTLGo]]
 )
+[[- if .SessionsSet]]
+
+// sessionPolicy and sessionRolePolicies are tenantkit.yaml's sessions (spec 2026-12-09 §6.8): the lifetime of a session
+// whose user holds no role sessionRolePolicies names, and each named role's; of a user's roles, the shortest wins.
+var sessionPolicy = [[.SessionPolicyGo]]
+
+var sessionRolePolicies = [[.SessionRolePoliciesGo]]
+[[- end]]
 [[- if .Directory]]
 
 // The directory's kit tasks and caches (spec 2026-12-09 decision 20, decision 26, OQ-12): tenantkit-cleanup runs the due
@@ -190,6 +198,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	if err != nil {
 		return err
 	}
+	// The tenant's user-created hook runs inside every creation's transaction: the admin CLI's, the admin RPCs', a first
+	// sign-in's and identity.CreateUserTx's.
+	identity.SetUserCreatedHook(hooks.UserCreated)
 [[- if and .Directory (not .Postgres)]]
 	// tenantkit.yaml's directory: the import's pre-flight resolves every enabled imported directory user before the
 	// marker (spec 2026-12-09 §6.3, §7.2). serve and migrate --import-check --directory need the directory's settings;
@@ -437,8 +448,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			}
 [[- if .Directory]]
 			env := admincli.Env{DB: db, Roles: roles, Stdin: stdin, Stdout: stdout, Stderr: stderr,
-				Sources: identitySources, AuthMode: cfg.AuthMode, RoleLoss: hooks.RoleLoss, UsesDirectory: true, Tenant: "[[.Name]]",
-				Issuer: [[if .HasSSO]]cfg.OIDCIssuer[[else]]ldap.Issuer[[end]]}
+				Sources: identitySources, AuthMode: cfg.AuthMode, RoleLoss: hooks.RoleLoss, PreChange: hooks.PreChange, UsesDirectory: true, Tenant: "[[.Name]]",
+				Issuer: [[if .HasSSO]]cfg.OIDCIssuer[[else]]ldap.Issuer[[end]][[if .UnlinkOff]], UnlinkOff: true[[end]]}
 			// The directory's verbs need its settings, which a network-less admin service lacks: there they are refused,
 			// pointing to the running API container (spec 2026-12-09 §6.8).
 			var dirSettings ldap.Settings
@@ -458,7 +469,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			return admincli.Run(ctx, env, args)
 [[- else]]
 			return admincli.Run(ctx, admincli.Env{DB: db, Roles: roles, Stdin: stdin, Stdout: stdout, Stderr: stderr,
-				Sources: identitySources, AuthMode: cfg.AuthMode, RoleLoss: hooks.RoleLoss}, args)
+				Sources: identitySources, AuthMode: cfg.AuthMode, RoleLoss: hooks.RoleLoss, PreChange: hooks.PreChange[[if .UnlinkOff]], Tenant: "[[.Name]]", UnlinkOff: true[[end]]}, args)
 [[- end]]
 		},
 [[- if .Postgres]]
@@ -599,7 +610,7 @@ func newAPIMux(db *store.DB, roles acl.RoleSet, svc *service.Service, internalTo
 	if err != nil {
 		return nil, fmt.Errorf("config: INTERNAL_API_TOKEN: %w", err)
 	}
-	sessions, err := session.NewManager(db, internal, sessionTTL[[if .Directory]], session.WithRoleCheck(roleCheck)[[end]])
+	sessions, err := session.NewManager(db, internal, sessionTTL[[if .Directory]], session.WithRoleCheck(roleCheck)[[end]][[if .SessionsSet]], session.WithPolicies(sessionPolicy, sessionRolePolicies), session.WithLogger(log)[[end]])
 	if err != nil {
 		return nil, err
 	}
@@ -607,7 +618,8 @@ func newAPIMux(db *store.DB, roles acl.RoleSet, svc *service.Service, internalTo
 	if err != nil {
 		return nil, err
 	}
-	admin, err := adminsvc.New(db, roles, authMode, log, adminsvc.WithRoleLossHook(hooks.RoleLoss)[[if not .HasLocal]], adminsvc.WithoutLocalSource()[[end]])
+	admin, err := adminsvc.New(db, roles, authMode, log, adminsvc.WithRoleLossHook(hooks.RoleLoss),
+		adminsvc.WithPreChangeHook(hooks.PreChange)[[if not .HasLocal]], adminsvc.WithoutLocalSource()[[end]])
 	if err != nil {
 		return nil, err
 	}

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,7 +33,8 @@ type dbAuthorizer struct {
 
 // Allow is true when one of p's roles has permission, or a grant on the resource gives p a role that has it.
 // A service's permissions come from roles.yaml, its class's for a keyed service; a user's are narrowed by the
-// principal's scopes, if any.
+// principal's scopes, if any. Only the roles p holds count (HeldRoles), and a grant of a grant-only role counts only
+// for a user holding one of its holder roles (spec 2026-12-09 §6.9).
 func (a *dbAuthorizer) Allow(ctx context.Context, p principal.Principal, permission, resourceType, resourceID string) (bool, error) {
 	switch {
 	case p.Kind == principal.Service:
@@ -39,19 +42,24 @@ func (a *dbAuthorizer) Allow(ctx context.Context, p principal.Principal, permiss
 	case p.Kind != principal.User || !a.inScope(p, permission):
 		return false, nil
 	}
-	if ok, err := a.global(ctx, p, permission); ok || err != nil {
+	held, err := a.HeldRoles(ctx, p)
+	if err != nil {
+		return false, err
+	}
+	if ok, err := a.global(ctx, p.UserID, held, permission); ok || err != nil {
 		return ok, err
 	}
 	if resourceType == "" || resourceID == "" {
 		return false, nil
 	}
+	clause, args := a.grantRoles(held, p.UserID, resourceType, resourceID, permission)
 	var ok bool
-	err := a.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (
+	err = a.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT 1 FROM grants g
 		JOIN role_permissions rp ON rp.role = g.role
 		JOIN users u ON u.id = g.user_id
-		WHERE g.user_id = $1 AND u.disabled = FALSE AND g.resource_type = $2 AND g.resource_id = $3 AND rp.permission = $4)`,
-		p.UserID, resourceType, resourceID, permission).Scan(&ok)
+		WHERE g.user_id = $1 AND u.disabled = FALSE AND g.resource_type = $2 AND g.resource_id = $3 AND rp.permission = $4`+
+		clause+`)`, args...).Scan(&ok)
 	if err != nil {
 		return false, fmt.Errorf("acl: read grants: %w", err)
 	}
@@ -66,14 +74,19 @@ func (a *dbAuthorizer) Visible(ctx context.Context, p principal.Principal, permi
 	case p.Kind != principal.User || !a.inScope(p, permission):
 		return false, nil, nil
 	}
-	if ok, err := a.global(ctx, p, permission); ok || err != nil {
+	held, err := a.HeldRoles(ctx, p)
+	if err != nil {
+		return false, nil, err
+	}
+	if ok, err := a.global(ctx, p.UserID, held, permission); ok || err != nil {
 		return ok, nil, err
 	}
+	clause, args := a.grantRoles(held, p.UserID, resourceType, permission)
 	rows, err := a.db.Reader().QueryContext(ctx, `SELECT DISTINCT g.resource_id FROM grants g
 		JOIN role_permissions rp ON rp.role = g.role
 		JOIN users u ON u.id = g.user_id
-		WHERE g.user_id = $1 AND u.disabled = FALSE AND g.resource_type = $2 AND rp.permission = $3
-		ORDER BY g.resource_id`, p.UserID, resourceType, permission)
+		WHERE g.user_id = $1 AND u.disabled = FALSE AND g.resource_type = $2 AND rp.permission = $3`+clause+`
+		ORDER BY g.resource_id`, args...)
 	if err != nil {
 		return false, nil, fmt.Errorf("acl: read grants: %w", err)
 	}
@@ -82,6 +95,70 @@ func (a *dbAuthorizer) Visible(ctx context.Context, p principal.Principal, permi
 		return false, nil, fmt.Errorf("acl: read grants: %w", err)
 	}
 	return false, ids, nil
+}
+
+// HeldRoles implements RoleResolver.
+func (a *dbAuthorizer) HeldRoles(ctx context.Context, p principal.Principal) ([]string, error) {
+	return a.roles.HeldRoles(ctx, a.db.Reader(), p.UserID, p.Roles)
+}
+
+// grantRoles returns args followed by the roles whose grants count for a user holding held, and the clause on g.role
+// that keeps to them: every role but a grant-only one whose holder roles held lacks. Without grant_only every grant
+// counts, and the clause is empty.
+func (a *dbAuthorizer) grantRoles(held []string, args ...any) (string, []any) {
+	if len(a.roles.grantOnly) == 0 {
+		return "", args
+	}
+	var params []string
+	for _, r := range slices.Sorted(maps.Keys(a.roles.roles)) {
+		if holders, ok := a.roles.grantOnly[r]; ok && !slices.ContainsFunc(holders, func(h string) bool { return slices.Contains(held, h) }) {
+			continue
+		}
+		args = append(args, r)
+		params = append(params, "$"+strconv.Itoa(len(args)))
+	}
+	if len(params) == 0 {
+		return " AND FALSE", args
+	}
+	return " AND g.role IN (" + strings.Join(params, ", ") + ")", args
+}
+
+// NotFound implements NotFoundAuthorizer.
+func (a *dbAuthorizer) NotFound(ctx context.Context, p principal.Principal, permission, resourceType, resourceID string) (bool, error) {
+	if ok, err := a.couldHoldGrants(ctx, p, permission, resourceType); !ok || err != nil {
+		return false, err
+	}
+	var held bool
+	if err := a.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM grants WHERE user_id = $1 AND resource_type = $2 AND resource_id = $3)`,
+		p.UserID, resourceType, resourceID).Scan(&held); err != nil {
+		return false, fmt.Errorf("acl: read grants: %w", err)
+	}
+	return !held, nil
+}
+
+// EmptyList implements NotFoundAuthorizer.
+func (a *dbAuthorizer) EmptyList(ctx context.Context, p principal.Principal, permission, resourceType string) (bool, error) {
+	return a.couldHoldGrants(ctx, p, permission, resourceType)
+}
+
+// couldHoldGrants reports whether resourceType is deny_as_not_found and p could hold grants on it: an enabled user,
+// whose scopes, if any, cover permission, holding (HeldRoles) a holder role of a grant-only role, or, without
+// grant_only, any role.
+func (a *dbAuthorizer) couldHoldGrants(ctx context.Context, p principal.Principal, permission, resourceType string) (bool, error) {
+	if !a.roles.DeniesAsNotFound(resourceType) || p.Kind != principal.User || !a.inScope(p, permission) {
+		return false, nil
+	}
+	held, err := a.HeldRoles(ctx, p)
+	if err != nil || !a.roles.couldHoldGrants(held) {
+		return false, err
+	}
+	var enabled bool
+	if err := a.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND disabled = FALSE)`,
+		p.UserID).Scan(&enabled); err != nil {
+		return false, fmt.Errorf("acl: read users: %w", err)
+	}
+	return enabled, nil
 }
 
 // serviceAllows is a service principal's permission: its class's when it has one (a keyed service), else its services
@@ -98,13 +175,13 @@ func (a *dbAuthorizer) inScope(p principal.Principal, permission string) bool {
 	return len(p.Scopes) == 0 || a.roles.scopesAllow(p.Scopes, permission)
 }
 
-// global reports whether p is an enabled user and one of p.Roles has permission.
-func (a *dbAuthorizer) global(ctx context.Context, p principal.Principal, permission string) (bool, error) {
+// global reports whether userID is an enabled user and one of roles has permission.
+func (a *dbAuthorizer) global(ctx context.Context, userID string, roles []string, permission string) (bool, error) {
 	roleClause := "FALSE"
-	args := []any{p.UserID, permission}
-	if len(p.Roles) > 0 {
-		params := make([]string, len(p.Roles))
-		for i, r := range p.Roles {
+	args := []any{userID, permission}
+	if len(roles) > 0 {
+		params := make([]string, len(roles))
+		for i, r := range roles {
 			args = append(args, r)
 			params[i] = "$" + strconv.Itoa(len(args))
 		}
@@ -166,30 +243,20 @@ func SetDirectoryRoles(ctx context.Context, tx *sql.Tx, userID string, roles []s
 	return nil
 }
 
-// Assign gives a local user a role; assigning a role the user holds is not an error.
+// Assign gives a local user a role; assigning a role the user holds is not an error. It applies no roles.yaml rule:
+// RoleSet.Assign also refuses what grant_only and exclusive forbid.
 func Assign(ctx context.Context, db *store.DB, userID, role string) error {
-	if err := CheckRole(ctx, db, role); err != nil {
-		return err
-	}
-	var directory bool
-	if err := db.Reader().QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer <> 'local')`, userID).Scan(&directory); err != nil {
-		return fmt.Errorf("acl: read identities: %w", err)
-	}
-	if directory {
-		return ErrDirectoryUser
-	}
-	if _, err := db.Writer().ExecContext(ctx,
-		`INSERT INTO assignments (user_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING`, userID, role); err != nil {
-		return fmt.Errorf("acl: assign: %w", err)
-	}
-	return nil
+	return RoleSet{}.Assign(ctx, db, userID, role)
 }
 
 // CheckRole returns ErrUnknownRole unless role is in the roles table.
 func CheckRole(ctx context.Context, db *store.DB, role string) error {
+	return checkRole(ctx, db.Reader(), role)
+}
+
+func checkRole(ctx context.Context, q RowQuerier, role string) error {
 	var ok bool
-	if err := db.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM roles WHERE name = $1)`, role).Scan(&ok); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM roles WHERE name = $1)`, role).Scan(&ok); err != nil {
 		return fmt.Errorf("acl: read roles: %w", err)
 	}
 	if !ok {

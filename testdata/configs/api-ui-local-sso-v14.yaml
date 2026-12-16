@@ -1,0 +1,20 @@
+kit: v0.0.0
+name: reports
+repository: github.com/example/reports
+image: {registry: ghcr.io/example}
+parts: [api, ui]
+store: sqlite
+identity: [local, sso]
+acl: {resource_grants: true, one_role_per_resource: true}
+service_auth: token
+external_accounts: existing
+exposure: public
+ports: {api: 9201, ui: 9202}
+listeners: {probe: 9200, relay: 9203}
+bind: {api: API_ADDR, probe: PROBE_ADDR, relay: {env: RELAY_ADDR, when_unset: off}}
+store_options: {secure_delete: true}
+audit: {usernames: hashed}
+directory: {ldap: true}
+ui: {token_screen: false, public_paths: [/theme, /invite/*, /reset/*, /healthz/reminders], e2e_role: reader}
+admin_cli: {unlink: false}
+sessions: {ttl: 720h, sliding: true, touch_interval: 1h, roles: {admin: {ttl: 12h, sliding: false}}}

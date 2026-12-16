@@ -2,31 +2,48 @@
 # Spec 2026-12-09 9.2: a tenant the kit at <git-ref> generates (from a <config> it accepts) upgrades with this checkout's
 # kit, keeps its tenant-owned files but the adds <git-ref> expects, and stays green; with a UI part, a copy outside git
 # also passes generated-ui-smoke.sh. Needs git, docker and the scaffold tests' PATH, and Node and pnpm for a UI.
-# --expect-only <git-ref> prints the tenant-owned files an upgrade from <git-ref> must add, or "(none)", and runs nothing.
+# --expect-only <git-ref> [ui] prints the tenant-owned files an upgrade from <git-ref> must add (with ui, to a tenant with
+# the ui part), or "(none)", and runs nothing.
 set -euo pipefail
-usage="usage: $0 <git-ref> <tenantkit.yaml> | $0 --expect-only <git-ref>"
+usage="usage: $0 <git-ref> <tenantkit.yaml> | $0 --expect-only <git-ref> [ui]"
 
-# expected_adds <git-ref>: the tenant-owned files this kit adds to a tenant <git-ref> generated, each written only
-# when absent. A ref missing from the table is refused, so a new release cannot be tested against a guess.
-# They are listed sorted, as the comparison below lists them.
+# expected_adds <git-ref> [ui]: the tenant-owned files this kit adds to a tenant <git-ref> generated, each written only
+# when absent: every release before v1.4.0 gains v1.4.0's pre-change hook and, with ui, v1.4.0's UI slots, which only
+# a tenant with the ui part has; every release before v1.4.2 gains v1.4.2's user-created hook. A ref missing from the
+# table is refused, so a new release cannot be tested against a guess. They are printed sorted, as the comparison below
+# lists them.
 expected_adds() {
-  case "$1" in
-    v1.0.0) printf '%s\n' api/internal/hooks/roleloss.go api/internal/legacy/import.go api/internal/listeners/listeners.go \
-      api/internal/tasks/tasks.go scripts/smoke-contract.sh ;;
-    v1.1.0 | v1.2.0) printf '%s\n' api/internal/hooks/roleloss.go ;;
-    *) echo "upgrade-from-test.sh: no expected adds for $1; add the ref to expected_adds" >&2; return 2 ;;
-  esac
+  {
+    case "$1" in
+      v1.0.0) printf '%s\n' api/internal/hooks/roleloss.go api/internal/legacy/import.go api/internal/listeners/listeners.go \
+        api/internal/tasks/tasks.go scripts/smoke-contract.sh ;;
+      v1.1.0 | v1.2.0) printf '%s\n' api/internal/hooks/roleloss.go ;;
+      v1.3.5 | v1.4.0 | v1.4.1) ;;
+      *) echo "upgrade-from-test.sh: no expected adds for $1; add the ref to expected_adds" >&2; return 2 ;;
+    esac
+    case "$1" in
+      v1.4.*) ;;
+      *)
+        printf '%s\n' api/internal/hooks/prechange.go
+        [ "${2:-}" != ui ] || printf '%s\n' ui/src/lib/slots/Layout.svelte ui/src/lib/slots/account.ts ui/src/lib/slots/handle.ts
+        ;;
+    esac
+    printf '%s\n' api/internal/hooks/usercreated.go
+  } | sort
+  return "${PIPESTATUS[0]}"
 }
 
 if [ "${1:-}" = --expect-only ]; then
-  [ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
-  adds=$(expected_adds "$2") || exit 2
+  [ $# -eq 2 ] || { [ $# -eq 3 ] && [ "$3" = ui ]; } || { echo "$usage" >&2; exit 2; }
+  adds=$(expected_adds "$2" "${3:-}") || exit 2
   echo "${adds:-(none)}"
   exit 0
 fi
 [ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
 ref=$1 config=$(realpath "$2")
-adds=$(expected_adds "$ref") || exit 2
+ui=""
+! grep -Eq '^parts: *\[.*\bui\b' "$config" || ui=ui
+adds=$(expected_adds "$ref" "$ui") || exit 2
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 work=$(mktemp -d "${TMPDIR:-/tmp}/tenantkit-upgrade-from-XXXXXX")
 wt=$work/kit tenant=$work/tenant image="tenantkit-upgrade-from:${work##*-}"

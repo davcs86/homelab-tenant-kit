@@ -1,0 +1,9 @@
+# Kit CI's overlay (testdata/overlays/README.md): the generated role set and reader, which tenantkit.yaml's
+# ui.e2e_role names. member, the first role without user administration, is the one the overlay's handle confines.
+roles:
+  admin: [item:read, item:write, tenantkit_users:read, tenantkit_users:manage]
+  member: [item:read]
+  reader: [item:read]
+# Scopes a personal access token can carry, each a set of permissions.
+scopes:
+  items.read: [item:read]

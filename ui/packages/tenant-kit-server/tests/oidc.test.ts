@@ -1,6 +1,6 @@
 import { Code } from '@connectrpc/connect';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient, createOidcFlow, safeReturnTo } from '../src/index.js';
+import { createApiClient, createOidcFlow, safeReturnTo, type OidcPurpose } from '../src/index.js';
 import { seal, unseal } from '../src/oidc/seal.js';
 import { CLIENT_ID, CLIENT_SECRET, ISSUER, createIssuer } from './stub-issuer.js';
 import { INTERNAL_TOKEN, OIDC_TOKEN, SESSION_TOKEN, fakeEvent, startStubApi } from './stub-api.js';
@@ -43,7 +43,7 @@ const newFlow = () => createOidcFlow(config, { fetch: issuer.fetch, now });
 /** Starts a flow in a browser holding cookies; returns the provider's callback URL and the browser's cookies. */
 async function begin(
 	flow = newFlow(),
-	purpose: 'login' | 'link' = 'login',
+	purpose: OidcPurpose = 'login',
 	cookies: Record<string, string> = {},
 	returnTo?: string
 ) {
@@ -86,6 +86,19 @@ describe('oidc sign-in', () => {
 			linkSessionToken: ''
 		});
 		expect(created()[0].headers['x-session-token']).toBeUndefined();
+	});
+
+	it("sends the device label named from the callback's User-Agent", async () => {
+		const b = await begin();
+		const ev = fakeEvent({
+			cookies: b.cookies,
+			url: b.callback.href,
+			headers: {
+				'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0'
+			}
+		});
+		expect((await b.flow.callback(ev.event, api)).ok).toBe(true);
+		expect(created()[0].body).toMatchObject({ deviceLabel: 'Firefox on Linux' });
 	});
 
 	it('replaces a session the browser already held and ends it at the API', async () => {
@@ -398,6 +411,240 @@ describe('oidc link', () => {
 				purpose: 'link',
 				reason
 			});
+		}
+	});
+});
+
+describe('oidc tenant purpose', () => {
+	const INVITE = { tenant: 'invite' } as const;
+	const PAGE = '/invite/tok-123/sso';
+	const CLAIMS = `__Secure-${APP}_sso_invite`;
+	const at = (path: string, cookies: Record<string, string>, method = 'GET') =>
+		fakeEvent({ cookies, url: `${ORIGIN}${path}`, method });
+
+	/** A tenant flow through the provider; returns the flow, the callback's outcome and the browser's claims cookie. */
+	async function handOver(flow = newFlow(), returnTo = `${PAGE}?step=confirm`) {
+		const b = await begin(flow, INVITE, {}, returnTo);
+		const { outcome, ev } = await finish(b);
+		return { flow, b, outcome, ev, sealed: ev.jar.get(CLAIMS) };
+	}
+
+	it('the seal round trip: claims open only as claims, under the key that sealed them', () => {
+		const payload = { v: 1, sub: 'sub-ana' };
+		expect(unseal(SEAL_KEY, seal(SEAL_KEY, payload, 'claims'), 'claims')).toEqual(payload);
+		expect(unseal(SEAL_KEY, seal(SEAL_KEY, payload, 'claims'))).toBeNull();
+		expect(unseal(SEAL_KEY, seal(SEAL_KEY, payload), 'claims')).toBeNull();
+		expect(unseal('k'.repeat(40), seal(SEAL_KEY, payload, 'claims'), 'claims')).toBeNull();
+	});
+
+	it('asks the provider for a fresh sign-in, as a link does', async () => {
+		const b = await begin(undefined, INVITE, {}, PAGE);
+		const q = new URL(b.url).searchParams;
+		expect(q.get('prompt')).toBe('login');
+		expect(q.get('max_age')).toBe('1');
+	});
+
+	it('seals the claims into a cookie for the return path, asks the API nothing and sets no session', async () => {
+		const held = { [SESSION]: SESSION_TOKEN };
+		const b = await begin(undefined, INVITE, held, `${PAGE}?step=confirm`);
+		const { outcome, ev } = await finish({ ...b, cookies: { ...b.cookies, ...held } });
+		expect(outcome).toEqual({ ok: true, purpose: INVITE, to: `${PAGE}?step=confirm` });
+		expect(stub.state.seen).toEqual([]);
+		expect(ev.jar.get(SESSION)).toBe(SESSION_TOKEN);
+		expect(ev.jar.has(TXN)).toBe(false);
+		const set = ev.calls.find((c) => c.op === 'set' && c.name === CLAIMS)!;
+		expect(set.opts).toEqual({
+			path: PAGE,
+			httpOnly: true,
+			secure: true,
+			sameSite: 'lax',
+			maxAge: 300
+		});
+		expect(set.value).not.toMatch(/sub-ana|ana|reports-admin|issuer/);
+		expect(ev.calls.filter((c) => c.op === 'set').map((c) => c.name)).toEqual([CLAIMS]);
+	});
+
+	it('the round trip: the page opens the claims once, and the cookie is cleared', async () => {
+		const { flow, sealed } = await handOver();
+		const page = at(PAGE, { [CLAIMS]: sealed! });
+		const claims = flow.claims(page.event, 'invite');
+		expect(claims).toEqual({
+			iss: ISSUER,
+			sub: 'sub-ana',
+			preferred_username: 'ana',
+			groups: ['reports-admin'],
+			auth_time: Math.floor(clock / 1000)
+		});
+		expect(page.calls).toEqual([
+			{
+				op: 'delete',
+				name: CLAIMS,
+				opts: { path: PAGE, httpOnly: true, secure: true, sameSite: 'lax' }
+			}
+		]);
+		// A form action on the same page posts to the same path; the cookie is gone, so it opens nothing.
+		expect(flow.claims(at(PAGE, {}, 'POST').event, 'invite')).toBeNull();
+	});
+
+	it('a replayed cookie gives null: the value is spent at its first opening', async () => {
+		const { flow, sealed } = await handOver();
+		expect(flow.claims(at(PAGE, { [CLAIMS]: sealed! }).event, 'invite')).not.toBeNull();
+		const replay = at(PAGE, { [CLAIMS]: sealed! });
+		expect(flow.claims(replay.event, 'invite')).toBeNull();
+		expect(replay.calls.map((c) => c.op)).toEqual(['delete']);
+	});
+
+	it('an expired cookie gives null', async () => {
+		const { flow, sealed } = await handOver();
+		clock += 301_000;
+		expect(flow.claims(at(PAGE, { [CLAIMS]: sealed! }).event, 'invite')).toBeNull();
+	});
+
+	it('a cookie of another purpose, or opened on another path, gives null', async () => {
+		const { flow, sealed } = await handOver();
+		// Under another purpose's name: sealed for invite, so reset refuses it.
+		const reset = `__Secure-${APP}_sso_reset`;
+		expect(flow.claims(at(PAGE, { [reset]: sealed! }).event, 'reset')).toBeNull();
+		expect(flow.claims(at('/invite/other/sso', { [CLAIMS]: sealed! }).event, 'invite')).toBeNull();
+		expect(flow.claims(at(`${PAGE}/deeper`, { [CLAIMS]: sealed! }).event, 'invite')).toBeNull();
+		// Each refusal spent nothing: on its own page the cookie still opens, once.
+		expect(flow.claims(at(PAGE, { [CLAIMS]: sealed! }).event, 'invite')).not.toBeNull();
+	});
+
+	it('a tampered, foreign or transaction cookie gives null', async () => {
+		const { flow, sealed } = await handOver();
+		const flipped = sealed!.slice(0, 20) + (sealed![20] === 'A' ? 'B' : 'A') + sealed!.slice(21);
+		const b = await begin(flow, INVITE, {}, PAGE);
+		const other = createOidcFlow(
+			{ ...config, sealKey: 'x'.repeat(40) },
+			{ fetch: issuer.fetch, now }
+		);
+		const theirs = (await handOver(other)).sealed!;
+		// Sealed under the same key for the transaction cookie: claims are sealed under their own derived key.
+		const forged = seal(SEAL_KEY, {
+			v: 1,
+			purpose: 'invite',
+			id: 'forged',
+			path: PAGE,
+			exp: Math.floor(clock / 1000) + 300,
+			iss: ISSUER,
+			sub: 'sub-mallory',
+			preferred_username: 'mallory',
+			groups: ['reports-admin'],
+			auth_time: Math.floor(clock / 1000)
+		});
+		for (const value of [flipped, theirs, b.cookies[TXN], forged, 'garbage', '']) {
+			expect(flow.claims(at(PAGE, { [CLAIMS]: value }).event, 'invite')).toBeNull();
+		}
+		// None of them spent the real one.
+		expect(flow.claims(at(PAGE, { [CLAIMS]: sealed! }).event, 'invite')).not.toBeNull();
+	});
+
+	it('refuses a return path that is not a same-origin path, or a bad purpose name', async () => {
+		for (const bad of [
+			'https://evil.example/invite',
+			'//evil.example/x',
+			'/auth/callback',
+			'/a;b',
+			'/a,b',
+			'',
+			null,
+			undefined
+		]) {
+			const start = fakeEvent({ method: 'POST' });
+			expect(await newFlow().start(start.event, INVITE, bad), String(bad)).toBeNull();
+			expect(start.calls).toEqual([]);
+		}
+		for (const tenant of ['', 'Invite', 'in vite', 'a'.repeat(33), 'in;vite']) {
+			await expect(newFlow().start(fakeEvent().event, { tenant }, PAGE)).rejects.toThrow(
+				'tenant purpose'
+			);
+			expect(() => newFlow().claims(fakeEvent().event, tenant)).toThrow('tenant purpose');
+		}
+	});
+
+	it('needs a numeric auth_time within the window, as a link does', async () => {
+		const nowS = Math.floor(clock / 1000);
+		for (const authTime of [null, 'recent', nowS - 3600, nowS + 3600]) {
+			issuer.configure({ idToken: { authTime } });
+			const { outcome, ev } = await handOver();
+			expect(outcome, `auth_time ${authTime}`).toMatchObject({ ok: false, purpose: INVITE });
+			expect(ev.jar.has(CLAIMS)).toBe(false);
+		}
+	});
+
+	it("a refusal goes back to the tenant's page with the reason, and seals nothing", async () => {
+		issuer.configure({ idToken: { nonce: 'other' } });
+		let r = await handOver(undefined, `${PAGE}?step=confirm#top`);
+		expect(r.outcome).toEqual({
+			ok: false,
+			purpose: INVITE,
+			reason: 'failed',
+			to: `${PAGE}?step=confirm&sso=failed#top`
+		});
+		expect(r.ev.jar.has(CLAIMS)).toBe(false);
+		issuer.configure({
+			idToken: {},
+			user: { sub: 'sub-ana', preferredUsername: 'ana', groups: null }
+		});
+		r = await handOver(undefined, PAGE);
+		expect(r.outcome).toEqual({
+			ok: false,
+			purpose: INVITE,
+			reason: 'no_groups',
+			to: `${PAGE}?sso=no_groups`
+		});
+		// A replayed callback is refused as a sign-in's is, and goes back to the page too.
+		issuer.configure({ user: { sub: 'sub-ana', preferredUsername: 'ana', groups: ['g'] } });
+		const ok = await handOver(undefined, PAGE);
+		expect(ok.outcome.ok).toBe(true);
+		const replay = await finish(ok.b);
+		expect(replay.outcome).toEqual({
+			ok: false,
+			purpose: INVITE,
+			reason: 'retry',
+			to: `${PAGE}?sso=retry`
+		});
+		expect(stub.state.seen).toEqual([]);
+	});
+
+	it('claims too large for one cookie are refused, never truncated', async () => {
+		const groups = Array.from({ length: 200 }, (_, i) => `reports-group-${i}`);
+		issuer.configure({ user: { sub: 'sub-ana', preferredUsername: 'ana', groups } });
+		const { outcome, ev } = await handOver(undefined, PAGE);
+		expect(outcome).toMatchObject({ ok: false, purpose: INVITE, reason: 'failed' });
+		expect(ev.jar.has(CLAIMS)).toBe(false);
+	});
+
+	it('a login is unchanged: it asks the API for a session and seals no claims', async () => {
+		const b = await begin(undefined, 'login', {}, PAGE);
+		expect(new URL(b.url).searchParams.get('prompt')).toBeNull();
+		const { outcome, ev } = await finish(b);
+		expect(outcome).toEqual({ ok: true, purpose: 'login', to: PAGE });
+		expect(created()).toHaveLength(1);
+		expect(ev.jar.get(SESSION)).toBe(OIDC_TOKEN);
+		expect(ev.calls.map((c) => c.name)).toEqual([TXN, SESSION]);
+	});
+
+	it('no claim reaches a log, whatever the outcome', async () => {
+		const lines: string[] = [];
+		for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+			vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+				lines.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+			});
+		}
+		const { flow, sealed, b } = await handOver();
+		flow.claims(at(PAGE, { [CLAIMS]: sealed! }).event, 'invite');
+		flow.claims(at(PAGE, { [CLAIMS]: sealed! }).event, 'invite');
+		flow.claims(at('/elsewhere', { [CLAIMS]: sealed! }).event, 'invite');
+		await finish(b);
+		issuer.configure({ idToken: { nonce: 'other' } });
+		await handOver();
+		clock += 301_000;
+		flow.claims(at(PAGE, { [CLAIMS]: sealed! }).event, 'invite');
+		expect(lines.length).toBeGreaterThan(0);
+		for (const line of lines) {
+			expect(line).not.toMatch(/sub-ana|"ana"|\bana\b|reports-admin|tok-123|auth_time/);
 		}
 	});
 });

@@ -143,6 +143,12 @@ type data struct {
 	UserScreens, TokenScreen        bool
 	UIImageRepo, KitPackageVersion  string
 	APIRuntimeImage, UIRuntimeImage string
+	// PublicExact are ui.public_paths' exact paths, and PublicUnder for each of its patterns the prefix admitted below
+	// it. PublicAdmitted and PublicRefused are what the end-to-end test asks for without a session: a path each entry
+	// admits, and, beside each, a path none does.
+	PublicExact, PublicUnder, PublicAdmitted, PublicRefused []string
+	// UnlinkOff is admin_cli.unlink false: serve hands the admin CLI UnlinkOff, so `admin unlink` refuses.
+	UnlinkOff bool
 	// APIPort is the API's internal listener, never routed; UIPort the UI's.
 	APIPort, UIPort int
 	// TenantListeners are tenantkit.yaml's listeners sorted by name; ListenerPorts their ports, ascending.
@@ -216,6 +222,8 @@ func newData(cfg Config) data {
 			}
 		}
 	}
+	exact, under := cfg.PublicPaths()
+	admitted, refused := publicProbes(exact, under)
 	return data{
 		Config:       cfg,
 		Pkg:          strings.ReplaceAll(cfg.Name, "-", "_"),
@@ -245,6 +253,11 @@ func newData(cfg Config) data {
 		TokenScreen:       cfg.TokenScreen(),
 		UIImageRepo:       cfg.ImageRepository("ui"),
 		KitPackageVersion: npmVersion(cfg.Kit),
+		PublicExact:       exact,
+		PublicUnder:       under,
+		PublicAdmitted:    admitted,
+		PublicRefused:     refused,
+		UnlinkOff:         cfg.UnlinkOff(),
 		APIRuntimeImage:   apiRuntimeImage,
 		UIRuntimeImage:    uiRuntimeImage,
 		APIPort:           cfg.APIPort(),
@@ -272,6 +285,33 @@ func newData(cfg Config) data {
 		PostgresInitDBArgs: postgresInitDBArgs,
 		DatabaseCAPath:     databaseCAPath,
 	}
+}
+
+// publicProbes are the paths the end-to-end test asks for without a session: each exact path and one below each
+// pattern are admitted; below each exact path, and each pattern's own path and a neighbour, are refused unless another
+// entry admits them.
+func publicProbes(exact, under []string) (admitted, refused []string) {
+	admits := func(p string) bool {
+		return slices.Contains(exact, p) || slices.ContainsFunc(under, func(u string) bool { return strings.HasPrefix(p, u) })
+	}
+	admitted = slices.Clone(exact)
+	for _, u := range under {
+		admitted = append(admitted, u+"e2e-public")
+	}
+	var candidates []string
+	for _, p := range exact {
+		candidates = append(candidates, p+"/e2e")
+	}
+	for _, u := range under {
+		own := strings.TrimSuffix(u, "/")
+		candidates = append(candidates, own, own+"-e2e")
+	}
+	for _, p := range candidates {
+		if !admits(p) {
+			refused = append(refused, p)
+		}
+	}
+	return admitted, refused
 }
 
 // authModes are the AUTH_MODE values the configured sources allow: local (passwords, the tenant's or the
