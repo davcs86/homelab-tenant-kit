@@ -131,6 +131,7 @@ type env struct {
 	authz  *roleAuthz
 	svc    *refsvc.Server
 	logs   *syncBuffer
+	url    string
 }
 
 func newEnv(t *testing.T, methods map[string]rpc.MethodAccess) *env {
@@ -149,6 +150,7 @@ func newEnv(t *testing.T, methods map[string]rpc.MethodAccess) *env {
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	e.client = refv1connect.NewReportServiceClient(ts.Client(), ts.URL)
+	e.url = ts.URL
 	return e
 }
 

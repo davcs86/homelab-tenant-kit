@@ -13,6 +13,7 @@ import (
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/admincli"
 	identityv1 "github.com/davcs86/homelab-tenant-kit/go/gen/tenantkit/identity/v1"
+	"github.com/davcs86/homelab-tenant-kit/go/identity"
 	"github.com/davcs86/homelab-tenant-kit/go/identity/sessionsvc"
 )
 
@@ -101,5 +102,38 @@ exclusive:
 			len(ce.Details()) != len(ue.Details()) {
 			t.Errorf("%s answers %v, want %v as for an unknown user", name, got, unknown)
 		}
+	}
+}
+
+// TestRPCCreationRunsTheUserCreatedHook (kit v1.4.2, owner decision 2026-12-16): CreateUser runs the tenant's
+// user-created hook in its transaction with the roles given, and the hook's error fails the RPC and leaves no user.
+func TestRPCCreationRunsTheUserCreatedHook(t *testing.T) {
+	e := newEnv(t, sessionsvc.AuthModeLocal)
+	ctx := context.Background()
+	var calls []identity.CreatedUser
+	var fail error
+	identity.SetUserCreatedHook(func(_ context.Context, _ *sql.Tx, u identity.CreatedUser) error {
+		calls = append(calls, u)
+		return fail
+	})
+	t.Cleanup(func() { identity.SetUserCreatedHook(nil) })
+	create := func(username string) error {
+		_, err := e.admin.CreateUser(ctx, req(sessionOf(e.anaTok), &identityv1.CreateUserRequest{Username: username,
+			Password: newPassword, Roles: []string{"reader"}}))
+		return err
+	}
+	if err := create("cara"); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 || calls[0].Username != "cara" || !slices.Equal(calls[0].Roles, []string{"reader"}) {
+		t.Fatalf("hook calls %+v", calls)
+	}
+	fail = errors.New("the tenant refused")
+	if err := create("dina"); err == nil {
+		t.Fatal("CreateUser succeeded with a failing hook")
+	}
+	var n int
+	if err := e.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM users WHERE username = 'dina'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("a refused creation left %d users (%v)", n, err)
 	}
 }

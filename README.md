@@ -116,7 +116,10 @@ holding both is holding neither). The `setup-tenant`, `configure-identity`, `pla
 until the tenant names its own. v1.4 adds `api/internal/hooks/prechange.go` (the pre-change hook, run first inside
 the transaction of a disable, an assignment, a revocation, a grant, an ungrant and a last-identity unlink; its error
 aborts the change) and, with `ui`, the slots `ui/src/lib/slots/Layout.svelte`, `account.ts` and `handle.ts`, written
-the same way. In `api/acl/roles.yaml`, `retired_roles` lists roles to delete with their rows; dropping a role that still
+the same way; v1.4.2 adds `api/internal/hooks/usercreated.go` (the user-created hook, run last inside the transaction
+of every user the kit creates; its error fails the creation). From v1.4.2 every Connect handler built with
+`rpc.NewHandler` reads at most `rpc.MaxRequestBytes` (1 MiB) of a request and refuses more with `resource_exhausted`,
+before any credential is read (the generated `TestEveryMethodRefusesAnOversizedBody`). In `api/acl/roles.yaml`, `retired_roles` lists roles to delete with their rows; dropping a role that still
 has rows without it stops the start. `scripts/upgrade-from-test.sh <git-ref> <config>` (CI's `upgrade-from` job, from
 `v1.0.0`) generates a tenant at the ref, upgrades it with this checkout and requires its tenant-owned files unchanged
 but for those added since the ref, and the tenant green.

@@ -379,6 +379,11 @@ func AdmitTx(ctx context.Context, tx *sql.Tx, a Admission) (Admitted, error) {
 	if err := setRoles(ctx, tx, out.ID, a.Roles, a.Changes, now); err != nil {
 		return Admitted{}, err
 	}
+	if out.Created {
+		if err := userCreatedTx(ctx, tx, out.ID, out.Username, a.Roles); err != nil {
+			return Admitted{}, err
+		}
+	}
 	return out, nil
 }
 
@@ -449,7 +454,8 @@ func WithdrawWith(ctx context.Context, db *store.DB, res Result, change RoleChan
 	return userID, writeTx(ctx, db, func(tx *sql.Tx) error { return setRoles(ctx, tx, userID, nil, change, time.Now()) })
 }
 
-// CreateExternal adds a user whose only identity is (issuer, subject); it holds no password or role.
+// CreateExternal adds a user whose only identity is (issuer, subject); it holds no password or role. The tenant's
+// user-created hook runs in its transaction, with no roles.
 func CreateExternal(ctx context.Context, db *store.DB, username, issuer, subject string) (id string, err error) {
 	if issuer == "" || subject == "" {
 		return "", errors.New("identity: an external identity needs an issuer and a subject")
@@ -461,8 +467,10 @@ func CreateExternal(ctx context.Context, db *store.DB, username, issuer, subject
 		if err := identityFree(ctx, tx, issuer, subject); err != nil {
 			return err
 		}
-		id, err = createExternal(ctx, tx, username, issuer, subject)
-		return err
+		if id, err = createExternal(ctx, tx, username, issuer, subject); err != nil {
+			return err
+		}
+		return userCreatedTx(ctx, tx, id, username, nil)
 	})
 	return id, err
 }
@@ -552,6 +560,7 @@ var ErrUsernameTaken = errors.New("identity: the username is taken")
 // unknown role is acl.ErrUnknownRole, a username that does not match UsernamePattern once folded is ErrUsernameFormat,
 // and a username in use is ErrUsernameTaken; the caller rolls tx back on any error. roles.yaml's grant_only and exclusive
 // are the caller's to apply first, with acl.RoleSet.CheckRoles, as useradmin's CreateUser does (spec 2026-12-09 §6.9).
+// Last, it runs the tenant's user-created hook (SetUserCreatedHook) in tx, whose error it returns.
 func CreateUserTx(ctx context.Context, tx *sql.Tx, username string, roles ...string) (string, error) {
 	id, err := createUser(ctx, tx, username)
 	if err != nil {
@@ -577,6 +586,9 @@ func CreateUserTx(ctx context.Context, tx *sql.Tx, username string, roles ...str
 		if !known {
 			return "", fmt.Errorf("%w %q", acl.ErrUnknownRole, role)
 		}
+	}
+	if err := userCreatedTx(ctx, tx, id, username, roles); err != nil {
+		return "", err
 	}
 	return id, nil
 }
