@@ -4,7 +4,8 @@ The design system of a tenant-kit tenant UI: design tokens, a light and a dark t
 user-management screens. Svelte 5 components on bits-ui, Tailwind CSS 4 and lucide icons, following
 shadcn-svelte's conventions. Presentational only: components take data as props and report what the user did
 through callbacks; nothing here calls an API, fetches data or stores anything except the theme (a cookie, mirrored
-in `localStorage`).
+in `localStorage`). The one exception is the browser library `@hom3lab/tenant-kit-ui/offline` (below), for a tenant
+with offline screens.
 
 Peer dependencies: `svelte` 5 and `@sveltejs/kit` 3. The consuming app needs Tailwind CSS 4 with its Vite plugin.
 
@@ -185,6 +186,25 @@ The design system's primitives and patterns (v1.2), each specified in `COMPONENT
 | `AppShell` with `entries`, `navModel`, `NavEntry`                                                                                    | Tabs and a More sheet below 768 px, a 225 px side nav from 768 px, from one entry list                |
 | `FormSheet`, `FormFrame`, `FormCancel`, `DrawerHost`, `drawerRoutes`, `savedAs`, `failedSave`, `isEmbed`, `closeDrawer`, `UndoAlert` | A form page opened in a sheet over the list, and the same page without JavaScript (P1)                |
 | `ThemeSheet`, `SetPasswordForm`, `MIN_PASSWORD_LENGTH`, `passwordProblem`, `SsoSection`, `SsoOutcome`                                | Change theme; a new password and its confirmation (16 characters at least); single sign-on on Account |
+| `SyncStatus`, `SyncSheet`                                                                                                            | An outbox's status in one word and a count; the sheet of what waits, was refused or is stuck (P15)    |
+
+## Offline
+
+`@hom3lab/tenant-kit-ui/offline` is the browser side of a tenant generated with `ui: {offline: true}`: a local store
+and an outbox of writes that a kit-owned route on the UI server replays to the API. Browser only; it imports nothing
+from `@hom3lab/tenant-kit-server`.
+
+| Export                                                    | What it does                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openStore({app, userId, version, collections, migrate})` | The person's IndexedDB database, one per app and user: `write(fn)` (in one transaction, `put`, `delete` and `enqueue(method, message, {group})`: the local change and its outbox entry commit together or not at all), `read`, `list`, `entries`, `discard`, `destroy`                                                                                                                 |
+| `createOutbox({app, store})`                              | Drains entries in order, at most 50 entries and 56 000 bytes a batch, to `/offline/outbox`; one tab drains (Web Locks, else a 30 s lease). `status` is a store of `{state, waiting, refused, stuck, persisted, reloadNeeded}`; `start`, `stop`, `kick`, `retryStuck(id)`, `refreshIdentity`, and `onApplied(procedure, handler)`, run in the transaction that deletes an applied entry |
+| `readIdentity`, `writeIdentity`, `Identity`               | The signed-in person cached on the device by `/offline/identity`: a display aid and the database's partition key, never an authority                                                                                                                                                                                                                                                   |
+| `OfflineError`                                            | `storage_unavailable` (the browser refused the write: nothing was kept), `too_large` (an entry above 48 000 bytes encoded, refused at enqueue) or `schema`                                                                                                                                                                                                                             |
+
+An entry the route reports refused stays, skipped by the drain, until the person discards it; one that fails on the
+server five times in a row is `stuck` and blocks the queue. Network failures, timeouts and `unavailable` never count.
+Backoff runs from 2 s, doubling to 5 minutes, with jitter. What the store keeps is plaintext in the browser profile,
+and the browser may evict it; `persisted: false` says it declined to keep it.
 
 ## Screens
 

@@ -55,6 +55,11 @@ them as an artefact.
     sheet in `page.state.record`.
   - `ui/src/routes/(app)/reference/form`: a wide two-column form (DESIGN §2.1).
   - `ui/src/routes/(app)/reference/long`: a page longer than the screen, for the 200 % text check.
+  - `ui/src/routes/(app)/reference/sync`: the offline components from fixed props, one section per `?section=`:
+    every word of `SyncStatus`, with and without `deferSignIn`, and `SyncSheet` over a fake outbox and store holding
+    a waiting entry, a group of three, a refused entry and a stuck one whose method has no name (shown by its
+    procedure), with "Update ready" and the unpersisted-storage
+    note (VERIFICATION §2 item 7). The reference tenant has no `ui.offline`; nothing here is stored.
   - `ui/src/routes/reference/set-password` and `reference/sign-in`: outside the shell, signed in. The second renders
     `LoginScreen` from props, since `/login` is kit-owned.
 - `e2e/*.visual.spec.ts`: one spec per page, with `e2e/reference.ts`, their helpers (`capture`, `signIn`, the masks).
@@ -119,8 +124,9 @@ device (`colorScheme`); no theme cookie is set.
 | `long` | `/reference/long` | overlay | `01-default`, `02-text-200` (200 % text, the viewport only; no sideways scroll is asserted over the whole page) | 6 |
 | `set-password` | `/reference/set-password` | overlay | `01-default`, `02-refused` (too short) | 6 |
 | `sign-in` | `/reference/sign-in` | overlay (`LoginScreen` from props, password only) | `01-default` | 6 |
+| `sync` | `/reference/sync?section=…` | overlay | `01-statuses` (Synced, 2 waiting, Offline · 3 waiting, Sign in to sync with and without `deferSignIn`, 2 not accepted), `02-sheet`, `03-discard-confirm` (Discard on the refused entry) | 6 |
 
-That is 40 states in every project and 41 at phone width: 242 PNGs. The gallery's alert dialog and sheet are not
+That is 43 states in every project and 44 at phone width: 260 PNGs. The gallery's alert dialog and sheet are not
 captured on their own, because `tokens/04-revoke-confirm` (an AlertDialog) and `theme/01-sheet`,
 `users/02-add-user-sheet` and `records/03-add-sheet` (Sheets) show them.
 

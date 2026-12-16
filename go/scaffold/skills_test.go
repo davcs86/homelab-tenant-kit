@@ -23,13 +23,13 @@ import (
 	"github.com/davcs86/homelab-tenant-kit/go/app"
 )
 
-// skillNames are the skills spec 6.11 ships with the kit.
+// skillNames are the skills spec 6.11 ships with the kit, and add-offline-screen (spec 2026-12-15 §7).
 var skillNames = []string{
 	"setup-tenant", "add-rpc", "add-role-or-permission", "add-migration", "add-mcp-tool",
-	"add-screen", "add-part", "configure-identity", "platform-manifest", "release",
+	"add-screen", "add-offline-screen", "add-part", "configure-identity", "platform-manifest", "release",
 }
 
-// skills returns each skill's SKILL.md by name; skills/ holds exactly the skills of spec 6.11.
+// skills returns each skill's SKILL.md by name; skills/ holds exactly skillNames.
 func skills(t *testing.T) map[string]string {
 	t.Helper()
 	root := filepath.Join(kitPath, "..", "skills")
@@ -40,7 +40,7 @@ func skills(t *testing.T) map[string]string {
 	out := map[string]string{}
 	for _, e := range entries {
 		if !slices.Contains(skillNames, e.Name()) {
-			t.Errorf("skills/%s is not a skill of spec 6.11", e.Name())
+			t.Errorf("skills/%s is not one of skillNames", e.Name())
 		}
 	}
 	for _, name := range skillNames {

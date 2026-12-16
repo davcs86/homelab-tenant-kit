@@ -62,10 +62,14 @@ func TestOfflineNeedsUI(t *testing.T) {
 	}
 }
 
-// Without the key nothing of the set is rendered, and false renders as unset.
+// Without the key nothing of the set is rendered, and false renders as unset. The add-offline-screen skill is vendored
+// into every tenant, as every kit skill is (TestNewVendorsTheKitSkills).
 func TestOfflineOffRendersNoOfflineFiles(t *testing.T) {
 	off := rendered(t, uiConfig)
 	for p := range off {
+		if p == ".agents/skills/add-offline-screen/SKILL.md" {
+			continue
+		}
 		if strings.Contains(p, "offline") || strings.Contains(p, "service-worker") {
 			t.Errorf("a tenant without ui.offline renders %s", p)
 		}

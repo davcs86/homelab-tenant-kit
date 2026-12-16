@@ -17,7 +17,7 @@
 | `platform-tenant.yml` | Manifest for the edge platform; `tenantkit check` requires the entries your parts need | you |
 | `AGENTS.md` | The repository's own rules for agents | you |
 | `.agents/design-system/` | The design system every UI follows: rules, components, patterns, the palette and the checks; `tenantkit upgrade` replaces it with the pinned kit's | kit |
-| `.agents/skills/` (`.claude/skills` links to it) | Skills for the common tasks: setting up, adding an RPC, a role, a migration, an MCP tool, a screen or a part, identity, the edge manifest, releasing; `tenantkit upgrade` replaces them with the pinned kit's | kit |
+| `.agents/skills/` (`.claude/skills` links to it) | Skills for the common tasks: setting up, adding an RPC, a role, a migration, an MCP tool, a screen, an offline screen or a part, identity, the edge manifest, releasing; `tenantkit upgrade` replaces them with the pinned kit's | kit |
 | `api/Dockerfile`, `scripts/`, `.github/workflows/ci.yml`, `buf*.yaml` | Build, smoke test, CI, codegen | kit |
 | `scripts/smoke-contract.sh` | What `scripts/smoke.sh` calls of your contract: a method[[if .HasMCP]], a scope and a tool[[end]]; written with the sample's | you |
 [[- if .HasUI]]
@@ -27,6 +27,11 @@
 | `ui/src/lib/nav.ts` | Your entries in the main navigation | you |
 | `ui/src/routes/layout.css`, `ui/src/app.html` | Token overrides; the page shell (keep `data-theme="%theme%"`) | you |
 | `ui/src/lib/gen/` | TypeScript for your contracts, from `tenantkit gen` | generated |
+[[- if .Offline]]
+| `ui/src/routes/(offline)/` | Pages that work with no connection, client-rendered; the layout and `offline/` (the sync page) the kit's | mixed |
+| `ui/src/lib/offline/collections.ts`, `ui/src/lib/offline/app.ts`, `ui/src/lib/slots/worker.ts` | What the device keeps (collections, version, migration, the sync sheet's names, the applied handlers); the app's name on the device; your own worker code | you |
+| `ui/src/service-worker/`, `ui/src/lib/offline/` (but the two above), `ui/src/routes/offline/` | The service worker, the store and outbox wiring, `/offline/identity` and `/offline/outbox` | kit |
+[[- end]]
 [[- end]]
 [[- if .HasMCP]]
 | `gen/[[.Pkg]]/v1/mcp_tools.gen.json` | The MCP tools: every RPC marked `mcp_tool`, with its input schema | generated |
@@ -85,6 +90,17 @@
   with `--frozen-lockfile`. `tenantkit upgrade` moves the two kit packages in `ui/package.json` to the kit version.
   An upgrade that renames the session cookie (to `__Host-[[.Name]]_session`, from `__Secure-`) signs everyone out once.
 - `pnpm test:visual:update` in `ui/` writes the visual baselines to `ui/e2e/visual/__screenshots__/`; commit them.
+[[- if .Offline]]
+- Offline screens (`ui.offline`; the kit's `add-offline-screen` skill): a page under `ui/src/routes/(offline)/` is
+  client-rendered and takes no data from the server (`tenantkit check` refuses a server file there); it reads the local
+  store or your JSON endpoints under `/api/`, which answer 401 without a session. A write puts the local change and
+  its outbox entry in one `store.write`. The RPC an entry calls is replay-marked (`(tenantkit.auth.v1.replay)`) and
+  does all its work inside `rpc.ReplayTx`, nothing outside it; a client-chosen id is validated in the proto and a taken
+  one is `already_exists`. The UI's route keeps `body_limit: 64KB` or more in `platform-tenant.yml`.
+- What the device keeps is plaintext in the browser profile, as private as the signed-in app; the browser may evict
+  unsent changes; a browser without service workers (some iOS web views) gets no offline shell, and pages need the
+  network to load, though the outbox works once a page is open. `ui/README.md` lists these limits.
+[[- end]]
 [[- if not (and .UserScreens .TokenScreen)]]
 - `tenantkit.yaml`'s `ui` switches leave out[[if not .UserScreens]] the kit's users and roles screens (`/admin/...`)[[end]][[if not (or .UserScreens .TokenScreen)]] and[[end]][[if not .TokenScreen]] the
   access-token screen (`/account/tokens`)[[end]]: no route, navigation entry or end-to-end test; the admin CLI[[if not .TokenScreen]] and the
