@@ -139,11 +139,25 @@ routes read that record.
 - The record is a display aid and a partition key, never an authority: every upload is authorized by the API.
 - Local data is partitioned by user: one database per `(app, userId)`. Another person signing in on the device opens
   their own database and cannot reach the first one's through the UI.
+- **The open store is the server-known user's.** The `(app)` layout's server load returns the session's user id, and
+  the shell opens that user's database or none. The identity record stands in only when the server gave no answer
+  (no network, a timeout, a 5xx), never against a user the server named to this document. A sign-in in the same
+  document reopens the store for the person it names. When a server answer names someone else than the open store's
+  user (an upload answered `wrong_user` and `/offline/identity` then naming another user, or another tab announcing
+  its sign-in and the server confirming it), the outbox ends, sends nothing more, and the document is loaded again
+  for whoever is signed in; the first user's database is kept as it is.
 - **Sign-out** (online): the outbox is drained first. Empty: that user's database and identity record are deleted.
   Not empty (uploads refused or failing): the person chooses "Sign out and keep N changes on this device" or "Stay".
+  After "Sign out and keep" that user's database and identity record stay on the device. With a network every page
+  redirects to `/login`; with none, the `(offline)` pages still open on that record, so whoever holds the device can
+  read and add to that user's local data until they sign in again and the outbox is emptied (§ 8).
 - **Session ended while offline or mid-drain** (the route answers 401): the outbox pauses in state `sign_in`, the
   sync status says so, and it resumes after a sign-in as the same `userId`. Entries of another user are never sent:
   each entry carries its `userId`, and the route refuses a batch whose entries do not match the session's user.
+  `sign_in` ends only on `/offline/identity` naming the same user. The outbox asks it when it starts, on the `online`
+  event, when the page becomes visible and after `wrong_user`; a tab that is answered tells the others
+  (`BroadcastChannel`, else they poll the identity record). A tab in `sign_in` gives up the drain lease, so a tab
+  that is signed in drains.
 
 ### 4. Local store and outbox (browser)
 
