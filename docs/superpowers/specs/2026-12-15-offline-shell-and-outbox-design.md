@@ -190,8 +190,8 @@ extend google.protobuf.MethodOptions { Replay replay = 50003; }
 ```
 
 Code generation refuses it on a streaming method and on one whose `access` is `public` or `service`.
-`protoc-gen-tenantkit` adds the marked methods to `permissions.gen.go` (`ReplayMethods`) and writes
-`ui/src/lib/gen/replay.gen.ts` (method name → descriptor) for the route.
+`protoc-gen-tenantkit` sets `Replay: true` on the marked methods' entries in the generated `Methods` table
+(`rpc.MethodAccess.Replay`) and lists their procedures in `permissions.gen.ts` as `replayProcedures` for the route.
 
 **Route.** Kit-owned `POST /offline/outbox` on the UI server; session required, behind `originGuard` as every POST.
 Body `{entries: [{id, userId, method, body, createdAt}]}`, at most 50 entries. For each, in order:
@@ -214,7 +214,7 @@ The route holds no state and may be retried whole.
 
 **API.** A step in `go/rpc`'s chain, after authorization, for calls that carry `Idempotency-Key`:
 
-- Honoured only when the method is in `ReplayMethods` and the principal is a user authenticated by a session beside
+- Honoured only when the method has `MethodAccess.Replay` and the principal is a user authenticated by a session beside
   the internal token. Any other call carrying the header is refused (`idempotency_key_not_supported`): a caller that
   believes it is protected and is not would be worse than a refusal. The key must be 22–64 characters of
   `[A-Za-z0-9_-]`.
@@ -229,7 +229,7 @@ The route holds no state and may be retried whole.
   response, commits, and hands the response back. The callback returns the response because the alternative, a
   transaction the chain commits after the handler returns, would deadlock SQLite's single writer connection the
   first time a handler touched `db.Writer()` (`go/store/store.go`). Store functions called inside therefore take the
-  `*sql.Tx`. The chain gains the store (`rpc.WithReplay(db, ReplayMethods)`, wired in the kit-owned `main.go`). Only
+  `*sql.Tx`. The chain gains the store (`rpc.WithReplay(db)`, wired in the kit-owned `main.go`). Only
   a success is stored; a refused call leaves nothing, so its retry runs again and is refused again.
 - A replay-marked handler that returns success for a keyed call without having used `rpc.ReplayTx` fails the call
   with `internal` and one ERROR line naming the method: a programming error, caught by the tenant's first test of

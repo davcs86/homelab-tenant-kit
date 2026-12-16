@@ -2,3 +2,4 @@
 
 export const PermTenantkitUsersManage = "tenantkit_users:manage";
 export const PermTenantkitUsersRead = "tenantkit_users:read";
+export const replayProcedures: readonly string[] = [];

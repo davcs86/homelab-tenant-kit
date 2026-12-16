@@ -150,6 +150,66 @@ func TestPermissionConstantsGenerated(t *testing.T) {
 	}
 }
 
+func withReplay(m *descriptorpb.MethodDescriptorProto) *descriptorpb.MethodDescriptorProto {
+	proto.SetExtension(m.Options, authv1.E_Replay, &authv1.Replay{})
+	return m
+}
+
+func TestReplayRecorded(t *testing.T) {
+	files, err := run(t, testFile(
+		withReplay(method("Write", "Empty", perm("report:write"))),
+		method("Read", "Empty", perm("report:read")),
+		withReplay(method("Alpha", "Empty", &authv1.Access{Rule: &authv1.Access_Authenticated{Authenticated: true}})),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	goSrc := files["test/v1/permissions.gen.go"]
+	assertGofmt(t, goSrc)
+	for _, want := range []string{
+		`"/test.v1.TestService/Write": {Permission: PermReportWrite, Replay: true},`,
+		`"/test.v1.TestService/Read":  {Permission: PermReportRead},`,
+		`"/test.v1.TestService/Alpha": {Authenticated: true, Replay: true},`,
+	} {
+		if !strings.Contains(goSrc, want) {
+			t.Errorf("permissions.gen.go lacks %q:\n%s", want, goSrc)
+		}
+	}
+	ts := files["test/v1/permissions.gen.ts"]
+	want := `export const replayProcedures: readonly string[] = ["/test.v1.TestService/Alpha", "/test.v1.TestService/Write"];`
+	if !strings.Contains(ts, want) {
+		t.Errorf("permissions.gen.ts lacks %q:\n%s", want, ts)
+	}
+	plain, err := run(t, testFile(method("Read", "Empty", perm("report:read"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(plain["test/v1/permissions.gen.ts"], "export const replayProcedures: readonly string[] = [];") {
+		t.Errorf("a package with no replay method lacks an empty replayProcedures:\n%s", plain["test/v1/permissions.gen.ts"])
+	}
+}
+
+func TestReplayRefusedOnStreaming(t *testing.T) {
+	m := withReplay(method("Watch", "Empty", perm("report:read")))
+	m.ServerStreaming = proto.Bool(true)
+	_, err := run(t, testFile(m))
+	if err == nil || !strings.Contains(err.Error(), "test.v1.TestService.Watch") || !strings.Contains(err.Error(), "replay") {
+		t.Fatalf("a streaming replay method: err = %v", err)
+	}
+}
+
+func TestReplayRefusedOnPublicAndService(t *testing.T) {
+	for name, access := range map[string]*authv1.Access{
+		"Open":  {Rule: &authv1.Access_Public{Public: true}},
+		"Inner": {Rule: &authv1.Access_Service{Service: true}},
+	} {
+		_, err := run(t, testFile(withReplay(method(name, "Empty", access))))
+		if err == nil || !strings.Contains(err.Error(), "test.v1.TestService."+name) || !strings.Contains(err.Error(), "replay") {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+}
+
 func TestEmitTSWritesOnlyTypeScript(t *testing.T) {
 	files, err := runWith(t, "paths=source_relative,emit=ts", testFile(method("Read", "Empty", perm("report:read"))))
 	if err != nil {

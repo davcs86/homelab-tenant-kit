@@ -352,6 +352,16 @@ func methodAccess(m *protogen.Method) (rpc.MethodAccess, error) {
 		}
 		a.MCPTool = true
 	}
+
+	if proto.HasExtension(opts, authv1.E_Replay) {
+		switch {
+		case m.Desc.IsStreamingClient() || m.Desc.IsStreamingServer():
+			return a, fmt.Errorf("%s: a replay method must be unary", name)
+		case a.Public || a.Service:
+			return a, fmt.Errorf("%s: a replay method needs a permission or authenticated rule, not public or service", name)
+		}
+		a.Replay = true
+	}
 	return a, nil
 }
 

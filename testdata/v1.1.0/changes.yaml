@@ -256,3 +256,6 @@
 - path: ui/e2e/stub-issuer.ts
   change: modified
   reason: "Kit v1.4.2, happybabytracker B9c: the stub provider takes authTimeAgo with the next person (POST /e2e/next), dating their sign-in that long before the authorization, so a test can show a stale auth_time refused; unset, auth_time is now as before (api-ui-local-sso-v14's sso-purpose.spec.ts: a tenant purpose refuses a sign-in 120 s old and accepts one 20 s old)"
+- path: proto/tenantkit/auth/v1/options.proto
+  change: modified
+  reason: "Kit v1.4.2, offline outbox Task 1: the vendored copy of the kit's options (TestVendoredCopiesMatchKit) gains the Replay message and the replay method option, declarations only: a method without the option generates the bytes it did before (TestReplayRecorded: the neighbour's entry carries no Replay; a package with none writes an empty replayProcedures)"

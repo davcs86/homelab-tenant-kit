@@ -749,13 +749,13 @@ const file_ref_v1_ref_proto_rawDesc = "" +
 	"\x06purged\x18\x01 \x01(\x05R\x06purged\"\x12\n" +
 	"\x10GetCallerRequest\"/\n" +
 	"\x11GetCallerResponse\x12\x1a\n" +
-	"\busername\x18\x01 \x01(\tR\busername2\xf1\x03\n" +
+	"\busername\x18\x01 \x01(\tR\busername2\xf5\x03\n" +
 	"\rReportService\x12\x99\x01\n" +
 	"\vListReports\x12\x1a.ref.v1.ListReportsRequest\x1a\x1b.ref.v1.ListReportsResponse\"Q\x8a\xb5\x18\x15\"\x06report\n" +
 	"\vreport:read\x92\xb5\x184\n" +
-	"2List the reports the caller may see, newest first.\x12]\n" +
-	"\fUpdateReport\x12\x1b.ref.v1.UpdateReportRequest\x1a\x1c.ref.v1.UpdateReportResponse\"\x12\x8a\xb5\x18\x0e\n" +
-	"\freport:write\x12H\n" +
+	"2List the reports the caller may see, newest first.\x12a\n" +
+	"\fUpdateReport\x12\x1b.ref.v1.UpdateReportRequest\x1a\x1c.ref.v1.UpdateReportResponse\"\x16\x8a\xb5\x18\x0e\n" +
+	"\freport:write\x9a\xb5\x18\x00\x12H\n" +
 	"\tGetStatus\x12\x18.ref.v1.GetStatusRequest\x1a\x19.ref.v1.GetStatusResponse\"\x06\x8a\xb5\x18\x02\x10\x01\x12Q\n" +
 	"\fPurgeReports\x12\x1b.ref.v1.PurgeReportsRequest\x1a\x1c.ref.v1.PurgeReportsResponse\"\x06\x8a\xb5\x18\x02\x18\x01\x12H\n" +
 	"\tGetCaller\x12\x18.ref.v1.GetCallerRequest\x1a\x19.ref.v1.GetCallerResponse\"\x06\x8a\xb5\x18\x02(\x012\xaf\x01\n" +
