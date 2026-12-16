@@ -114,6 +114,8 @@ describe('package', () => {
 				pkg.exports['.'].svelte,
 				pkg.exports['./palette'].types,
 				pkg.exports['./palette'].default,
+				pkg.exports['./theme'].types,
+				pkg.exports['./theme'].default,
 				pkg.exports['./tokens.css'],
 				pkg.exports['./tailwind.css']
 			]) {
@@ -150,6 +152,36 @@ describe('package', () => {
 				['CONTRAST_PAIRS', 'FIXED_TOKENS', 'PALETTE_TOKENS', 'contrastRatio'].sort()
 			);
 			expect(palette.CONTRAST_PAIRS.length).toBeGreaterThan(0);
+			// The theme's constants and parsers too, for a tenant's own Node tests (kit v1.4.2): plain Node, resolving the
+			// package's name through its exports, as a test in a tenant's ui/ does.
+			const theme = JSON.parse(
+				execFileSync(
+					'node',
+					[
+						'--input-type=module',
+						'-e',
+						"const t = await import('@hom3lab/tenant-kit-ui/theme'); console.log(JSON.stringify({ keys: Object.keys(t).sort(), themes: t.THEMES, parsed: t.parseTheme('dark'), read: t.readTheme('a=1; tenantkit_theme=light'), fallback: t.parseTheme('blue') }));"
+					],
+					{ cwd: pkgDir, encoding: 'utf8' }
+				)
+			);
+			expect(theme).toEqual({
+				keys: [
+					'THEMES',
+					'THEME_COOKIE',
+					'THEME_RESOLVE_SCRIPT',
+					'getTheme',
+					'parseTheme',
+					'readTheme',
+					'resolvedTheme',
+					'setTheme',
+					'themeCookie'
+				].sort(),
+				themes: ['light', 'dark', 'auto'],
+				parsed: 'dark',
+				read: 'light',
+				fallback: 'auto'
+			});
 			const types = readFileSync(join(pkgDir, pkg.exports['.'].types), 'utf8');
 			for (const screen of ['Login', 'Account', 'Users', 'Roles', 'AccessTokens']) {
 				expect(types).toContain(`${screen}Screen`);

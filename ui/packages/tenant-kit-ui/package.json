@@ -23,6 +23,10 @@
 			"types": "./dist/palette.d.ts",
 			"default": "./dist/palette.js"
 		},
+		"./theme": {
+			"types": "./dist/theme.d.ts",
+			"default": "./dist/theme.js"
+		},
 		"./tokens.css": "./dist/tokens.css",
 		"./tailwind.css": "./dist/tailwind.css",
 		"./package.json": "./package.json"
