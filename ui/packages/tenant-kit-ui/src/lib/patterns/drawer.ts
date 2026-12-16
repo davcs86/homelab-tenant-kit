@@ -1,6 +1,6 @@
 import { getContext, setContext, type Component } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
-import { refreshAll } from '$app/navigation';
+import { goto, refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import { toast } from 'svelte-sonner';
 
@@ -139,6 +139,22 @@ export function registerSheet(sheet: OpenSheet): () => void {
 	};
 }
 
+/** savedAs's Undo: the action it posts (with data) when the person taps Undo in the toast; message is toasted after. */
+export type SavedUndo = {
+	action: string;
+	data?: Record<string, string>;
+	label?: string;
+	message?: string;
+};
+
+/** savedAs's options (PATTERNS P2). */
+export type SavedOptions = {
+	message: string;
+	after?: 'close' | 'follow' | 'stay';
+	inPlace?: boolean;
+	undo?: SavedUndo;
+};
+
 const COULD_NOT_SAVE = "Couldn't save.";
 // The design system's fixed sentences for a write that did not happen (DESIGN §8).
 const OFFLINE = "No connection, so this wasn't saved. Try again when you're back online.";
@@ -165,15 +181,73 @@ async function closeAndWait(): Promise<void> {
 	}
 }
 
+/** Posts undo's action with its data as SvelteKit's enhance posts a form action; true when it was applied. */
+async function postUndo(undo: SavedUndo): Promise<boolean> {
+	const body = new FormData();
+	for (const [name, value] of Object.entries(undo.data ?? {})) body.set(name, value);
+	try {
+		const res = await fetch(undo.action, {
+			method: 'POST',
+			body,
+			headers: { 'x-sveltekit-action': 'true' }
+		});
+		const answer = (await res.json()) as { type?: string };
+		return res.ok && (answer.type === 'success' || answer.type === 'redirect');
+	} catch {
+		return false;
+	}
+}
+
+/** The toast of a save, with Undo when undo is given: Undo posts it, refreshes unless inPlace, and toasts again. */
+function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boolean): void {
+	toast.dismiss();
+	if (!undo) {
+		toast(message);
+		return;
+	}
+	toast(message, {
+		action: {
+			label: undo.label ?? 'Undo',
+			onClick: async () => {
+				if (!(await postUndo(undo))) {
+					failedSave(navigator.onLine ? SERVER_ERROR : OFFLINE);
+					return;
+				}
+				if (!inPlace) await refreshAll();
+				toast.dismiss();
+				toast(undo.message ?? 'Undone');
+			}
+		}
+	});
+}
+
 /**
  * The submit function (`use:enhance={savedAs('User added')}`) of a form page that may open in a sheet. In a sheet,
- * a saved result closes it, refreshes the page under it and toasts `message`; a refusal stays in the sheet with
- * the page's answer; a failure keeps the sheet and its values (`failedSave`). Without a sheet the result is
- * applied as SvelteKit's own `enhance` applies it.
+ * a saved result closes it, refreshes the page under it and toasts the message; a refusal stays in the sheet with
+ * the page's answer; a failure keeps the sheet and its values (`failedSave`), but a 404, the record gone, renders
+ * the error page. Without a sheet the result is applied as SvelteKit's own `enhance` applies it, but for a failure
+ * other than a 404 (`failedSave`'s toast).
+ *
+ * Options (PATTERNS P2) change what a save in a sheet does after: `after` is `close` (the default, as a string
+ * message), `follow` (close and go where the action redirected, which loads that page afresh) or `stay` (keep the
+ * sheet open with the form reset, for the next one); `inPlace` skips the refresh of the page under the sheet (it
+ * shows the change itself); `undo` puts Undo in the toast, which posts `undo.action` with `undo.data`. Without
+ * JavaScript the action's redirect lands on a page that shows `UndoAlert` with the same action.
  */
-export function savedAs(message: string): SubmitFunction {
-	return () =>
+export function savedAs(options: string | SavedOptions): SubmitFunction {
+	const {
+		message,
+		after = 'close',
+		inPlace = false,
+		undo
+	}: SavedOptions = typeof options === 'string' ? { message: options } : options;
+	return ({ formElement }) =>
 		async ({ result, update }) => {
+			// A 404 is the record gone (deleted elsewhere): no retry helps, so SvelteKit renders its error page.
+			if (result.type === 'error' && result.status === 404) {
+				await update();
+				return;
+			}
 			if (result.type === 'error') {
 				failedSave(result.status === undefined && !navigator.onLine ? OFFLINE : SERVER_ERROR);
 				return;
@@ -182,9 +256,15 @@ export function savedAs(message: string): SubmitFunction {
 				await update({ reset: false });
 				return;
 			}
+			if (after === 'stay') {
+				formElement.reset();
+				if (!inPlace) await refreshAll();
+				savedToast(message, undo, inPlace);
+				return;
+			}
 			await closeAndWait();
-			await refreshAll();
-			toast.dismiss();
-			toast(message);
+			if (after === 'follow' && result.type === 'redirect') await goto(result.location);
+			else if (!inPlace) await refreshAll();
+			savedToast(message, undo, inPlace);
 		};
 }

@@ -37,8 +37,11 @@ export {
 	type DrawerMatcher,
 	type DrawerRoutes,
 	type DrawerRoutesOptions,
-	type DrawerState
+	type DrawerState,
+	type SavedOptions,
+	type SavedUndo
 } from './patterns/drawer.js';
+export { default as UndoAlert } from './patterns/UndoAlert.svelte';
 export { default as DrawerHost } from './patterns/DrawerHost.svelte';
 export { default as FormSheet } from './patterns/FormSheet.svelte';
 export { default as FormFrame } from './patterns/FormFrame.svelte';

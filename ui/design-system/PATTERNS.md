@@ -25,7 +25,13 @@ The kit's parts:
   back link, shown only as a page), uses `FormCancel` (`href` of the list: a link as a page, Close in a sheet) and
   submits with `use:enhance={savedAs('Item added')}`: in a sheet a saved result closes it, refreshes the page under it
   and toasts the message; a refusal stays with the page's answer; a failure keeps every value (`failedSave`). `isEmbed`
-  says whether the page is in a sheet; `closeDrawer` closes it (Back).
+  says whether the page is in a sheet; `closeDrawer` closes it (Back). `savedAs` also takes `SavedOptions`:
+  `{ message, after, inPlace, undo }`. `after` is `'close'` (the default, as with a string), `'follow'` (close and go
+  where the action redirected, a fresh page) or `'stay'` (keep the sheet open with the form reset, to add another);
+  `inPlace: true` skips the refresh of the page under the sheet, which shows the change itself; `undo` (`SavedUndo`:
+  `action`, `data`, `label`, `message`) puts Undo in the toast (P2), which posts that action with that data, then
+  refreshes and toasts `message` ("Undone"). Without JavaScript the action redirects to a page that shows `UndoAlert`
+  (`message`, `action`, `data`): the saved sentence and an Undo form posting the same action.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
   title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment
@@ -46,7 +52,9 @@ high-impact (delete a subject) adds a second step: list consequences, then type 
 changes use Undo in a toast instead of a confirm. After confirm: toast "Removed" (+ Undo if reversible). Last-manager
 and access rules are enforced by the server and stated in the UI where they apply (DESIGN 8.6). In the kit: Disable and
 Enable a user are direct, with Undo; Revoke an access token and Unlink single sign-on for a user ask first, in an
-`AlertDialog` with JS and on the page without.
+`AlertDialog` with JS and on the page without. A save or a confirm answered 404 (the item was deleted elsewhere while
+the form was open) shows the Not found page, in a sheet or not: retrying cannot help, so it is not `failedSave`'s
+"try again", which stays for a server error or a lost connection.
 
 ## P3. Toast outcomes
 

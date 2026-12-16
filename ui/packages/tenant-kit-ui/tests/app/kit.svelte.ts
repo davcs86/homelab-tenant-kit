@@ -19,6 +19,8 @@ export const kit = {
 	preloads: [] as string[],
 	gotos: [] as string[],
 	refreshes: 0,
+	/** The status of each error result the page applied (SvelteKit renders its error page). */
+	errors: [] as number[],
 	submissions: [] as Record<string, FormDataEntryValue>[],
 	reset() {
 		this.preload = (href) => ({ type: 'loaded', status: 200, data: { href } });
@@ -26,6 +28,7 @@ export const kit = {
 		this.preloads = [];
 		this.gotos = [];
 		this.refreshes = 0;
+		this.errors = [];
 		this.submissions = [];
 		page.form = null;
 	}
@@ -86,6 +89,7 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 			if (result.type === 'failure') page.form = result.data;
 			if (result.type === 'success') kit.refreshes++;
 			if (result.type === 'redirect') kit.gotos.push(result.location);
+			if (result.type === 'error') kit.errors.push(result.status ?? 0);
 		};
 		if (typeof callback === 'function') {
 			await callback({ action, formData, formElement: form, update, result });
