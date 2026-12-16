@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# A pull request's new commit cancels the run of its previous one: only the newest head's checks matter. A push to
+# main never cancels or is cancelled (its group is the commit itself), so every main commit keeps its run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   contracts:
     runs-on: ubuntu-24.04
