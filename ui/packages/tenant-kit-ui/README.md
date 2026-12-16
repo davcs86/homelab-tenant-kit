@@ -177,14 +177,14 @@ tests; the functions that need a page take its `document`.
 
 The design system's primitives and patterns (v1.2), each specified in `COMPONENTS.md` and `PATTERNS.md`:
 
-| Export                                                                                                                  | Notes                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `Checkbox`, `RadioGroup.*`, `Switch`, `Textarea`, `Toggle`, `ToggleGroup.*`                                             | Native controls where a page must work without JavaScript; chips for filters                          |
-| `Collapsible.*`, `Separator`, `Progress`, `Tabs.*`                                                                      | Disclosure cards, hairlines, an 8 px progress track, a segmented control                              |
-| `Sheet.*`, `AlertDialog.*`                                                                                              | The bottom sheet; the confirm of an irreversible action                                               |
-| `AppShell` with `entries`, `navModel`, `NavEntry`                                                                       | Tabs and a More sheet below 768 px, a 225 px side nav from 768 px, from one entry list                |
-| `FormSheet`, `FormFrame`, `FormCancel`, `DrawerHost`, `drawerRoutes`, `savedAs`, `failedSave`, `isEmbed`, `closeDrawer` | A form page opened in a sheet over the list, and the same page without JavaScript (P1)                |
-| `ThemeSheet`, `SetPasswordForm`, `MIN_PASSWORD_LENGTH`, `passwordProblem`, `SsoSection`, `SsoOutcome`                   | Change theme; a new password and its confirmation (16 characters at least); single sign-on on Account |
+| Export                                                                                                                               | Notes                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `Checkbox`, `RadioGroup.*`, `Switch`, `Textarea`, `Toggle`, `ToggleGroup.*`                                                          | Native controls where a page must work without JavaScript; chips for filters                          |
+| `Collapsible.*`, `Separator`, `Progress`, `Tabs.*`                                                                                   | Disclosure cards, hairlines, an 8 px progress track, a segmented control                              |
+| `Sheet.*`, `AlertDialog.*`                                                                                                           | The bottom sheet; the confirm of an irreversible action                                               |
+| `AppShell` with `entries`, `navModel`, `NavEntry`                                                                                    | Tabs and a More sheet below 768 px, a 225 px side nav from 768 px, from one entry list                |
+| `FormSheet`, `FormFrame`, `FormCancel`, `DrawerHost`, `drawerRoutes`, `savedAs`, `failedSave`, `isEmbed`, `closeDrawer`, `UndoAlert` | A form page opened in a sheet over the list, and the same page without JavaScript (P1)                |
+| `ThemeSheet`, `SetPasswordForm`, `MIN_PASSWORD_LENGTH`, `passwordProblem`, `SsoSection`, `SsoOutcome`                                | Change theme; a new password and its confirmation (16 characters at least); single sign-on on Account |
 
 ## Screens
 

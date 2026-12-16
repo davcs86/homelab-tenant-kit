@@ -12,6 +12,10 @@ import {
 import { kit, page as appPage } from './app/kit.svelte.js';
 import { expectNoAxeViolations } from './axe.js';
 import DrawerHarness from './fixtures/DrawerHarness.svelte';
+import FormPageHarness from './fixtures/FormPageHarness.svelte';
+import SavedAsHarness from './fixtures/SavedAsHarness.svelte';
+import { saved } from './fixtures/saved-options.js';
+import UndoAlertHarness from './fixtures/UndoAlertHarness.svelte';
 import ThemeSheetHarness from './fixtures/ThemeSheetHarness.svelte';
 import NewUserPage from './fixtures/routes/(app)/users/new/+page.svelte';
 import { renderInMain } from './render.js';
@@ -223,6 +227,137 @@ describe('DrawerHost and FormSheet', () => {
 		expect(kit.submissions).toEqual([{ username: 'ada', note: '' }]);
 		expect(appPage.state.drawer).toBeUndefined();
 		expect(kit.refreshes).toBe(1);
+	});
+
+	// Kit v1.4.2: a 404 is the record gone (deleted elsewhere under an open form); retrying cannot help, so the page
+	// applies it and SvelteKit renders the error page, in a sheet or not. A 5xx and a network failure stay failedSave.
+	it('a save answered 404 renders the error page from a sheet, with no "try again"', async () => {
+		kit.result = { type: 'error', status: 404, error: { message: 'Not Found' } } as ActionResult;
+		const screen = await renderInMain(DrawerHarness, {});
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await sheet.getByRole('textbox', { name: 'Username' }).fill('ada');
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await vi.waitFor(() => expect(kit.errors).toEqual([404]));
+		await expect
+			.element(page.getByText("Couldn't save.", { exact: false }))
+			.not.toBeInTheDocument();
+	});
+
+	it('without a sheet, a 404 renders the error page and a 500 toasts failedSave', async () => {
+		const screen = await renderInMain(FormPageHarness, {});
+		kit.result = { type: 'error', status: 404, error: { message: 'Not Found' } } as ActionResult;
+		await screen.getByRole('button', { name: 'Add user' }).click();
+		await vi.waitFor(() => expect(kit.errors).toEqual([404]));
+		await expect
+			.element(page.getByText("Couldn't save.", { exact: false }))
+			.not.toBeInTheDocument();
+		kit.result = {
+			type: 'error',
+			status: 500,
+			error: { message: 'Internal Error' }
+		} as ActionResult;
+		await screen.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(page.getByText(`Couldn't save. ${SERVER_ERROR}`)).toBeVisible();
+		expect(kit.errors).toEqual([404]);
+	});
+
+	describe('savedAs options (kit v1.4.2)', () => {
+		afterEach(() => {
+			saved.options = 'Item added';
+			vi.unstubAllGlobals();
+		});
+
+		async function save(options: typeof saved.options) {
+			saved.options = options;
+			const screen = await renderInMain(SavedAsHarness, {});
+			await screen.getByRole('link', { name: 'Add item' }).click();
+			const sheet = page.getByRole('dialog', { name: 'Add item' });
+			await sheet.getByRole('textbox', { name: 'Name' }).fill('lamp');
+			await sheet.getByRole('button', { name: 'Add item' }).click();
+			return sheet;
+		}
+
+		it("after: 'close' is the string's behaviour: close, refresh, toast", async () => {
+			kit.result = { type: 'redirect', status: 303, location: '/items' };
+			const sheet = await save({ message: 'Item added', after: 'close' });
+			await expect.element(sheet).not.toBeInTheDocument();
+			await expect.element(page.getByText('Item added')).toBeVisible();
+			expect(kit.refreshes).toBe(1);
+			expect(kit.gotos).toEqual([]);
+		});
+
+		it("after: 'follow' closes the sheet and goes where the action redirected", async () => {
+			kit.result = { type: 'redirect', status: 303, location: '/items/i-7' };
+			const sheet = await save({ message: 'Item added', after: 'follow' });
+			await expect.element(sheet).not.toBeInTheDocument();
+			await expect.element(page.getByText('Item added')).toBeVisible();
+			expect(kit.gotos).toEqual(['/items/i-7']);
+			expect(kit.refreshes).toBe(0);
+		});
+
+		it("after: 'stay' keeps the sheet open with the form reset, for the next one", async () => {
+			kit.result = { type: 'success', status: 200, data: {}, location: '/' };
+			const sheet = await save({ message: 'Item added', after: 'stay' });
+			await expect.element(page.getByText('Item added')).toBeVisible();
+			await expect.element(sheet).toBeVisible();
+			await expect.element(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('');
+			expect(appPage.state.drawer).toBeDefined();
+			expect(kit.refreshes).toBe(1);
+		});
+
+		it('inPlace saves without refreshing the page under the sheet', async () => {
+			kit.result = { type: 'redirect', status: 303, location: '/items' };
+			const sheet = await save({ message: 'Item added', inPlace: true });
+			await expect.element(sheet).not.toBeInTheDocument();
+			await expect.element(page.getByText('Item added')).toBeVisible();
+			expect(kit.refreshes).toBe(0);
+		});
+
+		it('undo offers Undo in the toast, which posts the undo action and refreshes', async () => {
+			kit.result = { type: 'redirect', status: 303, location: '/items' };
+			const posts: {
+				url: string;
+				body: Record<string, FormDataEntryValue>;
+				action: string | null;
+			}[] = [];
+			vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+				posts.push({
+					url,
+					body: Object.fromEntries(init.body as FormData),
+					action: new Headers(init.headers).get('x-sveltekit-action')
+				});
+				return new Response(JSON.stringify({ type: 'success', status: 200 }));
+			});
+			await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
+			await expect.element(page.getByText('Item added')).toBeVisible();
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect.element(page.getByText('Undone')).toBeVisible();
+			expect(posts).toEqual([{ url: '?/remove', body: { id: 'i-7' }, action: 'true' }]);
+			expect(kit.refreshes).toBe(2);
+		});
+
+		it('an undo the server refuses says so, and the save stands', async () => {
+			kit.result = { type: 'redirect', status: 303, location: '/items' };
+			vi.stubGlobal(
+				'fetch',
+				async () => new Response(JSON.stringify({ type: 'error', status: 500 }), { status: 500 })
+			);
+			await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect.element(page.getByText(`Couldn't save. ${SERVER_ERROR}`)).toBeVisible();
+			expect(kit.refreshes).toBe(1);
+		});
+
+		it('without JavaScript, UndoAlert on the redirected page is the Undo: a form that posts the undo action', async () => {
+			const screen = await renderInMain(UndoAlertHarness, {});
+			await expect.element(screen.getByText('Item added.')).toBeVisible();
+			const form = screen.getByRole('button', { name: 'Undo' }).element().closest('form')!;
+			expect(form.method).toBe('post');
+			expect(form.getAttribute('action')).toBe('?/undo');
+			expect(Object.fromEntries(new FormData(form))).toEqual({ id: 'i-7' });
+			await expectNoAxeViolations('component');
+		});
 	});
 
 	it('a refused save stays in the sheet with the page answer', async () => {
