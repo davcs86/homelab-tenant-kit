@@ -95,54 +95,165 @@ func TestCrossProductIsOrderedAndComplete(t *testing.T) {
 	}
 }
 
-// The plan's batches cover every document once, in order, at about equal weight.
+// The plan's batches cover every document once, in order, at about equal weight, and none ends between two documents
+// that render the same code.
 func TestCrossProductPlan(t *testing.T) {
 	docs, err := CrossProduct(testParts)
 	if err != nil {
 		t.Fatal(err)
 	}
+	keys, err := crossProductKeys(docs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	weights := crossProductWeights(keys)
 	weight := func(b Batch) int {
 		w := 0
-		for _, doc := range docs[b.First : b.Last+1] {
-			w++
-			if strings.Contains(string(doc), ", ui]") {
-				w += crossProductUIWeight - 1
-			}
+		for _, x := range weights[b.First : b.Last+1] {
+			w += x
 		}
 		return w
 	}
-	for _, n := range []int{1, 2, 7, 40, 256} {
-		plan, err := CrossProductPlan(docs, n)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(plan) != n {
-			t.Errorf("%d batches asked, %d planned", n, len(plan))
+	// With more batches asked than there are places to end one, each batch is one block: the most that can be had.
+	blocks := crossProductPlan(keys, 256)
+	heaviest := 0
+	for _, b := range blocks {
+		heaviest = max(heaviest, weight(b))
+	}
+	if len(blocks) >= 256 || len(blocks) < 60 {
+		t.Fatalf("%d blocks: cross-product.yml asks for 60 batches and a matrix holds 256", len(blocks))
+	}
+	for _, n := range []int{1, 2, 7, 40, 60, len(blocks), 256} {
+		plan := crossProductPlan(keys, n)
+		if len(plan) != min(n, len(blocks)) {
+			t.Errorf("%d batches asked of %d blocks, %d planned", n, len(blocks), len(plan))
 		}
 		next, total := 0, 0
-		for _, b := range plan {
+		batch := map[string]int{}
+		for i, b := range plan {
 			if b.First != next || b.Last < b.First {
 				t.Fatalf("%d batches: batch %+v does not continue at %d", n, b, next)
 			}
 			next = b.Last + 1
 			total += weight(b)
+			for d := b.First; d <= b.Last; d++ {
+				if at, ok := batch[keys[d].code]; ok && at != i {
+					t.Fatalf("%d batches: document %d renders the code of a document in batch %d, and is in batch %d", n, d, at, i)
+				}
+				batch[keys[d].code] = i
+			}
 		}
 		if next != len(docs) {
 			t.Fatalf("%d batches end at %d of %d documents", n, next, len(docs))
 		}
 		for _, b := range plan {
-			if d := weight(b)*n - total; d > crossProductUIWeight*n || -d > crossProductUIWeight*n {
-				t.Errorf("%d batches: batch %+v weighs %d, the mean is %d", n, b, weight(b), total/n)
+			if d := weight(b)*len(plan) - total; d > heaviest*len(plan) || -d > heaviest*len(plan) {
+				t.Errorf("%d batches: batch %+v weighs %d, the mean is %d, the heaviest block %d", n, b, weight(b), total/len(plan), heaviest)
 			}
 		}
 	}
+	if whole, err := CrossProductPlan(docs, 60); err != nil || !slices.Equal(whole, crossProductPlan(keys, 60)) {
+		t.Errorf("CrossProductPlan(60): %v, %v", whole, err)
+	}
 	for _, n := range []int{-1, 0, 257} {
-		if _, err := CrossProductPlan(docs, n); err == nil {
+		if _, err := CrossProductPlan(docs[:3], n); err == nil {
 			t.Errorf("a plan of %d batches is accepted", n)
 		}
 	}
+	// Documents 0 and 1 are one tenant under its two exposures: the same code, so one block.
+	if keys[0].code != keys[1].code || keys[1].code == keys[2].code {
+		t.Fatalf("documents 0 and 1 are no longer the twins this test takes them for")
+	}
 	few, err := CrossProductPlan(docs[:3], 40)
-	if err != nil || !slices.Equal(few, []Batch{{0, 0}, {1, 1}, {2, 2}}) {
+	if err != nil || !slices.Equal(few, []Batch{{0, 1}, {2, 2}}) {
 		t.Errorf("3 documents in 40 batches: %v, %v", few, err)
+	}
+}
+
+// Two documents share a code key exactly when they differ in nothing but the exposure, which no generated file but
+// tenantkit.yaml and the manifest's steps read. A new choice that changes no file would join them: generated-tenants.sh
+// would then run its tenants' code once, so this test must be told why that is right.
+func TestCrossProductCodeKeys(t *testing.T) {
+	docs, err := CrossProduct(testParts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := crossProductKeys(docs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withoutExposure := func(c Config) string {
+		c.Exposure = ""
+		return choiceKey(c)
+	}
+	byCode := map[string]string{}
+	for i, c := range crossProduct(t) {
+		choices := withoutExposure(c)
+		if was, ok := byCode[keys[i].code]; ok && was != choices {
+			t.Errorf("document %d (%s) renders the same code as %s", i, choices, was)
+		}
+		byCode[keys[i].code] = choices
+		if (keys[i].ui != "") != slices.Contains(c.Parts, "ui") {
+			t.Errorf("document %d: a ui key exactly with the ui part, got %q for parts %v", i, keys[i].ui, c.Parts)
+		}
+	}
+	if len(byCode)*2 != len(docs) {
+		t.Errorf("%d code keys for %d documents, want half: each tenant and its twin under the other exposure", len(byCode), len(docs))
+	}
+}
+
+// Every role set runs once per distinct ui/ tree and role set, on the first document that renders it; such a document
+// is never the same code as an earlier one, so its batch runs its UI steps.
+func TestCrossProductRoleSets(t *testing.T) {
+	docs, err := CrossProduct(testParts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := crossProductKeys(docs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := CrossProductRoleSets(docs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.IsSorted(all) || len(all) == 0 {
+		t.Fatalf("the role-set documents are %v", all)
+	}
+	covered := map[string]bool{}
+	for _, i := range all {
+		if keys[i].ui == "" || covered[keys[i].ui] {
+			t.Errorf("document %d runs every role set without the ui part, or for a ui/ tree and role set already covered", i)
+		}
+		covered[keys[i].ui] = true
+		for j := range i {
+			if keys[j].code == keys[i].code || keys[j].ui == keys[i].ui {
+				t.Errorf("document %d runs every role set, but the earlier %d renders the same", i, j)
+			}
+		}
+	}
+	for i, k := range keys {
+		if k.ui != "" && !covered[k.ui] {
+			t.Errorf("document %d's ui/ tree and role set run under no document's every role set", i)
+		}
+	}
+	// What tells two of them apart is the UI a tenant's sign-in choices generate, not its store, grants or other parts.
+	byUI := map[string]string{}
+	for i, c := range crossProduct(t) {
+		if keys[i].ui == "" {
+			continue
+		}
+		accounts := ""
+		if slices.Contains(c.Identity, "sso") {
+			accounts = cmp.Or(c.ExternalAccounts, "provision")
+		}
+		signIn := fmt.Sprintf("%v %s", slices.Sorted(slices.Values(c.Identity)), accounts)
+		if was, ok := byUI[keys[i].ui]; ok && was != signIn {
+			t.Errorf("document %d (%s) renders the ui/ tree and role set of %s", i, signIn, was)
+		}
+		byUI[keys[i].ui] = signIn
+	}
+	if len(byUI) != len(all) {
+		t.Errorf("%d documents run every role set for %d distinct ui/ trees and role sets", len(all), len(byUI))
 	}
 }
