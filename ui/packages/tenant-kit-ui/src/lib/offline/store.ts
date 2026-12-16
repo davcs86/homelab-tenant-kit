@@ -8,7 +8,7 @@ import {
 	type EntryFilter,
 	type EntryState
 } from './entries.js';
-import { classify, done, OfflineError, request } from './errors.js';
+import { assertApp, classify, done, OfflineError, request } from './errors.js';
 import { persistOnce } from './identity.js';
 
 export type Collections = Record<
@@ -24,6 +24,7 @@ export type OpenOptions = {
 	migrate?: (db: IDBDatabase, from: number) => void;
 };
 
+/** Operations are buffered and applied after the callback settles: a read-then-put in it is not isolated from a concurrent write. */
 export interface WriteTx {
 	put(collection: string, value: unknown): void;
 	delete(collection: string, key: IDBValidKey): void;
@@ -51,7 +52,8 @@ type Op =
 	| { kind: 'delete'; collection: string; key: IDBValidKey }
 	| { kind: 'enqueue'; entry: Entry };
 
-export const userDatabaseName = (app: string, userId: string) => `tk:${app}:u:${userId}`;
+export const userDatabaseName = (app: string, userId: string) =>
+	`tk:${app}:u:${encodeURIComponent(userId)}`;
 
 function createStores(db: IDBDatabase, tx: IDBTransaction, collections: Collections) {
 	if (!db.objectStoreNames.contains(OUTBOX_STORE)) {
@@ -70,7 +72,9 @@ function createStores(db: IDBDatabase, tx: IDBTransaction, collections: Collecti
 function openDatabase(o: OpenOptions): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
 		let open: IDBOpenDBRequest;
+		let settled = false;
 		try {
+			assertApp(o.app);
 			open = indexedDB.open(userDatabaseName(o.app, o.userId), o.version);
 		} catch (e) {
 			reject(classify(e));
@@ -86,13 +90,17 @@ function openDatabase(o: OpenOptions): Promise<IDBDatabase> {
 			}
 		};
 		open.onsuccess = () => {
+			// A blocked open already told the caller it failed: nobody would close this connection.
+			if (settled) return open.result.close();
 			// A newer tab upgrading the schema must not wait on this one.
 			open.result.onversionchange = () => open.result.close();
 			resolve(open.result);
 		};
 		open.onerror = () => reject(classify(open.error));
-		open.onblocked = () =>
+		open.onblocked = () => {
+			settled = true;
 			reject(new OfflineError('storage_unavailable', 'the database is blocked by another tab'));
+		};
 	});
 }
 
@@ -121,7 +129,7 @@ export async function openStore(o: OpenOptions): Promise<Store> {
 	const apply = (ops: Op[]): Promise<void> => {
 		if (ops.length === 0) return Promise.resolve();
 		const names = new Set(ops.map((op) => (op.kind === 'enqueue' ? OUTBOX_STORE : op.collection)));
-		const tx = db.transaction([...names], 'readwrite');
+		const tx = db.transaction([...names], 'readwrite', { durability: 'strict' });
 		const finished = done(tx);
 		try {
 			for (const op of ops) {
@@ -200,7 +208,7 @@ export async function openStore(o: OpenOptions): Promise<Store> {
 
 		discard: (filter: EntryFilter) =>
 			run(async () => {
-				const tx = db.transaction(OUTBOX_STORE, 'readwrite');
+				const tx = db.transaction(OUTBOX_STORE, 'readwrite', { durability: 'strict' });
 				const finished = done(tx);
 				let count = 0;
 				const cursor = tx.objectStore(OUTBOX_STORE).openCursor();

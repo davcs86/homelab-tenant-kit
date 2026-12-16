@@ -312,7 +312,7 @@ describe('identity and persistence', () => {
 		);
 		const second = await track(open(app, 'u2'));
 		await second.write((tx) => tx.put('notes', { id: 'c' }));
-		expect(persist).toHaveBeenCalledTimes(1);
+		await vi.waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
 	});
 });
 
@@ -360,5 +360,99 @@ describe('storage failures', () => {
 		vi.restoreAllMocks();
 		expect(await store.list('notes')).toEqual([]);
 		expect(await store.entries()).toEqual([]);
+	});
+});
+
+describe('durability', () => {
+	it('applies every write transaction with strict durability', async () => {
+		const app = freshApp();
+		const real = IDBDatabase.prototype.transaction;
+		const seen: string[] = [];
+		vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
+			this: IDBDatabase,
+			...args: Parameters<IDBDatabase['transaction']>
+		) {
+			const tx = real.apply(this, args);
+			if (args[1] === 'readwrite') seen.push(tx.durability);
+			return tx;
+		});
+		const store = await track(open(app));
+		await store.write((tx) => {
+			tx.put('notes', { id: 'a' });
+			tx.enqueue(save, note('x'));
+		});
+		await store.discard({});
+		await writeIdentity(app, null);
+		expect(seen.length).toBeGreaterThanOrEqual(3);
+		expect(new Set(seen)).toEqual(new Set(['strict']));
+	});
+});
+
+describe('database names', () => {
+	it('refuses an app that is not a tenant name', async () => {
+		for (const app of ['a:u:b', 'A', '-a', '', 'a/b'])
+			await expect(open(app)).rejects.toMatchObject({ code: 'schema' });
+		await expect(readIdentity('a:u:b')).rejects.toMatchObject({ code: 'schema' });
+		await expect(writeIdentity('a:u:b', null)).rejects.toMatchObject({ code: 'schema' });
+	});
+
+	it('does not let an app and a user spell the same database', async () => {
+		const stamp = Date.now();
+		const a = await track(open(`a${stamp}`, 'b:u:c'));
+		const b = await track(open(`a${stamp}-u-b`, 'c'));
+		await a.write((tx) => tx.put('notes', { id: 'only-a' }));
+		expect(await b.list('notes')).toEqual([]);
+	});
+
+	it('round-trips a user id with separators to its own store', async () => {
+		const app = freshApp();
+		const first = await open(app, 'x:/y');
+		await first.write((tx) => tx.put('notes', { id: 'n' }));
+		const again = await track(open(app, 'x:/y'));
+		expect(await again.read('notes', 'n')).toEqual({ id: 'n' });
+		expect((await indexedDB.databases()).map((d) => d.name)).toContain(`tk:${app}:u:x%3A%2Fy`);
+	});
+});
+
+describe('open failures', () => {
+	it('rejects a blocked open and closes the connection when it finally succeeds', async () => {
+		const app = freshApp();
+		const name = `tk:${app}:u:u1`;
+		const held = await new Promise<IDBDatabase>((resolve, reject) => {
+			const r = indexedDB.open(name, 1);
+			r.onsuccess = () => resolve(r.result);
+			r.onerror = () => reject(r.error);
+		});
+		await expect(open(app, 'u1', 2)).rejects.toMatchObject({ code: 'storage_unavailable' });
+		const close = vi.spyOn(IDBDatabase.prototype, 'close');
+		held.close();
+		// The pending upgrade now runs; the late connection must be closed (held's close is the first call).
+		await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(2));
+		const blocked = await new Promise<boolean>((resolve, reject) => {
+			let wasBlocked = false;
+			const del = indexedDB.deleteDatabase(name);
+			del.onblocked = () => (wasBlocked = true);
+			del.onsuccess = () => resolve(wasBlocked);
+			del.onerror = () => reject(del.error);
+		});
+		expect(blocked).toBe(false);
+	});
+
+	it('leaves no unhandled rejection when a kit transaction aborts under a failing callback', async () => {
+		const seen: unknown[] = [];
+		const listener = (e: PromiseRejectionEvent) => {
+			seen.push(e.reason);
+			e.preventDefault();
+		};
+		window.addEventListener('unhandledrejection', listener);
+		vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore) {
+			this.transaction.abort();
+			throw new DOMException('bad', 'DataError');
+		});
+		const identity = { userId: 'u' } as Identity;
+		await expect(writeIdentity(freshApp(), identity)).rejects.toBeDefined();
+		await new Promise((r) => setTimeout(r, 100));
+		window.removeEventListener('unhandledrejection', listener);
+		expect(seen).toEqual([]);
 	});
 });

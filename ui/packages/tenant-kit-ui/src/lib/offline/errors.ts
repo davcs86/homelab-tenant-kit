@@ -50,3 +50,10 @@ export const done = (tx: IDBTransaction): Promise<void> =>
 		tx.oncomplete = () => resolve();
 		tx.onabort = () => reject(classify(tx.error ?? new DOMException('aborted', 'AbortError')));
 	});
+
+const APP = /^[a-z0-9][a-z0-9-]*$/;
+
+/** The app name is a database-name component: the tenant-name shape keeps names from colliding. */
+export function assertApp(app: string): void {
+	if (!APP.test(app)) throw new OfflineError('schema', `app must match ${APP}`);
+}

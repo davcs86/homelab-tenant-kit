@@ -1,4 +1,4 @@
-import { classify, done, OfflineError, request } from './errors.js';
+import { assertApp, classify, done, OfflineError, request } from './errors.js';
 
 export type Identity = {
 	userId: string;
@@ -20,7 +20,9 @@ export const kitDatabaseName = (app: string) => `tk:${app}:kit`;
 export function openKitDatabase(app: string): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
 		let open: IDBOpenDBRequest;
+		let settled = false;
 		try {
+			assertApp(app);
 			open = indexedDB.open(kitDatabaseName(app), 1);
 		} catch (e) {
 			reject(classify(e));
@@ -31,12 +33,16 @@ export function openKitDatabase(app: string): Promise<IDBDatabase> {
 				if (!open.result.objectStoreNames.contains(name)) open.result.createObjectStore(name);
 		};
 		open.onsuccess = () => {
+			// A blocked open already told the caller it failed: nobody would close this connection.
+			if (settled) return open.result.close();
 			open.result.onversionchange = () => open.result.close();
 			resolve(open.result);
 		};
 		open.onerror = () => reject(classify(open.error));
-		open.onblocked = () =>
+		open.onblocked = () => {
+			settled = true;
 			reject(new OfflineError('storage_unavailable', 'the kit database is blocked'));
+		};
 	});
 }
 
@@ -48,8 +54,9 @@ async function withKit<T>(
 ): Promise<T> {
 	const db = await openKitDatabase(app);
 	try {
-		const tx = db.transaction(storeName, mode);
+		const tx = db.transaction(storeName, mode, { durability: 'strict' });
 		const finished = done(tx);
+		finished.catch(() => undefined);
 		const result = await fn(tx.objectStore(storeName));
 		await finished;
 		return result;
