@@ -42,8 +42,13 @@ type chain struct {
 	log     *slog.Logger
 }
 
+// MaxRequestBytes caps the request message every handler built with NewHandler reads (kit v1.4.2): 1 MiB, the MCP
+// listener's cap (mcp.MaxBodyBytes). A larger one is refused with resource_exhausted before the chain runs, so it
+// reaches neither the authenticators nor the handler.
+const MaxRequestBytes = 1 << 20
+
 // NewHandler returns the handler option that authenticates, validates and authorizes every
-// call against methods, refusing any procedure methods does not name.
+// call against methods, refusing any procedure methods does not name, and reads at most MaxRequestBytes of a request.
 func NewHandler(methods map[string]MethodAccess, auths []Authenticator, authz acl.Authorizer, opts ...Option) connect.Option {
 	c := &chain{
 		methods: maps.Clone(methods),
@@ -54,7 +59,7 @@ func NewHandler(methods map[string]MethodAccess, auths []Authenticator, authz ac
 	for _, o := range opts {
 		o(c)
 	}
-	return connect.WithInterceptors(c)
+	return connect.WithOptions(connect.WithInterceptors(c), connect.WithReadMaxBytes(MaxRequestBytes))
 }
 
 type visibleKey struct{}
