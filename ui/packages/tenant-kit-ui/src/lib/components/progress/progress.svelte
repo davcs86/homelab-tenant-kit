@@ -4,6 +4,7 @@
 
 	// A native progress element: it renders its value without JavaScript and without an inline style. An 8 px
 	// track; no value (null) is indeterminate. Name it (aria-label or a label) and show the value in words beside it.
+	// The bar is --primary; a class of the app's that sets --progress-indicator to a token gives it another colour.
 	let {
 		ref = $bindable(null),
 		value,
@@ -21,7 +22,7 @@
 	value={value ?? undefined}
 	{max}
 	class={cn(
-		'block h-2 w-full appearance-none overflow-hidden rounded-(--radius-pill) bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary',
+		'block h-2 w-full appearance-none overflow-hidden rounded-(--radius-pill) bg-muted [&::-moz-progress-bar]:bg-[var(--progress-indicator,var(--primary))] [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-[var(--progress-indicator,var(--primary))]',
 		className
 	)}
 	{...restProps}

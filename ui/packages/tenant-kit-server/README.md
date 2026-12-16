@@ -4,6 +4,10 @@ The SvelteKit server side of a tenant-kit tenant UI: it is the only code that ta
 a browser. Server-only: it exports nothing under a browser condition and imports `$app/server`, so SvelteKit
 refuses to bundle it into client code.
 
+Plain Node (a unit test outside SvelteKit, a script) cannot load that entry. `@hom3lab/tenant-kit-server/core`
+exports the parts that need no SvelteKit, the same functions as the main entry: `refusalOf` and `Refusal`,
+`deviceLabel`, the `google.rpc` detail schemas and the `tenantkit_users` permission names.
+
 ## Setup
 
 The package must be bundled into the server build, so `$app/server` resolves:
@@ -52,6 +56,7 @@ export const handle = sequence(originGuard(env.origin), sessionHandle(api));
 | `toHttpError(err)`                                             | The SvelteKit error for a failed call: 400, 401, 403, 404, 409 (exists, precondition), 429, 503 (unavailable, timeout, network) or 500, with a fixed message                                                                                                                                       |
 | `lastManagerRefused(err)`                                      | Whether a failed call is the API refusing a change that would leave no enabled user able to manage users                                                                                                                                                                                           |
 | `refusalOf(err)`                                               | The API's refusal (`rpc.Refuse`): `{ code, name, field?, retryAfterSeconds?, quota? }`, from its message and first google.rpc `BadRequest`, `RetryInfo` (seconds, rounded up) and `QuotaFailure`, else `undefined`; with `BadRequestSchema`, `RetryInfoSchema`, `QuotaFailureSchema`               |
+| `deviceLabel(userAgent)`                                       | A coarse name for a session list from a user agent ("Firefox on Windows"), from a closed set of words: never the agent's own text                                                                                                                                                                  |
 | `createOidcFlow(config)`                                       | Single sign-on as an OpenID Connect relying party (see below): `start(event, purpose, returnTo?)`, `callback(event, api)` and `claims(event, name)`                                                                                                                                                |
 | `safeReturnTo(value, origin, fallback?)`                       | `value` if it is a path on `origin` (not under `/auth/`), else `fallback`: never a full, protocol-relative or backslash URL                                                                                                                                                                        |
 | `checkIssuer(issuer)`                                          | Throws unless the issuer is https (http only on a loopback host) with no trailing slash, query or fragment                                                                                                                                                                                         |

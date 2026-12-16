@@ -27,6 +27,7 @@ import TextareaHarness from './fixtures/TextareaHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
 import ToggleGroupHarness from './fixtures/ToggleGroupHarness.svelte';
 import ToggleHarness from './fixtures/ToggleHarness.svelte';
+import ToggleLinksHarness from './fixtures/ToggleLinksHarness.svelte';
 import { renderInMain, settled } from './render.js';
 
 const token = (name: string) =>
@@ -750,6 +751,29 @@ describe('Toggle and ToggleGroup', () => {
 		await expect.element(chip('Admin')).toHaveAttribute('aria-pressed', 'true');
 		await expectNoAxeViolations('component');
 	});
+
+	it('toggleVariants and toggleClass give a link the chip, pressed or not (kit v1.4.2)', async () => {
+		const screen = await renderInMain(ToggleLinksHarness, {});
+		const open = screen.getByRole('link', { name: 'Open' }).element();
+		const all = screen.getByRole('link', { name: 'All' }).element();
+		const chip = screen.getByText('Chip').element();
+		await inBothThemes(() => {
+			for (const [el, name] of [
+				[open, 'Open'],
+				[all, 'All'],
+				[chip, 'Chip']
+			] as const) {
+				expect(style(el).height, name).toBe('44px');
+				expect(style(el).borderTopLeftRadius, name).toBe('8px');
+			}
+			expect(style(open).backgroundColor).toBe(token('--accent'));
+			expect(style(open).borderColor).toBe(token('--primary'));
+			expect(style(chip).backgroundColor).toBe(token('--accent'));
+			expect(style(all).backgroundColor).toBe(token('--card'));
+			expect(style(all).borderColor).toBe(token('--border'));
+		});
+		await expectNoAxeViolations('component');
+	});
 });
 
 describe('Collapsible', () => {
@@ -789,6 +813,32 @@ describe('Progress, Separator and Textarea', () => {
 		expect(style(upload.element()).height).toBe('8px');
 		const waiting = screen.getByRole('progressbar', { name: 'Waiting' }).element();
 		expect(waiting.hasAttribute('value')).toBe(false);
+		// The bar is --primary unless --progress-indicator names another colour (kit v1.4.2). A progress bar's pseudo
+		// element has no computed style to read, so its pixels are compared with a swatch of each token.
+		const pixel = async (el: Element, x: number): Promise<number[]> => {
+			const base64 = await page.screenshot({ element: el, save: false });
+			const png = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+			const image = await createImageBitmap(new Blob([png], { type: 'image/png' }));
+			const canvas = new OffscreenCanvas(image.width, image.height);
+			const context = canvas.getContext('2d')!;
+			context.drawImage(image, 0, 0);
+			return [
+				...context.getImageData(Math.floor(image.width * x), Math.floor(image.height / 2), 1, 1)
+					.data
+			].slice(0, 3);
+		};
+		const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+		await inBothThemes(async () => {
+			const primary = await pixel(screen.getByTestId('swatch-primary').element(), 0.5);
+			const destructive = await pixel(screen.getByTestId('swatch-destructive').element(), 0.5);
+			const upload = await pixel(
+				screen.getByRole('progressbar', { name: 'Upload' }).element(),
+				0.1
+			);
+			const goal = await pixel(screen.getByRole('progressbar', { name: 'Goal' }).element(), 0.3);
+			expect(near(upload, primary), `Upload ${upload}, primary ${primary}`).toBe(true);
+			expect(near(goal, destructive), `Goal ${goal}, destructive ${destructive}`).toBe(true);
+		});
 		await expectNoAxeViolations('component');
 	});
 

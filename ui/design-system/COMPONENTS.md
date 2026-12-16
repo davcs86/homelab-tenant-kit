@@ -101,7 +101,9 @@ page.
 `--card` fill, 14/500 text, `padding: 0 14px`, gap 6 inside, 8 between chips (wraps); optional 16 px leading icon.
 Pressed: `--accent` fill, 1 px `--primary` border, 600 weight, plus a 14 px check **before** the label (the check makes
 it non-colour-only). `aria-pressed` on each item. `Toggle` is one such chip on its own (`pressed` binds). Without JS:
-each chip is a `label` around a visible checkbox in a GET form.
+each chip is a `label` around a visible checkbox in a GET form. A chip that is a link (a GET filter's choices, one of
+them current) takes the same look from `toggleVariants({ pressed })`, `toggleClass` being the chip unpressed: mark the
+current one with `aria-current` and the leading check.
 
 Single-choice segmented controls use `Tabs` (section 7), not ToggleGroup.
 
@@ -236,7 +238,10 @@ rows in a card (section 5).
 ## 16. Progress
 
 `Progress`: a native `progress`, 8 px track, radius full, `--muted` track, `--primary` bar, no transition; `value`
-`null` is indeterminate. Name it (`aria-label` or a label) and show its value in words in the row above.
+`null` is indeterminate. Name it (`aria-label` or a label) and show its value in words in the row above. Another bar
+colour, such as a domain colour of the app's, comes from a class of the app's that sets `--progress-indicator` to a
+token (`.goal { --progress-indicator: var(--goal); }`, then `<Progress class="goal" …>`); never a raw colour, and
+the bar keeps 3:1 against the track.
 
 ## 17. Screens
 
