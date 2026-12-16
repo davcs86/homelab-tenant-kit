@@ -1,4 +1,5 @@
-// SvelteKit refuses to bundle this package into code that runs in the browser.
+// SvelteKit refuses to bundle this package into code that runs in the browser. Plain Node cannot load this entry;
+// ./core (src/core.ts) holds the parts that need no SvelteKit.
 import '$app/server';
 
 export { loadEnv, type EnvSpec, type EnvVar } from './env.js';

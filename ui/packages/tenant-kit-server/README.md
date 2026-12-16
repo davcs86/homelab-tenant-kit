@@ -4,6 +4,10 @@ The SvelteKit server side of a tenant-kit tenant UI: it is the only code that ta
 a browser. Server-only: it exports nothing under a browser condition and imports `$app/server`, so SvelteKit
 refuses to bundle it into client code.
 
+Plain Node (a unit test outside SvelteKit, a script) cannot load that entry. `@hom3lab/tenant-kit-server/core`
+exports the parts that need no SvelteKit, the same functions as the main entry: `refusalOf` and `Refusal`,
+`deviceLabel`, the `google.rpc` detail schemas and the `tenantkit_users` permission names.
+
 ## Setup
 
 The package must be bundled into the server build, so `$app/server` resolves:
