@@ -156,8 +156,8 @@ routes read that record.
   each entry carries its `userId`, and the route refuses a batch whose entries do not match the session's user.
   `sign_in` ends only on `/offline/identity` naming the same user. The outbox asks it when it starts, on the `online`
   event, when the page becomes visible and after `wrong_user`; a tab that is answered tells the others
-  (`BroadcastChannel`, else they poll the identity record). A tab in `sign_in` gives up the drain lease, so a tab
-  that is signed in drains.
+  (`BroadcastChannel`, else they poll the identity record), and each of them asks for itself. A tab in `sign_in`
+  gives up the drain lease, so a tab that is signed in drains.
 
 ### 4. Local store and outbox (browser)
 
