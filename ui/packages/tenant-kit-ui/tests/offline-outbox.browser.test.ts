@@ -1161,11 +1161,38 @@ describe('leaving sign_in', () => {
 		expect(srv.posts).toHaveLength(1);
 	});
 
-	it('resumes when another tab announces the same person', async () => {
+	it('asks the server when another tab announces the same person, and resumes on its answer only', async () => {
 		const { app, srv, current } = await signedOut();
+		// An announcement older than this tab's 401: the server still says nobody is signed in.
+		srv.identity.push(json(401, {}));
+		announceIdentity(app, 'u1');
+		await vi.waitFor(() => expect(srv.identity).toHaveLength(0));
+		await new Promise((r) => setTimeout(r, 50));
+		expect(current().state).toBe('sign_in');
+		expect(srv.posts).toHaveLength(1);
+
 		announceIdentity(app, 'u1');
 		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'idle', waiting: 0 }));
 		expect(srv.posts).toHaveLength(2);
+	});
+
+	it('without BroadcastChannel, asks the server once for an identity record written since the 401', async () => {
+		vi.stubGlobal('BroadcastChannel', undefined);
+		const { app, srv, time, current } = await signedOut();
+		const record = (at: number): Identity => ({
+			...IDENTITY,
+			fetchedAt: new Date(at).toISOString()
+		});
+		await writeIdentity(app, record(time.now() + 1));
+		srv.identity.push(json(401, {}));
+		const asked = vi.mocked(srv.fetch).mock.calls.length;
+		for (let i = 0; i < 3; i++) await time.advance(2_000);
+		expect(vi.mocked(srv.fetch).mock.calls).toHaveLength(asked + 1);
+		expect(current().state).toBe('sign_in');
+
+		await writeIdentity(app, record(time.now() + 1));
+		await time.advance(2_000);
+		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'idle', waiting: 0 }));
 	});
 
 	it('shows no tab a sign_in another tab once led and has left', async () => {

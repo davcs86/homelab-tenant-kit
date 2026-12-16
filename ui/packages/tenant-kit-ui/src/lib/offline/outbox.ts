@@ -181,7 +181,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	// Set when the server named another person: nothing starts this outbox again.
 	let ended = false;
 	let asking: Promise<unknown> | undefined;
-	// The identity record of another person the poll last asked the server about.
+	// The identity record the poll last asked the server about.
 	let askedFor: string | undefined;
 
 	let started = false;
@@ -531,14 +531,16 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		poll = later(async () => {
 			await refreshCounts();
 			const identity = await readIdentity(app).catch(() => undefined);
-			if (identity && identity.userId !== own.userId) {
-				if (askedFor !== identity.fetchedAt) {
-					askedFor = identity.fetchedAt;
-					void outbox.refreshIdentity();
-				}
-			} else if (signIn) {
-				if (identity && Date.parse(identity.fetchedAt) >= signInSince) leaveSignIn();
-			} else if (lease.held && drainState === 'idle' && counts.waiting > 0) void kick();
+			// A record another tab wrote, of another person or since this tab's 401, is a hint: the server is asked.
+			const news =
+				identity !== undefined &&
+				identity.fetchedAt !== askedFor &&
+				(identity.userId !== own.userId ||
+					(signIn && Date.parse(identity.fetchedAt) >= signInSince));
+			if (news) {
+				askedFor = identity.fetchedAt;
+				void outbox.refreshIdentity();
+			} else if (!signIn && lease.held && drainState === 'idle' && counts.waiting > 0) void kick();
 			if (started) schedulePoll();
 		}, POLL_MS);
 	}
@@ -559,8 +561,8 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 				reloadNeeded ||= m.reloadNeeded;
 				return publish();
 			case 'identity':
-				// Another person's announcement is a hint: only the server's answer ends this outbox.
-				if (m.userId === own.userId) leaveSignIn();
+				// An announcement is a hint: only the server's own answer ends sign_in, or this outbox.
+				if (m.userId === own.userId) ask();
 				else void outbox.refreshIdentity();
 				return;
 			case 'released':
