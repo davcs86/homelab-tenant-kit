@@ -21,8 +21,8 @@ type schema map[string][]string
 
 // typeClass names a column type the same way in both dialects.
 var typeClass = map[string]string{
-	"TEXT": "text", "INTEGER": "integer", // sqlite
-	"text": "text", "bigint": "integer", "integer": "integer", "boolean": "boolean", // postgres
+	"TEXT": "text", "INTEGER": "integer", "BLOB": "blob", // sqlite
+	"text": "text", "bigint": "integer", "integer": "integer", "boolean": "boolean", "bytea": "blob", // postgres
 }
 
 // sameAs maps the only PostgreSQL column descriptions allowed to differ to the SQLite ones they stand for:

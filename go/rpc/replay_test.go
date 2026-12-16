@@ -1,0 +1,514 @@
+package rpc_test
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/davcs86/homelab-tenant-kit/go/internal/kittest"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc"
+	refv1 "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1"
+	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1/refv1connect"
+	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/rpc"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
+	"github.com/davcs86/homelab-tenant-kit/go/store/storetest"
+)
+
+const (
+	replayKey   = "k3y-0123456789abcdefghij" // 24 characters
+	updateProc  = refv1connect.ReportServiceUpdateReportProcedure
+	replayedHdr = "x-replayed"
+)
+
+// sessionAuth is headerAuth whose users are signed in with a session when x-test-session is set.
+type sessionAuth struct{}
+
+func (sessionAuth) Authenticate(ctx context.Context, h http.Header) (principal.Principal, bool, error) {
+	p, ok, err := headerAuth{}.Authenticate(ctx, h)
+	p.Session = p.Kind == principal.User && h.Get("x-test-session") != ""
+	return p, ok, err
+}
+
+type replayEnv struct {
+	client refv1connect.ReportServiceClient
+	svc    *refsvc.Server
+	db     *store.DB
+	logs   *syncBuffer
+	mu     sync.Mutex
+	now    time.Time
+}
+
+func (e *replayEnv) clock() time.Time {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.now
+}
+
+func (e *replayEnv) advance(d time.Duration) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.now = e.now.Add(d)
+}
+
+type replayConfig struct {
+	noReplay bool // the chain has no WithReplay
+	memory   bool // the reference server keeps its reports in memory and never calls ReplayTx
+}
+
+// eachDriver runs f on a new, migrated database of each driver.
+func eachDriver(t *testing.T, f func(t *testing.T, driver string)) {
+	for _, driver := range kittest.Drivers {
+		t.Run(driver, func(t *testing.T) { f(t, driver) })
+	}
+}
+
+func newReplayEnv(t *testing.T, driver string, cfg replayConfig) *replayEnv {
+	t.Helper()
+	db := storetest.Open(t, driver)
+	kittest.Migrate(t, db)
+	e := &replayEnv{db: db, logs: &syncBuffer{}, now: time.Unix(1_800_000_000, 0)}
+	if cfg.memory {
+		e.svc = refsvc.NewServer()
+	} else {
+		svc, err := refsvc.NewStoreServer(context.Background(), db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.svc = svc
+	}
+	authz := &roleAuthz{roles: map[string][]string{
+		"reader": {refv1.PermReportRead},
+		"editor": {refv1.PermReportRead, refv1.PermReportWrite},
+	}}
+	opts := []rpc.Option{rpc.WithLogger(slog.New(slog.NewJSONHandler(e.logs, nil))), rpc.WithReplayClock(e.clock)}
+	if !cfg.noReplay {
+		opts = append(opts, rpc.WithReplay(db))
+	}
+	mux := http.NewServeMux()
+	mux.Handle(refv1connect.NewReportServiceHandler(e.svc, rpc.NewHandler(refv1.Methods, []rpc.Authenticator{sessionAuth{}}, authz, opts...)))
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+	e.client = refv1connect.NewReportServiceClient(ts.Client(), ts.URL)
+	return e
+}
+
+// keyed is an UpdateReport by a session user holding editor, with key as its Idempotency-Key unless key is empty.
+func keyed(user, key, reportID, title string) *connect.Request[refv1.UpdateReportRequest] {
+	req := withHeaders(&refv1.UpdateReportRequest{ReportId: reportID, Title: title},
+		"x-test-user", user, "x-test-roles", "editor", "x-test-session", "1")
+	if key != "" {
+		req.Header().Set("Idempotency-Key", key)
+	}
+	return req
+}
+
+func (e *replayEnv) update(t *testing.T, req *connect.Request[refv1.UpdateReportRequest]) (*connect.Response[refv1.UpdateReportResponse], error) {
+	t.Helper()
+	return e.client.UpdateReport(context.Background(), req)
+}
+
+func (e *replayEnv) title(t *testing.T, id string) string {
+	t.Helper()
+	var title string
+	if err := e.db.Reader().QueryRowContext(context.Background(), `SELECT title FROM ref_reports WHERE id = $1`, id).Scan(&title); err != nil {
+		t.Fatal(err)
+	}
+	return title
+}
+
+func (e *replayEnv) keyRows(t *testing.T) int {
+	t.Helper()
+	var n int
+	if err := e.db.Reader().QueryRowContext(context.Background(), `SELECT count(*) FROM idempotency_keys`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func (e *replayEnv) runs() int { return e.svc.Calls(updateProc) }
+
+// lastLine is the last log line whose msg is msg.
+func (e *replayEnv) lastLine(t *testing.T, msg string) map[string]any {
+	t.Helper()
+	lines := logLines(t, e.logs)
+	for i := len(lines) - 1; i >= 0; i-- {
+		if lines[i]["msg"] == msg {
+			return lines[i]
+		}
+	}
+	t.Fatalf("no %q log line:\n%s", msg, e.logs)
+	return nil
+}
+
+func TestReplayFirstCallStoresAndReturns(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		res, err := e.update(t, keyed("u1", replayKey, "r1", "first"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Msg.GetReport().GetTitle() != "first" || e.title(t, "r1") != "first" || e.runs() != 1 {
+			t.Fatalf("response %v, stored title %q, runs %d", res.Msg, e.title(t, "r1"), e.runs())
+		}
+		var userID, method string
+		var response []byte
+		var createdAt int64
+		if err := e.db.Reader().QueryRowContext(context.Background(), `SELECT user_id, method, response, created_at
+			FROM idempotency_keys WHERE key = $1`, replayKey).Scan(&userID, &method, &response, &createdAt); err != nil {
+			t.Fatal(err)
+		}
+		stored := &refv1.UpdateReportResponse{}
+		if err := proto.Unmarshal(response, stored); err != nil {
+			t.Fatal(err)
+		}
+		if userID != "u1" || method != updateProc || !proto.Equal(stored, res.Msg) || createdAt != e.clock().Unix() {
+			t.Fatalf("row (%s, %s, %v, %d)", userID, method, stored, createdAt)
+		}
+		if line := e.lastLine(t, "rpc"); line["replayed"] != false || line["code"] != "ok" {
+			t.Fatalf("log line %v, want replayed false", line)
+		}
+	})
+}
+
+func TestReplaySameKeyReturnsFirstAnswerWithoutRunning(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		first, err := e.update(t, keyed("u1", replayKey, "r1", "first"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// An unkeyed write moves the title on: a replay returns the stored answer, not a new one.
+		if _, err := e.update(t, keyed("u1", "", "r1", "moved")); err != nil {
+			t.Fatal(err)
+		}
+		again, err := e.update(t, keyed("u1", replayKey, "r1", "first"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !proto.Equal(first.Msg, again.Msg) || again.Msg.GetReport().GetTitle() != "first" {
+			t.Fatalf("replay answered %v, first answer %v", again.Msg, first.Msg)
+		}
+		if e.runs() != 2 || e.title(t, "r1") != "moved" {
+			t.Fatalf("runs %d (want 2: the first call and the unkeyed one), title %q", e.runs(), e.title(t, "r1"))
+		}
+		if line := e.lastLine(t, "rpc"); line["replayed"] != true || line["code"] != "ok" {
+			t.Fatalf("log line %v, want replayed true", line)
+		}
+	})
+}
+
+func TestReplayHitSetsXReplayedHeader(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		first, err := e.update(t, keyed("u1", replayKey, "r1", "first"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v, ok := first.Header()[http.CanonicalHeaderKey(replayedHdr)]; ok {
+			t.Fatalf("first call carries %s: %q", replayedHdr, v)
+		}
+		again, err := e.update(t, keyed("u1", replayKey, "r1", "first"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := again.Header().Get(replayedHdr); got != "true" {
+			t.Fatalf("replay's %s = %q, want true", replayedHdr, got)
+		}
+	})
+}
+
+func TestReplaySameKeyOtherBodyRefused(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		if _, err := e.update(t, keyed("u1", replayKey, "r1", "first")); err != nil {
+			t.Fatal(err)
+		}
+		_, err := e.update(t, keyed("u1", replayKey, "r1", "second"))
+		wantCode(t, err, connect.CodeFailedPrecondition)
+		if !strings.Contains(err.Error(), "idempotency_key_reused") {
+			t.Fatalf("err %v, want idempotency_key_reused", err)
+		}
+		// The same key recorded for another method is refused too.
+		const other = "k3y-other-method-000000"
+		if _, err := e.db.Writer().ExecContext(context.Background(), `INSERT INTO idempotency_keys
+			(user_id, key, method, request_hash, response, created_at) VALUES ('u1', $1, '/ref.v1.Other/Write', $2, $3, $4)`,
+			other, []byte{1}, []byte{}, e.clock().Unix()); err != nil {
+			t.Fatal(err)
+		}
+		_, err = e.update(t, keyed("u1", other, "r1", "first"))
+		wantCode(t, err, connect.CodeFailedPrecondition)
+		if e.runs() != 1 || e.title(t, "r1") != "first" {
+			t.Fatalf("runs %d, title %q after two refusals", e.runs(), e.title(t, "r1"))
+		}
+	})
+}
+
+func TestReplayKeyIsPerUser(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		if _, err := e.update(t, keyed("u1", replayKey, "r1", "from u1")); err != nil {
+			t.Fatal(err)
+		}
+		res, err := e.update(t, keyed("u2", replayKey, "r2", "from u2"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Header().Get(replayedHdr) != "" || e.runs() != 2 || e.title(t, "r2") != "from u2" || e.keyRows(t) != 2 {
+			t.Fatalf("u2's call: replayed %q, runs %d, title %q, rows %d", res.Header().Get(replayedHdr), e.runs(), e.title(t, "r2"), e.keyRows(t))
+		}
+	})
+}
+
+func TestReplayRefusedCallStoresNothing(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		_, err := e.update(t, keyed("u1", replayKey, "missing", "first"))
+		wantCode(t, err, connect.CodeNotFound)
+		if e.keyRows(t) != 0 {
+			t.Fatalf("a refused call left %d key rows", e.keyRows(t))
+		}
+		if _, err := e.update(t, keyed("u1", replayKey, "r1", "first")); err != nil {
+			t.Fatalf("the same key after a refusal: %v", err)
+		}
+		if e.runs() != 2 || e.title(t, "r1") != "first" || e.keyRows(t) != 1 {
+			t.Fatalf("runs %d, title %q, rows %d", e.runs(), e.title(t, "r1"), e.keyRows(t))
+		}
+	})
+}
+
+// TestReplayRace: a second call with a new key, made while the first is inside its transaction, never applies twice.
+// On PostgreSQL it waits on the first's key row and answers aborted; on SQLite it waits for the writer and replays.
+func TestReplayRace(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		entered, release := e.svc.HoldNextUpdate()
+		type result struct {
+			res *connect.Response[refv1.UpdateReportResponse]
+			err error
+		}
+		first, second := make(chan result, 1), make(chan result, 1)
+		go func() {
+			res, err := e.client.UpdateReport(context.Background(), keyed("u1", replayKey, "r1", "raced"))
+			first <- result{res, err}
+		}()
+		<-entered
+		go func() {
+			res, err := e.client.UpdateReport(context.Background(), keyed("u1", replayKey, "r1", "raced"))
+			second <- result{res, err}
+		}()
+		if driver == "postgres" {
+			waitForLockWait(t, e.db)
+		} else {
+			time.Sleep(100 * time.Millisecond)
+		}
+		release()
+		a, b := <-first, <-second
+		if a.err != nil {
+			t.Fatalf("first call: %v", a.err)
+		}
+		switch {
+		case b.err == nil:
+			if driver == "postgres" {
+				t.Fatal("postgres: the second call succeeded while the first held the key; want aborted")
+			}
+			if b.res.Header().Get(replayedHdr) != "true" {
+				t.Fatal("the second call succeeded without replaying")
+			}
+		case connect.CodeOf(b.err) == connect.CodeAborted:
+			retry, err := e.update(t, keyed("u1", replayKey, "r1", "raced"))
+			if err != nil || retry.Header().Get(replayedHdr) != "true" || !proto.Equal(retry.Msg, a.res.Msg) {
+				t.Fatalf("retry after aborted: %v, replayed %q", err, retry.Header().Get(replayedHdr))
+			}
+		default:
+			t.Fatalf("second call: %v, want success or aborted", b.err)
+		}
+		if e.runs() != 1 || e.keyRows(t) != 1 || e.title(t, "r1") != "raced" {
+			t.Fatalf("runs %d, rows %d, title %q", e.runs(), e.keyRows(t), e.title(t, "r1"))
+		}
+	})
+}
+
+// waitForLockWait returns once a session on db's database waits on a lock.
+func waitForLockWait(t *testing.T, db *store.DB) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		var n int
+		if err := db.Reader().QueryRowContext(context.Background(), `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the second call never waited on the first's key row")
+}
+
+func TestReplayHandlerWithoutReplayTxIsInternal(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{memory: true})
+		_, err := e.update(t, keyed("u1", replayKey, "r1", "x"))
+		wantCode(t, err, connect.CodeInternal)
+		line := e.lastLine(t, "replay-marked handler did not use rpc.ReplayTx")
+		if line["level"] != "ERROR" || line["procedure"] != updateProc {
+			t.Fatalf("log line %v", line)
+		}
+		// Without a key the same handler is an ordinary call.
+		if _, err := e.update(t, keyed("u1", "", "r1", "x")); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestReplayTxWithoutWithReplayIsInternal(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{noReplay: true})
+		_, err := e.update(t, keyed("u1", "", "r1", "x"))
+		wantCode(t, err, connect.CodeInternal)
+		if !strings.Contains(err.Error(), "WithReplay") || e.title(t, "r1") != "Report r1" {
+			t.Fatalf("err %v, title %q", err, e.title(t, "r1"))
+		}
+	})
+}
+
+func TestReplayOversizedResponseIsInternalAndRolledBack(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		_, err := e.update(t, keyed("u1", replayKey, "r1", strings.Repeat("x", 64<<10)))
+		wantCode(t, err, connect.CodeInternal)
+		if e.title(t, "r1") != "Report r1" || e.keyRows(t) != 0 {
+			t.Fatalf("title %.20q, rows %d after an oversized answer", e.title(t, "r1"), e.keyRows(t))
+		}
+		line := e.lastLine(t, "replay response over 64 KiB")
+		if line["level"] != "ERROR" || line["procedure"] != updateProc {
+			t.Fatalf("log line %v", line)
+		}
+		// Unkeyed, the same answer is not stored and goes through.
+		if _, err := e.update(t, keyed("u1", "", "r1", strings.Repeat("x", 64<<10))); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestReplayHeaderRefused(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cfg  replayConfig
+		call func(e *replayEnv) error
+	}{
+		{"unmarked method", replayConfig{}, func(e *replayEnv) error {
+			req := withHeaders(&refv1.GetCallerRequest{}, "x-test-user", "u1", "x-test-session", "1", "Idempotency-Key", replayKey)
+			_, err := e.client.GetCaller(context.Background(), req)
+			return err
+		}},
+		{"access-token principal", replayConfig{}, func(e *replayEnv) error {
+			req := keyed("u1", replayKey, "r1", "x")
+			req.Header().Del("x-test-session")
+			_, err := e.client.UpdateReport(context.Background(), req)
+			return err
+		}},
+		{"service principal", replayConfig{}, func(e *replayEnv) error {
+			req := withHeaders(&refv1.UpdateReportRequest{ReportId: "r1", Title: "x"},
+				"x-test-service", "billing", "x-test-roles", "editor", "Idempotency-Key", replayKey)
+			_, err := e.client.UpdateReport(context.Background(), req)
+			return err
+		}},
+		{"key of 21 characters", replayConfig{}, func(e *replayEnv) error {
+			_, err := e.client.UpdateReport(context.Background(), keyed("u1", strings.Repeat("a", 21), "r1", "x"))
+			return err
+		}},
+		{"key with +", replayConfig{}, func(e *replayEnv) error {
+			_, err := e.client.UpdateReport(context.Background(), keyed("u1", "k3y+0123456789abcdefghij", "r1", "x"))
+			return err
+		}},
+		{"chain without WithReplay", replayConfig{noReplay: true}, func(e *replayEnv) error {
+			_, err := e.client.UpdateReport(context.Background(), keyed("u1", replayKey, "r1", "x"))
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			eachDriver(t, func(t *testing.T, driver string) {
+				e := newReplayEnv(t, driver, tc.cfg)
+				err := tc.call(e)
+				wantCode(t, err, connect.CodeInvalidArgument)
+				if !strings.Contains(err.Error(), "idempotency_key_not_supported") {
+					t.Fatalf("err %v", err)
+				}
+				if e.runs() != 0 || e.svc.Calls(refv1connect.ReportServiceGetCallerProcedure) != 0 || e.keyRows(t) != 0 {
+					t.Fatalf("a refused call reached the handler or stored a row")
+				}
+			})
+		})
+	}
+}
+
+func TestReplayNoHeaderIsPlainTransaction(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		for _, title := range []string{"one", "two"} {
+			res, err := e.update(t, keyed("u1", "", "r1", title))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Header().Get(replayedHdr) != "" {
+				t.Fatal("an unkeyed call says it replayed")
+			}
+		}
+		if e.runs() != 2 || e.title(t, "r1") != "two" || e.keyRows(t) != 0 {
+			t.Fatalf("runs %d, title %q, rows %d", e.runs(), e.title(t, "r1"), e.keyRows(t))
+		}
+		if _, ok := e.lastLine(t, "rpc")["replayed"]; ok {
+			t.Fatal("an unkeyed call's log line carries replayed")
+		}
+		// A refused unkeyed call rolls back.
+		_, err := e.update(t, keyed("u1", "", "missing", "three"))
+		wantCode(t, err, connect.CodeNotFound)
+	})
+}
+
+func TestReplayPrunesRowsOlderThan90Days(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		keys := []string{"k3y-old-0000000000000000", "k3y-mid-0000000000000000", "k3y-new-0000000000000000"}
+		has := func(key string) bool {
+			var n int
+			if err := e.db.Reader().QueryRowContext(context.Background(), `SELECT count(*) FROM idempotency_keys WHERE key = $1`, key).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n == 1
+		}
+		if _, err := e.update(t, keyed("u1", keys[0], "r1", "a")); err != nil {
+			t.Fatal(err)
+		}
+		e.advance(90 * 24 * time.Hour)
+		if _, err := e.update(t, keyed("u1", keys[1], "r1", "b")); err != nil {
+			t.Fatal(err)
+		}
+		if !has(keys[0]) {
+			t.Fatal("a row exactly 90 days old was pruned")
+		}
+		e.advance(time.Second)
+		if _, err := e.update(t, keyed("u1", keys[2], "r1", "c")); err != nil {
+			t.Fatal(err)
+		}
+		if has(keys[0]) || !has(keys[1]) || !has(keys[2]) {
+			t.Fatalf("after 90 days and a second: old %v, mid %v, new %v", has(keys[0]), has(keys[1]), has(keys[2]))
+		}
+		// A pruned key is new again.
+		before := e.runs()
+		if res, err := e.update(t, keyed("u1", keys[0], "r1", "a")); err != nil || res.Header().Get(replayedHdr) != "" || e.runs() != before+1 {
+			t.Fatalf("a pruned key: %v, runs %d → %d", err, before, e.runs())
+		}
+	})
+}

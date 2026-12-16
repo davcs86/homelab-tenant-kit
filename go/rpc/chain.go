@@ -21,6 +21,7 @@ import (
 
 	"github.com/davcs86/homelab-tenant-kit/go/acl"
 	"github.com/davcs86/homelab-tenant-kit/go/principal"
+	"github.com/davcs86/homelab-tenant-kit/go/store"
 )
 
 // Authenticator turns request headers into a principal. ok is false when the headers carry
@@ -40,6 +41,8 @@ type chain struct {
 	auths   []Authenticator
 	authz   acl.Authorizer
 	log     *slog.Logger
+	replay  *store.DB
+	now     func() time.Time
 }
 
 // MaxRequestBytes caps the request message every handler built with NewHandler reads (kit v1.4.2): 1 MiB, the MCP
@@ -55,6 +58,7 @@ func NewHandler(methods map[string]MethodAccess, auths []Authenticator, authz ac
 		auths:   slices.Clone(auths),
 		authz:   authz,
 		log:     slog.New(slog.NewJSONHandler(os.Stdout, nil)),
+		now:     time.Now,
 	}
 	for _, o := range opts {
 		o(c)
@@ -96,11 +100,15 @@ func (c *chain) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		start := time.Now()
 		trace := traceID(req.Header())
 		var p principal.Principal
+		var replay *replayState
 		defer func() {
 			var extra []any
 			if r := recover(); r != nil {
 				res, err = nil, connect.NewError(connect.CodeInternal, errors.New("internal error"))
 				extra = []any{slog.Bool("panic", true), slog.String("stack", string(debug.Stack()))}
+			}
+			if replay != nil && replay.key != "" {
+				extra = append(extra, slog.Bool("replayed", replay.replayed))
 			}
 			c.logCall(ctx, start, trace, req.Spec().Procedure, p, err, extra...)
 		}()
@@ -108,7 +116,22 @@ func (c *chain) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		if err != nil {
 			return nil, err
 		}
-		return next(ctx, req)
+		if replay, err = c.replayFor(req, c.methods[req.Spec().Procedure], p); err != nil {
+			return nil, err
+		}
+		if replay == nil {
+			return next(ctx, req)
+		}
+		res, err = next(context.WithValue(ctx, replayStateKey{}, replay), req)
+		switch {
+		case err != nil || replay.key == "":
+		case !replay.used:
+			c.log.ErrorContext(ctx, "replay-marked handler did not use rpc.ReplayTx", slog.String("procedure", req.Spec().Procedure))
+			return nil, connect.NewError(connect.CodeInternal, errors.New("internal error"))
+		case replay.replayed:
+			res.Header().Set(replayedHeader, "true")
+		}
+		return res, err
 	}
 }
 
