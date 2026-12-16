@@ -146,6 +146,7 @@ EOF
 sso.spec.ts › the provider signs a person in, with a session token the browser did not hold
 sso.spec.ts › a callback is spent at its first use: replaying it signs nobody in
 sso.spec.ts › a cross-origin POST starts no sign-in and no link, even with the session
+sso.spec.ts › single sign-on returns to the page asked for, and never leaves the app
 EOF
 )"
       if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then

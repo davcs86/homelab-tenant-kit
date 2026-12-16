@@ -562,3 +562,45 @@ func TestUITsconfigLeavesTheServiceWorkerOut(t *testing.T) {
 		t.Errorf("exclude %q, want %q", tsconfig.Exclude, want)
 	}
 }
+
+// TestSignInReturnsToTheAskedPage (kit v1.4.2, Phase 6 Task B9): an anonymous GET of a page that needs a session
+// goes to /login with the page as next, and each way of signing in returns there only through the server's
+// safeReturnTo (a path of this app outside /auth/, else /): the password action, the page's own post with JavaScript,
+// and single sign-on's start, whose callback already returns to the flow's path. The end-to-end specs (auth.spec.ts,
+// nojs.spec.ts, sso.spec.ts) check the round trip and protocol-relative, backslash, absolute and /auth/ targets.
+func TestSignInReturnsToTheAskedPage(t *testing.T) {
+	for name, config := range map[string]string{
+		"local":         uiConfig,
+		"local and sso": strings.Replace(uiConfig, "identity: [local]", "identity: [local, sso]", 1),
+		"sso":           strings.Replace(uiConfig, "identity: [local]", "identity: [sso]", 1),
+		"ldap":          strings.Replace(uiConfig, "identity: [local]", "identity: [ldap]", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := rendered(t, config)
+			has := func(path string, want ...string) {
+				t.Helper()
+				for _, w := range want {
+					if !strings.Contains(string(files[path]), w) {
+						t.Errorf("%s lacks %q", path, w)
+					}
+				}
+			}
+			has("ui/src/hooks.server.ts", "redirect(303, toLogin(event.request.method, event.url));",
+				"method === 'GET' && asked !== '/' ? `/login?next=${encodeURIComponent(asked)}` : '/login'")
+			has("ui/src/routes/login/+page.svelte", "page.url.searchParams.get('next')")
+			has("ui/e2e/auth.spec.ts", "with the page asked for as next")
+			if strings.Contains(name, "sso") {
+				has("ui/src/routes/auth/login/+server.ts", "oidc.start(event, 'login', event.url.searchParams.get('next'))")
+				has("ui/src/routes/login/+page.svelte", "form.action = `/auth/login${query}`;", "ssoAction={`/auth/login${query}`}")
+				has("ui/e2e/sso.spec.ts", "single sign-on returns to the page asked for")
+			}
+			if name != "sso" {
+				has("ui/src/routes/login/+page.server.ts",
+					"redirect(303, safeReturnTo(event.url.searchParams.get('next'), server().env.origin));")
+				has("ui/src/routes/login/+page.svelte", "fetch(`/login${query}`")
+				has("ui/e2e/auth.spec.ts", "signing in returns to the page asked for, and never leaves the app")
+				has("ui/e2e/nojs.spec.ts", "the sign-in form returns to the page asked for")
+			}
+		})
+	}
+}

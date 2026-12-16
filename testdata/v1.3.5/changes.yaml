@@ -2,7 +2,7 @@
 # and a behavioural test). Empty at v1.3.5: every configuration renders the bytes it rendered at the tag.
 - path: ui/src/hooks.server.ts
   change: modified
-  reason: "Phase 6 Task A8: G23 v1.4, OQ-12: the tenant's own handle (the ui/src/lib/slots/handle.ts slot) runs after sessionHandle and before signedIn; ui.public_paths, when set, join PUBLIC (exact paths) and PUBLIC_UNDER (patterns ending in /*); unset, PUBLIC is unchanged and the default handle passes every request on (TestUISlots, TestUIPublicPaths; auth.spec.ts with api-ui-local-sso-v14's public paths; the kit's end-to-end specs unchanged)"
+  reason: "Phase 6 Task A8: G23 v1.4, OQ-12: the tenant's own handle (the ui/src/lib/slots/handle.ts slot) runs after sessionHandle and before signedIn; ui.public_paths, when set, join PUBLIC (exact paths) and PUBLIC_UNDER (patterns ending in /*); unset, PUBLIC is unchanged and the default handle passes every request on (TestUISlots, TestUIPublicPaths; auth.spec.ts with api-ui-local-sso-v14's public paths; the kit's end-to-end specs unchanged); Kit v1.4.2, Phase 6 Task B9: an anonymous GET of a page that needs a session is redirected to /login?next=<the page's path and query>, / and any other method to /login as before (TestSignInReturnsToTheAskedPage; auth.spec.ts, shell.spec.ts)"
 - path: ui/src/routes/(app)/+layout.svelte
   change: modified
   reason: "Phase 6 Task A8: G23 v1.4: the layout draws the tenant-owned Layout slot (ui/src/lib/slots/Layout.svelte), handing it the app name, the kit's entries, its drawer pages and the signed-in user, instead of AppShell; the default Layout draws the same AppShell, so the shell is unchanged (TestUISlots; shell.spec.ts, a11y.spec.ts and the reference tenant's visual baselines unchanged; slots.spec.ts on api-ui-local-sso-v14's overlay)"
@@ -23,7 +23,7 @@
   reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned server hook slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default passes each request on (TestUISlots, TestUpgradeAddsUISlotsOnce)"
 - path: tenantkit.sum
   change: modified
-  reason: "Phase 6 Task A8: G23 v1.4: records the digests of ui/src/hooks.server.ts, the (app) layout and the account page above (TestUISlots); Phase 6 Task A6: records the digest of main.go below (TestPreChangeHookTemplate); Phase 6 Task A10: records the digests of the vendored skills above (TestNewVendorsTheKitSkills); Kit v1.4.1, Phase 6 Task B4: records the digest of main_test.go below (TestSignInGivesASessionForTheAPI); Kit v1.4.2, Phase 6 Task B9: records the digest of the vendored setup-tenant skill above (TestNewVendorsTheKitSkills); Kit v1.4.2, Phase 6 Task B9: records the digest of ui/tsconfig.json (TestUITsconfigLeavesTheServiceWorkerOut); Kit v1.4.2, Phase 6 Task B9: records the digest of the vendored .agents/design-system/PATTERNS.md (TestVendoredCopiesMatchKit)"
+  reason: "Phase 6 Task A8: G23 v1.4: records the digests of ui/src/hooks.server.ts, the (app) layout and the account page above (TestUISlots); Phase 6 Task A6: records the digest of main.go below (TestPreChangeHookTemplate); Phase 6 Task A10: records the digests of the vendored skills above (TestNewVendorsTheKitSkills); Kit v1.4.1, Phase 6 Task B4: records the digest of main_test.go below (TestSignInGivesASessionForTheAPI); Kit v1.4.2, Phase 6 Task B9: records the digest of the vendored setup-tenant skill above (TestNewVendorsTheKitSkills); Kit v1.4.2, Phase 6 Task B9: records the digest of ui/tsconfig.json (TestUITsconfigLeavesTheServiceWorkerOut); Kit v1.4.2, Phase 6 Task B9: records the digest of the vendored .agents/design-system/PATTERNS.md (TestVendoredCopiesMatchKit); Kit v1.4.2, Phase 6 Task B9: records the digests of ui/src/hooks.server.ts, the login page and its server, single sign-on's /auth/login and auth.spec.ts, nojs.spec.ts, shell.spec.ts, sso.spec.ts and the vendored add-screen skill (TestSignInReturnsToTheAskedPage, TestNewVendorsTheKitSkills)"
 - path: ui/src/routes/auth/callback/+server.ts
   change: modified
   reason: "Phase 6 Task A7: G26, OQ-6: a tenant purpose's refusal goes back to the tenant's own page (the flow's return path with sso=<reason>), not to /login; a sign-in's and a link's outcomes route as before, and a tenant purpose's success already went to its return path (TestSSOCallbackSendsATenantPurposeBackToItsPage; tenant-kit-server's oidc.test.ts 'oidc tenant purpose'; sso.spec.ts unchanged; sso-purpose.spec.ts on api-ui-local-sso-v14's overlay)"
@@ -62,7 +62,7 @@
   reason: "Phase 6 Task A10: kit v1.4: the vendored configure-identity skill documents sessions (lifetimes per role, sliding, the cookie following a slide, ListSessions and RevokeSession), a tenant page's single sign-on purpose (oidc.start and oidc.claims, single use in one UI process only, the tenant's atomic spend as the replay guard), the transaction-scoped identity calls, admin_cli.unlink, grant-only roles and group names, and the pre-change hook's place before the role-loss hook (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites)"
 - path: .agents/skills/add-screen/SKILL.md
   change: modified
-  reason: "Phase 6 Task A10: kit v1.4: the vendored add-screen skill documents the UI slots (ui/src/lib/slots/Layout.svelte, account.ts and handle.ts) and ui.public_paths (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites)"
+  reason: "Phase 6 Task A10: kit v1.4: the vendored add-screen skill documents the UI slots (ui/src/lib/slots/Layout.svelte, account.ts and handle.ts) and ui.public_paths (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites); Kit v1.4.2, Phase 6 Task B9: the vendored add-screen skill says the redirect to /login carries the page as next, where signing in returns (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copy equal to the kit's)"
 - path: .agents/skills/setup-tenant/SKILL.md
   change: modified
   reason: "Phase 6 Task A10: kit v1.4: the vendored setup-tenant skill lists v1.4's optional keys: ui.public_paths, sessions, acl.one_role_per_resource and admin_cli.unlink (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites); Kit v1.4.2, Phase 6 Task B9: the vendored setup-tenant skill lists ui.e2e_role (TestNewVendorsTheKitSkills and TestVendoredCopiesMatchKit hold the vendored copy equal to the kit's)"
@@ -72,3 +72,24 @@
 - path: .agents/design-system/PATTERNS.md
   change: modified
   reason: "Kit v1.4.2, Phase 6 Task B9: P1's shell sheet: drawerRoutes takes a [param=matcher] segment, matched by the matcher passed in options.matchers (DrawerRoutesOptions, DrawerMatcher), instead of refusing it; rest and optional parameters, and a matcher not passed, are still refused by name (TestVendoredCopiesMatchKit holds it equal to ui/design-system/ after the header; kit-ui patterns.browser.test.ts drawerRoutes; design-docs.node.test.ts: every export documented)"
+- path: ui/e2e/auth.spec.ts
+  change: modified
+  reason: "Kit v1.4.2, Phase 6 Task B9: an anonymous visitor's GET of a page needing a session goes to /login with that page (path and query) as next, / without one; signing in with the password returns to it, and a protocol-relative, backslash, absolute, javascript:, /auth/ or relative next signs in to / instead; ui.public_paths' refused paths go to /login with next (TestSignInReturnsToTheAskedPage; this spec in every UI covering configuration)"
+- path: ui/e2e/nojs.spec.ts
+  change: modified
+  reason: "Kit v1.4.2, Phase 6 Task B9: without JavaScript the sign-in form posts its page's next and returns there, and a protocol-relative next signs in to / (TestSignInReturnsToTheAskedPage; this spec's no-js project)"
+- path: ui/e2e/shell.spec.ts
+  change: modified
+  reason: "Kit v1.4.2, Phase 6 Task B9: after signing out, /account sends the visitor to /login with next=/account, the page asked for (hooks.server.ts's next; auth.spec.ts)"
+- path: ui/e2e/sso.spec.ts
+  change: modified
+  reason: "Kit v1.4.2, Phase 6 Task B9: single sign-on started from /login?next= returns to that page, with JavaScript and without, and a protocol-relative, backslash, absolute or /auth/ next returns to / instead (TestSignInReturnsToTheAskedPage; generated-ui-smoke.sh's --without-member mode expects it to skip with the other member tests)"
+- path: ui/src/routes/login/+page.server.ts
+  change: modified
+  reason: "Kit v1.4.2, Phase 6 Task B9: a successful password sign-in redirects to safeReturnTo(next): a path of this app outside /auth/, else / as before (TestSignInReturnsToTheAskedPage; auth.spec.ts, nojs.spec.ts)"
+- path: ui/src/routes/login/+page.svelte
+  change: modified
+  reason: "Kit v1.4.2, Phase 6 Task B9: the page passes its next on: the JavaScript sign-in posts to /login?next=, and Sign in with SSO to /auth/login?next=, with JavaScript and without (TestSignInReturnsToTheAskedPage; auth.spec.ts, nojs.spec.ts, sso.spec.ts)"
+- path: ui/src/routes/auth/login/+server.ts
+  change: modified
+  reason: "Kit v1.4.2, Phase 6 Task B9: the sign-in flow starts with the request's next as its return path, which the OIDC flow's safeReturnTo keeps only as a path of this app outside /auth/ (else /), and the callback already returns there (TestSignInReturnsToTheAskedPage; sso.spec.ts)"
