@@ -77,6 +77,90 @@ describe('navModel', () => {
 	});
 });
 
+// Kit v1.4.2: an entry's match lists more sections it is current in, `*` standing for exactly one path segment.
+const KIDS: NavEntry[] = [
+	{ href: '/', label: 'Today', primary: true },
+	{ href: '/growth', label: 'Growth', primary: true, match: ['/kids/*/growth'] },
+	{ href: '/timeline', label: 'Timeline', primary: true, match: ['/kids/*/timeline'] },
+	{ href: '/kids', label: 'Kids' },
+	{ href: '/account', label: 'Account' }
+];
+
+describe('navModel match', () => {
+	const current = (entries: NavEntry[], pathname: string) =>
+		navModel(entries, pathname)
+			.side.filter((e) => e.current)
+			.map((e) => e.label);
+
+	it('an entry is current at or under its href, or at or under one of its patterns', () => {
+		expect(current(KIDS, '/growth')).toEqual(['Growth']);
+		expect(current(KIDS, '/kids/k-1/growth')).toEqual(['Growth']);
+		expect(current(KIDS, '/kids/k-1/growth/2026-12')).toEqual(['Growth']);
+		expect(current(KIDS, '/kids/k-2/timeline')).toEqual(['Timeline']);
+		expect(current(KIDS, '/kids/k-1')).toEqual(['Kids']);
+	});
+
+	it('a pattern stops at segment boundaries: * is one whole segment, the rest literal', () => {
+		for (const path of [
+			'/kids/k-1/growthx',
+			'/kids/k-1/b/growth',
+			'/kids//growth',
+			'/kids/growth',
+			'/growthx'
+		]) {
+			expect(current(KIDS, path), path).not.toContain('Growth');
+		}
+		expect(current(KIDS, '/kids/k-1/growthx')).toEqual(['Kids']);
+	});
+
+	it('the closest match wins, as with hrefs: the longest matched path, then the earlier entry', () => {
+		// /kids/k-1/growth: Kids matches 5 characters, Growth's pattern all 16.
+		expect(current(KIDS, '/kids/k-1/growth')).toEqual(['Growth']);
+		const tie: NavEntry[] = [
+			{ href: '/a', label: 'First', match: ['/x/*'] },
+			{ href: '/b', label: 'Second', match: ['/x/y'] }
+		];
+		expect(current(tie, '/x/y')).toEqual(['First']);
+		expect(current(tie.toReversed(), '/x/y')).toEqual(['Second']);
+		const nested: NavEntry[] = [
+			{ href: '/x', label: 'Outer' },
+			{ href: '/z', label: 'Inner', match: ['/x/*/deep'] }
+		];
+		expect(current(nested, '/x/1/deep/2')).toEqual(['Inner']);
+		expect(current(nested, '/x/1/shallow')).toEqual(['Outer']);
+	});
+
+	it('entries without match behave exactly as before', () => {
+		for (const path of [
+			'/',
+			'/reports/2026',
+			'/account/tokens/new',
+			'/reportsx',
+			'/kids/k-1/growth'
+		]) {
+			expect(current(ENTRIES, path), path).toEqual(
+				current(
+					ENTRIES.map((e) => ({ ...e, match: [] })),
+					path
+				)
+			);
+		}
+	});
+
+	it('refuses a pattern that does not start with /, holds **, an empty segment or * inside a segment', () => {
+		for (const bad of [
+			'kids/*/growth',
+			'/kids/**/growth',
+			'/kids//growth',
+			'/kids/',
+			'/',
+			'/kids/a*/growth'
+		]) {
+			expect(() => navModel([{ href: '/g', label: 'G', match: [bad] }], '/'), bad).toThrow(bad);
+		}
+	});
+});
+
 describe('AppShell with entries', () => {
 	it('at 390 px: one Primary navigation, a tab bar of at most four items, and a More sheet with the rest', async () => {
 		await page.viewport(390, 844);
@@ -154,6 +238,36 @@ describe('AppShell with entries', () => {
 			.element(nav.getByRole('link', { name: 'Account' }))
 			.not.toHaveAttribute('aria-current');
 		expect(style(nav.getByRole('link', { name: 'Access tokens' }).element()).color).toBe(
+			token('--primary')
+		);
+	});
+
+	it("an entry's match marks it current in the tab bar and the side nav", async () => {
+		at('/kids/k-1/growth');
+		await page.viewport(390, 844);
+		const phone = await render(ShellHarness, { entries: KIDS });
+		const tabs = phone.getByRole('navigation', { name: 'Primary' });
+		await expect
+			.element(tabs.getByRole('link', { name: 'Growth' }))
+			.toHaveAttribute('aria-current', 'page');
+		await expect
+			.element(tabs.getByRole('link', { name: 'Timeline' }))
+			.not.toHaveAttribute('aria-current');
+		await expect
+			.element(tabs.getByRole('link', { name: 'Today' }))
+			.not.toHaveAttribute('aria-current');
+		phone.unmount();
+
+		await page.viewport(1280, 800);
+		const wide = await render(ShellHarness, { entries: KIDS });
+		const side = wide.getByRole('navigation', { name: 'Primary' });
+		await expect
+			.element(side.getByRole('link', { name: 'Growth' }))
+			.toHaveAttribute('aria-current', 'page');
+		await expect
+			.element(side.getByRole('link', { name: 'Kids' }))
+			.not.toHaveAttribute('aria-current');
+		expect(style(side.getByRole('link', { name: 'Growth' }).element()).color).toBe(
 			token('--primary')
 		);
 	});
