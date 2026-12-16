@@ -27,6 +27,7 @@ import TextareaHarness from './fixtures/TextareaHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
 import ToggleGroupHarness from './fixtures/ToggleGroupHarness.svelte';
 import ToggleHarness from './fixtures/ToggleHarness.svelte';
+import ToggleLinksHarness from './fixtures/ToggleLinksHarness.svelte';
 import { renderInMain, settled } from './render.js';
 
 const token = (name: string) =>
@@ -748,6 +749,29 @@ describe('Toggle and ToggleGroup', () => {
 		await expect.element(chip('Admin')).toHaveFocus();
 		await userEvent.keyboard(' ');
 		await expect.element(chip('Admin')).toHaveAttribute('aria-pressed', 'true');
+		await expectNoAxeViolations('component');
+	});
+
+	it('toggleVariants and toggleClass give a link the chip, pressed or not (kit v1.4.2)', async () => {
+		const screen = await renderInMain(ToggleLinksHarness, {});
+		const open = screen.getByRole('link', { name: 'Open' }).element();
+		const all = screen.getByRole('link', { name: 'All' }).element();
+		const chip = screen.getByText('Chip').element();
+		await inBothThemes(() => {
+			for (const [el, name] of [
+				[open, 'Open'],
+				[all, 'All'],
+				[chip, 'Chip']
+			] as const) {
+				expect(style(el).height, name).toBe('44px');
+				expect(style(el).borderTopLeftRadius, name).toBe('8px');
+			}
+			expect(style(open).backgroundColor).toBe(token('--accent'));
+			expect(style(open).borderColor).toBe(token('--primary'));
+			expect(style(chip).backgroundColor).toBe(token('--accent'));
+			expect(style(all).backgroundColor).toBe(token('--card'));
+			expect(style(all).borderColor).toBe(token('--border'));
+		});
 		await expectNoAxeViolations('component');
 	});
 });
