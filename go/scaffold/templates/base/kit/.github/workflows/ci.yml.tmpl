@@ -184,3 +184,28 @@ jobs:
 [[- if .HasUI]]
           move_main [[.UIImageRepo]]
 [[- end]]
+
+  # The one check a ruleset requires: green only when every other job here succeeded, whatever jobs this ci.yml holds.
+  # A skipped job fails it too: every job runs on every event this workflow runs on, so a skip means a job it needs did
+  # not succeed, or a condition kept it from running. It needs every other job of this file (TestCIGateNeedsEveryJob);
+  # a workflow file of the tenant's own cannot feed it.
+  gate:
+    name: CI Gate
+    if: always()
+    needs: [contracts, api[[if .HasUI]], ui[[end]], image]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jobs="$(jq -r 'keys | join(", ")' <<<"$RESULTS")"
+          [ -n "$jobs" ] || { echo "the gate needs no job" >&2; exit 1; }
+          failed="$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$RESULTS")"
+          if [ -n "$failed" ]; then
+            echo "Not every job succeeded:" >&2
+            echo "$failed" >&2
+            exit 1
+          fi
+          echo "Every job succeeded: ${jobs}"

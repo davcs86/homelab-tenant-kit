@@ -20,6 +20,11 @@ pushed by commit, and only if the commit is still `main`'s head, it also moves e
 a re-run of an older commit leaves `:main` alone and says so in the summary. Each pushed digest is printed in the run's
 summary. Nothing else is published: no other tag, no release.
 
+The last job, `CI Gate` (v1.4.2), needs every other job of `ci.yml` and passes only when each of them succeeded (a
+skipped one fails it). Require that one status check on `main`, from GitHub Actions, in the repository's ruleset: its
+name stays the same whatever jobs your configuration renders. It cannot see a workflow file of your own, such as a
+contract or import smoke next to `ci.yml`: require those checks by their own names as well.
+
 ## Steps
 
 1. **Before merging,** run the core of what CI runs, so `main` stays releasable:
