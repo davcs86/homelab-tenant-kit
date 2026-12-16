@@ -28,6 +28,9 @@ const OPEN_TIMEOUT_MS = 3_000;
 /** Set when this device's storage stopped answering (another tab upgraded the schema): only a reload helps. */
 export const storageLost = writable(false);
 
+/** Counts the stores this document left because the route refused the session as their person's: layouts open again. */
+export const left = writable(0);
+
 /** Set when a newer service worker waits; applyUpdate activates it. */
 export const updateReady = writable(false);
 
@@ -105,14 +108,37 @@ async function open(): Promise<Offline | NoIdentity> {
 		collections,
 		migrate
 	});
-	// Another person signed in: their page is a new document, and this one's entries stay in this database.
-	const outbox = createOutbox({ app: appName, store, cached: !answered, onOtherUser: reload });
+	const mine = identity.userId;
+	const outbox = createOutbox({
+		app: appName,
+		store,
+		cached: !answered,
+		onOtherUser: (userId) => otherUser(mine, userId)
+	});
 	for (const [procedure, handler] of Object.entries(applied)) outbox.onApplied(procedure, handler);
 	outbox.start();
 	return { store: watched(store), outbox, identity };
 }
 
 let opened: Promise<Offline | NoIdentity> | undefined;
+
+/** The session is not mine's: their entries stay in their database, and this document stops using it. */
+function otherUser(mine: string, userId?: string): void {
+	// Named by the server, their identity stored: their page is a new document.
+	if (userId !== undefined) return void reload();
+	// Only refused: no reload, which would open this store again from the record; the record goes instead.
+	opened = forget(mine).then(open).catch(lost);
+	left.update((n) => n + 1);
+}
+
+/** Removes the cached identity if it is still userId's: the server has contradicted it. */
+async function forget(userId: string): Promise<void> {
+	try {
+		if ((await readIdentity(appName))?.userId === userId) await writeIdentity(appName, null);
+	} catch {
+		// A record that cannot be read opens no store either.
+	}
+}
 
 /**
  * The signed-in person's local store and outbox. userId is the user the server rendered the page for: the store is

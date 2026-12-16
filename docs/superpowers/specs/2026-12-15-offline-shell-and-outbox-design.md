@@ -142,10 +142,12 @@ routes read that record.
 - **The open store is the server-known user's.** The `(app)` layout's server load returns the session's user id, and
   the shell opens that user's database or none. The identity record stands in only when the server gave no answer
   (no network, a timeout, a 5xx), never against a user the server named to this document. A sign-in in the same
-  document reopens the store for the person it names. When a server answer names someone else than the open store's
-  user (an upload answered `wrong_user` and `/offline/identity` then naming another user, or another tab announcing
-  its sign-in and the server confirming it), the outbox ends, sends nothing more, and the document is loaded again
-  for whoever is signed in; the first user's database is kept as it is.
+  document reopens the store for the person it names. When a server answer says the session is not the open
+  store's user, the outbox ends, sends nothing more, and the page's handle on that database is closed; the first
+  user's database is kept as it is. `/offline/identity` naming another user (asked when another tab announces its
+  sign-in) loads the document again for that person. An upload answered `wrong_user` names nobody: the document is
+  not loaded again, the identity record is removed if it is still the first user's, and the `(offline)` pages show
+  "Sign in needs a connection" until the server names who is signed in.
 - **Sign-out** (online): the outbox is drained first. Empty: that user's database and identity record are deleted.
   Not empty (uploads refused or failing): the person chooses "Sign out and keep N changes on this device" or "Stay".
   After "Sign out and keep" that user's database and identity record stay on the device. With a network every page
@@ -155,7 +157,7 @@ routes read that record.
   sync status says so, and it resumes after a sign-in as the same `userId`. Entries of another user are never sent:
   each entry carries its `userId`, and the route refuses a batch whose entries do not match the session's user.
   `sign_in` ends only on `/offline/identity` naming the same user. The outbox asks it when it starts, on the `online`
-  event, when the page becomes visible and after `wrong_user`; a tab that is answered tells the others
+  event and when the page becomes visible; a tab that is answered tells the others
   (`BroadcastChannel`, else they poll the identity record), and each of them asks for itself. A tab in `sign_in`
   gives up the drain lease, so a tab that is signed in drains.
 

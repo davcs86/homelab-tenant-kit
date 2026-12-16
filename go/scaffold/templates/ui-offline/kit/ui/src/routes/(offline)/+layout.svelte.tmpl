@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import type { Snippet } from 'svelte';
 	import { Alert, Button, Spinner } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
-	import { offline, type Sync } from '../../lib/offline/client.js';
+	import { left, offline, type Sync } from '../../lib/offline/client.js';
 	import SyncHost from '../../lib/offline/SyncHost.svelte';
 	import Layout from '../../lib/slots/Layout.svelte';
 
@@ -16,9 +16,13 @@
 	let sync = $state<Sync>();
 	const entries = [{ href: '/account', label: 'Account' }, ...nav];
 
-	onMount(() => {
+	// Runs again when the store was left: the pages drawn on it go at once.
+	$effect(() => {
+		if ($left > 0) phase = 'loading';
+		let gone = false;
 		offline().then(
 			(o) => {
+				if (gone) return;
 				if ('reason' in o && o.signedOut)
 					location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
 				else if ('reason' in o) phase = 'no_identity';
@@ -27,8 +31,11 @@
 					phase = 'ready';
 				}
 			},
-			() => (phase = 'unavailable')
+			() => gone || (phase = 'unavailable')
 		);
+		return () => {
+			gone = true;
+		};
 	});
 </script>
 

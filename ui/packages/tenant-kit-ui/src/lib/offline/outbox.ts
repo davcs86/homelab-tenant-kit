@@ -33,8 +33,11 @@ export type OutboxOptions = {
 	timers?: Timers;
 	/** The store was opened from the identity cached on the device: the server is asked who is signed in. */
 	cached?: boolean;
-	/** Called once when the server names another person: the outbox has ended, and sends nothing ever again. */
-	onOtherUser?: () => void;
+	/**
+	 * Called once when the server says the session is another person's: the outbox has ended, sends nothing ever
+	 * again, and the store's handle is closed. userId is that person when the server named them.
+	 */
+	onOtherUser?: (userId?: string) => void;
 };
 
 export interface Outbox {
@@ -178,8 +181,10 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	let failures = 0;
 	// No server answer has named this store's user yet: start, online and visible ask.
 	let unconfirmed = opts.cached === true;
-	// Set when the server named another person: nothing starts this outbox again.
+	// Set when the session proved another person's: nothing starts this outbox again.
 	let ended = false;
+	// An end that came while stopped: it happens at the next start, never for an outbox left stopped.
+	let pendingEnd: { userId?: string } | undefined;
 	let asking: Promise<unknown> | undefined;
 	// The identity record the poll last asked the server about.
 	let askedFor: string | undefined;
@@ -295,13 +300,20 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		return 'stop';
 	}
 
-	/** The server named another person: this outbox ends, its entries kept for their own user. */
-	function end() {
+	/** The session is another person's: this outbox ends, its entries kept for their own user. */
+	function end(userId?: string) {
 		if (ended) return;
+		if (stopped) {
+			pendingEnd = { userId };
+			enterSignIn();
+			return;
+		}
 		ended = true;
 		outbox.stop();
 		enterSignIn();
-		opts.onOtherUser?.();
+		// No write through this handle may reach the first person's database any more.
+		own.db.close();
+		opts.onOtherUser?.(userId);
 	}
 
 	/** Asks who is signed in while that is in doubt, one request at a time. */
@@ -418,8 +430,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		}
 		if (res.status === 409 && isRecord(data)) {
 			if (data.error === 'wrong_user') {
-				enterSignIn();
-				ask();
+				end();
 				return 'stop';
 			}
 			if (data.error === 'reload_needed') {
@@ -604,6 +615,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 				channel.onmessage = onMessage;
 				post({ type: 'hello' });
 			} else schedulePoll();
+			if (pendingEnd) return end(pendingEnd.userId);
 			ask();
 			void kick();
 		},
@@ -671,7 +683,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 				return undefined;
 			}
 			// Another person's session: this store's entries wait for their own user, in their own database.
-			if (identity.userId !== own.userId) end();
+			if (identity.userId !== own.userId) end(identity.userId);
 			else if (asked === signIns) {
 				unconfirmed = false;
 				post({ type: 'identity', userId: identity.userId });

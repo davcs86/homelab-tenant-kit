@@ -3,6 +3,7 @@
 	import { Alert, AlertDialog, Button } from '@hom3lab/tenant-kit-ui';
 	import {
 		holdOutbox,
+		left,
 		offline,
 		postSignOut,
 		signOutOffline,
@@ -33,8 +34,9 @@
 
 	onMount(watchUpdates);
 
-	// Runs again when the server names another user: that person's store and outbox replace the first one's.
+	// Runs again when the server names another user, or refuses this one: the first person's store is let go.
 	$effect(() => {
+		void $left;
 		let gone = false;
 		let release: (() => void) | undefined;
 		let unsubscribe: (() => void) | undefined;

@@ -391,6 +391,56 @@ test("another person signs in in a second tab: the first tab leaves the first pe
 	await listedOnce(page, title);
 });
 
+test("an upload refused as another person's ends the first person's store on the page, whoever can be asked", async ({
+	page,
+	context
+}) => {
+	const title = newTitle();
+	const mine = newTitle();
+	let held = true;
+	const uploads = await recordUploads(context, () => held);
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 waiting')).toBeVisible();
+	const first = ((await onDevice(page)).entries[0] as { userId: string }).userId;
+	let loads = 0;
+	page.on('load', () => loads++);
+	// This tab cannot learn who is signed in: only the route's refusal tells it.
+	await page.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
+
+	const second = await context.newPage();
+	await second.goto('/');
+	await expect(status(second, '1 waiting')).toBeVisible();
+	await primary(second).getByRole('button', { name: 'Sign out' }).click();
+	await second
+		.getByRole('alertdialog', { name: 'Sign out with unsent changes?' })
+		.getByRole('button', { name: 'Sign out and keep 1 change on this device' })
+		.click();
+	await expect(second).toHaveURL(/\/login/);
+	await signIn(second, member);
+	await expect(status(second, 'Synced')).toBeVisible();
+
+	// The first tab's next upload, on the browser's online event, is answered wrong_user.
+	held = false;
+	await context.setOffline(true);
+	await context.setOffline(false);
+	await expect(page.getByRole('heading', { name: 'Sign in needs a connection' })).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveCount(0);
+	expect(uploads.filter((u) => u.users.includes(first)).map((u) => u.status)).toEqual([409]);
+	await page.waitForTimeout(2_500);
+	expect(loads, 'the first tab was loaded again').toBe(0);
+	expect(uploads.filter((u) => u.users.includes(first))).toHaveLength(1);
+
+	// Opened afresh, the page is the second person's, from the record their own tab stored.
+	await page.goto('/items/new');
+	await page.getByLabel('Title').fill(mine);
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	await expect(status(page, /^(Synced|1 not accepted)$/)).toBeVisible();
+	await expectApart(page, first, title, mine);
+	expect(uploads.filter((u) => u.users.includes(first) && u.status !== 409)).toEqual([]);
+	expect(loads).toBe(1);
+});
+
 test('the identity cached for one person never opens their store on a page rendered for another', async ({
 	page,
 	context
