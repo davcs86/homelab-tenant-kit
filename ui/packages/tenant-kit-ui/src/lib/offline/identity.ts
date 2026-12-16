@@ -46,7 +46,7 @@ export function openKitDatabase(app: string): Promise<IDBDatabase> {
 	});
 }
 
-async function withKit<T>(
+export async function withKit<T>(
 	app: string,
 	mode: IDBTransactionMode,
 	fn: (store: IDBObjectStore) => Promise<T> | T,

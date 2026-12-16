@@ -2,6 +2,13 @@ export { OfflineError, type OfflineErrorCode } from './errors.js';
 export type { Entry, EntryState } from './entries.js';
 export { readIdentity, writeIdentity, type Identity } from './identity.js';
 export {
+	createOutbox,
+	type Outbox,
+	type OutboxOptions,
+	type OutboxState,
+	type OutboxStatus
+} from './outbox.js';
+export {
 	openStore,
 	type Collections,
 	type OpenOptions,

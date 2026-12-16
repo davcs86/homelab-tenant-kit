@@ -10,6 +10,7 @@ import {
 } from './entries.js';
 import { assertApp, classify, done, OfflineError, request } from './errors.js';
 import { persistOnce } from './identity.js';
+import { notifyChanged } from './lock.js';
 
 export type Collections = Record<
 	string,
@@ -45,6 +46,26 @@ export interface Store {
 	entries(filter?: { group?: string; states?: EntryState[] }): Promise<Entry[]>;
 	discard(filter: { group?: string; ids?: string[]; states?: EntryState[] }): Promise<number>;
 	destroy(): Promise<void>;
+}
+
+/** The kit's own access to a store, for the outbox; not part of `Store`. */
+export type StoreInternals = {
+	app: string;
+	userId: string;
+	db: IDBDatabase;
+	/** `write`, with `also` adding raw outbox operations to the same transaction. */
+	writeWith<T>(
+		fn: (tx: WriteTx) => T | Promise<T>,
+		also?: (tx: IDBTransaction) => void
+	): Promise<T>;
+};
+
+const internalsOf = new WeakMap<Store, StoreInternals>();
+
+export function internals(store: Store): StoreInternals {
+	const found = internalsOf.get(store);
+	if (!found) throw new OfflineError('schema', 'the store was not opened by openStore');
+	return found;
 }
 
 type Op =
@@ -126,9 +147,10 @@ export async function openStore(o: OpenOptions): Promise<Store> {
 		}
 	};
 
-	const apply = (ops: Op[]): Promise<void> => {
-		if (ops.length === 0) return Promise.resolve();
+	const apply = (ops: Op[], also?: (tx: IDBTransaction) => void): Promise<void> => {
+		if (ops.length === 0 && !also) return Promise.resolve();
 		const names = new Set(ops.map((op) => (op.kind === 'enqueue' ? OUTBOX_STORE : op.collection)));
+		if (also) names.add(OUTBOX_STORE);
 		const tx = db.transaction([...names], 'readwrite', { durability: 'strict' });
 		const finished = done(tx);
 		try {
@@ -137,6 +159,7 @@ export async function openStore(o: OpenOptions): Promise<Store> {
 				else if (op.kind === 'delete') tx.objectStore(op.collection).delete(op.key);
 				else tx.objectStore(OUTBOX_STORE).add(op.entry);
 			}
+			also?.(tx);
 		} catch (e) {
 			finished.catch(() => undefined);
 			tx.abort();
@@ -147,43 +170,46 @@ export async function openStore(o: OpenOptions): Promise<Store> {
 
 	let persisted = false;
 
-	return {
-		write: (fn) =>
-			run(async () => {
-				const ops: Op[] = [];
-				let open = true;
-				const live = () => {
-					if (!open) throw new OfflineError('schema', 'the write transaction has finished');
-				};
-				const tx: WriteTx = {
-					put(collection, value) {
-						live();
-						ops.push({ kind: 'put', collection: known(collection), value });
-					},
-					delete(collection, key) {
-						live();
-						ops.push({ kind: 'delete', collection: known(collection), key });
-					},
-					enqueue(method, message, opts) {
-						live();
-						const entry = buildEntry(o.userId, method, message, opts?.group);
-						ops.push({ kind: 'enqueue', entry });
-						return entry.id;
-					}
-				};
-				let result: Awaited<ReturnType<typeof fn>>;
-				try {
-					result = await fn(tx);
-				} finally {
-					open = false;
+	const writeWith: StoreInternals['writeWith'] = (fn, also) =>
+		run(async () => {
+			const ops: Op[] = [];
+			let open = true;
+			const live = () => {
+				if (!open) throw new OfflineError('schema', 'the write transaction has finished');
+			};
+			const tx: WriteTx = {
+				put(collection, value) {
+					live();
+					ops.push({ kind: 'put', collection: known(collection), value });
+				},
+				delete(collection, key) {
+					live();
+					ops.push({ kind: 'delete', collection: known(collection), key });
+				},
+				enqueue(method, message, opts) {
+					live();
+					const entry = buildEntry(o.userId, method, message, opts?.group);
+					ops.push({ kind: 'enqueue', entry });
+					return entry.id;
 				}
-				await apply(ops);
-				if (!persisted) {
-					persisted = true;
-					void persistOnce(o.app);
-				}
-				return result as never;
-			}),
+			};
+			let result: Awaited<ReturnType<typeof fn>>;
+			try {
+				result = await fn(tx);
+			} finally {
+				open = false;
+			}
+			await apply(ops, also);
+			if (ops.some((op) => op.kind === 'enqueue')) notifyChanged(o.app, o.userId);
+			if (!persisted) {
+				persisted = true;
+				void persistOnce(o.app);
+			}
+			return result as never;
+		});
+
+	const store: Store = {
+		write: (fn) => writeWith(fn),
 
 		read: (collection, key) =>
 			run(async () => {
@@ -222,6 +248,7 @@ export async function openStore(o: OpenOptions): Promise<Store> {
 					c.continue();
 				};
 				await finished;
+				if (count > 0) notifyChanged(o.app, o.userId);
 				return count;
 			}),
 
@@ -236,4 +263,6 @@ export async function openStore(o: OpenOptions): Promise<Store> {
 					})
 			)
 	};
+	internalsOf.set(store, { app: o.app, userId: o.userId, db, writeWith });
+	return store;
 }

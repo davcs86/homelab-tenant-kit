@@ -1,6 +1,7 @@
 import { toJson, type JsonValue, type Message } from '@bufbuild/protobuf';
 import type { GenMessage } from '@bufbuild/protobuf/codegenv2';
-import { OfflineError } from './errors.js';
+import { classify, done, OfflineError } from './errors.js';
+import type { StoreInternals, WriteTx } from './store.js';
 
 export type EntryState = 'waiting' | 'refused' | 'stuck';
 
@@ -75,4 +76,46 @@ export function matches(entry: Entry, f: EntryFilter): boolean {
 		(f.ids === undefined || f.ids.includes(entry.id)) &&
 		(f.states === undefined || f.states.includes(entry.state))
 	);
+}
+
+/** Deletes an acknowledged entry, committing `handler`'s operations in the same transaction. */
+export function acknowledge(
+	store: StoreInternals,
+	entry: Entry,
+	response: JsonValue,
+	handler?: (tx: WriteTx, entry: Entry, response: JsonValue) => void
+): Promise<void> {
+	return store.writeWith(
+		(tx) => handler?.(tx, entry, response),
+		(tx) => {
+			const key = tx.objectStore(OUTBOX_STORE).index('id').getKey(entry.id);
+			key.onsuccess = () => {
+				if (key.result !== undefined) tx.objectStore(OUTBOX_STORE).delete(key.result);
+			};
+		}
+	);
+}
+
+/** Rewrites one entry in place, keeping its sequence; resolves the new entry, or undefined when it is gone. */
+export async function updateEntry(
+	store: StoreInternals,
+	id: string,
+	change: (entry: Entry) => Entry
+): Promise<Entry | undefined> {
+	try {
+		const tx = store.db.transaction(OUTBOX_STORE, 'readwrite', { durability: 'strict' });
+		const finished = done(tx);
+		let updated: Entry | undefined;
+		const cursor = tx.objectStore(OUTBOX_STORE).index('id').openCursor(id);
+		cursor.onsuccess = () => {
+			const c = cursor.result;
+			if (!c) return;
+			updated = change(c.value as Entry);
+			c.update(updated);
+		};
+		await finished;
+		return updated;
+	} catch (e) {
+		throw classify(e);
+	}
 }
