@@ -12,7 +12,8 @@ exercise what the kit lets a tenant replace, which the kit's own defaults cannot
   `ui/e2e/slots.spec.ts` checks each. The configuration's `ui.public_paths` are checked by the kit's own
   `auth.spec.ts`. It also holds a tenant page for kit v1.4's tenant SSO purpose (spec 2026-12-09 G26, Phase 6 Task
   A7): `ui/src/routes/invite/[token]/sso/` starts `{ tenant: 'invite' }` and shows the claims it opens, and
-  `ui/e2e/sso-purpose.spec.ts` checks the round trip on the stub provider, single use and a refusal's way back. For
+  `ui/e2e/sso-purpose.spec.ts` checks the round trip on the stub provider, single use and a refusal's way back, and
+  (kit v1.4.2) that a provider sign-in more than 30 s older than the flow is refused (the stub's `authTimeAgo`). For
   kit v1.4.2's `ui.e2e_role` (Phase 6 Task B9) its `api/acl/roles.yaml` adds `reader`, the configuration's
   `ui.e2e_role`, and its handle answers 404 at `/` to a person holding `member`, the first role without user
   administration, as happybabytracker confines its admin: the kit's own specs that sign in a role's group

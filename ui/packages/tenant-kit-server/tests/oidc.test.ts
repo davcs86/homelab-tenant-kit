@@ -393,6 +393,19 @@ describe('oidc link', () => {
 		expect((await finish({ ...b, cookies: { ...b.cookies, ...signedIn } })).outcome.ok).toBe(true);
 	});
 
+	it("a link's auth_time may be 30 s before the flow started, not 31", async () => {
+		const startS = Math.floor(clock / 1000);
+		for (const [authTime, ok] of [
+			[startS - 30, true],
+			[startS - 31, false]
+		] as const) {
+			issuer.configure({ idToken: { authTime } });
+			const b = await begin(undefined, 'link', signedIn);
+			const { outcome } = await finish({ ...b, cookies: { ...b.cookies, ...signedIn } });
+			expect(outcome.ok, `auth_time ${authTime}`).toBe(ok);
+		}
+	});
+
 	it('a sign-in, unlike a link, does not need auth_time', async () => {
 		issuer.configure({ idToken: { authTime: null } });
 		expect((await finish(await begin())).outcome.ok).toBe(true);
@@ -570,6 +583,25 @@ describe('oidc tenant purpose', () => {
 			const { outcome, ev } = await handOver();
 			expect(outcome, `auth_time ${authTime}`).toMatchObject({ ok: false, purpose: INVITE });
 			expect(ev.jar.has(CLAIMS)).toBe(false);
+		}
+	});
+
+	// Kit v1.4.2, happybabytracker B9c: legacy's rule (OIDC_AUTH_TIME_SKEW_S = 30), pinned at its boundary: a provider
+	// sign-in up to 30 s before the flow started is fresh; one older, or none, is refused back to the page.
+	it("refuses an auth_time more than 30 s before the flow started, or none, back to the tenant's page", async () => {
+		const startS = Math.floor(clock / 1000);
+		for (const [authTime, ok] of [
+			[startS - 30, true],
+			[startS - 31, false],
+			[null, false]
+		] as const) {
+			issuer.configure({ idToken: { authTime } });
+			const { outcome, ev } = await handOver();
+			expect(outcome.ok, `auth_time ${authTime}`).toBe(ok);
+			if (!ok) {
+				expect(outcome).toMatchObject({ purpose: INVITE, to: `${PAGE}?step=confirm&sso=failed` });
+				expect(ev.jar.has(CLAIMS)).toBe(false);
+			}
 		}
 	});
 
