@@ -43,6 +43,7 @@ type chain struct {
 	log     *slog.Logger
 	replay  *store.DB
 	now     func() time.Time
+	prune   func(ctx context.Context, db *store.DB, cutoff int64) error
 }
 
 // MaxRequestBytes caps the request message every handler built with NewHandler reads (kit v1.4.2): 1 MiB, the MCP
@@ -59,6 +60,7 @@ func NewHandler(methods map[string]MethodAccess, auths []Authenticator, authz ac
 		authz:   authz,
 		log:     slog.New(slog.NewJSONHandler(os.Stdout, nil)),
 		now:     time.Now,
+		prune:   pruneReplayKeys,
 	}
 	for _, o := range opts {
 		o(c)

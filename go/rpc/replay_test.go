@@ -2,6 +2,7 @@ package rpc_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -62,6 +63,7 @@ func (e *replayEnv) advance(d time.Duration) {
 type replayConfig struct {
 	noReplay bool // the chain has no WithReplay
 	memory   bool // the reference server keeps its reports in memory and never calls ReplayTx
+	prune    func(ctx context.Context, db *store.DB, cutoff int64) error
 }
 
 // eachDriver runs f on a new, migrated database of each driver.
@@ -97,6 +99,9 @@ func newReplayEnv(t *testing.T, driver string, cfg replayConfig) *replayEnv {
 	opts := []rpc.Option{rpc.WithLogger(slog.New(slog.NewJSONHandler(e.logs, nil))), rpc.WithReplayClock(e.clock)}
 	if !cfg.noReplay {
 		opts = append(opts, rpc.WithReplay(db))
+	}
+	if cfg.prune != nil {
+		opts = append(opts, rpc.WithReplayPrune(cfg.prune))
 	}
 	mux := http.NewServeMux()
 	mux.Handle(refv1connect.NewReportServiceHandler(e.svc, rpc.NewHandler(refv1.Methods, []rpc.Authenticator{sessionAuth{}}, authz, opts...)))
@@ -622,6 +627,41 @@ func TestReplayPanicInCallbackRollsBack(t *testing.T) {
 		}
 		if e.title(t, "r1") != "after" || e.keyRows(t) != 1 {
 			t.Fatalf("title %q, rows %d", e.title(t, "r1"), e.keyRows(t))
+		}
+	})
+}
+
+// TestReplayPruneFailureDoesNotFailTheCall: the prune runs after the commit; its failure is one WARN line, never the
+// call's answer.
+func TestReplayPruneFailureDoesNotFailTheCall(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		failing := func(context.Context, *store.DB, int64) error { return errors.New("simulated deadlock") }
+		e := newReplayEnv(t, driver, replayConfig{prune: failing})
+		res, err := e.update(t, keyed("u1", replayKey, "r1", "kept"))
+		if err != nil {
+			t.Fatalf("a failed prune failed the call: %v", err)
+		}
+		if res.Msg.GetReport().GetTitle() != "kept" || e.title(t, "r1") != "kept" || e.keyRows(t) != 1 {
+			t.Fatalf("title %q, rows %d", e.title(t, "r1"), e.keyRows(t))
+		}
+		var warns []map[string]any
+		for _, l := range logLines(t, e.logs) {
+			switch l["level"] {
+			case "WARN":
+				warns = append(warns, l)
+			case "ERROR":
+				t.Fatalf("an ERROR line: %v", l)
+			}
+		}
+		if len(warns) != 1 || warns[0]["procedure"] != updateProc || warns[0]["cause_error"] != "simulated deadlock" {
+			t.Fatalf("WARN lines %v, want one naming the procedure and the cause", warns)
+		}
+		if line := e.lastLine(t, "rpc"); line["code"] != "ok" || line["cause"] != nil {
+			t.Fatalf("the call's line %v", line)
+		}
+		// The stored answer replays.
+		if again, err := e.update(t, keyed("u1", replayKey, "r1", "kept")); err != nil || again.Header().Get(replayedHdr) != "true" {
+			t.Fatalf("replay after a failed prune: %v", err)
 		}
 	})
 }

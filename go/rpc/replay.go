@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"time"
@@ -41,6 +42,8 @@ type replayStateKey struct{}
 type replayState struct {
 	db        *store.DB
 	now       func() time.Time
+	prune     func(ctx context.Context, db *store.DB, cutoff int64) error
+	log       *slog.Logger
 	userID    string
 	key       string
 	procedure string
@@ -62,7 +65,7 @@ func (c *chain) replayFor(req connect.AnyRequest, rule MethodAccess, p principal
 	if c.replay == nil {
 		return nil, nil
 	}
-	st := &replayState{db: c.replay, now: c.now, procedure: req.Spec().Procedure}
+	st := &replayState{db: c.replay, now: c.now, prune: c.prune, log: c.log, procedure: req.Spec().Procedure}
 	if !carried {
 		return st, nil
 	}
@@ -149,10 +152,6 @@ func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, erro
 	if len(b) > maxReplayResponse {
 		return zero, st.fail(ctx, causeTooLarge, nil)
 	}
-	// Pruned last, so the rows it locks are held only until the commit.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM idempotency_keys WHERE created_at < $1`, cutoff); err != nil {
-		return zero, st.fail(ctx, causeStore, err)
-	}
 	if _, err := tx.ExecContext(ctx, `UPDATE idempotency_keys SET response = $1 WHERE user_id = $2 AND key = $3`,
 		b, st.userID, st.key); err != nil {
 		return zero, st.fail(ctx, causeStore, err)
@@ -160,7 +159,17 @@ func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, erro
 	if err := tx.Commit(); err != nil {
 		return zero, st.fail(ctx, causeStore, err)
 	}
+	// Housekeeping, after the commit and outside the transaction: its failure must never fail the write.
+	if err := st.prune(ctx, st.db, cutoff); err != nil {
+		st.log.WarnContext(ctx, "replay prune failed", slog.String("procedure", st.procedure), slog.String("cause_error", err.Error()))
+	}
 	return res, nil
+}
+
+// pruneReplayKeys deletes the key rows created before cutoff, Unix seconds.
+func pruneReplayKeys(ctx context.Context, db *store.DB, cutoff int64) error {
+	_, err := db.Writer().ExecContext(ctx, `DELETE FROM idempotency_keys WHERE created_at < $1`, cutoff)
+	return err
 }
 
 // The causes the call's log line carries for an internal answer.
