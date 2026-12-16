@@ -1,6 +1,9 @@
 # Offline shell and outbox for tenant UIs — design
 
-Date: 2026-12-15. Status: awaiting approval.
+Date: 2026-12-15. Status: approved by the owner 2026-12-16; re-based the same day onto kit `main` at `0843a0b`
+(v1.4.1 plus the v1.4.2 work), after being written against v1.3.5 by mistake. What the re-base changed: § 9 (v1.4
+already has `ui.public_paths`), § 3 (`WhoAmI` already returns the session's expiry), § 5's migration number, the
+worker's place beside a tenant's own (§ 2), and the constraints below.
 
 ## Intent
 
@@ -19,9 +22,11 @@ kit, opt-in, so later tenants get it too, and picked the "shell plus outbox" sha
 - A queued write is never lost silently and never applied twice: not by a retry, a second tab, a crash between the
   API's commit and the browser's acknowledgement, or a session that ended while offline.
 - A tenant without the key behaves as it does today. Its generated files change only in the kit-owned places this
-  document names (the hooks' `(public)` pass-through, the chain's wiring in `main.go`, the generated tables, one kit
-  migration); `upgrade-from` stays green. No gate proves byte identity.
-- A tenant can declare pages reachable without a session (trackstand's shared-ride page needs one; § 9).
+  document names (the hooks' 401 rule, the chain's wiring in `main.go`, the generated tables, one kit migration),
+  each listed with its reason in `testdata/v1.3.5/changes.yaml` as the regeneration test requires; `upgrade-from`
+  stays green.
+- A page a tenant makes reachable without a session (v1.4's `ui.public_paths`) can call the API without the UI
+  server's own privilege (trackstand's shared-ride page; § 9).
 
 ## Non-goals
 
@@ -61,7 +66,16 @@ kit, opt-in, so later tenants get it too, and picked the "shell plus outbox" sha
 - Design principle 4 (`ui/design-system/DESIGN.md`): "Server is the source of truth, JavaScript is an enhancement",
   enforced by the `no-js` Playwright project. An offline screen cannot meet it. § 7 states the exception; **it is an
   owner decision this document asks for.**
-- `hooks.server.ts` is kit-owned and its `PUBLIC` set is fixed: no tenant page is reachable without a session.
+- `hooks.server.ts` is kit-owned. Since v1.4 a tenant lists its own anonymous paths in `ui.public_paths`, and has
+  three slots under `ui/src/lib/slots/` (`Layout.svelte`, `account.ts`, `handle.ts`), tenant-owned and written once.
+- Since v1.4.2 `ui/tsconfig.json` leaves `src/service-worker` out, because a tenant may write its own worker (kit
+  CI's `api-ui-local-sso-v14` overlay has one). Nothing in the kit provides a worker.
+- Sessions are 12 h by default and configurable since v1.4 (`sessions`: `ttl`, `sliding`, per role); `WhoAmI`
+  returns `expires_at` and `sliding`.
+- Every Connect handler reads at most 1 MiB of a request (v1.4.2). The kit's transactional helpers take the
+  transaction as `XxxTx(ctx, tx *sql.Tx, …)` (`go/acl`, `go/identity`).
+- The regeneration test holds every kit-owned file to its v1.3.5 render except the differences
+  `testdata/v1.3.5/changes.yaml` lists with a reason.
 - The session cookie is `HttpOnly`: client code cannot tell who is signed in.
 - The API client times out after 5 s per call. The platform's default request body limit is 64 KB
   (`body_limits.default`); a route may raise it with the manifest's `body_limit`.
@@ -83,7 +97,10 @@ is set when the tenant is generated (`tenantkit new`; Non-goals). `tenantkit che
 
 ### 2. Shell: service worker and manifest
 
-Kit-owned `ui/src/service-worker.ts`, built and registered by SvelteKit.
+Kit-owned `ui/src/service-worker/index.ts`, built and registered by SvelteKit. With the key the worker is the kit's:
+`tenantkit check` refuses a tenant's own `src/service-worker.*`. A tenant that needs worker code of its own (push
+messages, for one) writes it in a fourth slot, tenant-owned `ui/src/lib/slots/worker.ts`, which the kit's worker
+imports after registering its own listeners; its default does nothing. A slot listener must not answer `fetch`.
 
 - **Precache** on install: the build's immutable files and `static/`, in a cache named by the build version. Old
   caches are deleted on activate.
@@ -112,7 +129,8 @@ Icons are tenant-owned files under `ui/static/icons/` (192, 512, maskable 512), 
 ### 3. Who is signed in, offline
 
 Kit-owned `GET /offline/identity` (session required; without one it answers 401, as `/offline/outbox` does, where
-other paths redirect to `/login`) returns `{userId, username, permissions, sessionExpiresAt}`. The shell calls it on
+other paths redirect to `/login`) returns `{userId, username, permissions, sessionExpiresAt, sliding}`, the last two from `WhoAmI`'s existing
+`expires_at` and `sliding`. The shell calls it on
 every online start and stores the answer in the kit's own IndexedDB database. Offline, the shell and the offline
 routes read that record.
 
@@ -201,7 +219,7 @@ The route holds no state and may be retried whole.
   believes it is protected and is not would be worse than a refusal. The key must be 22–64 characters of
   `[A-Za-z0-9_-]`.
 - Kit table `idempotency_keys(user_id, key, method, request_hash, response, created_at)`, primary key
-  `(user_id, key)`; kit migration `0006_idempotency_keys.sql` in both dialects, applied for every tenant.
+  `(user_id, key)`; kit migration `0007_idempotency_keys.sql` in both dialects, applied for every tenant.
 - Key present, same method and `request_hash` (SHA-256 of the request's deterministic protobuf encoding): the stored
   response is returned and the handler does not run. The log line carries `replayed: true`.
 - Key present, different method or hash: refused `idempotency_key_reused` (`failed_precondition`).
@@ -244,7 +262,8 @@ No new image, service, secret, volume or platform change; `platform-drift` is un
   online."; sent, no message (the sync status changes); refused later, "This couldn't be saved to your account:
   <the refusal's sentence>. It's kept here until you discard it."; stuck, "Something went wrong on our side and
   this hasn't been sent. Try again, or discard it." Screens outside the group keep 8.2 as it is.
-- New component `SyncStatus` (`@hom3lab/tenant-kit-ui`), in the shell header only when `ui.offline` is on: one word
+- New component `SyncStatus` (`@hom3lab/tenant-kit-ui`), in the shell header only when `ui.offline` is on (the
+  kit's layout hands it to the `Layout` slot, whose default, written at `tenantkit new`, places it): one word
   and a count, never colour alone (principle 2): "Synced", "N waiting", "Offline · N waiting", "Sign in to sync",
   "N not accepted". Its "Sign in" action can be deferred by the tenant (`deferSignIn`, with the tenant's
   sentence): a sign-in navigates away, which a screen in the middle of something (trackstand: a ride) must not.
@@ -269,19 +288,16 @@ No new image, service, secret, volume or platform change; `platform-drift` is un
 
 ### 9. Public pages (rides in the same release; independent of `ui.offline`)
 
-Pages under the route group `ui/src/routes/(public)/` are reachable without a session: the kit's `signedIn` handle
-lets through any request whose route id is inside the group. `originGuard` still applies. The group is always
-available (no key); a tenant with no such directory is unchanged.
+v1.4 already lets a tenant make pages reachable without a session: `ui.public_paths`. What it lacks is a safe way
+for such a page to call the API. `api.forService` and `api.forRequest` send the internal token, whose principal
+passes every `service` rule and any permission `roles.yaml` gives the internal service (`go/rpc/chain.go`,
+`go/acl/store.go`): a page open to the internet would hold the UI server's full privilege.
 
-Their server code must not use the UI server's own privilege: `api.forService` and `api.forRequest` send the internal
-token, whose principal passes every `service` rule and any permission `roles.yaml` gives the internal service
-(`go/rpc/chain.go`, `go/acl/store.go`). `tenant-kit-server` gains `api.anonymous()`: the same typed clients with no
-`Authorization` header, so the API sees an anonymous caller and only RPCs whose `access` is `public` answer.
-`tenantkit check` refuses a file under the group that references `forService`, `forRequest`, `locals.user` or the
-internal token. That check is a lint, not a boundary (a helper module outside the group can still be imported): the
-`add-screen` skill says so, and a tenant's review covers it. The API cannot see the visitor's address on an anonymous
-call (it trusts `X-Client-Address` only beside the internal token), so throttling such pages is the manifest's
-`rate_limits` at the edge, as for login.
+`tenant-kit-server` gains `api.anonymous()`: the same typed clients with no `Authorization` header, so the API sees
+an anonymous caller and only RPCs whose `access` is `public` answer. The `add-screen` skill says a public page uses
+nothing else. No `tenantkit check` rule: a path-based lint would be evaded by one helper import and would read as a
+guarantee it is not. The API cannot see the visitor's address on an anonymous call (it trusts `X-Client-Address`
+only beside the internal token), so throttling such pages is the manifest's `rate_limits` at the edge, as for login.
 
 ### 10. Failure modes
 
@@ -347,4 +363,5 @@ call (it trusts `X-Client-Address` only beside the internal token), so throttlin
 - `rpc.ReplayTx`'s callback returns the response (§ 5).
 - Public pages get an anonymous API client instead of the UI server's internal one (§ 9).
 - The offline key is covered by two covering-set configurations, not by the cross product (§ 11).
-- The public-pages group ships in this release and document although it does not depend on the key (§ 9).
+- `api.anonymous()` ships in this release and document although it does not depend on the key (§ 9).
+- With the key the kit owns the service worker and gives the tenant a `worker.ts` slot (§ 2).

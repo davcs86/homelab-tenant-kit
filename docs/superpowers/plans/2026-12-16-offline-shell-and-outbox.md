@@ -2,7 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A tenant generated with `ui: {offline: true}` loads with no network, keeps data in the browser and uploads queued writes exactly once; any tenant can serve pages without a session from a `(public)` route group.
+**Goal:** A tenant generated with `ui: {offline: true}` loads with no network, keeps data in the browser and uploads queued writes exactly once; a public page (`ui.public_paths`) can call the API anonymously.
+
+**Baseline:** kit `main` at `0843a0b` (v1.4.1 released, v1.4.2 in progress). Rebase onto the current `main` before starting and re-check every "Modify" path: the files below were read at that commit.
 
 **Architecture:** Replay-marked RPCs commit their writes and an idempotency row in one transaction (`rpc.ReplayTx`). A kit-owned upload route on the UI server replays outbox entries to the API with the session's authority. A browser library under `@hom3lab/tenant-kit-ui/offline` holds the local store and the outbox; a kit-owned service worker serves a client-rendered shell for the `(offline)` route group.
 
@@ -18,7 +20,9 @@
 - Numbers, verbatim from the spec: entry ≤ 48 KB encoded; batch ≤ 50 entries and ≤ 56 KB; backoff 2 s doubling to 5 min with jitter; lease 30 s; `stuck` after 5 consecutive `server_error`; navigation timeout 3 s; route refuses `createdAt` older than 89 days; key rows kept 90 days; key `^[A-Za-z0-9_-]{22,64}$`; stored response ≤ 64 KiB; manifest `body_limit` ≥ 64KB.
 - Fixed copy (§ 7): "Saved on this phone. It will be sent when you're back online." / "This couldn't be saved to your account: <refusal>. It's kept here until you discard it." / "Something went wrong on our side and this hasn't been sent. Try again, or discard it." / "This screen needs JavaScript" / "You are offline" / "Sign in needs a connection". Sync status words: "Synced", "N waiting", "Offline · N waiting", "Sign in to sync", "N not accepted".
 - The service worker never calls `skipWaiting` on its own and never reloads a client; it caches only build files and the shell.
-- Kit-owned files keep the `tenantkit: generated, do not edit` header; templates use `[[ ]]` delimiters; a new tenant-owned file is written once.
+- Kit-owned files keep the `tenantkit: generated, do not edit` header; templates use `[[ ]]` delimiters; a new tenant-owned file is written once and gets a `tenantFilesSince` entry at the release's version (`go/scaffold/repo.go`).
+- Every kit-owned file whose render changes for a configuration without the key gets an entry, with its reason and test, in `testdata/v1.3.5/changes.yaml` (and the older versions' files where the regeneration test asks): the test fails otherwise.
+- Transaction helpers follow the kit's convention, `XxxTx(ctx, tx *sql.Tx, …)`.
 - The SvelteKit facts in the spec came from current documentation, not 3.3.1's: check `$app/service-worker`, `$app/manifest` and `$app/env` against the pinned version before Task 8 and use the names it has.
 - One deviation from the spec's wording, decided here: the replay mark is a field, `rpc.MethodAccess.Replay`, in the existing generated `Methods` table, not a second table; the option is therefore `rpc.WithReplay(db)`. Task 1 updates the spec's two sentences.
 
@@ -55,7 +59,7 @@
 ### Task 2: Idempotent replay in the API (`rpc.ReplayTx`)
 
 **Files:**
-- Create: `go/migrate/kit/sqlite/0006_idempotency_keys.sql`, `go/migrate/kit/postgres/0006_idempotency_keys.sql`
+- Create: `go/migrate/kit/sqlite/0007_idempotency_keys.sql`, `go/migrate/kit/postgres/0007_idempotency_keys.sql` (0006 is `session_metadata`)
 - Create: `go/rpc/replay.go`, `go/rpc/replay_test.go`
 - Modify: `go/rpc/chain.go` (option, header step, log field), `go/internal/refsvc/server.go` (`UpdateReport` uses `ReplayTx`)
 - Modify: `go/migrate/kit/equivalence_test.go` if it lists migrations
@@ -82,21 +86,20 @@ How it works (the interceptor cannot build a typed Connect response, so the hand
 - [ ] **Step 5:** Add `rpc.WithReplay(db)` to `main.go.tmpl`; `go -C go test ./scaffold/ -run 'TestScaffold|TestRegeneration'` → PASS.
 - [ ] **Step 6:** Commit `feat(rpc): idempotent replay through ReplayTx`.
 
-### Task 3: Session expiry in `WhoAmI`, and the anonymous client
+### Task 3: The anonymous client
 
 **Files:**
-- Modify: `proto/tenantkit/identity/v1/session.proto`, `go/identity/sessionsvc/*.go` and its tests, `go/session/session.go`
 - Modify: `ui/packages/tenant-kit-server/src/client.ts`, `src/index.ts`, `README.md`; Test: `tests/client.test.ts`, `tests/stub-api.ts`
 
 **Interfaces — Produces:**
-- `WhoAmIResponse.session_expires_at` (`google.protobuf.Timestamp`, field 2): set for a session, unset for an access token.
 - `ApiClient.anonymous(): Pick<Clients, 'service'>`: clients that send no `Authorization`, no `x-session-token` and no `x-client-address`.
+- Nothing for session expiry: `WhoAmIResponse.expires_at` and `sliding` exist since v1.4; Task 4 reads them.
 
-- [ ] **Step 1: Failing tests:** Go `TestWhoAmIReturnsSessionExpiry` (equals the expiry `SignIn` returned); TS `anonymous() sends no credential headers` (the stub records headers; none of the three present) and `anonymous() reaches a public method and is refused by a service method` (stub: `GetStatus` public → ok; a `service` method → `unauthenticated`).
-- [ ] **Step 2:** Run both suites → FAIL.
-- [ ] **Step 3:** Implement; regenerate; add the README rows.
-- [ ] **Step 4:** `go -C go test ./identity/... ./session/...` and `pnpm -C ui --filter @hom3lab/tenant-kit-server test` → PASS.
-- [ ] **Step 5:** Commit `feat: session expiry in WhoAmI; api.anonymous()`.
+- [ ] **Step 1: Failing tests:** `anonymous() sends no credential headers` (the stub records headers; none of the three present) and `anonymous() reaches a public method and is refused by a service method` (stub: `GetStatus` public → ok; a `service` method → `unauthenticated`).
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement; add the README row.
+- [ ] **Step 4:** `pnpm -C ui --filter @hom3lab/tenant-kit-server test` → PASS.
+- [ ] **Step 5:** Commit `feat(server): api.anonymous()`.
 
 ### Task 4: The identity and upload routes (`tenant-kit-server`)
 
@@ -108,7 +111,7 @@ How it works (the interceptor cannot build a typed Connect response, so the hand
 - Consumes: `ApiClient.forRequest`, `refusalOf`, `event.locals.user`; `replayProcedures` (Task 1).
 - Produces:
   - `offlineRoutes(options: { api: ApiClient; services: GenService[]; replay: readonly string[] }): { identity: RequestHandler; outbox: RequestHandler }`
-  - `identity` (GET): 401 without a session; else `{ userId, username, permissions, sessionExpiresAt }` (ISO string or null).
+  - `identity` (GET): 401 without a session; else `{ userId, username, permissions, sessionExpiresAt, sliding }` (`sessionExpiresAt` an ISO string or null, both from `WhoAmI`).
   - `outbox` (POST) request: `{ v: 1, entries: OutboxUpload[] }`, `OutboxUpload = { id: string; userId: string; method: string; body: JsonValue; createdAt: string }`.
   - Response 200: `{ results: EntryResult[] }` aligned with `entries`, `EntryResult = { id: string; result: 'applied' | 'duplicate' | 'refused' | 'retry' | 'server_error' | 'not_attempted'; response?: JsonValue; refusal?: { name: string; field?: string }; retryAfterSeconds?: number }`.
   - Batch-level answers: 400 (not JSON, no `entries`, more than 50); 401 `{ results }` with the results so far when the API says `unauthenticated` (and without a session at all); 409 `{ error: 'wrong_user' }`; 409 `{ error: 'reload_needed' }` for any `v` but 1.
@@ -133,7 +136,7 @@ type Collections = Record<string, { keyPath: string | string[]; indexes?: Record
 type EntryState = 'waiting' | 'refused' | 'stuck';
 type Entry = { id: string; userId: string; method: string; body: JsonValue; createdAt: string;
   state: EntryState; attempts: number; serverErrors: number; refusal?: { name: string; field?: string }; group?: string };
-type Identity = { userId: string; username: string; permissions: string[]; sessionExpiresAt: string | null; fetchedAt: string };
+type Identity = { userId: string; username: string; permissions: string[]; sessionExpiresAt: string | null; sliding: boolean; fetchedAt: string };
 
 openStore(opts: { app: string; userId: string; version: number; collections: Collections;
   migrate?: (db: IDBDatabase, from: number) => void }): Promise<Store>;
@@ -210,13 +213,14 @@ Rules: one batch in flight, built from the head of the queue up to 50 entries an
 - [ ] **Step 4:** Docs: principle 4's exception and § 8.2's second table (the four sentences) in `DESIGN.md`; the component and the pattern in `COMPONENTS.md` and `PATTERNS.md`; the offline checks in `VERIFICATION.md`; copy to the vendored set. `pnpm -C ui test` and `go -C go test ./scaffold/ -run 'Skills|Design'` → PASS.
 - [ ] **Step 5:** Commit `feat(ui): sync status and sheet; design system offline rules`.
 
-### Task 8: Scaffold — the key, the hooks, the shell and the kit's routes
+### Task 8: Scaffold — the key, the hooks, the worker and the kit's routes
 
 **Files:**
 - Modify: `go/scaffold/config.go` (`UI.Offline *bool`, `Config.Offline()`, refused without `ui`), `go/scaffold/render.go` (`Offline bool` in the template data; `uiFiles` adds set `ui-offline` when on), `go/scaffold/repo.go` (`Check`/`Upgrade` rules), `go/scaffold/manifest.go` (`body_limit` requirement)
 - Modify: `go/scaffold/templates/ui/kit/ui/src/hooks.server.ts.tmpl`
-- Create (kit-owned, `go/scaffold/templates/ui-offline/kit/ui/`): `src/service-worker.ts.tmpl`, `src/lib/offline/routes.ts.tmpl`, `src/lib/offline/client.ts.tmpl`, `src/lib/server/offline.ts.tmpl`, `src/routes/(offline)/+layout.ts.tmpl`, `src/routes/(offline)/+layout.svelte.tmpl`, `src/routes/(offline)/offline/sync/+page.svelte.tmpl`, `src/routes/(offline)/offline/shell/+page.svelte.tmpl`, `src/routes/offline/identity/+server.ts.tmpl`, `src/routes/offline/outbox/+server.ts.tmpl`, `src/routes/offline/page/+page.svelte.tmpl` (the "You are offline" page, precached), `src/routes/manifest.webmanifest/+server.ts.tmpl`, `e2e/offline.spec.ts.tmpl`
-- Create (tenant-owned, `go/scaffold/templates/ui-offline/tenant/ui/`): `src/lib/offline/collections.ts.tmpl`, `src/lib/offline/app.ts.tmpl`, `static/icons/{icon-192,icon-512,maskable-512}.png`
+- Modify: `go/scaffold/templates/ui/kit/ui/src/routes/(app)/+layout.svelte.tmpl` and `go/scaffold/templates/ui/tenant/ui/src/lib/slots/Layout.svelte.tmpl` (with the key, the layout hands the `Layout` slot a `sync` prop and the default slot places `SyncStatus` in the header); `testdata/v1.3.5/changes.yaml`
+- Create (kit-owned, `go/scaffold/templates/ui-offline/kit/ui/`): `src/service-worker/index.ts.tmpl`, `src/service-worker/tsconfig.json.tmpl`, `src/lib/offline/routes.ts.tmpl`, `src/lib/offline/client.ts.tmpl`, `src/lib/server/offline.ts.tmpl`, `src/routes/(offline)/+layout.ts.tmpl`, `src/routes/(offline)/+layout.svelte.tmpl`, `src/routes/(offline)/offline/sync/+page.svelte.tmpl`, `src/routes/(offline)/offline/shell/+page.svelte.tmpl`, `src/routes/offline/identity/+server.ts.tmpl`, `src/routes/offline/outbox/+server.ts.tmpl`, `src/routes/offline/page/+page.svelte.tmpl` (the "You are offline" page, precached), `src/routes/manifest.webmanifest/+server.ts.tmpl`, `e2e/offline.spec.ts.tmpl`
+- Create (tenant-owned, `go/scaffold/templates/ui-offline/tenant/ui/`): `src/lib/slots/worker.ts.tmpl` (default: no listener), `src/lib/offline/collections.ts.tmpl`, `src/lib/offline/app.ts.tmpl`, `static/icons/{icon-192,icon-512,maskable-512}.png`
 - Test: `go/scaffold/offline_test.go`; `go/scaffold/templates/ui/kit/ui/e2e/nojs.spec.ts.tmpl`
 
 **Interfaces:**
@@ -224,20 +228,22 @@ Rules: one batch in flight, built from the head of the queue up to 50 entries an
 - Produces for tenants: `$lib/offline/client` exports `offline(): Promise<{ store: Store; outbox: Outbox; identity: Identity } | { reason: 'no_identity' }>` (opens the current user's store with the tenant's `collections.ts`, starts the outbox once per page); `collections.ts` exports `collections`, `version`, `migrate`, `names`; `app.ts` exports `displayName`, `shortName`.
 
 Decisions:
-- Hooks, for every tenant: a request whose `event.route.id` starts with `/(public)/` passes without a session; a request without a session whose path starts with `/api/` or `/offline/` gets 401 (empty body), not the redirect.
+- Hooks, for every tenant: a request without a session whose path starts with `/api/` or `/offline/` gets 401 (empty body), not the redirect to `/login?next=…`, unless `ui.public_paths` admits it. Nothing else in the hooks changes; public pages stay `ui.public_paths`.
+- The worker imports `$lib/slots/worker` after adding its own listeners. `Check` refuses a tenant file `ui/src/service-worker.*` when the key is on.
 - `routes.ts`: `offlineRoutes: RegExp[]` built from `import.meta.glob('/src/routes/(offline)/**/+page.svelte')` keys (group names dropped, `[param]` → `[^/]+`).
 - The worker: precache build files, `static/`, `/offline/shell` and `/offline/page` at install; for a navigation matching `offlineRoutes`, race the network against 3 s, then answer with the cached shell; for any other navigation, network only, and on failure the cached `/offline/page`; never cache anything else; on `message` `{ type: 'activate' }` call `skipWaiting`, and nowhere else.
 - First prove the shell: Step 3 below. If a shell fetched from `/offline/shell` does not render another offline route, fall back to fetching each parameter-free `offlineRoutes` URL at install and caching each under its own URL; say which was used in the commit message.
-- `Check` refuses: `+page.server.ts`, `+layout.server.ts` or `+server.ts` under `ui/src/routes/(offline)/`; a file under `ui/src/routes/(public)/` containing `forService`, `forRequest`, `locals.user` or `INTERNAL_API_TOKEN`; `ui.offline: true` when `ui/src/lib/offline/collections.ts` is absent ("ui.offline is set when a tenant is generated; this tenant was generated without it"); with the key, a UI route in `platform-tenant.yml` without `body_limit` of at least 64KB. `Upgrade` refuses the same absent-file case before writing anything.
+- `Check` refuses: `+page.server.ts`, `+layout.server.ts` or `+server.ts` under `ui/src/routes/(offline)/`; `ui.offline: true` when `ui/src/lib/offline/collections.ts` is absent ("ui.offline is set when a tenant is generated; this tenant was generated without it"); with the key, a UI route in `platform-tenant.yml` without `body_limit` of at least 64KB. `Upgrade` refuses the same absent-file case before writing anything.
 - Sign-out with the key on (§ 3): the shell's sign-out control runs client code first. It calls `outbox.kick()`; with no entries left it calls `store.destroy()` and `writeIdentity(app, null)`, then posts to `/logout`; with entries left it opens a dialog with two actions, "Sign out and keep N changes on this device" (posts to `/logout`, deletes nothing) and "Stay". Without JavaScript the existing form posts as today.
 - The offline layout renders the shell from the cached identity, registers nothing itself (SvelteKit registers the worker), shows "Sign in needs a connection" for `no_identity`, and carries `<noscript>` with "This screen needs JavaScript" (through `transformPageChunk` in the hooks when the route is in the group).
 
-- [ ] **Step 1: Failing Go tests** in `offline_test.go`: `TestOfflineNeedsUI`; `TestOfflineOffRendersNoOfflineFiles` (no path contains `offline` or `service-worker`); `TestOfflineOnRendersTheSet`; `TestCheckRefusesServerFilesUnderOfflineGroup`; `TestCheckRefusesInternalClientUnderPublicGroup` (one case per forbidden word); `TestCheckRefusesOfflineWithoutTenantFiles`; `TestUpgradeRefusesOfflineWithoutTenantFiles` (the tree is unchanged afterwards); `TestCheckNeedsBodyLimitWithOffline`.
+- [ ] **Step 1: Failing Go tests** in `offline_test.go`: `TestOfflineNeedsUI`; `TestOfflineOffRendersNoOfflineFiles` (no path contains `offline` or `service-worker`); `TestOfflineOnRendersTheSet`; `TestCheckRefusesServerFilesUnderOfflineGroup`; `TestCheckRefusesATenantWorkerWithOffline`; `TestHooksAnswer401UnderApiAndOffline` (and not for a `ui.public_paths` entry under `/api/`); `TestCheckRefusesOfflineWithoutTenantFiles`; `TestUpgradeRefusesOfflineWithoutTenantFiles` (the tree is unchanged afterwards); `TestCheckNeedsBodyLimitWithOffline`.
 - [ ] **Step 2:** `go -C go test ./scaffold/ -run 'Offline|Check|Upgrade'` → FAIL; implement the Go side → PASS.
 - [ ] **Step 3: The kit-owned e2e** `offline.spec.ts.tmpl` (Chromium, `context.setOffline`): after one online visit, offline, `/offline/sync` renders its heading; a non-offline route shows "You are offline" with links to the offline routes in `nav.ts`; the Cache Storage holds no entry whose URL is `__data.json`, starts with `/offline/identity` or `/offline/outbox`, or is an `(app)` page; a second worker version waits and the page does not reload until the sheet's "Update ready" is used; the sync sheet's empty state; a signed-in `POST /offline/outbox` naming an unmarked method answers `not_replayable`; signed out, `/offline/outbox` and `/api/x` answer 401 and `/account` redirects; `/manifest.webmanifest` is JSON with `display: "standalone"` and the three icons; signing out with an empty outbox removes the user's IndexedDB database (`indexedDB.databases()` no longer lists it). In `nojs.spec.ts.tmpl`, with the key: an offline route shows "This screen needs JavaScript".
 - [ ] **Step 4:** Write the templates. Generate `testdata/configs/api-ui-local-offline.yaml` (create it: `api-ui-local.yaml` plus `ui: {offline: true}`) with `tenantkit new --kit-path`, then in it `pnpm install && pnpm check && scripts/ui-e2e.sh` → PASS.
 - [ ] **Step 5:** `scripts/generated-ui-smoke.sh` on a configuration without the key → PASS (the hooks change is the only difference).
-- [ ] **Step 6:** Commit `feat(scaffold): ui.offline: shell, routes and checks; the (public) group`.
+- [ ] **Step 6:** `go -C go test ./scaffold/ -run 'Regeneration|TenantFilesSince'` → PASS, with the `changes.yaml` entries for the hooks, the `(app)` layout and `tenantkit.sum`.
+- [ ] **Step 7:** Commit `feat(scaffold): ui.offline: worker, routes and checks`.
 
 ### Task 9: The sample, the covering set and upgrade safety
 
@@ -262,9 +268,9 @@ Decisions:
 - Modify: `skills/{add-screen,add-rpc,setup-tenant,platform-manifest}/SKILL.md` and their vendored copies; `go/scaffold/templates/base/kit/.agents/tenantkit.md.tmpl`; `README.md`; `ui/packages/tenant-kit-ui/README.md`; the generated `ui/README.md` template (local data is plaintext in the browser profile; the browser may evict unsent changes)
 - Modify: `testdata/reference/` (overlay states for each sync status and the sheet), baselines by `scripts/reference-tenant.sh --update`, by hand
 
-- [ ] **Step 1:** Write `add-offline-screen`: when to use; a page under `(offline)`, a collection, a replay-marked RPC whose handler does all its work inside `rpc.ReplayTx` with no side effect outside it, `enqueue` in the same `store.write` as the local change, a `names` entry; a `/api/` endpoint for reads; the checks (`tenantkit check`, the handler's twice-with-one-key test, `scripts/ui-e2e.sh`). In `add-screen`: the `(public)` group, `api.anonymous()`, and that the check on the group is a lint, not a boundary.
+- [ ] **Step 1:** Write `add-offline-screen`: when to use; a page under `(offline)`, a collection, a replay-marked RPC whose handler does all its work inside `rpc.ReplayTx` with no side effect outside it, `enqueue` in the same `store.write` as the local change, a `names` entry; a `/api/` endpoint for reads; the checks (`tenantkit check`, the handler's twice-with-one-key test, `scripts/ui-e2e.sh`). In `add-screen`: a page under `ui.public_paths` calls the API through `api.anonymous()` and nothing else.
 - [ ] **Step 2:** `go -C go test ./scaffold/ -run Skills` → PASS (every command a skill cites resolves).
-- [ ] **Step 3:** README rows for `go/rpc` (replay), `tenant-kit-server` (`offlineRoutes`, `anonymous`), `tenant-kit-ui` (`./offline`, `SyncStatus`), the new optional key in "Optional keys", the covering-set count (25 → 27).
+- [ ] **Step 3:** README rows for `go/rpc` (replay), `tenant-kit-server` (`offlineRoutes`, `anonymous`), `tenant-kit-ui` (`./offline`, `SyncStatus`), the new optional key in "Optional keys", the covering-set count (26 → 28).
 - [ ] **Step 4:** Add the reference states and update the baselines; `scripts/reference-tenant.sh` → PASS at zero differing pixels.
 - [ ] **Step 5:** Full gate, as `ci.yml` runs it: `gofmt -l .`, `go vet ./...`, `go test -race ./...` (with PostgreSQL), `pnpm -C ui check && pnpm -C ui lint && pnpm -C ui test && pnpm -C ui build`, `scripts/generated-tenants.sh` over `testdata/configs/*.yaml` → all PASS.
 - [ ] **Step 6:** Commit `docs: offline skills, READMEs and reference baselines`.
