@@ -27,7 +27,8 @@ const usage = `usage: tenantkit <command>
   gen                                                regenerate gen/ from proto/ (TENANTKIT_CODEGEN=local: buf on PATH)
   manifest mem-limit <service>                       print services.<service>.mem_limit of platform-tenant.yml
   roles service-classes                              print the service_classes api/acl/roles.yaml declares, one a line
-  cross-product count | get <index> | plan <batches> the release gate's configurations: how many, one, or their batches`
+  cross-product count | get <index> | plan <batches> the release gate's configurations: how many, one, or their batches
+  cross-product role-sets                            the indices whose UI tests run under every role set, one a line`
 
 var errUsage = errors.New("tenantkit: invalid arguments; see usage")
 
@@ -178,6 +179,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 				return fmt.Errorf("tenantkit: %w", err)
 			}
 			return json.NewEncoder(stdout).Encode(plan)
+		case fs.Arg(0) == "role-sets" && fs.NArg() == 1:
+			indices, err := scaffold.CrossProductRoleSets(docs)
+			if err != nil {
+				return fmt.Errorf("tenantkit: %w", err)
+			}
+			for _, i := range indices {
+				fmt.Fprintln(stdout, i)
+			}
+			return nil
 		}
 		return errUsage
 	default:

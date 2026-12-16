@@ -15,7 +15,9 @@ concurrency:
 
 jobs:
   # Spec 6.12: every configuration `tenantkit cross-product` lists, generated and run, in the batches
-  # `tenantkit cross-product plan` splits them into. The codegen image every batch needs is built here, once.
+  # `tenantkit cross-product plan` splits them into: none ends between two configurations that render the same code,
+  # so a batch runs such code once (generated-tenants.sh), and the UI tests run under every role set only at the
+  # indices `tenantkit cross-product role-sets` lists. The codegen image every batch needs is built here, once.
   prepare:
     runs-on: ubuntu-24.04
     outputs:
