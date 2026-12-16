@@ -3,6 +3,10 @@
 # on it: generated-tenants.sh <work-dir> (<tenantkit.yaml>... | --indices <first> <last>), the indices being those of
 # `tenantkit cross-product`. One failing configuration does not stop the rest; the exit is 0 only when none failed.
 # Steps that cannot tell two tenants with the same files apart run once for them (see code_key).
+# A tenant's UI tests run under the generated role set; under the four edited ones as well only where they can show
+# something new, once per distinct ui/ tree and role set: for --indices, at the indices `tenantkit cross-product
+# role-sets` lists; for configuration files, at every one unless GENERATED_TENANTS_ROLE_SETS=generated (ci.yml sets it
+# for the configurations role-set-configs.sh does not list).
 # Needs Go, Docker, shellcheck, and for a tenant with a UI Node and pnpm; under CI, a PostgreSQL server
 # (TENANTKIT_TEST_POSTGRES).
 set -euo pipefail
@@ -117,16 +121,20 @@ ui_setup() {
   mv "$STATE/kit-ui-packs.new" "$STATE/kit-ui-packs"
 }
 
-# steps_ui <checked>: every role set through the UI's end-to-end and visual tests; "checked" when this ui/ tree
-# already passed pnpm check and its image in this batch.
+# steps_ui <checked> <all|generated>: the UI's end-to-end and visual tests, under every role set or the generated one
+# only; "checked" when this ui/ tree already passed pnpm check and its image in this batch.
 steps_ui() {
-  local dir="$PWD"
+  local dir="$PWD" sets=(--all-role-sets) which="every role set"
+  if [ "$2" = generated ]; then
+    sets=()
+    which="the generated role set (the others run where this ui/ tree and role set come first)"
+  fi
   ui_setup
   # The script refuses a git work tree; this copy's repository only served the freshness check.
   rm -rf .git
-  step "UI: build and exercise every role set against this checkout's kit packages"
+  step "UI: build and exercise $which against this checkout's kit packages"
   KIT_UI_PACKS="$STATE/kit-ui-packs" KIT_UI_BROWSERS="$STATE/kit-ui-browsers" KIT_UI_SKIP_CHECK="${1:+1}" \
-    "$KIT/scripts/generated-ui-smoke.sh" "$dir" --all-role-sets
+    "$KIT/scripts/generated-ui-smoke.sh" "$dir" "${sets[@]}"
 }
 
 # Once per ui/ tree: the UI image builds and runs as uid 10001 on a read-only root.
@@ -160,9 +168,10 @@ code_key() {
   { tree_key .; grep -E '^(identity|external_accounts):' tenantkit.yaml || true; } | sha256sum | cut -d' ' -f1
 }
 
-# one <label> <config> <dir>: one configuration's steps; its result goes to $STATE/result (absent: it failed).
+# one <label> <config> <dir> <all|generated>: one configuration's steps, its UI under those role sets; its result goes
+# to $STATE/result (absent: it failed).
 one() {
-  local label="$1" config="$2" dir="$3" key ui_key="" same checked=""
+  local label="$1" config="$2" dir="$3" role_sets="$4" key ui_key="" same checked=""
   rm -f "$STATE/result"
   codegen_image "$config"
   step "generate"
@@ -182,7 +191,7 @@ one() {
   steps_code
   if [ -n "$ui_key" ]; then
     [ ! -f "$STATE/ui-passed/$ui_key" ] || checked=1
-    steps_ui "$checked"
+    steps_ui "$checked" "$role_sets"
     if [ -z "$checked" ]; then
       steps_ui_only
       echo "$label" >"$STATE/ui-passed/$ui_key"
@@ -198,7 +207,7 @@ if [ "${1:-}" = --one ]; then
   STATE="$2"
   # shellcheck disable=SC1090 # a test's replacements for the steps
   [ -z "${GENERATED_TENANTS_HOOKS:-}" ] || . "$GENERATED_TENANTS_HOOKS"
-  one "$3" "$4" "$5"
+  one "$3" "$4" "$5" "$6"
   exit 0
 fi
 
@@ -220,19 +229,27 @@ batch_setup
 
 labels=()
 configs=()
+role_sets=()
 if [ "${1:-}" = --indices ]; then
   [ "$#" -eq 3 ] && [[ "$2" =~ ^[0-9]+$ ]] && [[ "$3" =~ ^[0-9]+$ ]] && [ "$2" -le "$3" ] || { echo "$USAGE" >&2; exit 2; }
+  "$STATE/bin/tenantkit" cross-product role-sets >"$STATE/role-sets"
   for i in $(seq "$2" "$3"); do
     "$STATE/bin/tenantkit" cross-product get "$i" >"$STATE/configs/$i.yaml"
     labels+=("#$i")
     configs+=("$STATE/configs/$i.yaml")
+    if grep -qx -- "$i" "$STATE/role-sets"; then role_sets+=(all); else role_sets+=(generated); fi
   done
 else
   [ "$#" -gt 0 ] || { echo "$USAGE" >&2; exit 2; }
+  case "${GENERATED_TENANTS_ROLE_SETS:=all}" in
+    all | generated) ;;
+    *) echo "generated-tenants.sh: GENERATED_TENANTS_ROLE_SETS is all or generated, not $GENERATED_TENANTS_ROLE_SETS" >&2; exit 2 ;;
+  esac
   for config in "$@"; do
     [ -f "$config" ] || { echo "generated-tenants.sh: no configuration $config" >&2; exit 2; }
     labels+=("$(basename "$config" .yaml)")
     configs+=("$(cd "$(dirname "$config")" && pwd)/$(basename "$config")")
+    role_sets+=("$GENERATED_TENANTS_ROLE_SETS")
   done
 fi
 
@@ -251,7 +268,7 @@ for n in "${!labels[@]}"; do
   echo "::group::$label: $choices"
   code=0
   # A failed end-to-end run copies its whole logs and Playwright's test-results next to this log (scripts/ui-e2e.sh).
-  E2E_ARTIFACTS="${log%.log}-e2e" timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-30m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
+  E2E_ARTIFACTS="${log%.log}-e2e" timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-30m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" "${role_sets[$n]}" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
   result=failed
   if [ "$code" -eq 0 ] && [ -f "$STATE/result" ]; then result="$(cat "$STATE/result")"; fi
   [ "$code" -ne 124 ] && [ "$code" -ne 137 ] || echo "--- timed out after ${GENERATED_TENANT_TIMEOUT:-30m}" | tee -a "$log"
