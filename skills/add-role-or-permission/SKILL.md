@@ -152,6 +152,31 @@ check, else their last sign-in, else the import. Two things to know:
   Without it nothing checks the directory, so such a user counts only within 24 hours of their last sign-in, and a
   rule built on `ActiveHolders` stops counting holders who have not signed in for a day. A local user has no bound.
 
+## The user-created hook
+
+`api/internal/hooks/usercreated.go` (v1.4.2) is yours too, written once with a body that does nothing.
+`UserCreated(ctx, tx, u identity.CreatedUser)` runs once for each user the kit creates, last, inside the creating
+transaction, for the rows every user of yours needs, such as a profile. `u.ID` is the new user, `u.Username` their
+folded username and `u.Roles` the roles they hold at creation, sorted: the `--role` values of the admin CLI's
+`create`, the roles of the `CreateUser` RPC or of your own `identity.CreateUserTx`, or the roles a first sign-in's
+groups give under `external_accounts: provision`. A user made with `create-external` holds none yet: their roles come
+from their groups when they first sign in, which is not a creation. Write through `tx` only; an error fails the
+creation and rolls back everything, the user included. Assigning a role later does not call it. The generated
+`main.go` installs it with `identity.SetUserCreatedHook(hooks.UserCreated)`, so your own `identity.CreateUserTx` runs
+it too: move a row your code writes after `CreateUserTx` into the hook, or it is written twice.
+
+For example, a profile for every `parent`:
+
+```go
+func UserCreated(ctx context.Context, tx *sql.Tx, u identity.CreatedUser) error {
+	if !slices.Contains(u.Roles, "parent") {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO profiles (user_id) VALUES ($1)`, u.ID)
+	return err
+}
+```
+
 ## Steps
 
 1. **A new permission** starts in the contract: name it on the method (the `add-rpc` skill), then run

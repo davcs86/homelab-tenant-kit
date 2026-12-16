@@ -8,20 +8,27 @@ set -euo pipefail
 usage="usage: $0 <git-ref> <tenantkit.yaml> | $0 --expect-only <git-ref> [ui]"
 
 # expected_adds <git-ref> [ui]: the tenant-owned files this kit adds to a tenant <git-ref> generated, each written only
-# when absent: every release before v1.4.0 gains v1.4.0's pre-change hook; with ui, also v1.4.0's UI slots, which only
-# a tenant with the ui part has. A ref missing from the table is refused, so a new release cannot be tested against a
-# guess. They are printed sorted, as the comparison below lists them.
+# when absent: every release before v1.4.0 gains v1.4.0's pre-change hook and, with ui, v1.4.0's UI slots, which only
+# a tenant with the ui part has; every release before v1.4.2 gains v1.4.2's user-created hook. A ref missing from the
+# table is refused, so a new release cannot be tested against a guess. They are printed sorted, as the comparison below
+# lists them.
 expected_adds() {
   {
     case "$1" in
       v1.0.0) printf '%s\n' api/internal/hooks/roleloss.go api/internal/legacy/import.go api/internal/listeners/listeners.go \
         api/internal/tasks/tasks.go scripts/smoke-contract.sh ;;
       v1.1.0 | v1.2.0) printf '%s\n' api/internal/hooks/roleloss.go ;;
-      v1.3.5) ;;
+      v1.3.5 | v1.4.0 | v1.4.1) ;;
       *) echo "upgrade-from-test.sh: no expected adds for $1; add the ref to expected_adds" >&2; return 2 ;;
     esac
-    printf '%s\n' api/internal/hooks/prechange.go
-    [ "${2:-}" != ui ] || printf '%s\n' ui/src/lib/slots/Layout.svelte ui/src/lib/slots/account.ts ui/src/lib/slots/handle.ts
+    case "$1" in
+      v1.4.*) ;;
+      *)
+        printf '%s\n' api/internal/hooks/prechange.go
+        [ "${2:-}" != ui ] || printf '%s\n' ui/src/lib/slots/Layout.svelte ui/src/lib/slots/account.ts ui/src/lib/slots/handle.ts
+        ;;
+    esac
+    printf '%s\n' api/internal/hooks/usercreated.go
   } | sort
   return "${PIPESTATUS[0]}"
 }
