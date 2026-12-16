@@ -4,7 +4,7 @@ import type { Collections } from '@hom3lab/tenant-kit-ui/offline';
  * What the app keeps on the device for each person: one IndexedDB object store per collection, with its key path and
  * indexes (lib/offline/client.ts opens them). Raise version whenever collections change; migrate runs in the upgrade.
  */
-export const collections: Collections = {};
+export const collections: Collections = { items: { keyPath: 'id' } };
 export const version = 1;
 export function migrate(db: IDBDatabase, from: number): void {
 	void db;
@@ -12,4 +12,6 @@ export function migrate(db: IDBDatabase, from: number): void {
 }
 
 /** The sync sheet's name for each replayable method (its procedure, /package.Service/Method); unnamed ones show it. */
-export const names: Record<string, string> = {};
+export const names: Record<string, string> = {
+	'/[[.Pkg]].v1.[[.Service]]/CreateItem': 'Add item'
+};

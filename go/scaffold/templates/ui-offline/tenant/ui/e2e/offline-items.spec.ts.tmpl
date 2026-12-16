@@ -1,0 +1,228 @@
+import { randomBytes } from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { origin, person, signIn } from './env';
+import { viewport, WIDTHS } from './views';
+
+// The sample's offline path (spec 2026-12-15 §11): an item added on /items/new is saved on the device, waits, and
+// reaches the server's list exactly once.
+
+const SAVED = "Saved on this phone. It will be sent when you're back online.";
+
+const newTitle = () => `Item ${randomBytes(4).toString('hex')}`;
+
+/** Waits until this page's origin has an active worker, so the (offline) pages load with the network gone. */
+async function workerActive(page: Page) {
+	await page.evaluate(async () => {
+		const reg = await navigator.serviceWorker.ready;
+		const worker = reg.active!;
+		if (worker.state !== 'activated')
+			await new Promise<void>((resolve) =>
+				worker.addEventListener('statechange', () => worker.state === 'activated' && resolve())
+			);
+	});
+}
+
+/** The header's sync status, by the words it shows. */
+const status = (page: Page, words: string | RegExp) => page.getByRole('link', { name: words });
+
+/** Signs in, then adds an item on /items/new, with the network gone when offline is set. */
+async function addItem(page: Page, context: BrowserContext, title: string, offline: boolean) {
+	await signIn(page, person);
+	await workerActive(page);
+	// The status shows once the page has cached who is signed in, which the offline pages read.
+	await expect(status(page, 'Synced')).toBeVisible();
+	if (offline) await context.setOffline(true);
+	const res = await page.goto('/items/new');
+	if (offline) expect(res?.fromServiceWorker()).toBe(true);
+	await page.getByLabel('Title').fill(title);
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+}
+
+/** The server's list shows title exactly once. */
+async function listedOnce(page: Page, title: string) {
+	await page.goto('/items');
+	await expect(page.getByRole('cell', { name: title, exact: true })).toHaveCount(1);
+}
+
+/** Adds an item the API refuses: a title over the proto's 200 characters, past the field's own limit. */
+async function addRefused(page: Page) {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/items/new');
+	const field = page.getByLabel('Title');
+	await field.evaluate((el) => el.removeAttribute('maxlength'));
+	await field.fill('x'.repeat(201));
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	await expect(status(page, '1 not accepted')).toBeVisible();
+}
+
+test.afterEach(async ({ context }) => context.setOffline(false));
+
+for (const theme of ['light', 'dark'] as const) {
+	test.describe(`${theme} theme`, () => {
+		test.use({ colorScheme: theme });
+		test.beforeEach(async ({ context }) => {
+			await context.addCookies([{ name: 'tenantkit_theme', value: theme, url: origin }]);
+		});
+
+		test('Items and Add item, refused and saved, pass axe at 390, 980 and 1280 px', async ({
+			page
+		}) => {
+			await signIn(page, person);
+			const axe = async (where: string) => {
+				await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+				const { violations } = await new AxeBuilder({ page }).analyze();
+				expect.soft(violations, where).toEqual([]);
+			};
+			for (const width of WIDTHS) {
+				await page.setViewportSize(viewport(width));
+				await page.goto('/items');
+				await expect(page.getByRole('heading', { level: 1, name: 'Items' })).toBeVisible();
+				await axe(`Items at ${width} px`);
+				await page.goto('/items/new');
+				await page.getByRole('button', { name: 'Add item' }).click();
+				await expect(page.getByText('Check the fields with a message.')).toBeVisible();
+				await axe(`Add item, refused, at ${width} px`);
+				await page.getByLabel('Title').fill(newTitle());
+				await page.getByRole('button', { name: 'Add item' }).click();
+				await expect(page.getByText(SAVED)).toBeVisible();
+				await axe(`Add item, saved, at ${width} px`);
+			}
+		});
+	});
+}
+
+test('a blank title is refused on the device, and nothing is saved', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/items/new');
+	await page.getByLabel('Title').fill('   ');
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText('Check the fields with a message.')).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveAttribute('aria-invalid', 'true');
+	await expect(page.getByText(SAVED)).toBeHidden();
+	await expect(status(page, 'Synced')).toBeVisible();
+});
+
+test('an item added offline is saved, waits, and reaches the list exactly once', async ({
+	page,
+	context
+}) => {
+	const title = newTitle();
+	await addItem(page, context, title, true);
+	await expect(status(page, /^(Offline · )?1 waiting$/)).toBeVisible();
+	await context.setOffline(false);
+	await expect(status(page, 'Synced')).toBeVisible();
+	await listedOnce(page, title);
+});
+
+test('when the answer to the first upload is lost, the second delivery adds nothing', async ({
+	page,
+	context
+}) => {
+	const title = newTitle();
+	await addItem(page, context, title, true);
+	const answers: string[] = [];
+	// The batch reaches the API and is applied; only its first answer is lost, so the outbox sends it again.
+	await context.route('**/offline/outbox', async (route) => {
+		const response = await route.fetch();
+		const { results } = (await response.json()) as { results: { result: string }[] };
+		answers.push(results.map((r) => r.result).join());
+		if (answers.length === 1) await route.abort('failed');
+		else await route.fulfill({ response });
+	});
+	await context.setOffline(false);
+	// The retry waits out the backoff of two failed sends: up to 2 s, then 4 s.
+	await expect(status(page, 'Synced')).toBeVisible({ timeout: 15_000 });
+	expect(answers).toEqual(['applied', 'duplicate']);
+	await context.unrouteAll();
+	await listedOnce(page, title);
+});
+
+test('the session ends while a change waits: "Sign in to sync", then "Synced" after signing in', async ({
+	page,
+	context
+}) => {
+	const title = newTitle();
+	await addItem(page, context, title, true);
+	await context.clearCookies();
+	await context.setOffline(false);
+	await expect(status(page, 'Sign in to sync')).toBeVisible();
+	await signIn(page, person);
+	await expect(status(page, 'Synced')).toBeVisible();
+	await listedOnce(page, title);
+});
+
+test('a change the API refuses is not accepted, and Discard removes it', async ({ page }) => {
+	await addRefused(page);
+	await status(page, '1 not accepted').click();
+	await expect(page).toHaveURL('/offline/sync');
+	await expect(page.getByText(/^This couldn't be saved to your account: /)).toHaveText(
+		/^This couldn't be saved to your account: .*title.*\. It's kept here until you discard it\.$/,
+		{ useInnerText: true }
+	);
+	await page.getByRole('button', { name: 'Discard' }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+	await expect(page.getByText('Nothing is waiting to be sent.')).toBeVisible();
+});
+
+test('a change whose upload keeps failing on the server is stuck after five attempts, and Try again sends it', async ({
+	page,
+	context
+}) => {
+	test.setTimeout(120_000);
+	const title = newTitle();
+	let attempts = 0;
+	// The API cannot be made to fail on demand, so the route's answer stands in for an internal error.
+	await context.route('**/offline/outbox', async (route) => {
+		attempts++;
+		const { entries } = route.request().postDataJSON() as { entries: { id: string }[] };
+		await route.fulfill({
+			json: {
+				results: entries.map((e, i) => ({
+					id: e.id,
+					result: i === 0 ? 'server_error' : 'not_attempted'
+				}))
+			}
+		});
+	});
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 not accepted')).toBeVisible({ timeout: 60_000 });
+	expect(attempts).toBe(5);
+	await status(page, '1 not accepted').click();
+	await expect(
+		page.getByText(
+			"Something went wrong on our side and this hasn't been sent. Try again, or discard it."
+		)
+	).toBeVisible();
+	await context.unrouteAll();
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.getByText('Nothing is waiting to be sent.')).toBeVisible();
+	await listedOnce(page, title);
+});
+
+test('signing out with a refused change asks first, and the change is still here at the next sign-in', async ({
+	page
+}) => {
+	await addRefused(page);
+	const signOut = () =>
+		page
+			.getByRole('navigation', { name: 'Primary' })
+			.getByRole('button', { name: 'Sign out' })
+			.click();
+	const dialog = page.getByRole('alertdialog', { name: 'Sign out with unsent changes?' });
+	await signOut();
+	await expect(dialog.getByRole('button', { name: 'Stay' })).toBeVisible();
+	await dialog.getByRole('button', { name: 'Stay' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(status(page, '1 not accepted')).toBeVisible();
+	await signOut();
+	await dialog.getByRole('button', { name: 'Sign out and keep 1 change on this device' }).click();
+	await expect(page).toHaveURL(/\/login/);
+	await signIn(page, person);
+	await expect(status(page, '1 not accepted')).toBeVisible();
+	await page.goto('/offline/sync');
+	await expect(page.getByText(/^This couldn't be saved to your account: /)).toBeVisible();
+});

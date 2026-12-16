@@ -167,3 +167,32 @@ func TestEveryV11OptionIsCovered(t *testing.T) {
 func sameParts(a, b []string) bool {
 	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
+
+// The offline sample runs on both stores and with both sign-ins (spec 2026-12-15 §11): its SQL and its e2e sign-in
+// differ between them, so ui.offline is covered with each.
+func TestOfflineIsCoveredOnBothStoresAndSignIns(t *testing.T) {
+	stores, signIns := map[string]bool{}, map[string]bool{}
+	for name, b := range coveringSet(t) {
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !cfg.Offline() {
+			continue
+		}
+		stores[cfg.Store] = true
+		for _, id := range cfg.Identity {
+			signIns[id] = true
+		}
+	}
+	for _, s := range []string{"sqlite", "postgres"} {
+		if !stores[s] {
+			t.Errorf("no covering configuration sets ui.offline with store %s", s)
+		}
+	}
+	for _, id := range []string{"local", "sso"} {
+		if !signIns[id] {
+			t.Errorf("no covering configuration sets ui.offline with identity %s", id)
+		}
+	}
+}

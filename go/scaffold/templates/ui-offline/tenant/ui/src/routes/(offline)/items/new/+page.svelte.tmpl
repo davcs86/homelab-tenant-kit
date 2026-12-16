@@ -1,0 +1,104 @@
+<script lang="ts">
+	import { create } from '@bufbuild/protobuf';
+	import {
+		Alert,
+		Button,
+		Field,
+		FormCancel,
+		FormErrorSummary,
+		FormFrame,
+		Input,
+		PageHeader
+	} from '@hom3lab/tenant-kit-ui';
+	import { appName } from '../../../../lib/app.js';
+	import {
+		[[.Service]],
+		CreateItemRequestSchema
+	} from '../../../../lib/gen/[[.Pkg]]/v1/[[.Pkg]]_pb.js';
+	import { offline } from '../../../../lib/offline/client.js';
+
+	// Saved on this device first (PATTERNS P15): one store.write puts the item and queues CreateItem, so both or
+	// neither are kept. The item's id is the client's, and its group, so a replay names the same item.
+	const createItem = {
+		procedure: `/${[[.Service]].typeName}/${[[.Service]].method.createItem.name}`,
+		input: CreateItemRequestSchema
+	};
+
+	let title = $state('');
+	let titleError = $state<string>();
+	let saved = $state(false);
+	let failed = $state(false);
+	let busy = $state(false);
+
+	/** 128 random bits, base64url: the form CreateItem's id takes. */
+	function newId(): string {
+		const bytes = crypto.getRandomValues(new Uint8Array(16));
+		return btoa(String.fromCharCode(...bytes))
+			.replaceAll('+', '-')
+			.replaceAll('/', '_')
+			.replace(/=+$/, '');
+	}
+
+	async function submit(event: SubmitEvent) {
+		event.preventDefault();
+		if (busy) return;
+		saved = false;
+		failed = false;
+		const value = title.trim();
+		titleError = value === '' ? 'Enter a title' : undefined;
+		if (titleError) return;
+		busy = true;
+		try {
+			const o = await offline();
+			// The layout shows why there is no store.
+			if ('reason' in o) return;
+			const id = newId();
+			await o.store.write((tx) => {
+				tx.put('items', { id, title: value });
+				tx.enqueue(createItem, create(CreateItemRequestSchema, { id, title: value }), {
+					group: id
+				});
+			});
+			title = '';
+			saved = true;
+		} catch {
+			failed = true;
+		} finally {
+			busy = false;
+		}
+	}
+</script>
+
+<FormFrame documentTitle="Add item · {appName}">
+	{#snippet chrome()}
+		<PageHeader title="Add item" back={{ href: '/items', label: 'Items' }} />
+	{/snippet}
+	<form class="flex flex-col gap-3.5" novalidate onsubmit={submit}>
+		<FormErrorSummary
+			title="Check the fields with a message."
+			errors={titleError ? [{ field: 'title', message: titleError }] : []}
+		/>
+		{#if saved}
+			<Alert.Root>
+				<Alert.Description>
+					Saved on this phone. It will be sent when you're back online.
+				</Alert.Description>
+			</Alert.Root>
+		{:else if failed}
+			<Alert.Root variant="destructive">
+				<Alert.Description>
+					Couldn't save. This device's storage is not available to this app.
+				</Alert.Description>
+			</Alert.Root>
+		{/if}
+		<Field label="Title" id="title" error={titleError}>
+			{#snippet children(control)}
+				<Input {...control} bind:value={title} name="title" autocomplete="off" maxlength={200} />
+			{/snippet}
+		</Field>
+		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+			<Button type="submit" size="lg" disabled={busy}>Add item</Button>
+			<FormCancel href="/items" />
+		</div>
+	</form>
+</FormFrame>

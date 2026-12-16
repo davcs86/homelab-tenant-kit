@@ -2,9 +2,11 @@
 package store
 
 import (
-	"context"
+	"context"[[if .Offline]]
+	"database/sql"
+	"errors"[[else]]
 	"crypto/rand"
-	"encoding/hex"
+	"encoding/hex"[[end]]
 	"fmt"[[if and .Postgres .ACL.ResourceGrants]]
 	"strconv"[[end]][[if .ACL.ResourceGrants]]
 	"strings"[[end]]
@@ -19,6 +21,23 @@ type Item struct {
 	Title string
 }
 
+[[if .Offline -]]
+// ErrItemExists is CreateItemTx's answer when the id is taken.
+var ErrItemExists = errors.New("store: the item exists")
+
+// CreateItemTx adds an item with the client's id in tx; it never replaces one.
+func CreateItemTx(ctx context.Context, tx *sql.Tx, id, title string) (Item, error) {
+	it := Item{ID: id, Title: title}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO items (id, title, created_at) VALUES [[if .Postgres]]($1, $2, $3)[[else]](?, ?, ?)[[end]]`,
+		it.ID, it.Title, time.Now().Unix()); err != nil {
+		if kitstore.IsUniqueViolation(err) {
+			return Item{}, ErrItemExists
+		}
+		return Item{}, fmt.Errorf("store: create item: %w", err)
+	}
+	return it, nil
+}
+[[- else -]]
 // CreateItem adds an item with a random id.
 func CreateItem(ctx context.Context, db *kitstore.DB, title string) (Item, error) {
 	var b [16]byte
@@ -32,6 +51,7 @@ func CreateItem(ctx context.Context, db *kitstore.DB, title string) (Item, error
 	}
 	return it, nil
 }
+[[- end]]
 [[if .ACL.ResourceGrants]]
 // ListItems returns every item when all is set, otherwise the items whose id is in ids.
 func ListItems(ctx context.Context, db *kitstore.DB, all bool, ids []string) ([]Item, error) {
