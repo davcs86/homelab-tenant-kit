@@ -99,6 +99,8 @@ func TestCheckNeedsTheTenantWorkflow(t *testing.T) {
 		{"on:\n  pull_request: {}\n" + job, "on: workflow_call"},
 		{"on: workflow_call\n", "no jobs"},
 		{"on: [workflow_call\n", "not YAML"},
+		{"on: workflow_call\nconcurrency: {group: x, cancel-in-progress: true}\n" + job, "concurrency"},
+		{"on: workflow_call\njobs:\n  mine:\n    concurrency: mine\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo\n", "concurrency"},
 	} {
 		if err := os.WriteFile(path, []byte(c.body), 0o644); err != nil {
 			t.Fatal(err)

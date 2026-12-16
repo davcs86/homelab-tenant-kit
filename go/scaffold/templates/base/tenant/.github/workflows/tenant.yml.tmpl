@@ -2,7 +2,9 @@
 # and its CI Gate passes only when every job here succeeds too. It is yours: tenantkit writes it once and never again.
 # Replace the job below with your own (a contract test, an import smoke, ...), or call another workflow of yours from
 # here (uses: ./.github/workflows/<file>.yml). It runs with contents: read and no secrets, and must stay a reusable
-# workflow (on: workflow_call, at least one job): go tool tenantkit check says so otherwise.
+# workflow (on: workflow_call, at least one job) with no concurrency group: it runs under ci.yml's name, so a group here
+# would cancel the run that called it (ci.yml already cancels a pull request's superseded runs). go tool tenantkit check
+# says so otherwise.
 name: tenant
 
 on:
