@@ -9,7 +9,8 @@ usage="usage: $0 <git-ref> <tenantkit.yaml> | $0 --expect-only <git-ref> [ui]"
 
 # expected_adds <git-ref> [ui]: the tenant-owned files this kit adds to a tenant <git-ref> generated, each written only
 # when absent: every release before v1.4.0 gains v1.4.0's pre-change hook and, with ui, v1.4.0's UI slots, which only
-# a tenant with the ui part has; every release before v1.4.2 gains v1.4.2's user-created hook. A ref missing from the
+# a tenant with the ui part has; every release before v1.4.2 gains v1.4.2's user-created hook and tenant workflow
+# (.github/workflows/tenant.yml). A ref missing from the
 # table is refused, so a new release cannot be tested against a guess. They are printed sorted, as the comparison below
 # lists them.
 expected_adds() {
@@ -28,7 +29,7 @@ expected_adds() {
         [ "${2:-}" != ui ] || printf '%s\n' ui/src/lib/slots/Layout.svelte ui/src/lib/slots/account.ts ui/src/lib/slots/handle.ts
         ;;
     esac
-    printf '%s\n' api/internal/hooks/usercreated.go
+    printf '%s\n' api/internal/hooks/usercreated.go .github/workflows/tenant.yml
   } | sort
   return "${PIPESTATUS[0]}"
 }

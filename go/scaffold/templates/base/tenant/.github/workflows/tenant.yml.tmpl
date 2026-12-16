@@ -1,0 +1,18 @@
+# Your own CI jobs: .github/workflows/ci.yml (kit-owned) calls this workflow on every pull request and push to main,
+# and its CI Gate passes only when every job here succeeds too. It is yours: tenantkit writes it once and never again.
+# Replace the job below with your own (a contract test, an import smoke, ...), or call another workflow of yours from
+# here (uses: ./.github/workflows/<file>.yml). It runs with contents: read and no secrets, and must stay a reusable
+# workflow (on: workflow_call, at least one job): go tool tenantkit check says so otherwise.
+name: tenant
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tenant:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "No jobs of the tenant's own yet; add them to .github/workflows/tenant.yml."

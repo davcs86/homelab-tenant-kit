@@ -1,0 +1,143 @@
+package scaffold
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// tenantWorkflow is the tenant-owned reusable workflow v1.4.2 adds (owner decision 2026-12-16): ci.yml calls it, so
+// CI Gate covers the tenant's own jobs.
+const tenantWorkflow = ".github/workflows/tenant.yml"
+
+// TestCICallsTheTenantWorkflow: every covering configuration renders the tenant-owned tenant.yml, a reusable workflow
+// (on: workflow_call) with one no-op job, and a ci.yml whose job tenant calls it with contents: read and no secret;
+// CI Gate needs that job (TestCIGateNeedsEveryJob holds the gate to every job).
+func TestCICallsTheTenantWorkflow(t *testing.T) {
+	for name, b := range coveringSet(t) {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := ParseConfig(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files, err := Render(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(files, func(f File) bool { return f.Path == tenantWorkflow })
+			if i < 0 {
+				t.Fatalf("%s is not rendered", tenantWorkflow)
+			}
+			if files[i].Owner != Tenant {
+				t.Errorf("%s is kit-owned; it is the tenant's", tenantWorkflow)
+			}
+			if problem := reusableWorkflowProblem(files[i].Data); problem != "" {
+				t.Errorf("%s: %s", tenantWorkflow, problem)
+			}
+			var called struct {
+				Jobs map[string]struct {
+					Steps []ciStep `yaml:"steps"`
+				} `yaml:"jobs"`
+			}
+			if err := yaml.Unmarshal(files[i].Data, &called); err != nil || len(called.Jobs) != 1 {
+				t.Errorf("%s holds %d jobs (%v), want the one no-op job", tenantWorkflow, len(called.Jobs), err)
+			}
+			var ci struct {
+				Jobs map[string]map[string]any `yaml:"jobs"`
+			}
+			j := slices.IndexFunc(files, func(f File) bool { return f.Path == ".github/workflows/ci.yml" })
+			if err := yaml.Unmarshal(files[j].Data, &ci); err != nil {
+				t.Fatal(err)
+			}
+			job := ci.Jobs["tenant"]
+			if job["uses"] != "./"+tenantWorkflow {
+				t.Fatalf("ci.yml's job tenant uses %v, want ./%s", job["uses"], tenantWorkflow)
+			}
+			if _, ok := job["secrets"]; ok {
+				t.Error("ci.yml passes secrets to the tenant's workflow")
+			}
+			if perms, _ := job["permissions"].(map[string]any); len(perms) != 1 || perms["contents"] != "read" {
+				t.Errorf("the tenant job's permissions are %v, want contents: read", job["permissions"])
+			}
+		})
+	}
+}
+
+// TestCheckNeedsTheTenantWorkflow: tenantkit check refuses a tenant without tenant.yml, or with one that is not a
+// reusable workflow, since ci.yml calls it; on: given as a word, a list or a map with workflow_call passes.
+func TestCheckNeedsTheTenantWorkflow(t *testing.T) {
+	dir := newRepo(t, baseConfig)
+	path := filepath.Join(dir, filepath.FromSlash(tenantWorkflow))
+	problems := func() []string {
+		t.Helper()
+		p, err := Check(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.DeleteFunc(p, func(s string) bool { return !strings.Contains(s, "tenant.yml") })
+	}
+	if p := problems(); len(p) != 0 {
+		t.Fatalf("a new tenant: %v", p)
+	}
+	const job = "jobs:\n  mine:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo mine\n"
+	for _, on := range []string{"on: workflow_call\n", "on: [workflow_call, workflow_dispatch]\n",
+		"on:\n  workflow_call:\n    inputs: {}\n"} {
+		if err := os.WriteFile(path, []byte(on+job), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if p := problems(); len(p) != 0 {
+			t.Errorf("%q: %v", on, p)
+		}
+	}
+	for _, c := range []struct{ body, want string }{
+		{"on: [push]\n" + job, "on: workflow_call"},
+		{"on:\n  pull_request: {}\n" + job, "on: workflow_call"},
+		{"on: workflow_call\n", "no jobs"},
+		{"on: [workflow_call\n", "not YAML"},
+	} {
+		if err := os.WriteFile(path, []byte(c.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if p := problems(); len(p) != 1 || !strings.Contains(p[0], c.want) {
+			t.Errorf("%q: problems %v, want one naming %q", c.body, p, c.want)
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if p := problems(); len(p) != 1 || !strings.Contains(p[0], "missing") {
+		t.Errorf("without tenant.yml: %v", p)
+	}
+}
+
+// TestUpgradeAddsTenantWorkflowOnce: a tenant from before v1.4.2 gains the default tenant.yml, the bytes a new tenant
+// gets, and the tenant's own edit survives the next upgrade.
+func TestUpgradeAddsTenantWorkflowOnce(t *testing.T) {
+	want, err := os.ReadFile(filepath.Join(newRepo(t, baseConfig), filepath.FromSlash(tenantWorkflow)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := tenantAt(t, "v1.4.1", map[string]string{tenantWorkflow: "", userCreatedHook: ""})
+	if err := Upgrade(context.Background(), dir, "v1.4.2"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(tenantWorkflow)))
+	if err != nil || string(got) != string(want) {
+		t.Fatalf("upgrade from v1.4.1 added %q (%v), want a new tenant's", got, err)
+	}
+	edited := append(got, []byte("# the tenant's edit\n")...)
+	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(tenantWorkflow)), edited, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Upgrade(context.Background(), dir, "v1.4.3"); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(tenantWorkflow))); err != nil || string(again) != string(edited) {
+		t.Fatalf("a second upgrade rewrote tenant.yml: %v\n%s", err, again)
+	}
+}

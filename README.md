@@ -117,7 +117,8 @@ until the tenant names its own. v1.4 adds `api/internal/hooks/prechange.go` (the
 the transaction of a disable, an assignment, a revocation, a grant, an ungrant and a last-identity unlink; its error
 aborts the change) and, with `ui`, the slots `ui/src/lib/slots/Layout.svelte`, `account.ts` and `handle.ts`, written
 the same way; v1.4.2 adds `api/internal/hooks/usercreated.go` (the user-created hook, run last inside the transaction
-of every user the kit creates; its error fails the creation). From v1.4.2 every Connect handler built with
+of every user the kit creates; its error fails the creation) and `.github/workflows/tenant.yml` (the tenant's own CI
+jobs, a reusable workflow `ci.yml` calls and its `CI Gate` job needs). From v1.4.2 every Connect handler built with
 `rpc.NewHandler` reads at most `rpc.MaxRequestBytes` (1 MiB) of a request and refuses more with `resource_exhausted`,
 before any credential is read (the generated `TestEveryMethodRefusesAnOversizedBody`). In `api/acl/roles.yaml`, `retired_roles` lists roles to delete with their rows; dropping a role that still
 has rows without it stops the start. `scripts/upgrade-from-test.sh <git-ref> <config>` (CI's `upgrade-from` job, from

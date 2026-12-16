@@ -21,9 +21,12 @@ a re-run of an older commit leaves `:main` alone and says so in the summary. Eac
 summary. Nothing else is published: no other tag, no release.
 
 The last job, `CI Gate` (v1.4.2), needs every other job of `ci.yml` and passes only when each of them succeeded (a
-skipped one fails it). Require that one status check on `main`, from GitHub Actions, in the repository's ruleset: its
-name stays the same whatever jobs your configuration renders. It cannot see a workflow file of your own, such as a
-contract or import smoke next to `ci.yml`: require those checks by their own names as well.
+skipped one fails it). It is the one status check `main`'s ruleset requires, from GitHub Actions: its name stays the
+same whatever jobs your configuration renders. Your own CI jobs (a contract test, an import smoke) go in
+`.github/workflows/tenant.yml`, a reusable workflow of yours that `ci.yml` calls with `contents: read` and no secret, so
+the gate covers them too; move a workflow file of your own there, or call it from there
+(`uses: ./.github/workflows/<file>.yml`, itself `on: workflow_call`). A workflow file that `tenant.yml` does not call
+is not part of the gate. `go tool tenantkit check` refuses a `tenant.yml` that is missing or not `on: workflow_call`.
 
 ## Steps
 
