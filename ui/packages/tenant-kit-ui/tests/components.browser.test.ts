@@ -259,6 +259,26 @@ describe('PageHeader', () => {
 		await expect.element(screen.getByRole('button', { name: 'New report' })).toBeVisible();
 		await expectNoAxeViolations('component');
 	});
+
+	it('breaks a long single-word title at 200 % text on a phone, rather than scroll sideways', async () => {
+		// An app's name as a home page's title: one word wider than a 390 px screen at 200 % text.
+		const screen = await renderInMain(PageHeaderHarness, { title: 'happybabytracker' });
+		const heading = screen.getByRole('heading', { level: 1, name: 'happybabytracker' }).element();
+		const main = heading.closest('main')!;
+		const root = document.documentElement;
+		try {
+			await page.viewport(390, 844);
+			root.style.fontSize = '200%';
+			expect(heading.getBoundingClientRect().right).toBeLessThanOrEqual(
+				main.getBoundingClientRect().right
+			);
+			expect(heading.scrollWidth).toBe(heading.clientWidth);
+			expect(document.scrollingElement!.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
 });
 
 describe('AppShell', () => {

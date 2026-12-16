@@ -13,3 +13,8 @@ exercise what the kit lets a tenant replace, which the kit's own defaults cannot
   `auth.spec.ts`. It also holds a tenant page for kit v1.4's tenant SSO purpose (spec 2026-12-09 G26, Phase 6 Task
   A7): `ui/src/routes/invite/[token]/sso/` starts `{ tenant: 'invite' }` and shows the claims it opens, and
   `ui/e2e/sso-purpose.spec.ts` checks the round trip on the stub provider, single use and a refusal's way back.
+- `api-local-grants/`: a role set in which no role holds `tenantkit_users:read` or `tenantkit_users:manage` (kit
+  v1.4.1, Phase 6 Task B4): valid, with `tenantkit check`'s notice, as happybabytracker's is. Its `api/acl/roles.yaml`
+  keeps `admin` and `member` without user administration and adds a grant-only `caregiver`. The generated
+  `TestSignInGivesASessionForTheAPI` still signs in and calls `WhoAmI`, and skips its `ListUsers` subtest; the smoke
+  test makes its first person with `admin`, the first role listed.
