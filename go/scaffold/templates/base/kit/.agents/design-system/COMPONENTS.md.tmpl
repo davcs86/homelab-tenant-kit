@@ -187,8 +187,13 @@ in embed mode (no header, tabs, back link, title or subject line). The kit's par
 | More sheet             | list rows 56 px: icon 20, label, one-line note; entries from the single nav model                                                                                                                                                                                                                                                                              |
 
 `AppShell` draws all of these but the switcher. With `entries` (`NavEntry[]`: `href`, `label`, `icon`, `primary`,
-`note`) it is the design system's shell; `navModel(entries, pathname)` returns its tabs, More list and side list, the
-current entry marked. Its other props: `appName`, `homeHref`, `header` (the header row's left), `actions` (its right),
+`note`, `match`) it is the design system's shell; `navModel(entries, pathname)` returns its tabs, More list and side
+list, the current entry marked. An entry is current at or under its `href`, or at or under one of its `match` patterns
+(v1.4.2): paths whose lone `*` segment stands for exactly one path segment, the rest literal, for an entry whose page
+lives elsewhere, such as a Charts tab (`href: '/charts'`) for `/subjects/<id>/charts` with
+`match: ['/subjects/*/charts']`. A
+pattern starts with `/`, has no empty segment and no `**`; `navModel` refuses any other. Where several entries match,
+the one covering the longest part of the path is current, the earlier entry on a tie. Its other props: `appName`, `homeHref`, `header` (the header row's left), `actions` (its right),
 `drawer` (a `DrawerRoutes` for its `DrawerHost`), `theme`, `signOutAction` (where Sign out posts) and `onSignOut`. v1.1's
 `user` and `nav` (a header with an account menu) still work without `entries`. It mounts `Toaster` and `ThemeSheet`.
 
