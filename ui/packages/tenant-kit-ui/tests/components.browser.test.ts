@@ -813,6 +813,32 @@ describe('Progress, Separator and Textarea', () => {
 		expect(style(upload.element()).height).toBe('8px');
 		const waiting = screen.getByRole('progressbar', { name: 'Waiting' }).element();
 		expect(waiting.hasAttribute('value')).toBe(false);
+		// The bar is --primary unless --progress-indicator names another colour (kit v1.4.2). A progress bar's pseudo
+		// element has no computed style to read, so its pixels are compared with a swatch of each token.
+		const pixel = async (el: Element, x: number): Promise<number[]> => {
+			const base64 = await page.screenshot({ element: el, save: false });
+			const png = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+			const image = await createImageBitmap(new Blob([png], { type: 'image/png' }));
+			const canvas = new OffscreenCanvas(image.width, image.height);
+			const context = canvas.getContext('2d')!;
+			context.drawImage(image, 0, 0);
+			return [
+				...context.getImageData(Math.floor(image.width * x), Math.floor(image.height / 2), 1, 1)
+					.data
+			].slice(0, 3);
+		};
+		const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+		await inBothThemes(async () => {
+			const primary = await pixel(screen.getByTestId('swatch-primary').element(), 0.5);
+			const destructive = await pixel(screen.getByTestId('swatch-destructive').element(), 0.5);
+			const upload = await pixel(
+				screen.getByRole('progressbar', { name: 'Upload' }).element(),
+				0.1
+			);
+			const goal = await pixel(screen.getByRole('progressbar', { name: 'Goal' }).element(), 0.3);
+			expect(near(upload, primary), `Upload ${upload}, primary ${primary}`).toBe(true);
+			expect(near(goal, destructive), `Goal ${goal}, destructive ${destructive}`).toBe(true);
+		});
 		await expectNoAxeViolations('component');
 	});
 

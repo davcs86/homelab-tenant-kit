@@ -101,4 +101,4 @@
   reason: "Kit v1.4.2, owner decision 2026-12-16: TestEveryMethodRefusesAnOversizedBody posts a JSON body one byte over rpc.MaxRequestBytes (1 MiB) to every method of the contracts and the kit and expects 429 resource_exhausted before any credential is read, and a body at the cap to get past it (rpc's TestRequestBodyCap: the handler is never reached)"
 - path: .agents/design-system/COMPONENTS.md
   change: modified
-  reason: "Kit v1.4.2, happybabytracker B9b: the vendored COMPONENTS.md documents toggleVariants and toggleClass for a chip that is a link (section 4) (TestVendoredCopiesMatchKit; kit-ui components.browser.test.ts: the link chips; design-docs.node.test.ts: every export documented)"
+  reason: "Kit v1.4.2, happybabytracker B9b: the vendored COMPONENTS.md documents toggleVariants and toggleClass for a chip that is a link (section 4) and --progress-indicator for a bar of another colour (section 16) (TestVendoredCopiesMatchKit; kit-ui components.browser.test.ts: the link chips and the bar's pixels; design-docs.node.test.ts: every export documented)"

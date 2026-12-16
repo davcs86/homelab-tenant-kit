@@ -238,7 +238,10 @@ rows in a card (section 5).
 ## 16. Progress
 
 `Progress`: a native `progress`, 8 px track, radius full, `--muted` track, `--primary` bar, no transition; `value`
-`null` is indeterminate. Name it (`aria-label` or a label) and show its value in words in the row above.
+`null` is indeterminate. Name it (`aria-label` or a label) and show its value in words in the row above. Another bar
+colour, such as a domain colour of the app's, comes from a class of the app's that sets `--progress-indicator` to a
+token (`.goal { --progress-indicator: var(--goal); }`, then `<Progress class="goal" …>`); never a raw colour, and
+the bar keeps 3:1 against the track.
 
 ## 17. Screens
 
