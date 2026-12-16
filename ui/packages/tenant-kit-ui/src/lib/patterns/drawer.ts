@@ -4,8 +4,16 @@ import { goto, refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import { toast } from 'svelte-sonner';
 
-/** An open sheet's `page.state.drawer`: the form page's href, the sheet's title and the page's loaded data. */
-export type DrawerState = { href: string; title: string; data: Record<string, unknown> };
+/**
+ * An open sheet's `page.state.drawer`: the form page's href, the sheet's title, the page's loaded data and, from the
+ * link's data-drawer-focus, the name of the field the sheet opens on.
+ */
+export type DrawerState = {
+	href: string;
+	title: string;
+	data: Record<string, unknown>;
+	focus?: string;
+};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each page declares its own data and form props
 export type DrawerLoader = () => Promise<{ default: Component<any> }>;

@@ -6,12 +6,31 @@
 
 	// A form page in a bottom sheet (DESIGN §4.1): the page inside renders in embed mode, and a failed save shows
 	// here, above the page, with every value kept.
+	// initialFocus names the field it opens on (its name attribute), such as the one an Edit link came from; unset, or
+	// naming no field, the sheet focuses as a dialog does.
 	let {
 		title,
 		open,
 		onClose,
+		initialFocus,
 		children
-	}: { title: string; open: boolean; onClose: () => void; children: Snippet } = $props();
+	}: {
+		title: string;
+		open: boolean;
+		onClose: () => void;
+		initialFocus?: string;
+		children: Snippet;
+	} = $props();
+
+	let content = $state<HTMLElement | null>(null);
+
+	function focusField(event: Event) {
+		if (!initialFocus || !content) return;
+		const field = content.querySelector(`[name="${CSS.escape(initialFocus)}"]`);
+		if (!(field instanceof HTMLElement)) return;
+		event.preventDefault();
+		field.focus();
+	}
 
 	let failure = $state<string | null>(null);
 
@@ -30,7 +49,7 @@
 		if (!next) onClose();
 	}}
 >
-	<Sheet.Content>
+	<Sheet.Content bind:ref={content} onOpenAutoFocus={focusField}>
 		<Sheet.Header>
 			<Sheet.Title>{title}</Sheet.Title>
 			<Sheet.Description class="sr-only">Fill in the form, then save.</Sheet.Description>

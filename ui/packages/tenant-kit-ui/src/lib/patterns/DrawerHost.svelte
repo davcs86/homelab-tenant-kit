@@ -5,7 +5,7 @@
 	import FormSheet from './FormSheet.svelte';
 
 	// With JavaScript, a plain click on a link marked data-drawer="Title" opens its page in a FormSheet over this
-	// one; Back or Close returns. Any other click, and every link without JavaScript, navigates to the page.
+	// one, on the field data-drawer-focus names, if any; Back or Close returns. Any other click, and every link without JavaScript, navigates to the page.
 	let { routes }: { routes: DrawerRoutes } = $props();
 
 	const drawer = $derived(drawerOf(page.state));
@@ -33,6 +33,7 @@
 			return;
 		}
 		const state: DrawerState = { href, title: a.dataset.drawer ?? '', data: result.data };
+		if (a.dataset.drawerFocus) state.focus = a.dataset.drawerFocus;
 		earlier = page.form;
 		await goto(href, { state: { drawer: state }, shallow: true });
 	}
@@ -49,7 +50,7 @@
 
 {#if drawer}
 	{#await routes.match(pathname(drawer.href))?.() then loaded}
-		<FormSheet title={drawer.title} open onClose={closeDrawer}>
+		<FormSheet title={drawer.title} open onClose={closeDrawer} initialFocus={drawer.focus}>
 			{#if loaded}<loaded.default
 					data={drawer.data}
 					form={page.form === earlier ? null : page.form}
