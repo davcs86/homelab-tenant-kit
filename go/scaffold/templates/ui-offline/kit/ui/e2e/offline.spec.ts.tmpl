@@ -29,6 +29,10 @@ async function workerActive(page: Page) {
 	});
 }
 
+/** Waits until the page has cached who is signed in, which the offline pages read: the sync status shows then. */
+const identityCached = (page: Page) =>
+	expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+
 /** Every URL the origin's Cache Storage holds. */
 const cachedUrls = (page: Page) =>
 	page.evaluate(async () => {
@@ -47,6 +51,7 @@ test.describe('with the network gone', () => {
 	}) => {
 		await signIn(page, person);
 		await workerActive(page);
+		await identityCached(page);
 		await context.setOffline(true);
 		const res = await page.goto('/offline/sync');
 		expect(res?.fromServiceWorker()).toBe(true);
@@ -60,6 +65,7 @@ test.describe('with the network gone', () => {
 	}) => {
 		await signIn(page, person);
 		await workerActive(page);
+		await identityCached(page);
 		await context.setOffline(true);
 		await page.goto('/account');
 		await expect(page.getByRole('heading', { level: 1, name: 'You are offline' })).toBeVisible();
