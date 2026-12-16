@@ -5,7 +5,7 @@ import { readTheme, THEME_RESOLVE_SCRIPT } from '@hom3lab/tenant-kit-ui';
 import { server } from './lib/server/api.js';
 import { handle as tenantHandle } from './lib/slots/handle.js';
 
-// Reachable without a session; elsewhere an anonymous visitor goes to /login, or gets 401 under /api/ and /offline/.
+// Reachable without a session; elsewhere an anonymous visitor goes to /login, or gets 401 from the routes client code calls.
 [[- if .UI.PublicPaths]]
 // The app's own, tenantkit.yaml's ui.public_paths, follow the kit's; PUBLIC_UNDER admits every path below a pattern.
 [[- end]]
@@ -36,7 +36,8 @@ const signedIn: Handle = async ({ event, resolve }) => {
 	if (!PUBLIC.has(path) && (await event.locals.user) === null) {
 [[- end]]
 		// Client code fetches these: it is told 401, which it can tell from a page, instead of a redirect.
-		if (path.startsWith('/api/') || path.startsWith('/offline/')) return new Response(null, { status: 401 });
+		if (path.startsWith('/api/') || path === '/offline/identity' || path === '/offline/outbox')
+			return new Response(null, { status: 401 });
 		redirect(303, toLogin(event.request.method, event.url));
 	}
 	return resolve(event);
@@ -57,6 +58,7 @@ const theme: Handle = ({ event, resolve }) => {
 				.replace('%theme%', value)
 				.replace('<head>', `<head><script>${THEME_RESOLVE_SCRIPT}</script>`)
 [[- if .Offline]]
+				.replace('</head>', '<link rel="manifest" href="/manifest.webmanifest" /></head>')
 				.replace(/<body[^>]*>/, (body) =>
 					event.route.id?.startsWith('/(offline)/')
 						? `${body}<noscript><p>This screen needs JavaScript</p></noscript>`

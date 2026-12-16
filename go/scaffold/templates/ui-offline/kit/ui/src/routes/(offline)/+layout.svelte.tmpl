@@ -19,7 +19,9 @@
 	onMount(() => {
 		offline().then(
 			(o) => {
-				if ('reason' in o) phase = 'no_identity';
+				if ('reason' in o && o.signedOut)
+					location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+				else if ('reason' in o) phase = 'no_identity';
 				else {
 					username = o.identity.username;
 					phase = 'ready';

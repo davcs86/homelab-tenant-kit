@@ -12,8 +12,12 @@ import {
 } from '@hom3lab/tenant-kit-ui/offline';
 import { appName } from '../app.js';
 import { collections, migrate, version } from './collections.js';
+import { planSignOut } from './sign-out.js';
 
 export type Offline = { store: Store; outbox: Outbox; identity: Identity };
+
+/** No one has signed in on this device; signedOut when the server answered that this browser has no session. */
+export type NoIdentity = { reason: 'no_identity'; signedOut: boolean };
 
 /** What the kit's layouts hand the Layout slot once the page runs: the outbox's status and the sign-out to use. */
 export type Sync = { status: OutboxStatus; href: string; signOut: () => void };
@@ -67,14 +71,14 @@ async function fetchIdentity(): Promise<Identity | 'unauthenticated' | undefined
 	}
 }
 
-async function open(): Promise<Offline | { reason: 'no_identity' }> {
+async function open(): Promise<Offline | NoIdentity> {
 	const fetched = navigator.onLine === false ? undefined : await fetchIdentity();
 	let identity: Identity | undefined;
 	if (fetched !== undefined && fetched !== 'unauthenticated') {
 		await writeIdentity(appName, fetched);
 		identity = fetched;
 	} else identity = await readIdentity(appName);
-	if (!identity) return { reason: 'no_identity' };
+	if (!identity) return { reason: 'no_identity', signedOut: fetched === 'unauthenticated' };
 	const store = await openStore({
 		app: appName,
 		userId: identity.userId,
@@ -89,13 +93,13 @@ async function open(): Promise<Offline | { reason: 'no_identity' }> {
 	return { store: watched(store), outbox, identity };
 }
 
-let opened: Promise<Offline | { reason: 'no_identity' }> | undefined;
+let opened: Promise<Offline | NoIdentity> | undefined;
 
 /**
  * The signed-in person's local store and outbox, opened once per page from the identity the session gives, or the
  * one cached on this device when the session cannot be asked; no_identity when no one has signed in here.
  */
-export function offline(): Promise<Offline | { reason: 'no_identity' }> {
+export function offline(): Promise<Offline | NoIdentity> {
 	opened ??= open().catch(lost);
 	return opened;
 }
@@ -149,17 +153,14 @@ export function postSignOut(): void {
 	form.submit();
 }
 
-/**
- * Sign-out (spec 2026-12-15 §3): sends what waits, then, with nothing left, deletes this person's local data and
- * signs out; with changes left it resolves their count for the person to choose.
- */
+/** Sign-out (spec 2026-12-15 §3): signs out unless changes are left, whose count it resolves for the person to choose. */
 export async function signOutOffline(o: Offline): Promise<number> {
-	await o.outbox.kick();
-	const left = (await o.store.entries().catch(() => [])).length;
-	if (left > 0) return left;
-	o.outbox.stop();
-	await o.store.destroy().catch(() => undefined);
-	await writeIdentity(appName, null).catch(() => undefined);
+	const plan = await planSignOut({
+		outbox: o.outbox,
+		store: o.store,
+		clearIdentity: () => writeIdentity(appName, null)
+	});
+	if (plan.kind === 'keep') return plan.count;
 	postSignOut();
 	return 0;
 }

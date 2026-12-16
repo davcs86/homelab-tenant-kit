@@ -505,8 +505,9 @@ var tenantFilesSince = map[string]string{
 	"ui/static/icons/maskable-512.png":    "v1.5.0",
 }
 
-// offlineCollections is the tenant-owned file only a tenant generated with ui.offline has.
-const offlineCollections = "ui/src/lib/offline/collections.ts"
+// offlineTenantImports are the tenant-owned files the kit's offline files import; only a tenant generated with
+// ui.offline has them.
+var offlineTenantImports = []string{"ui/src/lib/offline/collections.ts", "ui/src/lib/offline/app.ts", "ui/src/lib/slots/worker.ts"}
 
 // offlineAbsentProblem refuses ui.offline in a tenant generated without it: the kit-owned files would import
 // tenant-owned ones upgrade does not write (spec 2026-12-15, Non-goals).
@@ -514,11 +515,17 @@ func offlineAbsentProblem(dir string, cfg Config) string {
 	if !cfg.Offline() {
 		return ""
 	}
-	if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(offlineCollections))); err == nil {
+	var absent []string
+	for _, p := range offlineTenantImports {
+		if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
+			absent = append(absent, p)
+		}
+	}
+	if len(absent) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s: ui.offline is set when a tenant is generated; this tenant was generated without it (%s is absent)",
-		ConfigFile, offlineCollections)
+	return fmt.Sprintf("%s: ui.offline is set when a tenant is generated; this tenant was generated without it (absent: %s)",
+		ConfigFile, strings.Join(absent, ", "))
 }
 
 // offlineProblems names, with ui.offline, a tenant-generated-without-it, a server file under the (offline) group, a

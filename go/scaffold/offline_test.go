@@ -22,6 +22,8 @@ var (
 		"ui/src/service-worker/kit.ts",
 		"ui/src/service-worker/tsconfig.json",
 		"ui/src/lib/offline/routes.ts",
+		"ui/src/lib/offline/route-pattern.ts",
+		"ui/src/lib/offline/sign-out.ts",
 		"ui/src/lib/offline/client.ts",
 		"ui/src/lib/offline/SyncHost.svelte",
 		"ui/src/lib/server/offline.ts",
@@ -35,6 +37,7 @@ var (
 		"ui/src/routes/offline/page/+page.ts",
 		"ui/src/routes/manifest.webmanifest/+server.ts",
 		"ui/e2e/offline.spec.ts",
+		"ui/e2e/offline-unit.spec.ts",
 	}
 	offlineTenantFiles = []string{
 		"ui/src/lib/slots/worker.ts",
@@ -103,6 +106,8 @@ func TestOfflineOnRendersTheSet(t *testing.T) {
 				t.Errorf("%s is not rendered", p)
 			case f.Owner != c.owner:
 				t.Errorf("%s has owner %v, want %v", p, f.Owner, c.owner)
+			case c.owner == Kit && !strings.Contains(strings.SplitN(string(f.Data), "\n", 2)[0], Header):
+				t.Errorf("%s does not open with the kit header", p)
 			}
 		}
 	}
@@ -130,7 +135,7 @@ func TestOfflineOnRendersTheSet(t *testing.T) {
 	has("platform-tenant.yml", "ui: {service: ui, port: 3000, body_limit: 64KB}")
 	has("ui/src/service-worker/index.ts", "import './kit.js';\nimport '../lib/slots/worker.js';")
 	has("ui/src/hooks.server.ts", "'/offline/shell',", "'/offline/page',", "'/manifest.webmanifest'",
-		"This screen needs JavaScript")
+		"This screen needs JavaScript", `<link rel="manifest" href="/manifest.webmanifest" />`)
 	has("ui/e2e/nojs.spec.ts", "This screen needs JavaScript")
 	if err := ValidateManifest(files["platform-tenant.yml"].Data); err != nil {
 		t.Error(err)
@@ -141,10 +146,11 @@ func TestOfflineOnRendersTheSet(t *testing.T) {
 	}
 }
 
-// The hooks (every tenant): a request without a session under /api/ or /offline/ gets 401, not the redirect; a
-// ui.public_paths entry there still admits it, since PUBLIC is tested first.
-func TestHooksAnswer401UnderApiAndOffline(t *testing.T) {
-	const rule = "if (path.startsWith('/api/') || path.startsWith('/offline/')) return new Response(null, { status: 401 });"
+// The hooks (every tenant): a request without a session under /api/, or to /offline/identity or /offline/outbox, gets
+// 401, not the redirect; every other path, /offline/sync included, still redirects to /login. A ui.public_paths entry
+// still admits its path, since PUBLIC is tested first.
+func TestHooksAnswer401ForApiAndTheOutboxRoutes(t *testing.T) {
+	const rule = "if (path.startsWith('/api/') || path === '/offline/identity' || path === '/offline/outbox')\n\t\t\treturn new Response(null, { status: 401 });"
 	for _, config := range []string{uiConfig, uiConfig + "ui: {public_paths: ['/api/open', '/api/shared/*']}\n", offlineConfig} {
 		hooks := string(rendered(t, config)["ui/src/hooks.server.ts"])
 		at := strings.Index(hooks, rule)
@@ -162,7 +168,7 @@ func TestHooksAnswer401UnderApiAndOffline(t *testing.T) {
 		t.Errorf("hooks.server.ts lacks the public path /api/open:\n%s", hooks)
 	}
 	if off := string(rendered(t, uiConfig)["ui/src/hooks.server.ts"]); strings.Contains(off, "/offline/shell") ||
-		strings.Contains(off, "noscript") {
+		strings.Contains(off, "noscript") || strings.Contains(off, "manifest") {
 		t.Error("hooks.server.ts carries ui.offline's paths or notice without the key")
 	}
 }
@@ -232,10 +238,19 @@ func TestCheckRefusesOfflineWithoutTenantFiles(t *testing.T) {
 	checkHas(t, dir, offlineAbsent)
 
 	gen := newRepo(t, offlineConfig)
-	if err := os.Remove(filepath.Join(gen, "ui", "src", "lib", "offline", "collections.ts")); err != nil {
-		t.Fatal(err)
+	for _, p := range offlineTenantImports {
+		full := filepath.Join(gen, filepath.FromSlash(p))
+		b, err := os.ReadFile(full)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(full); err != nil {
+			t.Fatal(err)
+		}
+		checkHas(t, gen, offlineAbsent+" (absent: "+p+")")
+		writeTenantFile(t, gen, p, string(b))
 	}
-	checkHas(t, gen, offlineAbsent)
+	checkClean(t, gen)
 }
 
 // tree hashes every file under dir by path.

@@ -11,6 +11,7 @@
 		type Offline,
 		type Sync
 	} from './client.js';
+	import { keepLabel } from './sign-out.js';
 
 	// The kit's offline wiring inside a layout: it keeps the outbox draining, hands out sync for the Layout slot, asks
 	// before a sign-out that would leave changes behind, and offers a reload when the device's storage stopped.
@@ -73,7 +74,7 @@
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel>Stay</AlertDialog.Cancel>
 			<AlertDialog.Action onclick={postSignOut}>
-				Sign out and keep {keep} changes on this device
+				{keepLabel(keep)}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

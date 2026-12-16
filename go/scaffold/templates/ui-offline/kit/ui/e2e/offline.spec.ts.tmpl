@@ -2,25 +2,19 @@ import { readdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { nav } from '../src/lib/nav';
+import { routePattern } from '../src/lib/offline/route-pattern';
 import { origin, person, signIn } from './env';
 
 // ui.offline (spec 2026-12-15 §2, §3): the kit's worker, its shell and its routes, whatever pages the app adds.
 
 const APP = '[[.Name]]';
 
-/** The (offline) group's pages as path patterns, read from the routes directory as SvelteKit reads it. */
+/** The (offline) group's pages as path patterns, from the route directories as SvelteKit reads them. */
 function offlinePatterns(): RegExp[] {
 	const root = 'src/routes/(offline)';
 	return readdirSync(root, { recursive: true, encoding: 'utf8' })
 		.filter((f) => f.split(/[/\\]/).at(-1) === '+page.svelte')
-		.map((f) => {
-			const segments = f
-				.split(/[/\\]/)
-				.slice(0, -1)
-				.filter((s) => !/^\(.+\)$/.test(s))
-				.map((s) => (s.startsWith('[') ? '[^/]+' : s));
-			return new RegExp(`^/${segments.join('/')}/?$`);
-		});
+		.map((f) => routePattern(`/(offline)/${f.split(/[/\\]/).slice(0, -1).join('/')}`));
 }
 
 /** Waits until this page's origin has an active worker. */
@@ -70,15 +64,23 @@ test.describe('with the network gone', () => {
 		await page.goto('/account');
 		await expect(page.getByRole('heading', { level: 1, name: 'You are offline' })).toBeVisible();
 		const patterns = offlinePatterns();
-		const offline = nav.filter((e) =>
-			patterns.some((p) => p.test(new URL(e.href, origin).pathname))
-		);
+		const offline = [
+			{ href: '/offline/sync', label: 'Sync' },
+			...nav.filter((e) => {
+				const path = new URL(e.href, origin).pathname;
+				return path !== '/offline/sync' && patterns.some((p) => p.test(path));
+			})
+		];
 		const links = page.getByRole('navigation', { name: 'Available offline' }).getByRole('link');
 		await expect(links).toHaveCount(offline.length);
 		for (const [i, e] of offline.entries()) {
 			await expect(links.nth(i)).toHaveText(e.label);
 			await expect(links.nth(i)).toHaveAttribute('href', e.href);
 		}
+		// Followed with the network still gone, the link opens the sync page from the shell.
+		await links.first().click();
+		await expect(page).toHaveURL('/offline/sync');
+		await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
 	});
 });
 
@@ -195,19 +197,63 @@ test('an upload naming a method that is not replay-marked is refused not_replaya
 	});
 });
 
-test('signed out, the kit routes and /api/ answer 401 and a page redirects to /login', async ({
+test('signed out, the outbox routes and /api/ answer 401 and a page, /offline/sync included, redirects to /login', async ({
 	request
 }) => {
-	expect(
-		(
-			await request.post('/offline/outbox', { headers: { origin }, data: { v: 1, entries: [] } })
-		).status()
-	).toBe(401);
+	const upload = await request.post('/offline/outbox', {
+		headers: { origin },
+		data: { v: 1, entries: [] }
+	});
+	expect(upload.status()).toBe(401);
 	expect((await request.get('/offline/identity')).status()).toBe(401);
 	expect((await request.get('/api/x')).status()).toBe(401);
-	const page = await request.get('/account', { maxRedirects: 0 });
-	expect(page.status()).toBe(303);
-	expect(page.headers().location).toBe('/login?next=%2Faccount');
+	for (const [path, next] of [
+		['/account', '%2Faccount'],
+		['/offline/sync', '%2Foffline%2Fsync']
+	]) {
+		const page = await request.get(path, { maxRedirects: 0 });
+		expect(page.status(), path).toBe(303);
+		expect(page.headers().location).toBe(`/login?next=${next}`);
+	}
+});
+
+test('every page links the web manifest once, the sign-in page and an (offline) page alike', async ({
+	page
+}) => {
+	await page.goto('/login');
+	await expect(page.locator('head link[rel="manifest"][href="/manifest.webmanifest"]')).toHaveCount(
+		1
+	);
+	await signIn(page, person);
+	await page.goto('/offline/sync');
+	await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+	await expect(page.locator('head link[rel="manifest"][href="/manifest.webmanifest"]')).toHaveCount(
+		1
+	);
+});
+
+test('online and signed out, an (offline) page served from the shell sends the visitor to sign in', async ({
+	page
+}) => {
+	await page.goto('/offline/shell');
+	await expect(page).toHaveURL('/login?next=%2Foffline%2Fshell');
+});
+
+test('offline with no one signed in on the device, an (offline) page says sign-in needs a connection', async ({
+	page,
+	context
+}) => {
+	await page.goto('/login');
+	await workerActive(page);
+	await context.setOffline(true);
+	try {
+		await page.goto('/offline/sync');
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Sign in needs a connection' })
+		).toBeVisible();
+	} finally {
+		await context.setOffline(false);
+	}
 });
 
 test('the web manifest is JSON, standalone, with the three icons', async ({ request }) => {

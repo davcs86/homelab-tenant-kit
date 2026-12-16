@@ -1,0 +1,19 @@
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A route id's paths: (group) segments dropped, a parameter one segment, optional and rest parameters as SvelteKit's. */
+export function routePattern(id: string): RegExp {
+	let re = '';
+	for (const segment of id.split('/')) {
+		if (segment === '' || /^\(.+\)$/.test(segment)) continue;
+		if (/^\[\[.+\]\]$/.test(segment)) re += '(?:/[^/]+)?';
+		else if (/^\[\.\.\..+\]$/.test(segment)) re += '(?:/.*)?';
+		else
+			re +=
+				'/' +
+				segment
+					.split(/\[(?:[^\]])+\]/)
+					.map(escape)
+					.join('[^/]+');
+	}
+	return new RegExp(`^${re}/?$`);
+}

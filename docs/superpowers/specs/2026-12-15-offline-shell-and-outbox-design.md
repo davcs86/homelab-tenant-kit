@@ -109,10 +109,11 @@ imports after registering its own listeners; its default does nothing. A slot li
   `+layout.server.ts` or `+server.ts` under the group. For a navigation to one of them the worker tries the network
   for 3 s, then answers with the cached shell; the client router renders the route from the URL.
 - **Every other navigation** goes to the network only. When it fails, the worker answers with a kit page: "You are
-  offline", listing the offline routes (the group's entries in the tenant's `nav.ts`).
+  offline", listing the offline routes (the kit's `/offline/sync`, then the group's entries in the tenant's `nav.ts`).
 - **Reading the server from an offline page.** No server load, but a page may `fetch` the tenant's own JSON
   endpoints, which live outside the group under `/api/` (tenant-owned `+server.ts` files, session required). The
-  kit's `signedIn` handle answers 401 there, not the redirect to `/login`, so client code can tell. The worker never
+  kit's `signedIn` handle answers 401 there (and at `/offline/identity` and `/offline/outbox`; every other path,
+  `/offline/sync` included, still redirects to `/login`), so client code can tell. The worker never
   caches them; what a page keeps, it puts in the local store.
 - **Never cached:** any HTML but the shell, `__data.json`, any response to a request with a body, anything under
   `/offline/` (§ 3, § 4). The shell holds no person's data.
@@ -128,8 +129,8 @@ Icons are tenant-owned files under `ui/static/icons/` (192, 512, maskable 512), 
 
 ### 3. Who is signed in, offline
 
-Kit-owned `GET /offline/identity` (session required; without one it answers 401, as `/offline/outbox` does, where
-other paths redirect to `/login`) returns `{userId, username, permissions, sessionExpiresAt, sliding}`, the last two from `WhoAmI`'s existing
+Kit-owned `GET /offline/identity` (session required; without one it answers 401, as `/offline/outbox` and `/api/`
+do; every other path, the `(offline)` pages included, redirects to `/login`) returns `{userId, username, permissions, sessionExpiresAt, sliding}`, the last two from `WhoAmI`'s existing
 `expires_at` and `sliding`. The shell calls it on
 every online start and stores the answer in the kit's own IndexedDB database. Offline, the shell and the offline
 routes read that record.
