@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"errors"
-	"log/slog"
 	"net/http"
 	"regexp"
 	"time"
@@ -42,13 +41,15 @@ type replayStateKey struct{}
 type replayState struct {
 	db        *store.DB
 	now       func() time.Time
-	log       *slog.Logger
 	userID    string
 	key       string
 	procedure string
 	hash      []byte
 	used      bool
 	replayed  bool
+	// cause and causeErr explain an internal answer on the call's log line.
+	cause    string
+	causeErr error
 }
 
 // replayFor refuses the header where it is not honoured and returns the call's replay state, nil without WithReplay.
@@ -61,14 +62,15 @@ func (c *chain) replayFor(req connect.AnyRequest, rule MethodAccess, p principal
 	if c.replay == nil {
 		return nil, nil
 	}
-	st := &replayState{db: c.replay, now: c.now, log: c.log, procedure: req.Spec().Procedure}
+	st := &replayState{db: c.replay, now: c.now, procedure: req.Spec().Procedure}
 	if !carried {
 		return st, nil
 	}
 	msg, _ := req.Any().(proto.Message)
 	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(msg)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("internal error"))
+		st.cause, st.causeErr = causeEncoding, err
+		return st, connect.NewError(connect.CodeInternal, errors.New("internal error"))
 	}
 	sum := sha256.Sum256(b)
 	st.userID, st.key, st.hash = p.UserID, keys[0], sum[:]
@@ -77,7 +79,8 @@ func (c *chain) replayFor(req connect.AnyRequest, rule MethodAccess, p principal
 
 // ReplayTx runs fn in a transaction on the store's writer and commits it. For a call carrying an Idempotency-Key, the
 // key's row commits in the same transaction, and a repeat of the call returns the first answer without running fn.
-// fn must have no effect outside tx: one would be repeated. Its error rolls back and is returned as is.
+// fn must have no effect outside tx, which would be repeated, and must neither commit nor roll back tx. Its error rolls
+// back and is returned as is.
 func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, error)) (T, error) {
 	var zero T
 	st, _ := ctx.Value(replayStateKey{}).(*replayState)
@@ -87,7 +90,7 @@ func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, erro
 	st.used = true
 	tx, err := st.db.Writer().BeginTx(ctx, nil)
 	if err != nil {
-		return zero, internalErr()
+		return zero, st.fail(ctx, causeStore, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	if st.key == "" {
@@ -96,15 +99,17 @@ func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, erro
 			return zero, err
 		}
 		if err := tx.Commit(); err != nil {
-			return zero, internalErr()
+			return zero, st.fail(ctx, causeStore, err)
 		}
 		return res, nil
 	}
 
 	now := st.now().Unix()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM idempotency_keys WHERE created_at < $1`,
-		now-int64(replayRetention/time.Second)); err != nil {
-		return zero, internalErr()
+	cutoff := now - int64(replayRetention/time.Second)
+	// Only this key's expired row: a broader delete here would hold row locks for the whole of fn.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM idempotency_keys WHERE user_id = $1 AND key = $2 AND created_at < $3`,
+		st.userID, st.key, cutoff); err != nil {
+		return zero, st.fail(ctx, causeStore, err)
 	}
 	var method string
 	var hash, stored []byte
@@ -117,12 +122,12 @@ func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, erro
 		}
 		res := zero.ProtoReflect().New().Interface().(T)
 		if err := proto.Unmarshal(stored, res); err != nil {
-			return zero, internalErr()
+			return zero, st.fail(ctx, causeEncoding, err)
 		}
 		st.replayed = true
 		return res, nil
 	case !errors.Is(err, sql.ErrNoRows):
-		return zero, internalErr()
+		return zero, st.fail(ctx, causeStore, err)
 	}
 
 	// The key is claimed before fn runs: a concurrent call with it waits here until this transaction ends.
@@ -131,7 +136,7 @@ func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, erro
 		if store.IsUniqueViolation(err) {
 			return zero, connect.NewError(connect.CodeAborted, errors.New("the same key is being applied; retry"))
 		}
-		return zero, internalErr()
+		return zero, st.fail(ctx, causeStore, err)
 	}
 	res, err := fn(tx)
 	if err != nil {
@@ -139,20 +144,42 @@ func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, erro
 	}
 	b, err := proto.Marshal(res)
 	if err != nil {
-		return zero, internalErr()
+		return zero, st.fail(ctx, causeEncoding, err)
 	}
 	if len(b) > maxReplayResponse {
-		st.log.ErrorContext(ctx, "replay response over 64 KiB", slog.String("procedure", st.procedure), slog.Int("bytes", len(b)))
-		return zero, internalErr()
+		return zero, st.fail(ctx, causeTooLarge, nil)
+	}
+	// Pruned last, so the rows it locks are held only until the commit.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM idempotency_keys WHERE created_at < $1`, cutoff); err != nil {
+		return zero, st.fail(ctx, causeStore, err)
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE idempotency_keys SET response = $1 WHERE user_id = $2 AND key = $3`,
 		b, st.userID, st.key); err != nil {
-		return zero, internalErr()
+		return zero, st.fail(ctx, causeStore, err)
 	}
 	if err := tx.Commit(); err != nil {
-		return zero, internalErr()
+		return zero, st.fail(ctx, causeStore, err)
 	}
 	return res, nil
 }
 
-func internalErr() error { return connect.NewError(connect.CodeInternal, errors.New("internal error")) }
+// The causes the call's log line carries for an internal answer.
+const (
+	causeStore    = "replay_store_failed"
+	causeEncoding = "replay_encoding_failed"
+	causeTooLarge = "replay_response_too_large"
+	causeNotUsed  = "replay_tx_not_used"
+)
+
+// fail answers a context that ended with its own code; otherwise it records cause, and err's text, for the call's log
+// line and answers internal. err must never hold a header value, key or body.
+func (st *replayState) fail(ctx context.Context, cause string, err error) error {
+	switch ctxErr := ctx.Err(); {
+	case errors.Is(ctxErr, context.DeadlineExceeded):
+		return connect.NewError(connect.CodeDeadlineExceeded, ctxErr)
+	case ctxErr != nil:
+		return connect.NewError(connect.CodeCanceled, ctxErr)
+	}
+	st.cause, st.causeErr = cause, err
+	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
+}

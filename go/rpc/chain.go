@@ -110,6 +110,12 @@ func (c *chain) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 			if replay != nil && replay.key != "" {
 				extra = append(extra, slog.Bool("replayed", replay.replayed))
 			}
+			if replay != nil && replay.cause != "" {
+				extra = append(extra, slog.String("cause", replay.cause))
+				if replay.causeErr != nil {
+					extra = append(extra, slog.String("cause_error", replay.causeErr.Error()))
+				}
+			}
 			c.logCall(ctx, start, trace, req.Spec().Procedure, p, err, extra...)
 		}()
 		ctx, err = c.admit(ctx, req, &p)
@@ -126,7 +132,7 @@ func (c *chain) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		switch {
 		case err != nil || replay.key == "":
 		case !replay.used:
-			c.log.ErrorContext(ctx, "replay-marked handler did not use rpc.ReplayTx", slog.String("procedure", req.Spec().Procedure))
+			replay.cause = causeNotUsed
 			return nil, connect.NewError(connect.CodeInternal, errors.New("internal error"))
 		case replay.replayed:
 			res.Header().Set(replayedHeader, "true")

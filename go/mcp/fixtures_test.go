@@ -311,6 +311,15 @@ type envOptions struct {
 	advertised []string
 	// compat serves refsvc's compat sample tools alone, on the compat wire.
 	compat bool
+	// replayTool serves refsvc's store-backed UpdateReport, a replay method, as the tool update_report too.
+	replayTool bool
+}
+
+// updateReportTool is UpdateReport as a tool: refsvc's contract marks it replay but not mcp_tool.
+var updateReportTool = Tool{
+	Name: "update_report", Description: "Rename a report.", Method: refv1connect.ReportServiceUpdateReportProcedure,
+	InputSchema: json.RawMessage(`{"type": "object", "additionalProperties": false, "required": ["reportId", "title"],
+		"properties": {"reportId": {"type": "string"}, "title": {"type": "string"}}}`),
 }
 
 func newEnv(t *testing.T, opts envOptions) *env {
@@ -318,6 +327,13 @@ func newEnv(t *testing.T, opts envOptions) *env {
 	e := &env{clock: &clock{t: time.Now()}}
 	e.db, e.roles = kittest.OpenWith(t, kittest.AdminRolesYAML)
 	e.svc = refsvc.NewServer()
+	if opts.replayTool {
+		svc, err := refsvc.NewStoreServer(context.Background(), e.db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.svc = svc
+	}
 	e.tokens = session.NewTokens(e.db)
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	authz := acl.NewAuthorizer(e.db, e.roles)
@@ -336,7 +352,7 @@ func newEnv(t *testing.T, opts envOptions) *env {
 	all := maps.Clone(refv1.Methods)
 	maps.Copy(all, compatDict.Methods)
 	maps.Copy(all, identityv1.Methods)
-	internalChain := rpc.NewHandler(all, []rpc.Authenticator{internal, e.sessions}, authz, rpc.WithLogger(log))
+	internalChain := rpc.NewHandler(all, []rpc.Authenticator{internal, e.sessions}, authz, rpc.WithLogger(log), rpc.WithReplay(e.db))
 	e.internal = httptest.NewServer(mount(e.svc, admin, internalChain))
 	t.Cleanup(e.internal.Close)
 
@@ -348,7 +364,15 @@ func newEnv(t *testing.T, opts envOptions) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	methods, err := Methods(all, tools)
+	toolRules := all
+	if opts.replayTool {
+		tools = append(tools, updateReportTool)
+		toolRules = maps.Clone(all)
+		rule := toolRules[updateReportTool.Method]
+		rule.MCPTool = true
+		toolRules[updateReportTool.Method] = rule
+	}
+	methods, err := Methods(toolRules, tools)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -373,7 +397,7 @@ func newEnv(t *testing.T, opts envOptions) *env {
 		}
 		guard.Authenticators = append(guard.Authenticators, pat)
 	}
-	mcpChain := rpc.NewHandler(methods, guard.Authenticators, authz, rpc.WithLogger(log))
+	mcpChain := rpc.NewHandler(methods, guard.Authenticators, authz, rpc.WithLogger(log), rpc.WithReplay(e.db))
 	e.connect = mount(e.svc, admin, mcpChain)
 	var serverOpts []ServerOption
 	if opts.compat {

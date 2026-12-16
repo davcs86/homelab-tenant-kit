@@ -59,13 +59,14 @@ func NewStoreServer(ctx context.Context, db *store.DB) (*Server, error) {
 }
 
 // HoldNextUpdate makes the next stored UpdateReport wait inside its transaction, after its write: entered is closed
-// once it waits, and release lets it go on.
+// once it waits, and release, which may be called more than once, lets it go on.
 func (s *Server) HoldNextUpdate() (entered <-chan struct{}, release func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.hold, s.entered = make(chan struct{}), make(chan struct{})
 	hold := s.hold
-	return s.entered, func() { close(hold) }
+	var once sync.Once
+	return s.entered, func() { once.Do(func() { close(hold) }) }
 }
 
 // Calls returns how many times the method behind procedure ran.

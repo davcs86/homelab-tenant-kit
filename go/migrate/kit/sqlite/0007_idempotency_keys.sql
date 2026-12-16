@@ -1,8 +1,8 @@
 -- tenantkit: kit-owned. The first answer to each replayed write (spec 2026-12-15 §5): per user and Idempotency-Key, the
 -- method, the SHA-256 of the request's deterministic encoding and the encoded response, committed with the write. Rows
--- are kept 90 days from created_at, Unix seconds.
+-- are kept 90 days from created_at, Unix seconds, and go with their user.
 CREATE TABLE idempotency_keys (
-	user_id      TEXT NOT NULL,
+	user_id      TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
 	key          TEXT NOT NULL,
 	method       TEXT NOT NULL,
 	request_hash BLOB NOT NULL,

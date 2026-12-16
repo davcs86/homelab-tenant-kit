@@ -76,6 +76,11 @@ func newReplayEnv(t *testing.T, driver string, cfg replayConfig) *replayEnv {
 	db := storetest.Open(t, driver)
 	kittest.Migrate(t, db)
 	e := &replayEnv{db: db, logs: &syncBuffer{}, now: time.Unix(1_800_000_000, 0)}
+	// idempotency_keys.user_id references users: the principals the tests sign in as exist.
+	if _, err := db.Writer().ExecContext(context.Background(), `INSERT INTO users (id, username, created_at)
+		VALUES ('u1', 'u1', 1), ('u2', 'u2', 1)`); err != nil {
+		t.Fatal(err)
+	}
 	if cfg.memory {
 		e.svc = refsvc.NewServer()
 	} else {
@@ -135,6 +140,20 @@ func (e *replayEnv) keyRows(t *testing.T) int {
 }
 
 func (e *replayEnv) runs() int { return e.svc.Calls(updateProc) }
+
+// onlyErrorLine asserts the log holds exactly one ERROR line, the call's, naming the procedure and cause.
+func (e *replayEnv) onlyErrorLine(t *testing.T, cause string) {
+	t.Helper()
+	var errs []map[string]any
+	for _, l := range logLines(t, e.logs) {
+		if l["level"] == "ERROR" {
+			errs = append(errs, l)
+		}
+	}
+	if len(errs) != 1 || errs[0]["msg"] != "rpc" || errs[0]["procedure"] != updateProc || errs[0]["cause"] != cause {
+		t.Fatalf("ERROR lines %v, want one call line with procedure %s and cause %s", errs, updateProc, cause)
+	}
+}
 
 // lastLine is the last log line whose msg is msg.
 func (e *replayEnv) lastLine(t *testing.T, msg string) map[string]any {
@@ -291,6 +310,7 @@ func TestReplayRace(t *testing.T) {
 	eachDriver(t, func(t *testing.T, driver string) {
 		e := newReplayEnv(t, driver, replayConfig{})
 		entered, release := e.svc.HoldNextUpdate()
+		defer release()
 		type result struct {
 			res *connect.Response[refv1.UpdateReportResponse]
 			err error
@@ -360,10 +380,7 @@ func TestReplayHandlerWithoutReplayTxIsInternal(t *testing.T) {
 		e := newReplayEnv(t, driver, replayConfig{memory: true})
 		_, err := e.update(t, keyed("u1", replayKey, "r1", "x"))
 		wantCode(t, err, connect.CodeInternal)
-		line := e.lastLine(t, "replay-marked handler did not use rpc.ReplayTx")
-		if line["level"] != "ERROR" || line["procedure"] != updateProc {
-			t.Fatalf("log line %v", line)
-		}
+		e.onlyErrorLine(t, "replay_tx_not_used")
 		// Without a key the same handler is an ordinary call.
 		if _, err := e.update(t, keyed("u1", "", "r1", "x")); err != nil {
 			t.Fatal(err)
@@ -390,10 +407,7 @@ func TestReplayOversizedResponseIsInternalAndRolledBack(t *testing.T) {
 		if e.title(t, "r1") != "Report r1" || e.keyRows(t) != 0 {
 			t.Fatalf("title %.20q, rows %d after an oversized answer", e.title(t, "r1"), e.keyRows(t))
 		}
-		line := e.lastLine(t, "replay response over 64 KiB")
-		if line["level"] != "ERROR" || line["procedure"] != updateProc {
-			t.Fatalf("log line %v", line)
-		}
+		e.onlyErrorLine(t, "replay_response_too_large")
 		// Unkeyed, the same answer is not stored and goes through.
 		if _, err := e.update(t, keyed("u1", "", "r1", strings.Repeat("x", 64<<10))); err != nil {
 			t.Fatal(err)
@@ -509,6 +523,105 @@ func TestReplayPrunesRowsOlderThan90Days(t *testing.T) {
 		before := e.runs()
 		if res, err := e.update(t, keyed("u1", keys[0], "r1", "a")); err != nil || res.Header().Get(replayedHdr) != "" || e.runs() != before+1 {
 			t.Fatalf("a pruned key: %v, runs %d → %d", err, before, e.runs())
+		}
+	})
+}
+
+// TestReplayDeadlineWhileWaitingIsDeadlineExceeded: a call whose deadline passes while it waits for another call's
+// transaction (PostgreSQL: on the key row; SQLite: for the writer) answers deadline_exceeded, not internal.
+func TestReplayDeadlineWhileWaitingIsDeadlineExceeded(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		entered, release := e.svc.HoldNextUpdate()
+		defer release()
+		first := make(chan error, 1)
+		go func() {
+			_, err := e.client.UpdateReport(context.Background(), keyed("u1", replayKey, "r1", "held"))
+			first <- err
+		}()
+		<-entered
+		ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+		defer cancel()
+		waited := make(chan error, 1)
+		go func() {
+			_, err := e.client.UpdateReport(ctx, keyed("u1", replayKey, "r1", "held"))
+			waited <- err
+		}()
+		if driver == "postgres" {
+			waitForLockWait(t, e.db)
+		}
+		wantCode(t, <-waited, connect.CodeDeadlineExceeded)
+		// The server's own answer, on its log line, is deadline_exceeded too.
+		var code any
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			if lines := logLines(t, e.logs); len(lines) > 0 {
+				code = lines[len(lines)-1]["code"]
+				break
+			}
+		}
+		if code != "deadline_exceeded" {
+			t.Fatalf("the waiting call's log line has code %v, want deadline_exceeded:\n%s", code, e.logs)
+		}
+		release()
+		if err := <-first; err != nil {
+			t.Fatal(err)
+		}
+		res, err := e.update(t, keyed("u1", replayKey, "r1", "held"))
+		if err != nil || res.Header().Get(replayedHdr) != "true" || e.runs() != 1 {
+			t.Fatalf("retry: %v, replayed %q, runs %d", err, res.Header().Get(replayedHdr), e.runs())
+		}
+	})
+}
+
+func TestReplayKeysGoWithTheirUser(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		for _, user := range []string{"u1", "u2"} {
+			if _, err := e.update(t, keyed(user, replayKey, "r1", "x")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := e.db.Writer().ExecContext(context.Background(), `DELETE FROM users WHERE id = 'u1'`); err != nil {
+			t.Fatal(err)
+		}
+		var users []string
+		rows, err := e.db.Reader().QueryContext(context.Background(), `SELECT user_id FROM idempotency_keys`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var u string
+			if err := rows.Scan(&u); err != nil {
+				t.Fatal(err)
+			}
+			users = append(users, u)
+		}
+		if len(users) != 1 || users[0] != "u2" {
+			t.Fatalf("key rows after deleting u1: %v, want [u2]", users)
+		}
+	})
+}
+
+// TestReplayPanicInCallbackRollsBack: a panic inside fn rolls back and leaves the writer (SQLite's one connection)
+// free for the next call.
+func TestReplayPanicInCallbackRollsBack(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		e.svc.PanicOn(updateProc)
+		_, err := e.update(t, keyed("u1", replayKey, "r1", "panicked"))
+		wantCode(t, err, connect.CodeInternal)
+		e.svc.PanicOn("")
+		if e.keyRows(t) != 0 || e.title(t, "r1") != "Report r1" {
+			t.Fatalf("after a panic: rows %d, title %q", e.keyRows(t), e.title(t, "r1"))
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if _, err := e.client.UpdateReport(ctx, keyed("u1", replayKey, "r1", "after")); err != nil {
+			t.Fatalf("the call after a panic: %v", err)
+		}
+		if e.title(t, "r1") != "after" || e.keyRows(t) != 1 {
+			t.Fatalf("title %q, rows %d", e.title(t, "r1"), e.keyRows(t))
 		}
 	})
 }
