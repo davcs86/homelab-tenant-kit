@@ -2,6 +2,7 @@ package rpc_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -64,6 +65,8 @@ type replayConfig struct {
 	noReplay bool // the chain has no WithReplay
 	memory   bool // the reference server keeps its reports in memory and never calls ReplayTx
 	prune    func(ctx context.Context, db *store.DB, cutoff int64) error
+	// handler replaces the reference server as the service; it is given the database.
+	handler func(db *store.DB) refv1connect.ReportServiceHandler
 }
 
 // eachDriver runs f on a new, migrated database of each driver.
@@ -103,8 +106,12 @@ func newReplayEnv(t *testing.T, driver string, cfg replayConfig) *replayEnv {
 	if cfg.prune != nil {
 		opts = append(opts, rpc.WithReplayPrune(cfg.prune))
 	}
+	var svc refv1connect.ReportServiceHandler = e.svc
+	if cfg.handler != nil {
+		svc = cfg.handler(db)
+	}
 	mux := http.NewServeMux()
-	mux.Handle(refv1connect.NewReportServiceHandler(e.svc, rpc.NewHandler(refv1.Methods, []rpc.Authenticator{sessionAuth{}}, authz, opts...)))
+	mux.Handle(refv1connect.NewReportServiceHandler(svc, rpc.NewHandler(refv1.Methods, []rpc.Authenticator{sessionAuth{}}, authz, opts...)))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	e.client = refv1connect.NewReportServiceClient(ts.Client(), ts.URL)
@@ -389,6 +396,50 @@ func TestReplayHandlerWithoutReplayTxIsInternal(t *testing.T) {
 		// Without a key the same handler is an ordinary call.
 		if _, err := e.update(t, keyed("u1", "", "r1", "x")); err != nil {
 			t.Fatal(err)
+		}
+	})
+}
+
+// twoTx answers UpdateReport from two ReplayTx calls: the first retitles the report, the second retitles r2.
+type twoTx struct {
+	refv1connect.UnimplementedReportServiceHandler
+}
+
+func (twoTx) UpdateReport(ctx context.Context, req *connect.Request[refv1.UpdateReportRequest]) (*connect.Response[refv1.UpdateReportResponse], error) {
+	retitle := func(id string) func(tx *sql.Tx) (*refv1.UpdateReportResponse, error) {
+		return func(tx *sql.Tx) (*refv1.UpdateReportResponse, error) {
+			_, err := tx.ExecContext(ctx, `UPDATE ref_reports SET title = $1 WHERE id = $2`, req.Msg.GetTitle(), id)
+			return &refv1.UpdateReportResponse{Report: &refv1.Report{Id: id, Title: req.Msg.GetTitle()}}, err
+		}
+	}
+	if _, err := rpc.ReplayTx(ctx, retitle(req.Msg.GetReportId())); err != nil {
+		return nil, err
+	}
+	res, err := rpc.ReplayTx(ctx, retitle("r2"))
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
+}
+
+func TestReplaySecondReplayTxInAKeyedCallIsInternal(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{handler: func(*store.DB) refv1connect.ReportServiceHandler { return twoTx{} }})
+		_, err := e.update(t, keyed("u1", replayKey, "r1", "x"))
+		wantCode(t, err, connect.CodeInternal)
+		e.onlyErrorLine(t, "replay_tx_used_twice")
+		// The repeat is as loud: it must not answer the first transaction's stored response as a success.
+		_, err = e.update(t, keyed("u1", replayKey, "r1", "x"))
+		wantCode(t, err, connect.CodeInternal)
+		if got := e.title(t, "r2"); got != "Report r2" {
+			t.Fatalf("r2 is titled %q: the second transaction ran under a key", got)
+		}
+		// Without a key both are plain transactions.
+		if _, err := e.update(t, keyed("u1", "", "r1", "y")); err != nil {
+			t.Fatal(err)
+		}
+		if e.title(t, "r1") != "y" || e.title(t, "r2") != "y" {
+			t.Fatalf("unkeyed: r1 %q, r2 %q, want both y", e.title(t, "r1"), e.title(t, "r2"))
 		}
 	})
 }

@@ -55,7 +55,8 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
   call to another service. A repeated upload returns the first answer without running the callback, but code outside
   it runs again. Store functions called inside take the transaction, `XxxTx(ctx, tx, …)`. A replay-marked method
   that succeeds for a keyed call without calling `rpc.ReplayTx` is answered `internal` (the call's log line says
-  `replay_tx_not_used`). Only a success is stored: a refused call runs again when retried, and is refused again.
+  `replay_tx_not_used`), and so is a keyed call that calls it a second time (`replay_tx_used_twice`): one call, one
+  `rpc.ReplayTx`. Only a success is stored: a refused call runs again when retried, and is refused again.
 - **A record created offline carries its id from the client**, validated in the proto (the sample:
   `^[A-Za-z0-9_-]{22,64}$`). An id that exists is answered `already_exists`, never overwritten.
 - **Answers are acknowledgements**, not data sets: a stored answer is at most 64 KiB, and a larger one fails the

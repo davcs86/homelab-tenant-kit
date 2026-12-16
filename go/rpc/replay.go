@@ -83,12 +83,16 @@ func (c *chain) replayFor(req connect.AnyRequest, rule MethodAccess, p principal
 // ReplayTx runs fn in a transaction on the store's writer and commits it. For a call carrying an Idempotency-Key, the
 // key's row commits in the same transaction, and a repeat of the call returns the first answer without running fn.
 // fn must have no effect outside tx, which would be repeated, and must neither commit nor roll back tx. Its error rolls
-// back and is returned as is.
+// back and is returned as is. A call carrying a key may use it once: a second use fails the call with internal.
 func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, error)) (T, error) {
 	var zero T
 	st, _ := ctx.Value(replayStateKey{}).(*replayState)
 	if st == nil {
 		return zero, connect.NewError(connect.CodeInternal, errors.New("rpc.ReplayTx needs the chain's rpc.WithReplay option"))
+	}
+	// A second keyed transaction would find the first's row and answer it without running fn.
+	if st.used && st.key != "" {
+		return zero, st.fail(ctx, causeUsedTwice, nil)
 	}
 	st.used = true
 	tx, err := st.db.Writer().BeginTx(ctx, nil)
@@ -174,10 +178,11 @@ func pruneReplayKeys(ctx context.Context, db *store.DB, cutoff int64) error {
 
 // The causes the call's log line carries for an internal answer.
 const (
-	causeStore    = "replay_store_failed"
-	causeEncoding = "replay_encoding_failed"
-	causeTooLarge = "replay_response_too_large"
-	causeNotUsed  = "replay_tx_not_used"
+	causeStore     = "replay_store_failed"
+	causeEncoding  = "replay_encoding_failed"
+	causeTooLarge  = "replay_response_too_large"
+	causeNotUsed   = "replay_tx_not_used"
+	causeUsedTwice = "replay_tx_used_twice"
 )
 
 // fail answers a context that ended with its own code; otherwise it records cause, and err's text, for the call's log
