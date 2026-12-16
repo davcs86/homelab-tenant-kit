@@ -68,3 +68,20 @@ test("a refused proof goes back to the tenant's page with the reason, and seals 
 	expect((await page.context().cookies()).some((c) => c.name === claimsCookie)).toBe(false);
 	expect(await session(page)).toBeUndefined();
 });
+
+// Kit v1.4.2: a tenant purpose asks the provider for a fresh sign-in (prompt=login, max_age=1), and a provider sign-in
+// more than 30 s older than the flow is refused back to the page, as legacy happybabytracker refused a stale invite.
+test("a proof whose provider sign-in predates the flow is refused back to the tenant's page", async ({ page }) => {
+	await atProvider({ ...ssoPerson('reports-invitee'), authTimeAgo: 120 });
+	await prove(page);
+	await expect(page).toHaveURL(`${PAGE}?sso=failed`);
+	await expect(page.getByTestId('reason')).toHaveText('Refused: failed');
+	await expect(page.getByTestId('proven')).toHaveText('Nothing proven');
+	expect((await page.context().cookies()).some((c) => c.name === claimsCookie)).toBe(false);
+
+	// 20 s before the flow is within the 30 s the kit allows.
+	await atProvider({ ...ssoPerson('reports-invitee'), authTimeAgo: 20 });
+	await prove(page);
+	await expect(page).toHaveURL(PAGE);
+	await expect(page.getByTestId('proven')).toContainText('Proven:');
+});
