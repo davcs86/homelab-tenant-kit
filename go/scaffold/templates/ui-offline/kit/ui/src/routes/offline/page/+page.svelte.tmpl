@@ -1,0 +1,26 @@
+<script lang="ts">
+	import { nav } from '../../../lib/nav.js';
+	import { isOfflineRoute } from '../../../lib/offline/routes.js';
+
+	// The pages that work with no connection: the app's navigation entries under the (offline) group.
+	const entries = nav.filter((e) => isOfflineRoute(new URL(e.href, 'http://app.invalid').pathname));
+</script>
+
+<svelte:head>
+	<title>You are offline</title>
+</svelte:head>
+
+<main id="main" class="mx-auto grid w-full max-w-xl gap-4 px-4 py-8">
+	<h1 class="text-(length:--font-size-title) font-(--heading-weight)">You are offline</h1>
+	{#if entries.length > 0}
+		<nav aria-label="Available offline">
+			<ul class="grid gap-1">
+				{#each entries as entry (entry.href)}
+					<li>
+						<a href={entry.href} class="flex min-h-11 items-center font-semibold">{entry.label}</a>
+					</li>
+				{/each}
+			</ul>
+		</nav>
+	{/if}
+</main>

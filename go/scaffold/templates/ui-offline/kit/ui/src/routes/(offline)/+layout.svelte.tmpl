@@ -1,0 +1,54 @@
+<script lang="ts">
+	import { onMount, type Snippet } from 'svelte';
+	import { Alert, Button, Spinner } from '@hom3lab/tenant-kit-ui';
+	import { appName } from '../../lib/app.js';
+	import { nav } from '../../lib/nav.js';
+	import { offline, type Sync } from '../../lib/offline/client.js';
+	import SyncHost from '../../lib/offline/SyncHost.svelte';
+	import Layout from '../../lib/slots/Layout.svelte';
+
+	// The shell of the (offline) pages, drawn from the identity cached on this device: no one's data comes from the
+	// server here. The page's worker registration is SvelteKit's.
+	let { children }: { children: Snippet } = $props();
+
+	let phase = $state<'loading' | 'ready' | 'no_identity' | 'unavailable'>('loading');
+	let username = $state('');
+	let sync = $state<Sync>();
+	const entries = [{ href: '/account', label: 'Account' }, ...nav];
+
+	onMount(() => {
+		offline().then(
+			(o) => {
+				if ('reason' in o) phase = 'no_identity';
+				else {
+					username = o.identity.username;
+					phase = 'ready';
+				}
+			},
+			() => (phase = 'unavailable')
+		);
+	});
+</script>
+
+{#if phase === 'ready'}
+	<SyncHost bind:sync />
+	<Layout {appName} {entries} user={{ username, roles: [] }} {sync}>
+		{@render children()}
+	</Layout>
+{:else if phase === 'loading'}
+	<main id="main" class="grid min-h-dvh place-items-center"><Spinner /></main>
+{:else}
+	<main id="main" class="mx-auto grid w-full max-w-xl gap-4 px-4 py-8">
+		{#if phase === 'no_identity'}
+			<h1 class="text-(length:--font-size-title) font-(--heading-weight)">
+				Sign in needs a connection
+			</h1>
+			<a href="/login" class="flex min-h-11 items-center font-semibold">Sign in</a>
+		{:else}
+			<Alert.Root variant="destructive">
+				<Alert.Description>This device's storage is not available to this app.</Alert.Description>
+			</Alert.Root>
+			<Button variant="outline" onclick={() => location.reload()}>Reload</Button>
+		{/if}
+	</main>
+{/if}

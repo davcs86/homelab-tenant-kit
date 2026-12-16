@@ -4,9 +4,16 @@
 [[- end]]
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
+[[- if .Offline]]
+	import type { Sync } from '../../lib/offline/client.js';
+	import SyncHost from '../../lib/offline/SyncHost.svelte';
+[[- end]]
 	import Layout from '../../lib/slots/Layout.svelte';
 
 	let { data, children } = $props();
+[[- if .Offline]]
+	let sync = $state<Sync>();
+[[- end]]
 
 	const entries = $derived([
 		{ href: '/account', label: 'Account' },
@@ -44,6 +51,9 @@
 </script>
 
 <!-- The app's shell (lib/slots/Layout.svelte): the kit's AppShell unless the app draws its own. -->
-<Layout {appName} {entries}[[if or .TokenScreen .UserScreens]] {drawer}[[end]] user={data.user}>
+[[- if .Offline]]
+<SyncHost bind:sync />
+[[- end]]
+<Layout {appName} {entries}[[if or .TokenScreen .UserScreens]] {drawer}[[end]] user={data.user}[[if .Offline]] {sync}[[end]]>
 	{@render children()}
 </Layout>

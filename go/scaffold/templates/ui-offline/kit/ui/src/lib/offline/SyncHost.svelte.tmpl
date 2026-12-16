@@ -1,0 +1,80 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { Alert, AlertDialog, Button } from '@hom3lab/tenant-kit-ui';
+	import {
+		holdOutbox,
+		offline,
+		postSignOut,
+		signOutOffline,
+		storageLost,
+		watchUpdates,
+		type Offline,
+		type Sync
+	} from './client.js';
+
+	// The kit's offline wiring inside a layout: it keeps the outbox draining, hands out sync for the Layout slot, asks
+	// before a sign-out that would leave changes behind, and offers a reload when the device's storage stopped.
+	let { sync = $bindable() }: { sync?: Sync } = $props();
+
+	let keep = $state(0);
+	let asking = $state(false);
+	let opened: Offline | undefined;
+
+	async function signOut() {
+		if (!opened) return postSignOut();
+		const left = await signOutOffline(opened);
+		if (left > 0) {
+			keep = left;
+			asking = true;
+		}
+	}
+
+	onMount(() => {
+		let gone = false;
+		let release: (() => void) | undefined;
+		let unsubscribe: (() => void) | undefined;
+		watchUpdates();
+		offline().then(
+			(o) => {
+				if (gone || 'reason' in o) return;
+				opened = o;
+				release = holdOutbox(o.outbox);
+				unsubscribe = o.outbox.status.subscribe((status) => {
+					sync = { status, href: '/offline/sync', signOut };
+				});
+			},
+			() => undefined
+		);
+		return () => {
+			gone = true;
+			unsubscribe?.();
+			release?.();
+		};
+	});
+</script>
+
+{#if $storageLost}
+	<Alert.Root variant="destructive" class="m-4 w-auto">
+		<Alert.Description>
+			This app was updated in another tab. Reload to keep saving on this device.
+		</Alert.Description>
+		<Button variant="outline" onclick={() => location.reload()}>Reload</Button>
+	</Alert.Root>
+{/if}
+
+<AlertDialog.Root bind:open={asking}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title>Sign out with unsent changes?</AlertDialog.Title>
+			<AlertDialog.Description>
+				{keep === 1 ? '1 change has' : `${keep} changes have`} not been sent to your account yet.
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>Stay</AlertDialog.Cancel>
+			<AlertDialog.Action onclick={postSignOut}>
+				Sign out and keep {keep} changes on this device
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>

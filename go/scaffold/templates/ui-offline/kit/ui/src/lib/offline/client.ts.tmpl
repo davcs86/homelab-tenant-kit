@@ -1,0 +1,165 @@
+import { writable } from 'svelte/store';
+import {
+	createOutbox,
+	OfflineError,
+	openStore,
+	readIdentity,
+	writeIdentity,
+	type Identity,
+	type Outbox,
+	type OutboxStatus,
+	type Store
+} from '@hom3lab/tenant-kit-ui/offline';
+import { appName } from '../app.js';
+import { collections, migrate, version } from './collections.js';
+
+export type Offline = { store: Store; outbox: Outbox; identity: Identity };
+
+/** What the kit's layouts hand the Layout slot once the page runs: the outbox's status and the sign-out to use. */
+export type Sync = { status: OutboxStatus; href: string; signOut: () => void };
+
+const IDENTITY_TIMEOUT_MS = 3_000;
+
+/** Set when this device's storage stopped answering (another tab upgraded the schema): only a reload helps. */
+export const storageLost = writable(false);
+
+/** Set when a newer service worker waits; applyUpdate activates it. */
+export const updateReady = writable(false);
+
+const lost = (e: unknown) => {
+	if (e instanceof OfflineError && e.code === 'storage_unavailable') storageLost.set(true);
+	throw e;
+};
+
+/** The store as the tenant's pages see it: a storage_unavailable refusal also sets storageLost. */
+function watched(store: Store): Store {
+	return {
+		write: (fn) => store.write(fn).catch(lost),
+		read: <T>(collection: string, key: IDBValidKey) => store.read<T>(collection, key).catch(lost),
+		list: <T>(collection: string, opts?: Parameters<Store['list']>[1]) =>
+			store.list<T>(collection, opts).catch(lost),
+		entries: (filter) => store.entries(filter).catch(lost),
+		discard: (filter) => store.discard(filter).catch(lost),
+		destroy: () => store.destroy().catch(lost)
+	};
+}
+
+/** The session's identity: undefined when it cannot be read, unauthenticated on a 401. */
+async function fetchIdentity(): Promise<Identity | 'unauthenticated' | undefined> {
+	try {
+		const res = await fetch('/offline/identity', {
+			credentials: 'same-origin',
+			headers: { accept: 'application/json' },
+			signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS)
+		});
+		if (res.status === 401) return 'unauthenticated';
+		const data: unknown = res.ok ? await res.json() : undefined;
+		if (
+			typeof data !== 'object' ||
+			data === null ||
+			!('userId' in data) ||
+			typeof data.userId !== 'string'
+		)
+			return undefined;
+		return { ...(data as Omit<Identity, 'fetchedAt'>), fetchedAt: new Date().toISOString() };
+	} catch {
+		return undefined;
+	}
+}
+
+async function open(): Promise<Offline | { reason: 'no_identity' }> {
+	const fetched = navigator.onLine === false ? undefined : await fetchIdentity();
+	let identity: Identity | undefined;
+	if (fetched !== undefined && fetched !== 'unauthenticated') {
+		await writeIdentity(appName, fetched);
+		identity = fetched;
+	} else identity = await readIdentity(appName);
+	if (!identity) return { reason: 'no_identity' };
+	const store = await openStore({
+		app: appName,
+		userId: identity.userId,
+		version,
+		collections,
+		migrate
+	});
+	const outbox = createOutbox({ app: appName, store });
+	outbox.start();
+	// The session ended: the outbox waits in sign_in for the same person.
+	if (fetched === 'unauthenticated') void outbox.refreshIdentity();
+	return { store: watched(store), outbox, identity };
+}
+
+let opened: Promise<Offline | { reason: 'no_identity' }> | undefined;
+
+/**
+ * The signed-in person's local store and outbox, opened once per page from the identity the session gives, or the
+ * one cached on this device when the session cannot be asked; no_identity when no one has signed in here.
+ */
+export function offline(): Promise<Offline | { reason: 'no_identity' }> {
+	opened ??= open().catch(lost);
+	return opened;
+}
+
+let holders = 0;
+
+/** Keeps the outbox draining while a layout is mounted; the returned function lets go, stopping it after the last. */
+export function holdOutbox(outbox: Outbox): () => void {
+	holders++;
+	outbox.start();
+	return () => {
+		if (--holders === 0) outbox.stop();
+	};
+}
+
+let asked = false;
+let watching = false;
+
+/** Watches for a waiting worker, and reloads once the one the person asked for has taken over. */
+export function watchUpdates(): void {
+	const sw = navigator.serviceWorker;
+	if (watching || !sw) return;
+	watching = true;
+	sw.addEventListener('controllerchange', () => {
+		if (asked) location.reload();
+	});
+	void sw.getRegistration().then((reg) => {
+		if (!reg) return;
+		const check = () => updateReady.set(reg.waiting !== null && sw.controller !== null);
+		reg.addEventListener('updatefound', () =>
+			reg.installing?.addEventListener('statechange', check)
+		);
+		check();
+	});
+}
+
+/** "Update ready": activates the waiting worker, then the page reloads; with none waiting, reloads at once. */
+export async function applyUpdate(): Promise<void> {
+	const waiting = (await navigator.serviceWorker?.getRegistration())?.waiting;
+	if (!waiting) return location.reload();
+	asked = true;
+	waiting.postMessage({ type: 'activate' });
+}
+
+/** Posts the sign-out form, as the shell's control does without JavaScript. */
+export function postSignOut(): void {
+	const form = document.createElement('form');
+	form.method = 'POST';
+	form.action = '/logout';
+	document.body.append(form);
+	form.submit();
+}
+
+/**
+ * Sign-out (spec 2026-12-15 §3): sends what waits, then, with nothing left, deletes this person's local data and
+ * signs out; with changes left it resolves their count for the person to choose.
+ */
+export async function signOutOffline(o: Offline): Promise<number> {
+	await o.outbox.kick();
+	const left = (await o.store.entries().catch(() => [])).length;
+	if (left > 0) return left;
+	o.outbox.stop();
+	await o.store.destroy().catch(() => undefined);
+	await writeIdentity(appName, null).catch(() => undefined);
+	postSignOut();
+	return 0;
+}

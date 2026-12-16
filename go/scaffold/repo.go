@@ -193,6 +193,7 @@ func Check(dir string) ([]string, error) {
 	problems = append(problems, grantOnlyRoleProblems(dir)...)
 	problems = append(problems, uiPinProblems(dir, cfg)...)
 	problems = append(problems, tenantWorkflowProblems(dir)...)
+	problems = append(problems, offlineProblems(dir, cfg)...)
 	if v, err := requiredKit(dir); err != nil {
 		problems = append(problems, "go.mod: "+err.Error())
 	} else if v != cfg.Kit {
@@ -496,6 +497,60 @@ var tenantFilesSince = map[string]string{
 	"ui/src/lib/slots/Layout.svelte":      "v1.4.0",
 	"ui/src/lib/slots/account.ts":         "v1.4.0",
 	"ui/src/lib/slots/handle.ts":          "v1.4.0",
+	"ui/src/lib/slots/worker.ts":          "v1.5.0",
+	"ui/src/lib/offline/collections.ts":   "v1.5.0",
+	"ui/src/lib/offline/app.ts":           "v1.5.0",
+	"ui/static/icons/icon-192.png":        "v1.5.0",
+	"ui/static/icons/icon-512.png":        "v1.5.0",
+	"ui/static/icons/maskable-512.png":    "v1.5.0",
+}
+
+// offlineCollections is the tenant-owned file only a tenant generated with ui.offline has.
+const offlineCollections = "ui/src/lib/offline/collections.ts"
+
+// offlineAbsentProblem refuses ui.offline in a tenant generated without it: the kit-owned files would import
+// tenant-owned ones upgrade does not write (spec 2026-12-15, Non-goals).
+func offlineAbsentProblem(dir string, cfg Config) string {
+	if !cfg.Offline() {
+		return ""
+	}
+	if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(offlineCollections))); err == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s: ui.offline is set when a tenant is generated; this tenant was generated without it (%s is absent)",
+		ConfigFile, offlineCollections)
+}
+
+// offlineProblems names, with ui.offline, a tenant-generated-without-it, a server file under the (offline) group, a
+// tenant's own service worker beside the kit's, and a UI route whose body_limit cannot carry the outbox's batch.
+func offlineProblems(dir string, cfg Config) []string {
+	if !cfg.Offline() {
+		return nil
+	}
+	var problems []string
+	if p := offlineAbsentProblem(dir, cfg); p != "" {
+		problems = append(problems, p)
+	}
+	group := filepath.Join(dir, "ui", "src", "routes", "(offline)")
+	_ = filepath.WalkDir(group, func(p string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return nil
+		}
+		name := e.Name()
+		if strings.HasPrefix(name, "+page.server.") || strings.HasPrefix(name, "+layout.server.") || strings.HasPrefix(name, "+server.") {
+			rel, _ := filepath.Rel(dir, p)
+			problems = append(problems, rel+": an (offline) route is client-rendered and takes no data from the server; "+
+				"move server code out of ui/src/routes/(offline)/")
+		}
+		return nil
+	})
+	workers, _ := filepath.Glob(filepath.Join(dir, "ui", "src", "service-worker.*"))
+	for _, w := range workers {
+		rel, _ := filepath.Rel(dir, w)
+		problems = append(problems, rel+": with ui.offline the kit owns the service worker (ui/src/service-worker/index.ts); "+
+			"put the app's own worker code in ui/src/lib/slots/worker.ts")
+	}
+	return append(problems, offlineBodyLimitProblems(dir)...)
 }
 
 // tenantFileSince is the kit version that introduced the tenant-owned path p.
@@ -574,6 +629,9 @@ func update(ctx context.Context, dir string, edit func(*yaml.Node) error, newTen
 	cfg, err := ParseConfig(out.Bytes())
 	if err != nil {
 		return err
+	}
+	if p := offlineAbsentProblem(dir, cfg); p != "" {
+		return fmt.Errorf("scaffold: nothing was changed; %s", p)
 	}
 	files, err := Render(cfg)
 	if err != nil {

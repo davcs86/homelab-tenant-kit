@@ -37,7 +37,7 @@ settings:
 routes:
 [[- end]]
 [[- if .HasUI]]
-  ui: {service: ui, port: [[.UIPort]]}
+  ui: {service: ui, port: [[.UIPort]][[if .Offline]], body_limit: 64KB[[end]]}
 [[- end]]
 [[- if .HasMCP]]
   # MCP clients reach the API's MCP listener only; its other listener is never routed.

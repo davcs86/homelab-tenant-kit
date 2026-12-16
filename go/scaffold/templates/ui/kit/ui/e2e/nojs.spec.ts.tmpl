@@ -130,3 +130,15 @@ test.describe(() => {
 	});
 });
 [[- end]]
+[[- if .Offline]]
+
+test('an (offline) screen says it needs JavaScript, and nothing else', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/offline/sync');
+	// Text locators skip noscript; this one shows only with JavaScript off.
+	const notice = page.locator('noscript > p');
+	await expect(notice).toBeVisible();
+	await expect(notice).toHaveText('This screen needs JavaScript');
+	await expect(page.getByRole('heading')).toHaveCount(0);
+});
+[[- end]]

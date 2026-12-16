@@ -52,6 +52,8 @@ var v11Coverage = []v11Key{
 	// v1.4.2 (Phase 6 Task B9): api-ui-local-sso-v14, whose overlay confines member, the first role without user
 	// administration, as happybabytracker confines its admin.
 	{"ui.e2e_role", nil, [][]string{{"api", "ui"}}},
+	// v1.5 (offline outbox Task 8): api-ui-local-offline, the kit's offline shell and routes (spec 2026-12-15 §11).
+	{"ui.offline", []string{"true"}, [][]string{{"api", "ui"}}},
 }
 
 type v11Key struct {

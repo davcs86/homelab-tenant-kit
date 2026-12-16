@@ -147,6 +147,8 @@ type data struct {
 	// it. PublicAdmitted and PublicRefused are what the end-to-end test asks for without a session: a path each entry
 	// admits, and, beside each, a path none does.
 	PublicExact, PublicUnder, PublicAdmitted, PublicRefused []string
+	// Offline is ui.offline: the kit's service worker, the (offline) route group and the outbox's routes.
+	Offline bool
 	// UnlinkOff is admin_cli.unlink false: serve hands the admin CLI UnlinkOff, so `admin unlink` refuses.
 	UnlinkOff bool
 	// APIPort is the API's internal listener, never routed; UIPort the UI's.
@@ -257,6 +259,7 @@ func newData(cfg Config) data {
 		PublicUnder:       under,
 		PublicAdmitted:    admitted,
 		PublicRefused:     refused,
+		Offline:           cfg.Offline(),
 		UnlinkOff:         cfg.UnlinkOff(),
 		APIRuntimeImage:   apiRuntimeImage,
 		UIRuntimeImage:    uiRuntimeImage,
@@ -384,7 +387,7 @@ func templateManifest(dir string) func(Config) ([]byte, error) {
 }
 
 // templateFiles renders templates/<dir>/kit and templates/<dir>/tenant. In paths, __name__ and
-// __pkg__ stand for the tenant name and proto package; every file ends in .tmpl.
+// __pkg__ stand for the tenant name and proto package; every file ends in .tmpl, and a .png is copied unrendered.
 func templateFiles(dir string) func(Config) ([]File, error) {
 	return func(cfg Config) ([]File, error) {
 		d := newData(cfg)
@@ -404,9 +407,12 @@ func templateFiles(dir string) func(Config) ([]File, error) {
 				}
 				rel := strings.TrimSuffix(strings.TrimPrefix(p, root+"/"), ".tmpl")
 				rel = strings.NewReplacer("__name__", d.Name, "__pkg__", d.Pkg).Replace(rel)
-				b, err := execute(p, src, d)
-				if err != nil {
-					return err
+				b := src
+				// An image is copied as it is: its bytes may hold the delimiters.
+				if path.Ext(rel) != ".png" {
+					if b, err = execute(p, src, d); err != nil {
+						return err
+					}
 				}
 				out = append(out, File{Path: rel, Owner: owner, Data: b})
 				return nil
@@ -433,11 +439,12 @@ func apiFiles(cfg Config) ([]File, error) {
 // uiFiles renders templates/ui and, with local among identity, templates/ui-local: the pages that give a user a
 // password (Add user, Reset password); with sso, templates/ui-sso: the relying party's routes and the Change single
 // sign-on page; with ldap, templates/ui-ldap: the end-to-end tests of sign-in through the directory. A screen that
-// tenantkit.yaml's ui switches off loses its files (switchedOff).
+// tenantkit.yaml's ui switches off loses its files (switchedOff). With ui.offline, templates/ui-offline: the service
+// worker, the (offline) route group, the outbox's routes and the web manifest.
 func uiFiles(cfg Config) ([]File, error) {
 	files, err := templateFiles("ui")(cfg)
-	for _, extra := range []string{"local", "sso", "ldap"} {
-		if err != nil || !cfg.hasSource(extra) {
+	for _, extra := range []string{"local", "sso", "ldap", "offline"} {
+		if err != nil || (extra == "offline" && !cfg.Offline()) || (extra != "offline" && !cfg.hasSource(extra)) {
 			continue
 		}
 		var more []File

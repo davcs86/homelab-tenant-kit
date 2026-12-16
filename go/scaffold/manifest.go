@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -343,4 +344,53 @@ func ManifestMemLimit(dir, service string) (string, error) {
 		return "", fmt.Errorf("%s: services.%s.mem_limit is not a size the platform schema accepts (%s)", ManifestFile, service, pattern)
 	}
 	return have.(string), nil
+}
+
+// offlineBodyLimit is the least body_limit ui.offline needs on a UI route: the outbox's batch is up to 56 KB.
+const offlineBodyLimit = 64_000
+
+var sizePattern = regexp.MustCompile(`^([0-9]+)(B|KB|MB|KiB|MiB)?$`)
+
+// sizeBytes reads a manifest size (an integer, or the schema's string form) as bytes.
+func sizeBytes(v any) (int64, bool) {
+	switch v := v.(type) {
+	case int:
+		return int64(v), true
+	case string:
+		m := sizePattern.FindStringSubmatch(v)
+		if m == nil {
+			return 0, false
+		}
+		n, err := strconv.ParseInt(m[1], 10, 64)
+		if err != nil {
+			return 0, false
+		}
+		return n * map[string]int64{"": 1, "B": 1, "KB": 1000, "MB": 1000_000, "KiB": 1 << 10, "MiB": 1 << 20}[m[2]], true
+	}
+	return 0, false
+}
+
+// offlineBodyLimitProblems names each route to the ui service in platform-tenant.yml whose body_limit is under 64KB.
+func offlineBodyLimitProblems(dir string) []string {
+	b, err := os.ReadFile(filepath.Join(dir, ManifestFile))
+	if err != nil {
+		return nil // manifestProblems names it
+	}
+	var m struct {
+		Routes map[string]map[string]any `yaml:"routes"`
+	}
+	if yaml.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	var problems []string
+	for _, name := range slices.Sorted(maps.Keys(m.Routes)) {
+		r := m.Routes[name]
+		if r["service"] != "ui" {
+			continue
+		}
+		if n, ok := sizeBytes(r["body_limit"]); !ok || n < offlineBodyLimit {
+			problems = append(problems, fmt.Sprintf("%s: ui.offline needs routes.%s.body_limit of at least 64KB, for the outbox's batch of up to 56 KB", ManifestFile, name))
+		}
+	}
+	return problems
 }

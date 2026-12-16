@@ -17,6 +17,12 @@ plugins:
 [[- else]]
     opt: module=[[.ModulePath]]
 [[- end]]
+[[- if .Offline]]
+  # The replay list (replayProcedures) beside the UI's generated messages, for the outbox's route.
+  - local: protoc-gen-tenantkit
+    opt: [module=[[.ModulePath]]/gen, emit=ts]
+    out: ui/src/lib/gen
+[[- end]]
 [[- if .HasUI]]
   - local: protoc-gen-es
     out: ui/src/lib/gen

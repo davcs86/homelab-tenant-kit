@@ -1,0 +1,5 @@
+import { offline } from '../../../lib/server/offline.js';
+import type { RequestHandler } from './$types';
+
+// The outbox's uploads, replayed to the API with the session's authority (spec 2026-12-15 §5).
+export const POST: RequestHandler = (event) => offline().outbox(event);

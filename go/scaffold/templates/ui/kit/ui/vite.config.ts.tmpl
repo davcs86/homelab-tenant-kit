@@ -11,7 +11,9 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter()[[if .Offline]],
+			// The worker serves one shell and one offline page under any URL: their links must not be relative.
+			paths: { relative: false }[[end]]
 		})
 	],
 	// The server kit imports $app/server, which resolves only inside the bundle.
