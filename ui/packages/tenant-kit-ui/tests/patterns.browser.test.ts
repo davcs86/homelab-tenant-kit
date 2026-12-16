@@ -11,6 +11,7 @@ import {
 } from '../src/lib/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
 import { expectNoAxeViolations } from './axe.js';
+import DrawerFocusHarness from './fixtures/DrawerFocusHarness.svelte';
 import DrawerHarness from './fixtures/DrawerHarness.svelte';
 import FormPageHarness from './fixtures/FormPageHarness.svelte';
 import SavedAsHarness from './fixtures/SavedAsHarness.svelte';
@@ -349,6 +350,36 @@ describe('DrawerHost and FormSheet', () => {
 			expect(kit.refreshes).toBe(1);
 		});
 
+		// Kit v1.4.2: the open sheet's modal turns pointer events off on the page; the toasts keep theirs.
+		it("a toast's Undo is clickable while a sheet is open, and the page behind it is not", async () => {
+			kit.result = { type: 'success', status: 200, data: {}, location: '/' };
+			const posts: string[] = [];
+			vi.stubGlobal('fetch', async (url: string) => {
+				posts.push(url);
+				return new Response(JSON.stringify({ type: 'success', status: 200 }));
+			});
+			const sheet = await save({
+				message: 'Item added',
+				after: 'stay',
+				undo: { action: '?/remove', data: { id: 'i-7' } }
+			});
+			await expect.element(sheet).toBeVisible();
+			const undo = page.getByRole('button', { name: 'Undo' });
+			await expect.element(undo).toBeVisible();
+			const behind = page.getByRole('link', { name: 'Add item' }).element();
+			const box = behind.getBoundingClientRect();
+			expect(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)).not.toBe(
+				behind
+			);
+			const button = undo.element().getBoundingClientRect();
+			expect(
+				document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2)
+			).toBe(undo.element());
+			await undo.click();
+			await vi.waitFor(() => expect(posts).toEqual(['?/remove']));
+			await expect.element(sheet).toBeVisible();
+		});
+
 		it('without JavaScript, UndoAlert on the redirected page is the Undo: a form that posts the undo action', async () => {
 			const screen = await renderInMain(UndoAlertHarness, {});
 			await expect.element(screen.getByText('Item added.')).toBeVisible();
@@ -358,6 +389,21 @@ describe('DrawerHost and FormSheet', () => {
 			expect(Object.fromEntries(new FormData(form))).toEqual({ id: 'i-7' });
 			await expectNoAxeViolations('component');
 		});
+	});
+
+	// Kit v1.4.2: a data-drawer-focus link (a FormSheet's initialFocus) opens the sheet on that field.
+	it('data-drawer-focus opens the sheet on the named field; without it the focus is as before', async () => {
+		const screen = await renderInMain(DrawerFocusHarness, {});
+		await screen.getByRole('link', { name: 'Edit note' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await expect.element(sheet.getByRole('textbox', { name: 'Note' })).toHaveFocus();
+		expect(appPage.state.drawer).toMatchObject({ href: '/users/new', focus: 'note' });
+		history.back();
+		await expect.element(sheet).not.toBeInTheDocument();
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		await expect.element(sheet).toBeVisible();
+		await expect.element(sheet.getByRole('textbox', { name: 'Note' })).not.toHaveFocus();
+		await expect.element(sheet.getByRole('textbox', { name: 'Username' })).toHaveFocus();
 	});
 
 	it('a refused save stays in the sheet with the page answer', async () => {

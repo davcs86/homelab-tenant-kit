@@ -145,8 +145,9 @@ selector is a different control: two or three 44 px segments, radius 10, 1 px `-
 | Toast (svelte-sonner) | `role="status"`; `role="alert"` for a failure             | inverse surface (`--foreground` fill, `--background` text), radius 12, 14 px, menu shadow; inset 12 px left and right, `bottom: 84px` in both layouts (clears the phone tab bar); **6 s**, or **9 s** for a failure that offers "Try again" (`toast.failure(message, { retry })`); actions via the `toast` Button variant (44 px) |
 
 `Alert.alertVariants` and `Alert.AlertVariant` give the two looks to another element. `Toaster` is mounted once (the
-shell mounts it); `toast` is svelte-sonner's, with `failure` added. `--toast-link` flips between themes on purpose; do
-not substitute `--primary`. `Spinner` is a labelled status (`label`, "Loading" by default) for a wait that has no
+shell mounts it); `toast` is svelte-sonner's, with `failure` added. A toast takes pointer events even while a sheet or
+dialog holds the page (whose content then takes none), so its Undo can be tapped over an open sheet; the page behind
+stays out of reach. `--toast-link` flips between themes on purpose; do not substitute `--primary`. `Spinner` is a labelled status (`label`, "Loading" by default) for a wait that has no
 button to carry `aria-busy`.
 
 ## 9. Sheet (bottom drawer)
@@ -174,7 +175,10 @@ then `pushState(href, { … })`; render the loaded page component inside a `Form
 Back or Close calls `history.back()`), with the plain route serving direct visits and no-JS. The inner page is rendered
 in embed mode (no header, tabs, back link, title or subject line). The kit's parts for it are in `PATTERNS.md` P1:
 `DrawerHost` with `drawerRoutes` in the shell, `FormSheet`, `FormFrame`, `FormCancel`, `savedAs`, `failedSave`,
-`isEmbed` and `closeDrawer`.
+`isEmbed` and `closeDrawer`. Focus (a11y): an open sheet moves focus inside it as a dialog does, to its first field, and
+returns it to the link when it closes. An Edit link for one field of a settings row names that field with
+`data-drawer-focus="<field name>"` (`FormSheet`'s `initialFocus`), so the sheet opens on it rather than on the form's
+first field; a name no field has falls back to the dialog's own focus.
 
 ## 10. Navigation components
 
