@@ -23,22 +23,31 @@
   reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned server hook slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default passes each request on (TestUISlots, TestUpgradeAddsUISlotsOnce)"
 - path: tenantkit.sum
   change: modified
-  reason: "Phase 6 Task A8: G23 v1.4: records the digests of ui/src/hooks.server.ts, the (app) layout and the account page above (TestUISlots); Phase 6 Task A6: records the digest of main.go below (TestPreChangeHookTemplate); Phase 6 Task A10: records the digests of the vendored skills above (TestNewVendorsTheKitSkills)"
+  reason: "Phase 6 Task A8: G23 v1.4: records the digests of ui/src/hooks.server.ts, the (app) layout and the account page above (TestUISlots); Phase 6 Task A6: records the digest of main.go below (TestPreChangeHookTemplate); Phase 6 Task A10: records the digests of the vendored skills above (TestNewVendorsTheKitSkills); Kit v1.4.1, Phase 6 Task B4: records the digest of main_test.go below (TestSignInGivesASessionForTheAPI)"
 - path: ui/src/routes/auth/callback/+server.ts
   change: modified
   reason: "Phase 6 Task A7: G26, OQ-6: a tenant purpose's refusal goes back to the tenant's own page (the flow's return path with sso=<reason>), not to /login; a sign-in's and a link's outcomes route as before, and a tenant purpose's success already went to its return path (TestSSOCallbackSendsATenantPurposeBackToItsPage; tenant-kit-server's oidc.test.ts 'oidc tenant purpose'; sso.spec.ts unchanged; sso-purpose.spec.ts on api-ui-local-sso-v14's overlay)"
 - path: api/cmd/reports-api/main.go
   change: modified
   reason: "Phase 6 Task A6: G19, §6.9 :493-502: serve hands the tenant's pre-change hook (hooks.PreChange) to the admin RPCs (adminsvc.WithPreChangeHook) and to the admin CLI (admincli.Env.PreChange), which run it first inside the transaction of a disable, an assignment, a revocation, a grant, an ungrant and a last-identity unlink, before the role-loss hook; the default hook allows every change, so behaviour is unchanged (TestPreChangeHookTemplate; TestPreChangeRunsFirstOnEachPath, TestPreChangeErrorRollsBack, TestRPCRunsThePreChangeHook, TestCLIRunsThePreChangeHook)"
+- path: api/cmd/reports-api/main_test.go
+  change: modified
+  reason: "Kit v1.4.1, Phase 6 Task B4: TestSignInGivesASessionForTheAPI signs in with a role roles.yaml gives (one holding tenantkit_users:read if any does, else the first that is not grant-only) instead of a fixed admin, and its ListUsers subtest lists users only when that role holds tenantkit_users:read, skipping otherwise as TestFirstLoginCreatesUserWithRoleFromGroup does; with the generated roles.yaml it signs in as admin and lists users as before (api-local-grants's overlay, a role set without tenantkit_users:*, runs it in the kit's CI)"
 - path: api/cmd/field-notes-api/main.go
   change: modified
   reason: "Phase 6 Task A6: G19, §6.9 :493-502: serve hands the tenant's pre-change hook (hooks.PreChange) to the admin RPCs (adminsvc.WithPreChangeHook) and to the admin CLI (admincli.Env.PreChange), which run it first inside the transaction of a disable, an assignment, a revocation, a grant, an ungrant and a last-identity unlink, before the role-loss hook; the default hook allows every change, so behaviour is unchanged (TestPreChangeHookTemplate; TestPreChangeRunsFirstOnEachPath, TestPreChangeErrorRollsBack, TestRPCRunsThePreChangeHook, TestCLIRunsThePreChangeHook)"
+- path: api/cmd/field-notes-api/main_test.go
+  change: modified
+  reason: "Kit v1.4.1, Phase 6 Task B4: TestSignInGivesASessionForTheAPI signs in with a role roles.yaml gives (one holding tenantkit_users:read if any does, else the first that is not grant-only) instead of a fixed admin, and its ListUsers subtest lists users only when that role holds tenantkit_users:read, skipping otherwise as TestFirstLoginCreatesUserWithRoleFromGroup does; with the generated roles.yaml it signs in as admin and lists users as before (api-local-grants's overlay, a role set without tenantkit_users:*, runs it in the kit's CI)"
 - path: api/cmd/hooks-api/main.go
   change: modified
   reason: "Phase 6 Task A6: G19, §6.9 :493-502: serve hands the tenant's pre-change hook (hooks.PreChange) to the admin RPCs (adminsvc.WithPreChangeHook) and to the admin CLI (admincli.Env.PreChange), which run it first inside the transaction of a disable, an assignment, a revocation, a grant, an ungrant and a last-identity unlink, before the role-loss hook; the default hook allows every change, so behaviour is unchanged (TestPreChangeHookTemplate; TestPreChangeRunsFirstOnEachPath, TestPreChangeErrorRollsBack, TestRPCRunsThePreChangeHook, TestCLIRunsThePreChangeHook)"
 - path: api/cmd/ledger-api/main.go
   change: modified
   reason: "Phase 6 Task A6: G19, §6.9 :493-502: serve hands the tenant's pre-change hook (hooks.PreChange) to the admin RPCs (adminsvc.WithPreChangeHook) and to the admin CLI (admincli.Env.PreChange), which run it first inside the transaction of a disable, an assignment, a revocation, a grant, an ungrant and a last-identity unlink, before the role-loss hook; the default hook allows every change, so behaviour is unchanged (TestPreChangeHookTemplate; TestPreChangeRunsFirstOnEachPath, TestPreChangeErrorRollsBack, TestRPCRunsThePreChangeHook, TestCLIRunsThePreChangeHook)"
+- path: api/cmd/ledger-api/main_test.go
+  change: modified
+  reason: "Kit v1.4.1, Phase 6 Task B4: TestSignInGivesASessionForTheAPI signs in with a role roles.yaml gives (one holding tenantkit_users:read if any does, else the first that is not grant-only) instead of a fixed admin, and its ListUsers subtest lists users only when that role holds tenantkit_users:read, skipping otherwise as TestFirstLoginCreatesUserWithRoleFromGroup does; with the generated roles.yaml it signs in as admin and lists users as before (api-local-grants's overlay, a role set without tenantkit_users:*, runs it in the kit's CI)"
 - path: api/internal/hooks/prechange.go
   change: added
   reason: "Phase 6 Task A6: G19, §6.9 :493-502: the tenant-owned pre-change hook, written once (tenantFilesSince v1.4.0) and never rewritten; its default allows every change, so disable, assign, revoke, grant, ungrant and the last unlink behave as before (TestPreChangeHookTemplate, TestUpgradeAddsPreChangeHookOnce; TestPreChangeRunsFirstOnEachPath, TestPreChangeErrorRollsBack)"
