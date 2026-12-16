@@ -12,6 +12,7 @@ import {
 	AdminService
 } from '../src/gen/tenantkit/identity/v1/admin_pb.js';
 import { SessionService, UserSchema } from '../src/gen/tenantkit/identity/v1/session_pb.js';
+import { TestService } from './test-service.js';
 
 export const INTERNAL_TOKEN = 'internal-token-of-at-least-32-characters';
 export const USERNAME = 'ada';
@@ -86,6 +87,20 @@ export async function startStubApi() {
 				},
 				createToken: unimplemented,
 				revokeToken: unimplemented
+			});
+			router.service(TestService, {
+				getStatus() {
+					record('GetStatus', {});
+					return { text: 'up' };
+				},
+				ping(_req, ctx) {
+					record('Ping', {});
+					if (ctx.requestHeader.get('x-session-token') !== SESSION_TOKEN) {
+						throw new ConnectError('no session', Code.Unauthenticated);
+					}
+					return { text: 'pong' };
+				},
+				save: unimplemented
 			});
 			router.service(SessionService, {
 				signIn(req) {

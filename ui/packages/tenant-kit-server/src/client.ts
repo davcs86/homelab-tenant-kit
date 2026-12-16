@@ -31,6 +31,8 @@ export type ApiClient = Clients & {
 	forRequest(event: RequestEvent): Clients;
 	/** Clients that carry the browser's address but never a session: for the service-only SignIn and SignOut. */
 	forService(event: RequestEvent): Clients;
+	/** Clients that send no credential at all, for public pages: only `public` methods answer. */
+	anonymous(): Pick<Clients, 'service'>;
 	/** Whether the API's `/healthz` answers 200. */
 	apiHealthy(): Promise<boolean>;
 };
@@ -77,6 +79,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 		},
 		forService(event) {
 			return clients({ 'x-client-address': event.getClientAddress() });
+		},
+		anonymous() {
+			const transport = createConnectTransport({
+				baseUrl,
+				fetch: fetchFn,
+				defaultTimeoutMs: API_TIMEOUT_MS
+			});
+			return { service: (desc) => createClient(desc, transport) };
 		},
 		async apiHealthy() {
 			try {
