@@ -150,20 +150,23 @@ For a tenant with `ui.offline`. A screen under the `(offline)` route group saves
 (`DESIGN.md` §8.2, second table; principle 4's exception for JavaScript). `SyncStatus` in the header (`COMPONENTS.md`
 §19) opens `SyncSheet` (`open` binds; `outbox`, `store`, `names`, `updateReady`, `onUpdate`), a sheet titled "Sync".
 
-| Part                  | Content                                                                                                        |
-| --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Waiting entry         | the display name from `names` (the method's own name when it has none) and its age; no actions                 |
-| Group                 | entries that share a group and a state are one row with a `Badge` "N changes"; its actions act on all of them  |
-| Refused entry         | the refused sentence of `DESIGN.md` §8.2, then "Discard" and "Copy details"                                    |
-| Stuck entry           | the stuck sentence, then "Try again", "Discard" and "Copy details"; a stuck entry blocks the entries behind it |
-| Update ready          | a button "Update ready", only when `updateReady`; `onUpdate` applies the waiting update                        |
-| Storage not persisted | "The browser may remove unsent changes", only when the outbox reports storage as not persisted                 |
-| Nothing to show       | "Nothing is waiting to be sent."                                                                               |
+| Part                  | Content                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Waiting entry         | the display name from `names` (the method's own name when it has none) and its age; no actions                                  |
+| Group                 | entries that share a group, a state and a refusal are one row with a `Badge` "N changes"; its actions act on all of them        |
+| Refused entry         | the refused sentence of `DESIGN.md` §8.2, then "Discard" and "Copy details"                                                     |
+| Stuck entry           | the stuck sentence, then "Try again", "Discard" and "Copy details"; a stuck entry blocks the entries behind it                  |
+| Update ready          | a button "Update ready", only when `updateReady`; `onUpdate` applies the waiting update                                         |
+| Storage not persisted | "The browser may remove unsent changes", only when the outbox reports storage as not persisted                                  |
+| Loading, unreadable   | a spinner while reading; if the entries cannot be read, the alert "Couldn't read what is saved on this phone." with "Try again" |
+| Nothing to show       | "Nothing is waiting to be sent." (only after a successful read)                                                                 |
 
-- **Discard** asks first, in an `AlertDialog` (P2): the consequence sentence, then "Discard" (the trigger's word) and
-  "Keep it". Nothing is dropped without the person.
+- **Discard** asks first, in an `AlertDialog` (P2): the title names the change, and for a group row its count ("N
+  changes"), the consequence sentence follows, then "Discard" (the word of the button that opened it) and "Keep it".
+  It removes exactly the entries the row showed. Afterwards focus moves to the sheet's title. Nothing is dropped
+  without the person.
 - **Copy details** copies plain text: the display name, the procedure, the created time, the state, and the refusal's
-  name and field. Never the request body. "Copied" or "Couldn't copy" appears beside the button.
+  name and field. Never the request body. "Copied" or "Couldn't copy" appears beside the button; a failed Discard or Try again says "Couldn't discard" or "Couldn't try again" the same way.
 - **Try again** asks the outbox to send a stuck entry again; the status and the list follow the outbox.
 - **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else; the sync page is
   one of them.

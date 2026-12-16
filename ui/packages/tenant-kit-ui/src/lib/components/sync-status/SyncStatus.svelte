@@ -38,22 +38,19 @@
 	);
 </script>
 
-{#if signIn && deferSignIn}
-	<span
-		data-slot="sync-status"
-		class="inline-flex flex-col gap-0.5 text-(length:--font-size-secondary-sm) text-foreground"
-	>
-		<span class="inline-flex items-center gap-2 font-(--control-weight)">
-			<Icon class="size-4 shrink-0" aria-hidden="true" />{word}
+<span data-slot="sync-status" role="status" class="inline-flex">
+	{#if signIn && deferSignIn}
+		<span
+			class="inline-flex flex-col gap-0.5 text-(length:--font-size-secondary-sm) text-foreground"
+		>
+			<span class="inline-flex items-center gap-2 font-(--control-weight)">
+				<Icon class="size-4 shrink-0" aria-hidden="true" />{word}
+			</span>
+			<span class="text-muted-foreground">{deferSignIn}</span>
 		</span>
-		<span class="text-muted-foreground">{deferSignIn}</span>
-	</span>
-{:else}
-	<a
-		data-slot="sync-status"
-		href={signIn ? '/login' : href}
-		class={buttonVariants({ variant: 'outline' })}
-	>
-		<Icon aria-hidden="true" />{word}
-	</a>
-{/if}
+	{:else}
+		<a href={signIn ? '/login' : href} class={buttonVariants({ variant: 'outline' })}>
+			<Icon aria-hidden="true" />{word}
+		</a>
+	{/if}
+</span>

@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import * as AlertDialog from '../components/alert-dialog/index.js';
 	import * as Alert from '../components/alert/index.js';
 	import { Badge } from '../components/badge/index.js';
+	import { Spinner } from '../components/spinner/index.js';
 	import { Button } from '../components/button/index.js';
 	import * as Sheet from '../components/sheet/index.js';
 	import type { Entry, Outbox, OutboxStatus, Store } from '../offline/index.js';
@@ -23,19 +25,25 @@
 		onUpdate: () => void;
 	} = $props();
 
-	// Entries that share a group and a state are one row; the row's actions act on all of them.
+	// Entries that share a group, a state and a refusal are one row; the row's actions act on exactly the entries it shows.
 	type Row = { key: string; entries: Entry[] };
 
 	let status = $state<OutboxStatus>();
 	let entries = $state<Entry[]>([]);
+	let phase = $state<'loading' | 'ready' | 'failed'>('loading');
 	let confirming = $state<Row>();
-	let copied = $state<{ key: string; ok: boolean }>();
+	let confirmOpen = $state(false);
+	let note = $state<{ key: string; text: string }>();
+	let title = $state<HTMLElement | null>(null);
 	let loads = 0;
 
 	const rows = $derived.by(() => {
 		const out: Row[] = [];
 		for (const e of entries) {
-			const key = e.group === undefined ? `entry:${e.id}` : `group:${e.group}:${e.state}`;
+			const key =
+				e.group === undefined
+					? `entry:${e.id}`
+					: `group:${e.group}:${e.state}:${e.refusal?.name ?? ''}`;
 			const row = out.find((r) => r.key === key);
 			if (row) row.entries.push(e);
 			else out.push({ key, entries: [e] });
@@ -46,11 +54,14 @@
 	async function load(): Promise<void> {
 		const mine = ++loads;
 		const next = await store.entries().catch(() => undefined);
-		if (next && mine === loads) entries = next;
+		if (mine !== loads) return;
+		if (next) entries = next;
+		phase = next ? 'ready' : 'failed';
 	}
 
 	$effect(() => {
 		if (!open) return;
+		phase = 'loading';
 		return outbox.status.subscribe((s) => {
 			status = s;
 			void load();
@@ -86,26 +97,37 @@
 	}
 
 	async function copy(row: Row): Promise<void> {
-		const ok = await navigator.clipboard
-			.writeText(row.entries.map(details).join('\n\n'))
+		note = undefined;
+		const ok = await Promise.resolve()
+			.then(() => navigator.clipboard.writeText(row.entries.map(details).join('\n\n')))
 			.then(() => true)
 			.catch(() => false);
-		copied = { key: row.key, ok };
+		note = { key: row.key, text: ok ? 'Copied' : "Couldn't copy" };
 	}
 
 	async function discard(row: Row): Promise<void> {
-		const [first] = row.entries;
-		await store.discard(
-			first.group === undefined
-				? { ids: [first.id] }
-				: { group: first.group, states: [first.state] }
-		);
-		confirming = undefined;
+		confirmOpen = false;
+		note = undefined;
+		const done = await store
+			.discard({ ids: row.entries.map((e) => e.id) })
+			.then(() => true)
+			.catch(() => false);
+		if (!done) note = { key: row.key, text: "Couldn't discard" };
 		await load();
+		// The row is gone, and with it the focus.
+		if (done) {
+			await tick();
+			title?.focus();
+		}
 	}
 
 	async function retry(row: Row): Promise<void> {
-		for (const e of row.entries) await outbox.retryStuck(e.id);
+		note = undefined;
+		let failed = false;
+		for (const e of row.entries) {
+			await outbox.retryStuck(e.id).catch(() => (failed = true));
+		}
+		if (failed) note = { key: row.key, text: "Couldn't try again" };
 		await load();
 	}
 </script>
@@ -113,7 +135,7 @@
 <Sheet.Root bind:open>
 	<Sheet.Content>
 		<Sheet.Header>
-			<Sheet.Title>Sync</Sheet.Title>
+			<Sheet.Title bind:ref={title} tabindex={-1}>Sync</Sheet.Title>
 			<Sheet.Description class="sr-only">
 				Changes saved on this phone and not yet sent.
 			</Sheet.Description>
@@ -126,7 +148,14 @@
 		{#if updateReady}
 			<Button variant="outline" onclick={onUpdate}>Update ready</Button>
 		{/if}
-		{#if rows.length === 0}
+		{#if phase === 'loading'}
+			<Spinner />
+		{:else if phase === 'failed'}
+			<Alert.Root variant="destructive">
+				<Alert.Description>Couldn't read what is saved on this phone.</Alert.Description>
+			</Alert.Root>
+			<Button onclick={load}>Try again</Button>
+		{:else if rows.length === 0}
 			<p class="text-(length:--font-size-body) text-muted-foreground">
 				Nothing is waiting to be sent.
 			</p>
@@ -160,14 +189,22 @@
 								{#if first.state === 'stuck'}
 									<Button onclick={() => retry(row)}>Try again</Button>
 								{/if}
-								<Button variant="outline" onclick={() => (confirming = row)}>Discard</Button>
+								<Button
+									variant="outline"
+									onclick={() => {
+										confirming = row;
+										confirmOpen = true;
+									}}
+								>
+									Discard
+								</Button>
 								<Button variant="outline" onclick={() => copy(row)}>Copy details</Button>
-								{#if copied?.key === row.key}
+								{#if note?.key === row.key}
 									<span
 										role="status"
 										class="text-(length:--font-size-secondary-sm) text-muted-foreground"
 									>
-										{copied.ok ? 'Copied' : "Couldn't copy"}
+										{note.text}
 									</span>
 								{/if}
 							</div>
@@ -182,16 +219,15 @@
 	</Sheet.Content>
 </Sheet.Root>
 
-<AlertDialog.Root
-	open={confirming !== undefined}
-	onOpenChange={(next) => {
-		if (!next) confirming = undefined;
-	}}
->
+<AlertDialog.Root bind:open={confirmOpen}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>
-				Discard {confirming ? nameOf(confirming.entries[0]) : ''}?
+				{#if confirming && confirming.entries.length > 1}
+					Discard {confirming.entries.length} changes: {nameOf(confirming.entries[0])}?
+				{:else if confirming}
+					Discard {nameOf(confirming.entries[0])}?
+				{/if}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
 				It is removed from this phone and will not be sent.

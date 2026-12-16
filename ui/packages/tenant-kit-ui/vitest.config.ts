@@ -15,6 +15,12 @@ export default defineConfig({
 	resolve: {
 		alias: { '$app/navigation': fakeKit, '$app/state': fakeKit, '$app/forms': fakeKit }
 	},
+	// A cold cache re-optimizes a newly imported icon mid-run and fails the first test that renders it.
+	optimizeDeps: {
+		include: ['check', 'circle-alert', 'clock', 'log-in', 'wifi-off'].map(
+			(icon) => `@lucide/svelte/icons/${icon}`
+		)
+	},
 	test: {
 		expect: { requireAssertions: true },
 		restoreMocks: true,
