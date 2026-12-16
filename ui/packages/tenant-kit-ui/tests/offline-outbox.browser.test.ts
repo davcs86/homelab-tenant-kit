@@ -6,6 +6,7 @@ import {
 	FileDescriptorProtoSchema
 } from '@bufbuild/protobuf/wkt';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { acknowledge, updateEntry } from '../src/lib/offline/entries';
 import { kitDatabaseName } from '../src/lib/offline/identity';
 import { internals } from '../src/lib/offline/store';
 import {
@@ -59,7 +60,7 @@ type Result = {
 	retryAfterSeconds?: number;
 };
 type Reply = Response | 'throw';
-type Responder = (entries: Upload[]) => Reply;
+type Responder = (entries: Upload[]) => Reply | Promise<Reply>;
 
 const json = (status: number, data: unknown) =>
 	new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
@@ -93,16 +94,17 @@ const IDENTITY = {
 function server() {
 	const posts: { body: string; entries: Upload[] }[] = [];
 	const next: Responder[] = [];
-	const identity: Reply[] = [];
+	const identity: (Reply | Promise<Reply>)[] = [];
 	let otherwise: Responder = applyAll;
 	const fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
 		let reply: Reply;
-		if (String(url) === '/offline/identity') reply = identity.shift() ?? json(200, IDENTITY);
+		if (String(url) === '/offline/identity')
+			reply = await (identity.shift() ?? json(200, IDENTITY));
 		else {
 			const body = init!.body as string;
 			const entries = (JSON.parse(body) as { entries: Upload[] }).entries;
 			posts.push({ body, entries });
-			reply = (next.shift() ?? otherwise)(entries);
+			reply = await (next.shift() ?? otherwise)(entries);
 		}
 		if (reply === 'throw') throw new TypeError('Failed to fetch');
 		return reply;
@@ -247,7 +249,9 @@ describe('acknowledgement', () => {
 		expect(await store.list('notes')).toHaveLength(1);
 		expect(srv.posts).toHaveLength(1);
 		expect(current().state).toBe('backing_off');
+		expect((await store.entries())[0]).toMatchObject({ serverErrors: 1, state: 'waiting' });
 		expect(error).toHaveBeenCalledOnce();
+		expect(error).toHaveBeenCalledWith(expect.stringContaining(save.procedure), expect.any(Error));
 	});
 });
 
@@ -692,5 +696,316 @@ describe('lifecycle and status', () => {
 		expect(current().state).toBe('backing_off');
 		expect(time.pending()).toHaveLength(1);
 		expect(srv.posts).toHaveLength(0);
+	});
+});
+
+const lockHeld = async (app: string) =>
+	((await navigator.locks.query()).held ?? []).some((l) => l.name === `tk:${app}:drain`);
+
+/** An outbox answer held until `open()`. */
+function gated() {
+	let open!: () => void;
+	const opened = new Promise<void>((r) => (open = r));
+	const responder: Responder = async (entries) => {
+		await opened;
+		return applyAll(entries);
+	};
+	return { responder, open };
+}
+
+const never = () => new Promise<never>(() => undefined);
+
+describe('wakeups and stop', () => {
+	it('drains again for a wakeup during the last count of a drain', async () => {
+		vi.stubGlobal('BroadcastChannel', undefined);
+		const { store, srv, outbox, current } = await setup();
+		const real = store.entries.bind(store);
+		let injected = false;
+		vi.spyOn(store, 'entries').mockImplementation(async (filter) => {
+			const found = await real(filter);
+			if (!injected && srv.posts.length === 1 && current().state === 'idle') {
+				injected = true;
+				await add(store, 'b');
+				void outbox.kick();
+			}
+			return found;
+		});
+		await add(store, 'a');
+		await outbox.kick();
+		await vi.waitFor(() => expect(srv.posts).toHaveLength(2));
+		expect(injected).toBe(true);
+		expect(texts(srv.posts[1].entries)).toEqual(['b']);
+	});
+
+	it('drains again for an enqueue heard while the last queue read of a pass is pending', async () => {
+		const channels: BroadcastChannel[] = [];
+		const Real = BroadcastChannel;
+		vi.stubGlobal(
+			'BroadcastChannel',
+			class extends Real {
+				constructor(name: string) {
+					super(name);
+					channels.push(this);
+				}
+			}
+		);
+		const { store, srv, outbox, current } = await setup();
+		outbox.start();
+		// The outbox's own channel: a listener added now runs right after its onmessage.
+		const own = channels[channels.length - 1];
+		await outbox.kick();
+		expect(current().state).toBe('idle');
+		const real = store.entries.bind(store);
+		let reads = 0;
+		vi.spyOn(store, 'entries').mockImplementation(async (filter) => {
+			const found = await real(filter);
+			if (srv.posts.length === 1 && current().state === 'draining' && ++reads === 2) {
+				const heard = new Promise((r) => own.addEventListener('message', r, { once: true }));
+				await add(store, 'b');
+				await heard;
+			}
+			return found;
+		});
+		await add(store, 'a');
+		await vi.waitFor(() => expect(srv.posts).toHaveLength(2));
+		expect(texts(srv.posts[1].entries)).toEqual(['b']);
+	});
+
+	it('does not take the lock again when stop comes during a queue read with a kick pending', async () => {
+		const a = await setup();
+		let release!: () => void;
+		const gate = new Promise<void>((r) => (release = r));
+		const real = a.store.entries.bind(a.store);
+		let first = true;
+		vi.spyOn(a.store, 'entries').mockImplementation(async (filter) => {
+			if (first) {
+				first = false;
+				await gate;
+			}
+			return real(filter);
+		});
+		const flight = a.outbox.kick();
+		await vi.waitFor(async () => expect(await lockHeld(a.app)).toBe(true));
+		void a.outbox.kick();
+		a.outbox.stop();
+		release();
+		await flight;
+
+		const c = await setup({ start: true, app: a.app, store: a.store });
+		await add(a.store, 'two');
+		await vi.waitFor(() => expect(c.srv.posts).toHaveLength(1));
+		expect(a.srv.posts).toHaveLength(0);
+	});
+
+	it('leaves the lock free when stop comes during a flight with a kick pending', async () => {
+		const a = await setup({ start: true });
+		const gate = gated();
+		a.srv.next.push(gate.responder);
+		await add(a.store, 'one');
+		const flight = a.outbox.kick();
+		await vi.waitFor(() => expect(a.srv.posts).toHaveLength(1));
+		void a.outbox.kick();
+		a.outbox.stop();
+		gate.open();
+		await flight;
+		await vi.waitFor(async () => expect(await lockHeld(a.app)).toBe(false));
+
+		const c = await setup({ start: true, app: a.app, store: a.store });
+		await add(a.store, 'two');
+		await vi.waitFor(() => expect(c.srv.posts).toHaveLength(1));
+		expect(texts(c.srv.posts[0].entries)).toEqual(['two']);
+		expect(a.srv.posts).toHaveLength(1);
+	});
+
+	it('drains after the old flight settles when stop and start come during it', async () => {
+		const a = await setup({ start: true });
+		const gate = gated();
+		a.srv.next.push(gate.responder);
+		await add(a.store, 'one');
+		void a.outbox.kick();
+		await vi.waitFor(() => expect(a.srv.posts).toHaveLength(1));
+		await add(a.store, 'two');
+		a.outbox.stop();
+		a.outbox.start();
+		gate.open();
+		await vi.waitFor(() => expect(a.srv.posts).toHaveLength(2));
+		expect(texts(a.srv.posts[1].entries)).toEqual(['two']);
+		await vi.waitFor(async () => expect(await a.store.entries()).toEqual([]));
+	});
+
+	it('neither takes the lease nor sends on kick or retryStuck after stop', async () => {
+		const { app, store, srv, outbox } = await setup({ start: true });
+		outbox.stop();
+		const [id] = await add(store, 'a');
+		await updateEntry(internals(store), id, (e) => ({ ...e, state: 'stuck', serverErrors: 5 }));
+		await vi.waitFor(async () => expect(await lockHeld(app)).toBe(false));
+		await outbox.kick();
+		await outbox.retryStuck(id);
+		expect((await store.entries())[0]).toMatchObject({ state: 'waiting', serverErrors: 0 });
+		expect(srv.posts).toHaveLength(0);
+		expect(await lockHeld(app)).toBe(false);
+	});
+});
+
+describe('timeouts and limits', () => {
+	it('times an upload out after 120 s, waiting for the answer or its body, as a transport failure', async () => {
+		const { store, srv, time, outbox, current } = await setup({ start: true });
+		srv.next.push(never, () => new Response(new ReadableStream({ start() {} }), { status: 200 }));
+		await add(store, 'a');
+		const flight = outbox.kick();
+		await vi.waitFor(() => expect(time.pending()).toEqual([120_000]));
+		await time.advance(120_000);
+		await flight;
+		expect(current().state).toBe('backing_off');
+		expect(time.pending()).toEqual([2_000]);
+
+		// The fake clock awaits what a timer starts, so this attempt is kicked rather than timed.
+		const second = outbox.kick();
+		await vi.waitFor(() => expect(time.pending()).toEqual([120_000]));
+		await time.advance(120_000);
+		await second;
+		expect(time.pending()).toEqual([4_000]);
+		expect(srv.posts).toHaveLength(2);
+		expect((await store.entries())[0]).toMatchObject({ serverErrors: 0, attempts: 0 });
+	});
+
+	it('times refreshIdentity out after 15 s, changing nothing', async () => {
+		const { app, srv, time, outbox, current } = await setup();
+		const cached: Identity = { ...IDENTITY, fetchedAt: '2026-12-01T00:00:00.000Z' };
+		await writeIdentity(app, cached);
+		srv.identity.push(never());
+		const refreshed = outbox.refreshIdentity();
+		await vi.waitFor(() => expect(time.pending()).toEqual([15_000]));
+		await time.advance(15_000);
+		expect(await refreshed).toBeUndefined();
+		expect(await readIdentity(app)).toEqual(cached);
+		expect(current().state).toBe('idle');
+	});
+
+	it('clamps a retryAfterSeconds beyond what a timer holds', async () => {
+		const { store, srv, time, outbox } = await setup({ start: true });
+		srv.next.push(all('retry', { retryAfterSeconds: 1e12 }));
+		await add(store, 'a');
+		await outbox.kick();
+		expect(time.pending()).toEqual([2 ** 31 - 1]);
+		expect(srv.posts).toHaveLength(1);
+	});
+});
+
+describe('handlers and gone entries', () => {
+	it('commits the handler’s changes only for an entry that is still there', async () => {
+		const { store } = await setup();
+		await add(store, 'a');
+		const [entry] = await store.entries();
+		let calls = 0;
+		const handler = (tx: Parameters<Parameters<Store['write']>[0]>[0]) =>
+			tx.put('notes', { id: `row${calls++}` });
+		expect(await acknowledge(internals(store), entry, {}, handler)).toBe(true);
+		expect(await acknowledge(internals(store), entry, {}, handler)).toBe(false);
+		expect(calls).toBe(2);
+		expect(await store.list('notes')).toEqual([{ id: 'row0' }]);
+	});
+
+	it('does not apply the handler for an entry discarded in flight', async () => {
+		const { store, srv, outbox, current } = await setup();
+		const gate = gated();
+		srv.next.push(gate.responder);
+		const [id] = await add(store, 'a');
+		outbox.onApplied(save.procedure, (tx, entry) => tx.put('notes', { id: entry.id }));
+		const flight = outbox.kick();
+		await vi.waitFor(() => expect(srv.posts).toHaveLength(1));
+		expect(await store.discard({ ids: [id] })).toBe(1);
+		gate.open();
+		await flight;
+		expect(await store.list('notes')).toEqual([]);
+		expect(current()).toMatchObject({ state: 'idle', waiting: 0 });
+	});
+
+	it('counts a handler that always throws as server_error until the entry is stuck', async () => {
+		const { store, time, outbox, current } = await setup({ start: true });
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		outbox.onApplied(save.procedure, () => {
+			throw new Error('handler');
+		});
+		await add(store, 'a');
+		await outbox.kick();
+		for (let i = 0; i < 4; i++) await time.advance(time.pending()[0]);
+		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'blocked', stuck: 1 }));
+		expect((await store.entries())[0]).toMatchObject({ state: 'stuck', serverErrors: 5 });
+		expect(error).toHaveBeenCalledTimes(5);
+		for (const args of error.mock.calls)
+			expect(args).toEqual([expect.stringContaining(save.procedure), expect.any(Error)]);
+	});
+});
+
+describe('notifications and identity', () => {
+	it('never fails a committed write or discard when the broadcast throws', async () => {
+		const { store } = await setup();
+		vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {
+			throw new Error('post');
+		});
+		await expect(add(store, 'a')).resolves.toHaveLength(1);
+		expect(await store.entries()).toHaveLength(1);
+		vi.restoreAllMocks();
+		vi.stubGlobal(
+			'BroadcastChannel',
+			class {
+				constructor() {
+					throw new Error('construct');
+				}
+			}
+		);
+		expect(await store.discard({ states: ['waiting'] })).toBe(1);
+		expect(await store.entries()).toEqual([]);
+	});
+
+	it('moves to sign_in and sends nothing when the identity is another user’s', async () => {
+		const { store, srv, outbox, current } = await setup({ start: true });
+		await vi.waitFor(() => expect(current()).toBeDefined());
+		srv.identity.push(json(200, { ...IDENTITY, userId: 'u2', username: 'bo' }));
+		expect(await outbox.refreshIdentity()).toMatchObject({ userId: 'u2' });
+		expect(current().state).toBe('sign_in');
+		await add(store, 'a');
+		await outbox.kick();
+		expect(srv.posts).toHaveLength(0);
+	});
+
+	it('does not report an identity it could not store, and leaves the state as it was', async () => {
+		const { app, srv, outbox, current } = await setup();
+		srv.identity.push(json(401, { error: 'unauthenticated' }));
+		await outbox.refreshIdentity();
+		expect(current().state).toBe('sign_in');
+		const realOpen = indexedDB.open.bind(indexedDB);
+		vi.spyOn(indexedDB, 'open').mockImplementation((name, version) => {
+			if (name === kitDatabaseName(app)) throw new DOMException('refused', 'UnknownError');
+			return realOpen(name, version);
+		});
+		srv.identity.push(json(200, IDENTITY));
+		expect(await outbox.refreshIdentity()).toBeUndefined();
+		expect(current().state).toBe('sign_in');
+	});
+});
+
+describe('lease row without navigator.locks', () => {
+	it('retries a lost lease on its own and takes over when the new holder’s tab dies', async () => {
+		vi.spyOn(Navigator.prototype, 'locks', 'get').mockReturnValue(undefined!);
+		const x = await setup({ start: true });
+		await vi.waitFor(() => expect(x.time.pending()).toEqual([10_000]));
+		const y = await setup({ start: true, app: x.app, store: x.store });
+		// y's tab dies once it leads: its uploads never answer and its timers never run again.
+		y.srv.otherwise = never;
+		await y.time.advance(30_000);
+		await y.outbox.kick();
+		const closes = vi.spyOn(IDBDatabase.prototype, 'close');
+		await x.time.advance(10_000);
+		// x's failed renewal has finished: nothing else will wake it but its own retry.
+		await vi.waitFor(() => expect(closes).toHaveBeenCalled());
+
+		await add(x.store, 'one');
+		await vi.waitFor(() => expect(y.srv.posts).toHaveLength(1));
+		expect(x.srv.posts).toHaveLength(0);
+		await x.time.advance(60_000);
+		await vi.waitFor(() => expect(x.srv.posts).toHaveLength(1));
+		expect(texts(x.srv.posts[0].entries)).toEqual(['one']);
 	});
 });

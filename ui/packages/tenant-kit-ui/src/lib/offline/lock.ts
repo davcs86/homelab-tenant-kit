@@ -33,14 +33,25 @@ export type BusMessage =
 	| { type: 'hello' };
 
 /** Tells every outbox of the app, in this tab and others, that a user's entries changed. */
+/** Called after a commit: a broadcast failure must never fail the committed write. */
 export function notifyChanged(app: string, userId: string): void {
-	if (typeof BroadcastChannel !== 'function') return;
-	const channel = new BroadcastChannel(channelName(app));
-	channel.postMessage({ type: 'changed', userId } satisfies BusMessage);
-	channel.close();
+	try {
+		if (typeof BroadcastChannel !== 'function') return;
+		const channel = new BroadcastChannel(channelName(app));
+		try {
+			channel.postMessage({ type: 'changed', userId } satisfies BusMessage);
+		} finally {
+			channel.close();
+		}
+	} catch {
+		// Other tabs fall back to their next trigger.
+	}
 }
 
-export function createLease(app: string, opts: { now: () => number; timers: Timers }): Lease {
+type LeaseOptions = { now: () => number; timers: Timers; onLost?: () => void };
+
+/** `onLost` is called when a held lease row could not be renewed. */
+export function createLease(app: string, opts: LeaseOptions): Lease {
 	return navigator.locks ? webLock(`tk:${app}:drain`) : leaseRow(app, opts);
 }
 
@@ -83,7 +94,7 @@ function webLock(name: string): Lease {
 
 type LeaseRow = { owner: string; expiresAt: number };
 
-function leaseRow(app: string, { now, timers }: { now: () => number; timers: Timers }): Lease {
+function leaseRow(app: string, { now, timers, onLost }: LeaseOptions): Lease {
 	const me = crypto.randomUUID();
 	let held = false;
 	// Bumped by release: a claim that resolves after it must not hold the lease.
@@ -126,7 +137,10 @@ function leaseRow(app: string, { now, timers }: { now: () => number; timers: Tim
 		if (held && renewal === undefined)
 			renewal = timers.setTimeout(() => {
 				renewal = undefined;
-				if (held) void take();
+				if (!held) return;
+				return take().then((ok) => {
+					if (!ok) onLost?.();
+				});
 			}, RENEW_MS);
 		return held;
 	};

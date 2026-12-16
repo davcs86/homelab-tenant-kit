@@ -56,6 +56,10 @@ const BACKOFF_MS = 2_000;
 const MAX_BACKOFF_MS = 300_000;
 const JITTER = 0.2;
 const POLL_MS = 2_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
+const IDENTITY_TIMEOUT_MS = 15_000;
+// The largest delay setTimeout holds; a longer one fires at once.
+const MAX_DELAY_MS = 2 ** 31 - 1;
 // `{"v":1,"entries":[]}`, the upload around its entries.
 const ENVELOPE_BYTES = 20;
 
@@ -155,7 +159,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	const now = opts.now ?? Date.now;
 	const random = opts.random ?? Math.random;
 	const timers = opts.timers ?? defaultTimers;
-	const lease = createLease(app, { now, timers });
+	const lease = createLease(app, { now, timers, onLost: () => ensureTick() });
 	const handlers = new Map<string, (tx: WriteTx, entry: Entry, response: JsonValue) => void>();
 
 	let drainState: DrainState = 'idle';
@@ -168,7 +172,9 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	let failures = 0;
 
 	let started = false;
-	// Bumped by stop: a drain that outlives it schedules nothing.
+	// Set by stop, cleared by start: a stopped outbox takes no lease and sends nothing.
+	let stopped = false;
+	// Bumped by start and stop: a pass from an earlier generation ends at its next check.
 	let generation = 0;
 	let channel: BroadcastChannel | undefined;
 	let backoff: unknown;
@@ -217,6 +223,35 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		publish();
 	}
 
+	const later = (fn: () => unknown, ms: number) =>
+		timers.setTimeout(fn, Math.min(Math.max(0, Math.round(ms)), MAX_DELAY_MS));
+
+	/** `send`, aborted after `ms` by the injected timers; resolves the response and its JSON body, if any. */
+	async function call(
+		url: string,
+		init: RequestInit,
+		ms: number
+	): Promise<{ res: Response; data: unknown }> {
+		const controller = new AbortController();
+		const aborted = new Promise<never>((_, reject) =>
+			controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {
+				once: true
+			})
+		);
+		aborted.catch(() => undefined);
+		const timer = later(
+			() => controller.abort(new DOMException('the request timed out', 'TimeoutError')),
+			ms
+		);
+		try {
+			const res = await Promise.race([send(url, { ...init, signal: controller.signal }), aborted]);
+			const data = await Promise.race([res.json().catch(() => undefined), aborted]);
+			return { res, data };
+		} finally {
+			timers.clearTimeout(timer);
+		}
+	}
+
 	const clearBackoff = () => {
 		if (backoff !== undefined) timers.clearTimeout(backoff);
 		backoff = undefined;
@@ -229,7 +264,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		// Jitter only shortens the backoff; the server's retry-after is a floor.
 		const wait = Math.max(base * (1 - JITTER * random()), retryAfterSeconds * 1000);
 		clearBackoff();
-		if (started) backoff = timers.setTimeout(() => kick(), Math.round(wait));
+		if (started) backoff = later(() => kick(), wait);
 		setDrain(state);
 		return 'stop';
 	}
@@ -268,10 +303,34 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 			const entry = batch[i];
 			switch (r.result) {
 				case 'applied':
-				case 'duplicate':
-					await acknowledge(own, entry, r.response ?? null, handlers.get(entry.method));
+				case 'duplicate': {
+					const handler = handlers.get(entry.method);
+					let failure: { error: unknown } | undefined;
+					const guarded =
+						handler &&
+						(async (tx: WriteTx, e: Entry, response: JsonValue) => {
+							try {
+								await handler(tx, e, response);
+							} catch (error) {
+								failure = { error };
+								throw error;
+							}
+						});
+					try {
+						await acknowledge(own, entry, r.response ?? null, guarded);
+					} catch (error) {
+						if (!failure) throw error;
+						console.error(`onApplied handler for ${entry.method} failed`, failure.error);
+						const updated = await bumpServerErrors(entry.id);
+						return {
+							progress,
+							stop: { id: entry.id, result: 'server_error' },
+							stuck: updated?.state === 'stuck'
+						};
+					}
 					progress = true;
 					break;
+				}
 				case 'refused':
 					await updateEntry(own, entry.id, (e) => ({
 						...e,
@@ -303,13 +362,16 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		let res: Response;
 		let data: unknown;
 		try {
-			res = await send(endpoint, {
-				method: 'POST',
-				credentials: 'same-origin',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: upload(batch)
-			});
-			data = await res.json().catch(() => undefined);
+			({ res, data } = await call(
+				endpoint,
+				{
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'content-type': 'application/json', accept: 'application/json' },
+					body: upload(batch)
+				},
+				UPLOAD_TIMEOUT_MS
+			));
 		} catch {
 			return fail(navigator.onLine === false ? 'offline' : 'backing_off');
 		}
@@ -353,7 +415,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	}
 
 	async function pass(gen: number): Promise<void> {
-		if (signIn) return;
+		if (signIn || stopped || gen !== generation) return;
 		clearBackoff();
 		if (!(await lease.acquire())) {
 			ensureTick();
@@ -378,42 +440,49 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	let running: Promise<void> | undefined;
 	let again = false;
 
-	function kick(): Promise<void> {
-		if (running) {
-			again = true;
-			return running;
-		}
-		const gen = generation;
-		running = (async () => {
+	async function drainLoop(): Promise<void> {
+		let ran = false;
+		while (again) {
+			again = false;
+			if (stopped) return;
+			// A wakeup during a pass that ended in a backoff waits for the timer.
+			if (ran && (drainState === 'backing_off' || drainState === 'offline')) return;
+			ran = true;
 			try {
-				do {
-					again = false;
-					try {
-						await pass(gen);
-					} catch (e) {
-						// A closed or full store backs off like the network; anything else is also logged.
-						if (!(e instanceof Error && e.name === 'OfflineError')) console.error(e);
-						fail('backing_off');
-					}
-				} while (again && drainState === 'idle' && !signIn);
-			} finally {
-				running = undefined;
-				await refreshCounts();
+				await pass(generation);
+			} catch (e) {
+				// A closed or full store backs off like the network; anything else is also logged.
+				if (!(e instanceof Error && e.name === 'OfflineError')) console.error(e);
+				fail('backing_off');
 			}
-		})();
+			await refreshCounts();
+		}
+	}
+
+	function kick(): Promise<void> {
+		if (stopped) return Promise.resolve();
+		again = true;
+		running ??= drainLoop().finally(() => {
+			running = undefined;
+			// A wakeup between the loop's last check and here.
+			if (again && !stopped) void kick();
+		});
 		return running;
 	}
 
+	/** While this tab does not hold the lease, retries it every 10 s when entries wait. */
 	function ensureTick() {
-		if (!started || tick !== undefined) return;
-		tick = timers.setTimeout(() => {
+		if (!started || tick !== undefined || lease.held) return;
+		tick = later(async () => {
 			tick = undefined;
-			if (!lease.held) return kick();
+			if (lease.held) return;
+			if (counts.waiting > 0) await kick();
+			ensureTick();
 		}, RENEW_MS);
 	}
 
 	function schedulePoll() {
-		poll = timers.setTimeout(async () => {
+		poll = later(async () => {
 			await refreshCounts();
 			if (signIn) {
 				const identity = await readIdentity(app).catch(() => undefined);
@@ -429,7 +498,8 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		switch (m.type) {
 			case 'changed':
 				if (m.userId !== own.userId) return;
-				if (lease.held && (drainState === 'idle' || drainState === 'blocked')) void kick();
+				// During a backoff the timer drains; during a pass, the kick makes it run again.
+				if (lease.held && drainState !== 'backing_off' && drainState !== 'offline') void kick();
 				else void refreshCounts();
 				return;
 			case 'state':
@@ -467,6 +537,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		start() {
 			if (started) return;
 			started = true;
+			stopped = false;
 			generation++;
 			window.addEventListener('online', onOnline);
 			document.addEventListener('visibilitychange', onVisible);
@@ -481,6 +552,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		stop() {
 			generation++;
 			started = false;
+			stopped = true;
 			window.removeEventListener('online', onOnline);
 			document.removeEventListener('visibilitychange', onVisible);
 			clearBackoff();
@@ -502,6 +574,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 			await updateEntry(own, id, (e) =>
 				e.state === 'stuck' ? { ...e, state: 'waiting', serverErrors: 0 } : e
 			).catch(() => undefined);
+			if (stopped) return;
 			post({ type: 'changed', userId: own.userId });
 			if (drainState === 'blocked') drainState = 'idle';
 			await kick();
@@ -511,11 +584,11 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 			let res: Response;
 			let data: unknown;
 			try {
-				res = await send(identityEndpoint, {
-					credentials: 'same-origin',
-					headers: { accept: 'application/json' }
-				});
-				data = await res.json().catch(() => undefined);
+				({ res, data } = await call(
+					identityEndpoint,
+					{ credentials: 'same-origin', headers: { accept: 'application/json' } },
+					IDENTITY_TIMEOUT_MS
+				));
 			} catch {
 				return undefined;
 			}
@@ -532,8 +605,14 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 				sliding: data.sliding,
 				fetchedAt: new Date(now()).toISOString()
 			};
-			await writeIdentity(app, identity).catch(() => undefined);
-			if (identity.userId === own.userId) {
+			try {
+				await writeIdentity(app, identity);
+			} catch {
+				return undefined;
+			}
+			// Another person's session: this store's entries must wait for its own user.
+			if (identity.userId !== own.userId) enterSignIn();
+			else {
 				post({ type: 'identity', userId: identity.userId });
 				leaveSignIn();
 			}

@@ -78,22 +78,36 @@ export function matches(entry: Entry, f: EntryFilter): boolean {
 	);
 }
 
-/** Deletes an acknowledged entry, committing `handler`'s operations in the same transaction. */
-export function acknowledge(
+/**
+ * Deletes an acknowledged entry, committing `handler`'s operations in the same transaction. Resolves false, with
+ * nothing committed, when the entry is already gone (acknowledged by another tab, or discarded in flight).
+ */
+export async function acknowledge(
 	store: StoreInternals,
 	entry: Entry,
 	response: JsonValue,
 	handler?: (tx: WriteTx, entry: Entry, response: JsonValue) => void
-): Promise<void> {
-	return store.writeWith(
-		(tx) => handler?.(tx, entry, response),
-		(tx) => {
-			const key = tx.objectStore(OUTBOX_STORE).index('id').getKey(entry.id);
-			key.onsuccess = () => {
-				if (key.result !== undefined) tx.objectStore(OUTBOX_STORE).delete(key.result);
-			};
-		}
-	);
+): Promise<boolean> {
+	let gone = false;
+	try {
+		await store.writeWith(
+			(tx) => handler?.(tx, entry, response),
+			(tx) => {
+				const key = tx.objectStore(OUTBOX_STORE).index('id').getKey(entry.id);
+				key.onsuccess = () => {
+					if (key.result !== undefined) tx.objectStore(OUTBOX_STORE).delete(key.result);
+					else {
+						gone = true;
+						tx.abort();
+					}
+				};
+			}
+		);
+		return true;
+	} catch (e) {
+		if (gone) return false;
+		throw e;
+	}
 }
 
 /** Rewrites one entry in place, keeping its sequence; resolves the new entry, or undefined when it is gone. */
