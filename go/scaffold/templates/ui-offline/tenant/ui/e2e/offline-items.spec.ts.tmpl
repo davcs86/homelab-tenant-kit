@@ -441,6 +441,53 @@ test("an upload refused as another person's ends the first person's store on the
 	expect(loads).toBe(1);
 });
 
+test("after such a refusal the first person's cached identity opens nothing, online or off", async ({
+	page,
+	context,
+	browser
+}) => {
+	const title = newTitle();
+	let held = true;
+	await recordUploads(context, () => held);
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 waiting')).toBeVisible();
+	await page.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
+	// The session becomes the second person's with no page of theirs open: the record stays the first person's.
+	const elsewhere = await browser.newContext({ baseURL: origin });
+	await signIn(await elsewhere.newPage(), member);
+	await context.clearCookies();
+	await context.addCookies(await elsewhere.cookies());
+	await elsewhere.close();
+
+	held = false;
+	await context.setOffline(true);
+	await context.setOffline(false);
+	await expect(page.getByRole('heading', { name: 'Sign in needs a connection' })).toBeVisible();
+	const record = () =>
+		page.evaluate(
+			(name) =>
+				new Promise((resolve, reject) => {
+					const open = indexedDB.open(name);
+					open.onerror = () => reject(open.error);
+					open.onsuccess = () => {
+						const get = open.result.transaction('identity').objectStore('identity').get('current');
+						get.onsuccess = () => (open.result.close(), resolve(get.result ?? null));
+						get.onerror = () => reject(get.error);
+					};
+				}),
+			'tk:[[.Name]]:kit'
+		);
+	await expect.poll(record).toBeNull();
+	// The first person's change is still theirs, for their next sign-in.
+	expect((await onDevice(page)).entries).toEqual([expect.objectContaining({ state: 'waiting' })]);
+
+	await context.setOffline(true);
+	const res = await page.goto('/items/new');
+	expect(res?.fromServiceWorker()).toBe(true);
+	await expect(page.getByRole('heading', { name: 'Sign in needs a connection' })).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveCount(0);
+});
+
 test('the identity cached for one person never opens their store on a page rendered for another', async ({
 	page,
 	context
