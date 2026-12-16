@@ -208,11 +208,14 @@ func (c Config) UnlinkOff() bool { return c.AdminCLI.Unlink != nil && !*c.AdminC
 // UI is ui: user_screens (the users and roles screens, with their form pages) and token_screen (the access-token
 // screen), each on unless set false. A screen that is off renders no route, navigation entry or end-to-end test; the
 // API's RPCs and the admin CLI stay. public_paths (v1.4) are the tenant's paths an anonymous visitor reaches besides
-// the kit's: an exact path, or a pattern ending in /* for every path below it.
+// the kit's: an exact path, or a pattern ending in /* for every path below it. e2e_role (v1.4.2) is the role without
+// user administration scripts/ui-e2e.sh gives the people its tests sign in: the member's, and the person's when no
+// role manages users; unset, the first such role api/acl/roles.yaml lists.
 type UI struct {
 	UserScreens *bool    `yaml:"user_screens"`
 	TokenScreen *bool    `yaml:"token_screen"`
 	PublicPaths []string `yaml:"public_paths"`
+	E2ERole     string   `yaml:"e2e_role"`
 }
 
 // UserScreens reports whether the UI renders the users and roles screens: unless ui.user_screens is false.
@@ -351,6 +354,8 @@ var (
 	// publicPath is a ui.public_paths entry: an absolute path of one or more segments of unreserved characters, and
 	// for a pattern a last segment of *. It refuses / and /*, which would open every page.
 	publicPath = regexp.MustCompile(`^(/[A-Za-z0-9._~-]+)+(/\*)?$`)
+	// roleName is a name acl accepts for a role of api/acl/roles.yaml (its namePattern); TestUIE2ERole holds them equal.
+	roleName = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 	// scopeToken is RFC 6749's scope-token.
 	scopeToken = regexp.MustCompile(`^[\x21\x23-\x5B\x5D-\x7E]+$`)
 	// bindVariable is a bind entry's variable name.
@@ -459,12 +464,15 @@ func (c Config) validate() error {
 	for _, k := range []struct {
 		key string
 		set bool
-	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}, {"ui.public_paths", c.UI.PublicPaths != nil}} {
+	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}, {"ui.public_paths", c.UI.PublicPaths != nil}, {"ui.e2e_role", c.UI.E2ERole != ""}} {
 		if k.set && !slices.Contains(c.Parts, "ui") {
 			errs = append(errs, fmt.Errorf("%s is set but parts has no ui", k.key))
 		}
 	}
 	errs = append(errs, c.publicPathProblems()...)
+	if r := c.UI.E2ERole; r != "" && !roleName.MatchString(r) {
+		errs = append(errs, fmt.Errorf("ui.e2e_role %q must be a role name of api/acl/roles.yaml, matching %s", r, roleName))
+	}
 	errs = append(errs, c.sessionProblems()...)
 	switch {
 	case c.Directory.LDAP && !c.hasDirectorySource():

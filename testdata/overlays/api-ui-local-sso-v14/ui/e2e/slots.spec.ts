@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { person, signIn } from './env';
+import { memberRole, person, personRole, signIn } from './env';
 
 // Kit CI's overlay (testdata/overlays/README.md): the v1.4 slots, each replaced by the overlay's own.
 
@@ -29,4 +29,10 @@ test('the tenant handle runs after the session is read and before the sign-in re
 	expect(await anonymous.text()).toBe('anonymous');
 	await signIn(page, person);
 	expect(await (await page.request.get('/tenant-handle')).text()).toBe(person.username);
+});
+
+test('ui.e2e_role gives the tests reader, not member, which the handle confines', () => {
+	expect(memberRole).toBe('reader');
+	// admin manages users, except under the role set without user administration.
+	expect(['admin', 'owner', 'reader']).toContain(personRole);
 });
