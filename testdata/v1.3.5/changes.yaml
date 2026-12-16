@@ -23,7 +23,7 @@
   reason: "Phase 6 Task A8: G23 v1.4: the tenant-owned server hook slot, written once (tenantFilesSince v1.4.0) and never rewritten; its default passes each request on (TestUISlots, TestUpgradeAddsUISlotsOnce)"
 - path: tenantkit.sum
   change: modified
-  reason: "Phase 6 Task A8: G23 v1.4: records the digests of ui/src/hooks.server.ts, the (app) layout and the account page above (TestUISlots); Phase 6 Task A6: records the digest of main.go below (TestPreChangeHookTemplate)"
+  reason: "Phase 6 Task A8: G23 v1.4: records the digests of ui/src/hooks.server.ts, the (app) layout and the account page above (TestUISlots); Phase 6 Task A6: records the digest of main.go below (TestPreChangeHookTemplate); Phase 6 Task A10: records the digests of the vendored skills above (TestNewVendorsTheKitSkills)"
 - path: ui/src/routes/auth/callback/+server.ts
   change: modified
   reason: "Phase 6 Task A7: G26, OQ-6: a tenant purpose's refusal goes back to the tenant's own page (the flow's return path with sso=<reason>), not to /login; a sign-in's and a link's outcomes route as before, and a tenant purpose's success already went to its return path (TestSSOCallbackSendsATenantPurposeBackToItsPage; tenant-kit-server's oidc.test.ts 'oidc tenant purpose'; sso.spec.ts unchanged; sso-purpose.spec.ts on api-ui-local-sso-v14's overlay)"
@@ -42,3 +42,18 @@
 - path: api/internal/hooks/prechange.go
   change: added
   reason: "Phase 6 Task A6: G19, §6.9 :493-502: the tenant-owned pre-change hook, written once (tenantFilesSince v1.4.0) and never rewritten; its default allows every change, so disable, assign, revoke, grant, ungrant and the last unlink behave as before (TestPreChangeHookTemplate, TestUpgradeAddsPreChangeHookOnce; TestPreChangeRunsFirstOnEachPath, TestPreChangeErrorRollsBack)"
+- path: .agents/skills/add-role-or-permission/SKILL.md
+  change: modified
+  reason: "Phase 6 Task A10: kit v1.4: the vendored add-role-or-permission skill documents roles.yaml's resource_types (deny_as_not_found), grant_only and exclusive with where each is refused and the lock-out guard's count of recorded roles, acl.one_role_per_resource, and the tenant's pre-change hook (api/internal/hooks/prechange.go): its Op values, the order it runs in, that its error aborts the change, and acl.ActiveHolders' 24-hour bound for every single sign-on or directory user (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites)"
+- path: .agents/skills/add-rpc/SKILL.md
+  change: modified
+  reason: "Phase 6 Task A10: kit v1.4: the vendored add-rpc skill documents the resource field (top-level, validated first) and the NotFound answer of a deny_as_not_found resource type, with the method's own NotFound in the same bytes (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites)"
+- path: .agents/skills/configure-identity/SKILL.md
+  change: modified
+  reason: "Phase 6 Task A10: kit v1.4: the vendored configure-identity skill documents sessions (lifetimes per role, sliding, the cookie following a slide, ListSessions and RevokeSession), a tenant page's single sign-on purpose (oidc.start and oidc.claims, single use in one UI process only, the tenant's atomic spend as the replay guard), the transaction-scoped identity calls, admin_cli.unlink, grant-only roles and group names, and the pre-change hook's place before the role-loss hook (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites)"
+- path: .agents/skills/add-screen/SKILL.md
+  change: modified
+  reason: "Phase 6 Task A10: kit v1.4: the vendored add-screen skill documents the UI slots (ui/src/lib/slots/Layout.svelte, account.ts and handle.ts) and ui.public_paths (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites)"
+- path: .agents/skills/setup-tenant/SKILL.md
+  change: modified
+  reason: "Phase 6 Task A10: kit v1.4: the vendored setup-tenant skill lists v1.4's optional keys: ui.public_paths, sessions, acl.one_role_per_resource and admin_cli.unlink (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command it cites)"

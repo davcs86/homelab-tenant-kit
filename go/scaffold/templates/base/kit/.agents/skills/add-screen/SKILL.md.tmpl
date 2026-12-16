@@ -1,6 +1,6 @@
 ---
 name: add-screen
-description: Add a page to a tenant-kit tenant's generated UI (ui/), from route and load function to the generated client call, design-system components and its end-to-end test. Use when a tenant needs a new screen, list, form or detail page.
+description: Add a page to a tenant-kit tenant's generated UI (ui/), from route and load function to the generated client call, design-system components and its end-to-end test. Use when a tenant needs a new screen, list, form or detail page, or its own app shell, account page sections, server hook or pages reachable without signing in.
 ---
 
 # Add a screen to the UI
@@ -22,6 +22,9 @@ markup; where they are silent, ask rather than pick a look.
 | Pages for signed-in people, inside the app shell | `ui/src/routes/(app)/<screen>/` | you |
 | A record's add and edit pages, which open in a sheet | `ui/src/routes/(app)/<screen>/new/`, `<screen>/[id]/edit/` | you |
 | Main navigation entries | `ui/src/lib/nav.ts` | you |
+| The shell around every page in `(app)` (the layout slot) | `ui/src/lib/slots/Layout.svelte` | you |
+| Your sections of the account page | `ui/src/lib/slots/account.ts` | you |
+| Your own server hook | `ui/src/lib/slots/handle.ts` | you |
 | The palette | `ui/src/routes/layout.css` | you |
 | The API client and environment | `ui/src/lib/server/api.ts` (`server()`) | kit |
 | TypeScript for your contracts | `ui/src/lib/gen/<pkg>/v1/<pkg>_pb.ts`, from `go tool tenantkit gen` | generated |
@@ -29,9 +32,31 @@ markup; where they are silent, ask rather than pick a look.
 | Visual tests | `ui/e2e/visual/<screen>.visual.spec.ts`; baselines in `ui/e2e/visual/__screenshots__/<project>/` | you |
 | The kit's own checks: axe, targets, palette, shell, no-JS | `ui/e2e/*.spec.ts` with the header; `ui/e2e/views.ts` has `WIDTHS` and `viewport` | kit |
 
-Every path except `/login`, `/logout` and the health routes already redirects an anonymous visitor to `/login`,
+Every path except `/login`, `/logout`, the health routes and your `ui.public_paths` (below) already redirects an
+anonymous visitor to `/login`,
 and the `(app)` layout gives each page `data.user` (`username`, `roles`) and `data.canReadUsers`. The kit owns
 `(app)/account/` (with `account/tokens/`) and `(app)/admin/` (users, roles): put your screens elsewhere.
+
+## Slots
+
+Three files under `ui/src/lib/slots/` are yours, written once with a default that changes nothing (by
+`tenantkit upgrade` too, when absent); the kit's own files call them:
+
+- `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName`, `entries` (the
+  kit's, then `lib/nav.ts`), `drawer` (the kit's pages a drawer link opens in a sheet), the signed-in `user` and
+  `children`. The default draws the kit's `AppShell`; draw your own there, following the design system.
+- `account.ts` exports `sections`, drawn in order after the kit's own on the account page, each in a card titled
+  `title`: `{id, title, component, load?}`. `load(event, api)` runs on the server with the API's clients for the
+  signed-in person, and `component` gets what it returns as `data`. The module also reaches the browser, so it never
+  imports `$lib/server`: call the API through `api` (`api.session.listSessions({})` lists the person's own sessions;
+  `api.service(...)` reaches your own).
+- `handle.ts` exports `handle`, which the kit runs on every request after it has read the session
+  (`event.locals.user`) and before it sends an anonymous visitor to `/login`.
+
+`ui: {public_paths: [...]}` in `tenantkit.yaml` adds your paths an anonymous visitor reaches: an exact path such as
+`/theme`, or a pattern such as `/invite/*` for every path below `/invite/` (not `/invite` itself). `/`, `/*`, a `.` or
+`..` segment and a repeat are refused. Put a public page outside `(app)/`, whose layout still sends a visitor without
+a session to `/login`, and never assume a signed-in person there. Unset, the kit's set is unchanged.
 
 ## Steps
 
