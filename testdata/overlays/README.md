@@ -16,7 +16,9 @@ exercise what the kit lets a tenant replace, which the kit's own defaults cannot
   kit v1.4.2's `ui.e2e_role` (Phase 6 Task B9) its `api/acl/roles.yaml` adds `reader`, the configuration's
   `ui.e2e_role`, and its handle answers 404 at `/` to a person holding `member`, the first role without user
   administration, as happybabytracker confines its admin: the kit's own specs that sign in a role's group
-  (`sso.spec.ts`) pass only because the tests give their people `reader`.
+  (`sso.spec.ts`) pass only because the tests give their people `reader`. Its `ui/src/service-worker/` is a service
+  worker typed as a worker by its own `tsconfig.json` (`ExtendableEvent`), which `pnpm check` passes only while the
+  kit's `ui/tsconfig.json` leaves the directory out (kit v1.4.2).
 - `api-local-grants/`: a role set in which no role holds `tenantkit_users:read` or `tenantkit_users:manage` (kit
   v1.4.1, Phase 6 Task B4): valid, with `tenantkit check`'s notice, as happybabytracker's is. Its `api/acl/roles.yaml`
   keeps `admin` and `member` without user administration and adds a grant-only `caregiver`. The generated

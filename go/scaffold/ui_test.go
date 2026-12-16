@@ -540,3 +540,25 @@ func TestPasswordPagesNeedLocalIdentity(t *testing.T) {
 		})
 	}
 }
+
+// TestUITsconfigLeavesTheServiceWorkerOut (kit v1.4.2, Phase 6 Task B9): ui/tsconfig.json types src/ with DOM, so it
+// leaves out what SvelteKit takes as the service worker (kit.files.serviceWorker, src/service-worker: the directory,
+// or the one file src/service-worker.<ext>), as svelte-kit sync asks (tsconfig_invalid); the worker is typed by its own
+// tsconfig.json, extending $app/tsconfig/service-worker. Kit CI's api-ui-local-sso-v14 overlay has such a worker, which
+// pnpm check refuses with DOM types.
+func TestUITsconfigLeavesTheServiceWorkerOut(t *testing.T) {
+	var tsconfig struct {
+		Include, Exclude []string
+	}
+	// Its first line is the kit's header comment, which TypeScript allows and JSON does not.
+	_, body, _ := bytes.Cut(rendered(t, uiConfig)["ui/tsconfig.json"], []byte("\n"))
+	if err := json.Unmarshal(body, &tsconfig); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(tsconfig.Include, "src") {
+		t.Errorf("include %q does not hold src", tsconfig.Include)
+	}
+	if want := []string{"src/service-worker", "src/service-worker.*"}; !slices.Equal(tsconfig.Exclude, want) {
+		t.Errorf("exclude %q, want %q", tsconfig.Exclude, want)
+	}
+}
