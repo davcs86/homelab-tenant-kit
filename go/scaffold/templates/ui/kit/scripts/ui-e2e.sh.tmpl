@@ -173,7 +173,14 @@ create_external() { "$WORK/api" admin create-external "$1" --issuer ldap --subje
 roles="$("$WORK/api" admin roles | grep -v '^{' | tail -n +2)"
 manages='(^|,)tenantkit_users:manage(,|$)'
 E2E_MANAGER_ROLE="$(awk -v m="$manages" '$2 ~ m { print $1; exit }' <<<"$roles")"
+[[- if .UI.E2ERole]]
+# tenantkit.yaml's ui.e2e_role names the one without, which the person also gets when no role manages users.
+E2E_MEMBER_ROLE="$(awk -v m="$manages" -v r=[[.UI.E2ERole]] '$1 == r && $2 !~ m { print $1; exit }' <<<"$roles")"
+[ -n "$E2E_MEMBER_ROLE" ] ||
+  { echo "ui.e2e_role [[.UI.E2ERole]] is not a role of api/acl/roles.yaml without tenantkit_users:manage" >&2; exit 1; }
+[[- else]]
 E2E_MEMBER_ROLE="$(awk -v m="$manages" '$2 !~ m { print $1; exit }' <<<"$roles")"
+[[- end]]
 E2E_PERSON_ROLE="${E2E_MANAGER_ROLE:-$E2E_MEMBER_ROLE}"
 [ -n "$E2E_PERSON_ROLE" ] || { echo "api/acl/roles.yaml declares no role" >&2; exit 1; }
 # Says the role set was read, so a test may skip for a role the tenant lacks; without it the tests fail.

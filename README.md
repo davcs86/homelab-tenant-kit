@@ -103,7 +103,8 @@ API they start a throwaway key of each class, read from `roles.yaml` when they r
 roles winning, and sliding sessions touched at most once per interval, the UI cookie following), `acl:
 {one_role_per_resource: true}` (a unique index on grants, from the kit's own migration stream
 `kit_one_role_per_resource`), `ui: {public_paths}` (the app's own paths an anonymous visitor reaches, exact or ending
-in `/*`) and `admin_cli: {unlink: false}` (`admin unlink` refuses); `api/acl/roles.yaml` may declare `resource_types`
+in `/*`; v1.4.2 adds `e2e_role`, the role the kit's end-to-end tests sign people in with when they need one without
+user administration) and `admin_cli: {unlink: false}` (`admin unlink` refuses); `api/acl/roles.yaml` may declare `resource_types`
 (`deny_as_not_found`: `NotFound` for a resource the caller holds no grant on, the same as for one that does not exist),
 `grant_only` (a role only a grant gives, to a holder of a listed role) and `exclusive` (pairs no one holds together;
 holding both is holding neither). The `setup-tenant`, `configure-identity`, `platform-manifest`,

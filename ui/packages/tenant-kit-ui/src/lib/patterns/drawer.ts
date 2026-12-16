@@ -15,16 +15,38 @@ export type DrawerRoutes = { match(pathname: string): DrawerLoader | undefined }
 
 const PAGE = '/+page.svelte';
 const PARAM = /^\[\w+\]$/;
+const MATCHED = /^\[\w+=(\w+)\]$/;
+
+/** A SvelteKit param matcher (`src/params/<name>.ts`'s `match`): takes a segment's decoded value. */
+export type DrawerMatcher = (param: string) => boolean;
+
+/** Where the pages are (`/src/routes` by default) and the matchers their `[param=matcher]` segments name. */
+export type DrawerRoutesOptions = { base?: string; matchers?: Record<string, DrawerMatcher> };
+
+// As SvelteKit ranks a segment: a fixed one first, then a parameter with a matcher, then a plain parameter.
+const rank = (s: string) => (PARAM.test(s) ? 2 : MATCHED.test(s) ? 1 : 0);
+
+const decoded = (s: string) => {
+	try {
+		return decodeURIComponent(s);
+	} catch {
+		return undefined;
+	}
+};
 
 /**
  * Turns `import.meta.glob('/src/routes/**\/+page.svelte')` into the pages a `data-drawer` link may open. A
- * `[param]` segment matches one path segment and a `(group)` directory none; a route with a rest parameter, an
- * optional parameter or a matcher is refused here, by name, since only SvelteKit's router can match it.
+ * `[param]` segment matches one path segment and a `(group)` directory none; a `[param=matcher]` segment matches one
+ * path segment that the matcher of that name, given in `options.matchers` (the app's `src/params/<matcher>.ts`
+ * `match`), takes. A route with a rest or optional parameter, or a matcher not given, is refused here, by name, since
+ * only SvelteKit's router can match it. The second argument may be the base alone, as before.
  */
 export function drawerRoutes(
 	pages: Record<string, () => Promise<unknown>>,
-	base: string = '/src/routes'
+	options: string | DrawerRoutesOptions = {}
 ): DrawerRoutes {
+	const { base = '/src/routes', matchers = {} } =
+		typeof options === 'string' ? { base: options } : options;
 	const routes = Object.entries(pages).map(([id, glob]) => {
 		const load = glob as DrawerLoader;
 		if (!id.startsWith(`${base}/`) || !id.endsWith(PAGE)) {
@@ -34,26 +56,54 @@ export function drawerRoutes(
 			.slice(base.length, -PAGE.length)
 			.split('/')
 			.filter((s) => s !== '' && !/^\(.+\)$/.test(s));
-		const bad = segments.find((s) => /[[\]]/.test(s) && !PARAM.test(s));
+		const bad = segments.find((s) => /[[\]]/.test(s) && !PARAM.test(s) && !MATCHED.test(s));
 		if (bad !== undefined) {
 			throw new Error(
-				`drawerRoutes: ${id}: ${bad} cannot open in a sheet; only [param] segments can (no rest parameters, optional parameters or matchers)`
+				`drawerRoutes: ${id}: ${bad} cannot open in a sheet; only [param] and [param=matcher] segments can (no rest or optional parameters)`
 			);
 		}
+		const tests: DrawerMatcher[] = [];
+		for (const s of segments) {
+			const name = MATCHED.exec(s)?.[1];
+			if (name === undefined) continue;
+			const matcher = Object.hasOwn(matchers, name) ? matchers[name] : undefined;
+			if (typeof matcher !== 'function') {
+				throw new Error(
+					`drawerRoutes: ${id}: ${s} needs the ${name} matcher: pass { matchers: { ${name} } }, src/params/${name}.ts's match`
+				);
+			}
+			tests.push(matcher);
+		}
 		const pattern = segments
-			.map((s) => (PARAM.test(s) ? '[^/]+' : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+			.map((s) =>
+				PARAM.test(s)
+					? '[^/]+'
+					: MATCHED.test(s)
+						? '([^/]+)'
+						: s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+			)
 			.join('/');
-		return { segments, re: new RegExp(`^/${pattern}$`), load };
+		const re = new RegExp(`^/${pattern}$`);
+		const match = (pathname: string) => {
+			const m = re.exec(pathname);
+			return (
+				m !== null &&
+				tests.every((test, i) => {
+					const value = decoded(m[i + 1]);
+					return value !== undefined && test(value);
+				})
+			);
+		};
+		return { segments, match, load };
 	});
-	// As SvelteKit does, a fixed segment wins over a parameter in the same place: /users/new before /users/[id].
 	routes.sort((a, b) => {
 		for (let i = 0; i < Math.min(a.segments.length, b.segments.length); i++) {
-			const diff = Number(PARAM.test(a.segments[i])) - Number(PARAM.test(b.segments[i]));
+			const diff = rank(a.segments[i]) - rank(b.segments[i]);
 			if (diff !== 0) return diff;
 		}
 		return 0;
 	});
-	return { match: (pathname) => routes.find((r) => r.re.test(pathname))?.load };
+	return { match: (pathname) => routes.find((r) => r.match(pathname))?.load };
 }
 
 /** The open sheet, if any, in a page's shallow-routing state. */

@@ -33,8 +33,8 @@ markup; where they are silent, ask rather than pick a look.
 | The kit's own checks: axe, targets, palette, shell, no-JS | `ui/e2e/*.spec.ts` with the header; `ui/e2e/views.ts` has `WIDTHS` and `viewport` | kit |
 
 Every path except `/login`, `/logout`, the health routes and your `ui.public_paths` (below) already redirects an
-anonymous visitor to `/login`,
-and the `(app)` layout gives each page `data.user` (`username`, `roles`) and `data.canReadUsers`. The kit owns
+anonymous visitor to `/login` (a GET with the page as `next`: signing in, with a password or single sign-on, returns
+there when it is a path of this app; v1.4.2), and the `(app)` layout gives each page `data.user` (`username`, `roles`) and `data.canReadUsers`. The kit owns
 `(app)/account/` (with `account/tokens/`) and `(app)/admin/` (users, roles): put your screens elsewhere.
 
 ## Slots
