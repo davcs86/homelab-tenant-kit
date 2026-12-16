@@ -29,7 +29,10 @@ describe('package', () => {
 			const entry = pkg.exports['.'];
 			const js = readFileSync(join(dir, 'package', entry.node), 'utf8');
 			expect(js).toContain("import '$app/server';");
-			expect(readFileSync(join(dir, 'package', entry.types), 'utf8')).toContain('createApiClient');
+			const types = readFileSync(join(dir, 'package', entry.types), 'utf8');
+			expect(types).toContain('createApiClient');
+			// Kit v1.4.2: the session list's device label, which a tenant's own sign-in needs too.
+			expect(types).toMatch(/\bdeviceLabel\b/);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

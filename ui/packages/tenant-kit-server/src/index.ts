@@ -6,6 +6,7 @@ export { originGuard } from './origin.js';
 export { sessionCookie } from './cookie.js';
 export { createApiClient, type ApiClient, type ApiClientOptions, type Clients } from './client.js';
 export { auth, sessionHandle, type User } from './auth.js';
+export { deviceLabel } from './device-label.js';
 export { healthRoutes } from './health.js';
 export {
 	createOidcFlow,
