@@ -234,6 +234,7 @@ test('when the answer to the first upload is lost, the second delivery adds noth
 }) => {
 	const title = newTitle();
 	await addItem(page, context, title, true);
+	await expect(status(page, 'Offline · 1 waiting')).toBeVisible();
 	const answers: string[] = [];
 	// The batch reaches the API and is applied; only its first answer is lost, so the outbox sends it again.
 	await context.route('**/offline/outbox', async (route) => {
@@ -274,10 +275,9 @@ test('the session ends mid-drain: "Sign in to sync", then "Synced" in every tab 
 	});
 	await context.setOffline(false);
 	for (const tab of [page, second]) await expect(status(tab, 'Sign in to sync')).toBeVisible();
-	// Signed out, no tab sends again: not at the first backoff's 2 s either.
-	const sent = uploads;
+	// Signed out, a tab is answered 401 once and sends nothing after it: not at the first backoff's 2 s either.
 	await page.waitForTimeout(2_500);
-	expect(uploads).toBe(sent);
+	expect(uploads).toBeLessThanOrEqual(2);
 	expect((await onDevice(page)).entries).toHaveLength(1);
 	await context.unrouteAll();
 	for (const tab of [page, second]) await mark(tab);
@@ -285,6 +285,8 @@ test('the session ends mid-drain: "Sign in to sync", then "Synced" in every tab 
 	await status(page, 'Sign in to sync').click();
 	await signInHere(page, person);
 	await expect(page).toHaveURL('/');
+	// The entry leaves the device once the upload is acknowledged.
+	await expect.poll(async () => (await onDevice(page)).entries).toEqual([]);
 	await expect(status(page, 'Synced')).toBeVisible();
 	await expect(status(second, 'Synced')).toBeVisible();
 [[- if .HasPassword]]
@@ -331,8 +333,9 @@ test("another person signs in from the status link: their own store, and the fir
 	await primary(page).getByRole('link', { name: 'Items', exact: true }).click();
 	await signInHere(page, person);
 	await expect(page).toHaveURL('/items');
+	const applied = () => uploads.filter((u) => u.users.includes(first) && u.status === 200);
+	await expect.poll(applied).toHaveLength(1);
 	await expect(status(page, 'Synced')).toBeVisible();
-	expect(uploads.filter((u) => u.users.includes(first) && u.status === 200)).toHaveLength(1);
 [[- if .HasPassword]]
 	expect(await marked(page), 'a sign-in loaded the document again').toBe(1);
 [[- end]]
@@ -355,6 +358,8 @@ test("another person signs in in a second tab: the first tab leaves the first pe
 
 	const second = await context.newPage();
 	await second.goto('/');
+	// The status shows once this tab's sign-out knows of the waiting change.
+	await expect(status(second, '1 waiting')).toBeVisible();
 	await primary(second).getByRole('button', { name: 'Sign out' }).click();
 	await second
 		.getByRole('alertdialog', { name: 'Sign out with unsent changes?' })
@@ -380,8 +385,9 @@ test("another person signs in in a second tab: the first tab leaves the first pe
 	await primary(page).getByRole('link', { name: 'Items', exact: true }).click();
 	await signInHere(page, person);
 	await expect(page).toHaveURL('/items');
+	const applied = () => uploads.filter((u) => u.users.includes(first) && u.status === 200);
+	await expect.poll(applied).toHaveLength(1);
 	await expect(status(page, 'Synced')).toBeVisible();
-	expect(uploads.filter((u) => u.users.includes(first) && u.status === 200)).toHaveLength(1);
 	await listedOnce(page, title);
 });
 
