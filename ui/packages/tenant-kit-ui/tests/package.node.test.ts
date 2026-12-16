@@ -192,7 +192,14 @@ describe('package', () => {
 			expect(Object.keys(pkg.exports['./offline']).sort()).toEqual(['default', 'types']);
 			const offline = await import(join(pkgDir, pkg.exports['./offline'].default));
 			expect(Object.keys(offline).sort()).toEqual(
-				['OfflineError', 'createOutbox', 'openStore', 'readIdentity', 'writeIdentity'].sort()
+				[
+					'OfflineError',
+					'announceIdentity',
+					'createOutbox',
+					'openStore',
+					'readIdentity',
+					'writeIdentity'
+				].sort()
 			);
 			const types = readFileSync(join(pkgDir, pkg.exports['.'].types), 'utf8');
 			for (const screen of ['Login', 'Account', 'Users', 'Roles', 'AccessTokens']) {

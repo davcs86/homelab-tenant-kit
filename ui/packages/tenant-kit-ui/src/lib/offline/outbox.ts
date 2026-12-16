@@ -31,6 +31,10 @@ export type OutboxOptions = {
 	now?: () => number;
 	random?: () => number;
 	timers?: Timers;
+	/** The store was opened from the identity cached on the device: the server is asked who is signed in. */
+	cached?: boolean;
+	/** Called once when the server names another person: the outbox has ended, and sends nothing ever again. */
+	onOtherUser?: () => void;
 };
 
 export interface Outbox {
@@ -166,10 +170,19 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	let leaderState: OutboxState | undefined;
 	let signIn = false;
 	let signInSince = 0;
+	// Counts the times sign_in was entered: an identity asked for before the last one cannot end it.
+	let signIns = 0;
 	let reloadNeeded = false;
 	let counts = { waiting: 0, refused: 0, stuck: 0 };
 	let persisted: boolean | null = null;
 	let failures = 0;
+	// No server answer has named this store's user yet: start, online and visible ask.
+	let unconfirmed = opts.cached === true;
+	// Set when the server named another person: nothing starts this outbox again.
+	let ended = false;
+	let asking: Promise<unknown> | undefined;
+	// The identity record of another person the poll last asked the server about.
+	let askedFor: string | undefined;
 
 	let started = false;
 	// Set by stop, cleared by start: a stopped outbox takes no lease and sends nothing.
@@ -273,10 +286,28 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		if (!signIn) {
 			signIn = true;
 			signInSince = now();
+			signIns++;
 		}
 		clearBackoff();
 		publish();
+		// Another tab, signed in, may drain; this one cannot.
+		if (lease.held) void lease.release().finally(() => post({ type: 'released' }));
 		return 'stop';
+	}
+
+	/** The server named another person: this outbox ends, its entries kept for their own user. */
+	function end() {
+		if (ended) return;
+		ended = true;
+		outbox.stop();
+		enterSignIn();
+		opts.onOtherUser?.();
+	}
+
+	/** Asks who is signed in while that is in doubt, one request at a time. */
+	function ask() {
+		if (ended || !(signIn || unconfirmed)) return;
+		asking ??= outbox.refreshIdentity().finally(() => (asking = undefined));
 	}
 
 	function leaveSignIn() {
@@ -386,7 +417,11 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 			return 'stop';
 		}
 		if (res.status === 409 && isRecord(data)) {
-			if (data.error === 'wrong_user') return enterSignIn();
+			if (data.error === 'wrong_user') {
+				enterSignIn();
+				ask();
+				return 'stop';
+			}
 			if (data.error === 'reload_needed') {
 				reloadNeeded = true;
 				return fail('backing_off');
@@ -417,10 +452,16 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	async function pass(gen: number): Promise<void> {
 		if (signIn || stopped || gen !== generation) return;
 		clearBackoff();
+		const led = lease.held;
 		if (!(await lease.acquire())) {
 			ensureTick();
 			publish();
 			return;
+		}
+		// A new leader's state replaces the one the other tabs mirror.
+		if (!led) {
+			leaderState = undefined;
+			post({ type: 'state', userId: own.userId, state: effective(), reloadNeeded });
 		}
 		for (;;) {
 			if (signIn || gen !== generation) return;
@@ -429,6 +470,8 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 			if (blocked) return void stopBlocked();
 			if (batch.length === 0) return setDrain('idle');
 			setDrain('draining');
+			// This upload answers every wakeup so far; one heard while it is in flight forces another pass.
+			forced = false;
 			const outcome = await sendBatch(batch);
 			post({ type: 'changed', userId: own.userId });
 			await refreshCounts();
@@ -439,14 +482,15 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 
 	let running: Promise<void> | undefined;
 	let again = false;
+	let forced = false;
 
 	async function drainLoop(): Promise<void> {
 		let ran = false;
 		while (again) {
 			again = false;
 			if (stopped) return;
-			// A wakeup during a pass that ended in a backoff waits for the timer.
-			if (ran && (drainState === 'backing_off' || drainState === 'offline')) return;
+			// Only an enqueue heard during a pass that ended in a backoff waits for the timer.
+			if (ran && !forced && (drainState === 'backing_off' || drainState === 'offline')) return;
 			ran = true;
 			try {
 				await pass(generation);
@@ -459,13 +503,15 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		}
 	}
 
-	function kick(): Promise<void> {
+	/** `force` is false only for an enqueue's wakeup, which a backoff outlasts. */
+	function kick(force = true): Promise<void> {
 		if (stopped) return Promise.resolve();
 		again = true;
+		forced ||= force;
 		running ??= drainLoop().finally(() => {
 			running = undefined;
 			// A wakeup between the loop's last check and here.
-			if (again && !stopped) void kick();
+			if (again && !stopped) void kick(forced);
 		});
 		return running;
 	}
@@ -484,10 +530,14 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	function schedulePoll() {
 		poll = later(async () => {
 			await refreshCounts();
-			if (signIn) {
-				const identity = await readIdentity(app).catch(() => undefined);
-				if (identity?.userId === own.userId && Date.parse(identity.fetchedAt) >= signInSince)
-					leaveSignIn();
+			const identity = await readIdentity(app).catch(() => undefined);
+			if (identity && identity.userId !== own.userId) {
+				if (askedFor !== identity.fetchedAt) {
+					askedFor = identity.fetchedAt;
+					void outbox.refreshIdentity();
+				}
+			} else if (signIn) {
+				if (identity && Date.parse(identity.fetchedAt) >= signInSince) leaveSignIn();
 			} else if (lease.held && drainState === 'idle' && counts.waiting > 0) void kick();
 			if (started) schedulePoll();
 		}, POLL_MS);
@@ -499,7 +549,8 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 			case 'changed':
 				if (m.userId !== own.userId) return;
 				// During a backoff the timer drains; during a pass, the kick makes it run again.
-				if (lease.held && drainState !== 'backing_off' && drainState !== 'offline') void kick();
+				if (lease.held && drainState !== 'backing_off' && drainState !== 'offline')
+					void kick(false);
 				else void refreshCounts();
 				return;
 			case 'state':
@@ -508,7 +559,9 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 				reloadNeeded ||= m.reloadNeeded;
 				return publish();
 			case 'identity':
+				// Another person's announcement is a hint: only the server's answer ends this outbox.
 				if (m.userId === own.userId) leaveSignIn();
+				else void outbox.refreshIdentity();
 				return;
 			case 'released':
 				if (!lease.held) void kick();
@@ -520,12 +573,15 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		}
 	};
 
-	const onOnline = () => void kick();
+	const onOnline = () => {
+		ask();
+		void kick();
+	};
 	const onVisible = () => {
-		if (document.visibilityState === 'visible') void kick();
+		if (document.visibilityState === 'visible') onOnline();
 	};
 
-	return {
+	const outbox: Outbox = {
 		status: {
 			subscribe(run) {
 				subscribers.add(run);
@@ -535,7 +591,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		},
 
 		start() {
-			if (started) return;
+			if (started || ended) return;
 			started = true;
 			stopped = false;
 			generation++;
@@ -546,6 +602,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 				channel.onmessage = onMessage;
 				post({ type: 'hello' });
 			} else schedulePoll();
+			ask();
 			void kick();
 		},
 
@@ -568,7 +625,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 			});
 		},
 
-		kick,
+		kick: () => kick(),
 
 		async retryStuck(id) {
 			await updateEntry(own, id, (e) =>
@@ -581,6 +638,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		},
 
 		async refreshIdentity() {
+			const asked = signIns;
 			let res: Response;
 			let data: unknown;
 			try {
@@ -610,9 +668,10 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 			} catch {
 				return undefined;
 			}
-			// Another person's session: this store's entries must wait for its own user.
-			if (identity.userId !== own.userId) enterSignIn();
-			else {
+			// Another person's session: this store's entries wait for their own user, in their own database.
+			if (identity.userId !== own.userId) end();
+			else if (asked === signIns) {
+				unconfirmed = false;
 				post({ type: 'identity', userId: identity.userId });
 				leaveSignIn();
 			}
@@ -623,4 +682,5 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 			handlers.set(procedure, handler);
 		}
 	};
+	return outbox;
 }

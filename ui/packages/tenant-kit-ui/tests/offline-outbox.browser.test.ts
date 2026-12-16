@@ -8,6 +8,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { acknowledge, updateEntry } from '../src/lib/offline/entries';
 import { kitDatabaseName } from '../src/lib/offline/identity';
+import { announceIdentity } from '../src/lib/offline/lock';
 import { internals } from '../src/lib/offline/store';
 import {
 	createOutbox,
@@ -17,6 +18,7 @@ import {
 	type Entry,
 	type Identity,
 	type Outbox,
+	type OutboxOptions,
 	type OutboxStatus,
 	type Store
 } from '../src/lib/offline';
@@ -164,7 +166,13 @@ afterEach(async () => {
 });
 
 async function setup(
-	opts: { random?: () => number; app?: string; store?: Store; start?: boolean } = {}
+	opts: {
+		random?: () => number;
+		app?: string;
+		store?: Store;
+		start?: boolean;
+		options?: Pick<OutboxOptions, 'cached' | 'onOtherUser'>;
+	} = {}
 ) {
 	const app = opts.app ?? freshApp();
 	opened.apps.push(app);
@@ -185,7 +193,8 @@ async function setup(
 		fetch: srv.fetch,
 		now: time.now,
 		random: opts.random ?? (() => 0),
-		timers: time.timers
+		timers: time.timers,
+		...opts.options
 	});
 	opened.outboxes.push(outbox);
 	const status: OutboxStatus[] = [];
@@ -466,36 +475,72 @@ describe('sign-in', () => {
 		expect(texts(await store.entries())).toEqual(['b']);
 		expect(current().state).toBe('sign_in');
 
+		// Still signed out, whatever wakes it: it asks, is answered 401, and sends nothing.
+		srv.identity.push(json(401, {}), json(401, {}));
 		await outbox.kick();
 		window.dispatchEvent(new Event('online'));
+		await vi.waitFor(() => expect(srv.identity).toHaveLength(1));
 		await time.advance(600_000);
 		expect(srv.posts).toHaveLength(1);
-
-		srv.identity.push(json(200, { ...IDENTITY, userId: 'u2', username: 'bo' }));
-		expect(await outbox.refreshIdentity()).toMatchObject({ userId: 'u2' });
-		await outbox.kick();
 		expect(current().state).toBe('sign_in');
-		expect(srv.posts).toHaveLength(1);
 
+		srv.identity.length = 0;
 		srv.identity.push(json(200, IDENTITY));
 		expect(await outbox.refreshIdentity()).toMatchObject({ userId: 'u1', username: 'ana' });
 		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'idle', waiting: 0 }));
 		expect(srv.posts).toHaveLength(2);
 	});
 
-	it('stops in sign_in on 409 wrong_user and sends nothing more', async () => {
-		const { store, srv, time, outbox, current } = await setup({ start: true });
-		await add(store, 'a');
+	it('on 409 wrong_user asks who is signed in, and waits in sign_in while nobody answers', async () => {
+		const onOtherUser = vi.fn();
+		const { store, srv, time, outbox, current } = await setup({
+			start: true,
+			options: { onOtherUser }
+		});
 		srv.next.push(() => json(409, { error: 'wrong_user' }));
-		await outbox.kick();
+		srv.identity.push(json(503, {}), 'throw');
+		await add(store, 'a');
+		await vi.waitFor(() => expect(srv.identity).toHaveLength(1));
 		expect(current().state).toBe('sign_in');
 		await add(store, 'b');
 		await outbox.kick();
+		await time.advance(600_000);
+		expect(srv.posts).toHaveLength(1);
+		expect(onOtherUser).not.toHaveBeenCalled();
+
+		// The same person after all: the next wakeup's answer resumes the drain.
+		srv.identity.length = 0;
+		window.dispatchEvent(new Event('online'));
+		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'idle', waiting: 0 }));
+		expect(texts(srv.posts[1].entries)).toEqual(['a', 'b']);
+	});
+
+	it('on 409 wrong_user ends for another person: nothing more is sent and the entries stay', async () => {
+		const onOtherUser = vi.fn();
+		const { app, store, srv, time, outbox, current } = await setup({
+			start: true,
+			options: { onOtherUser }
+		});
+		srv.next.push(() => json(409, { error: 'wrong_user' }));
+		srv.identity.push(json(200, { ...IDENTITY, userId: 'u2', username: 'bo' }));
+		await add(store, 'a');
+		await vi.waitFor(() => expect(onOtherUser).toHaveBeenCalledTimes(1));
+		expect(current().state).toBe('sign_in');
+		expect(await readIdentity(app)).toMatchObject({ userId: 'u2' });
+		expect(await lockHeld(app)).toBe(false);
+
+		// Ended for good: no trigger, and no restart, sends this person's entries under the other's session.
+		await add(store, 'b');
+		outbox.start();
+		await outbox.kick();
+		await outbox.retryStuck('x');
 		window.dispatchEvent(new Event('online'));
 		document.dispatchEvent(new Event('visibilitychange'));
 		await time.advance(600_000);
-		expect(srv.fetch).toHaveBeenCalledTimes(1);
-		expect(await store.entries()).toHaveLength(2);
+		expect(srv.fetch).toHaveBeenCalledTimes(2);
+		expect(onOtherUser).toHaveBeenCalledTimes(1);
+		expect(texts(await store.entries())).toEqual(['a', 'b']);
+		expect((await store.entries()).every((e) => e.userId === 'u1')).toBe(true);
 	});
 
 	it('refreshIdentity: 200 writes, 401 moves to sign_in keeping everything, anything else changes nothing', async () => {
@@ -959,15 +1004,18 @@ describe('notifications and identity', () => {
 		expect(await store.entries()).toEqual([]);
 	});
 
-	it('moves to sign_in and sends nothing when the identity is another user’s', async () => {
-		const { store, srv, outbox, current } = await setup({ start: true });
+	it('ends, telling the opener once, when the identity is another user’s', async () => {
+		const onOtherUser = vi.fn();
+		const { store, srv, outbox, current } = await setup({ start: true, options: { onOtherUser } });
 		await vi.waitFor(() => expect(current()).toBeDefined());
 		srv.identity.push(json(200, { ...IDENTITY, userId: 'u2', username: 'bo' }));
 		expect(await outbox.refreshIdentity()).toMatchObject({ userId: 'u2' });
 		expect(current().state).toBe('sign_in');
+		expect(onOtherUser).toHaveBeenCalledTimes(1);
 		await add(store, 'a');
 		await outbox.kick();
 		expect(srv.posts).toHaveLength(0);
+		expect(await store.entries()).toHaveLength(1);
 	});
 
 	it('does not report an identity it could not store, and leaves the state as it was', async () => {
@@ -1007,5 +1055,243 @@ describe('lease row without navigator.locks', () => {
 		await x.time.advance(60_000);
 		await vi.waitFor(() => expect(x.srv.posts).toHaveLength(1));
 		expect(texts(x.srv.posts[0].entries)).toEqual(['one']);
+	});
+});
+
+const other = () => json(200, { ...IDENTITY, userId: 'u2', username: 'bo' });
+
+describe('wakeups during a pass that fails', () => {
+	/** An outbox whose first upload is in flight, failing once `fail()` is called. */
+	async function failing() {
+		const t = await setup({ start: true });
+		let fail!: () => void;
+		const gate = new Promise<void>((r) => (fail = r));
+		t.srv.next.push(async (): Promise<Reply> => {
+			await gate;
+			return 'throw';
+		});
+		await add(t.store, 'a');
+		await vi.waitFor(() => expect(t.srv.posts).toHaveLength(1));
+		return { ...t, fail };
+	}
+
+	it.each<[string, (o: Outbox, id: string) => unknown]>([
+		['the online event', () => window.dispatchEvent(new Event('online'))],
+		['becoming visible', () => document.dispatchEvent(new Event('visibilitychange'))],
+		['kick', (o) => void o.kick()],
+		['retryStuck', (o, id) => void o.retryStuck(id)]
+	])('runs another pass at once for %s', async (_, wake) => {
+		const { store, srv, outbox, current, fail } = await failing();
+		await wake(outbox, (await store.entries())[0].id);
+		// retryStuck reads the store before it kicks: let it get there before the flight fails.
+		await new Promise((r) => setTimeout(r, 50));
+		fail();
+		await vi.waitFor(() => expect(srv.posts).toHaveLength(2));
+		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'idle', waiting: 0 }));
+	});
+
+	it('leaves an enqueue heard meanwhile to the backoff timer', async () => {
+		const { store, srv, time, current, fail } = await failing();
+		await add(store, 'b');
+		await new Promise((r) => setTimeout(r, 50));
+		fail();
+		await vi.waitFor(() => expect(current().state).toBe('backing_off'));
+		await new Promise((r) => setTimeout(r, 50));
+		expect(srv.posts).toHaveLength(1);
+		expect(time.pending()).toEqual([2_000]);
+		await time.advance(2_000);
+		await vi.waitFor(() => expect(srv.posts).toHaveLength(2));
+		expect(texts(srv.posts[1].entries)).toEqual(['a', 'b']);
+	});
+
+	it('still doubles the backoff when the forced pass fails too', async () => {
+		const { srv, time, outbox, current, fail } = await failing();
+		srv.next.push(() => 'throw');
+		void outbox.kick();
+		fail();
+		await vi.waitFor(() => expect(srv.posts).toHaveLength(2));
+		await vi.waitFor(() => expect(current().state).toBe('backing_off'));
+		expect(time.pending()).toEqual([4_000]);
+	});
+});
+
+describe('leaving sign_in', () => {
+	/** A started outbox with one entry waiting, in sign_in after a 401. */
+	async function signedOut(app?: string, store?: Store) {
+		const t = await setup({ start: true, app, store });
+		t.srv.next.push(() => json(401, { results: [] }));
+		t.srv.identity.push(json(401, {}));
+		await add(t.store, 'a');
+		await vi.waitFor(() => expect(t.current().state).toBe('sign_in'));
+		t.srv.identity.length = 0;
+		return t;
+	}
+
+	it.each<[string, (o: Outbox) => void]>([
+		['the online event', () => window.dispatchEvent(new Event('online'))],
+		['becoming visible', () => document.dispatchEvent(new Event('visibilitychange'))],
+		[
+			'start',
+			(o) => {
+				o.stop();
+				o.start();
+			}
+		]
+	])('asks who is signed in on %s, and resumes for the same person', async (_, wake) => {
+		const { srv, outbox, current } = await signedOut();
+		expect(srv.posts).toHaveLength(1);
+		wake(outbox);
+		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'idle', waiting: 0 }));
+		expect(srv.posts).toHaveLength(2);
+	});
+
+	it('stays in sign_in on an identity answer asked for before the 401', async () => {
+		const { store, srv, outbox, current } = await setup({ start: true });
+		let answer!: (r: Response) => void;
+		srv.identity.push(new Promise<Response>((r) => (answer = r)));
+		const asked = outbox.refreshIdentity();
+		await vi.waitFor(() => expect(srv.fetch).toHaveBeenCalledTimes(1));
+		srv.next.push(() => json(401, { results: [] }));
+		await add(store, 'a');
+		await vi.waitFor(() => expect(current().state).toBe('sign_in'));
+		answer(json(200, IDENTITY));
+		await asked;
+		await new Promise((r) => setTimeout(r, 50));
+		expect(current().state).toBe('sign_in');
+		expect(srv.posts).toHaveLength(1);
+	});
+
+	it('resumes when another tab announces the same person', async () => {
+		const { app, srv, current } = await signedOut();
+		announceIdentity(app, 'u1');
+		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'idle', waiting: 0 }));
+		expect(srv.posts).toHaveLength(2);
+	});
+
+	it('shows no tab a sign_in another tab once led and has left', async () => {
+		const a = await signedOut();
+		// b leads next, is answered 401 too, and both mirror the other's sign_in.
+		const b = await setup({ start: true, app: a.app, store: a.store });
+		b.srv.next.push(() => json(401, { results: [] }));
+		await vi.waitFor(() => expect(b.current().state).toBe('sign_in'));
+		await vi.waitFor(async () => expect(await lockHeld(a.app)).toBe(false));
+		await a.store.discard({ states: ['waiting'] });
+
+		await b.outbox.refreshIdentity();
+		for (const tab of [a, b])
+			await vi.waitFor(() => expect(tab.current()).toMatchObject({ state: 'idle', waiting: 0 }));
+	});
+
+	describe.each([
+		['navigator.locks', false],
+		['the lease row', true]
+	])('with %s', (_, withoutLocks) => {
+		it('gives up the drain lease in sign_in, so a signed-in tab drains', async () => {
+			if (withoutLocks) vi.spyOn(Navigator.prototype, 'locks', 'get').mockReturnValue(undefined!);
+			const a = await signedOut();
+			if (!withoutLocks) await vi.waitFor(async () => expect(await lockHeld(a.app)).toBe(false));
+			// The tab that signed in: it has no way to tell the first one, and drains on its own.
+			vi.stubGlobal('BroadcastChannel', undefined);
+			const b = await setup({ start: true, app: a.app, store: a.store });
+			await vi.waitFor(() => expect(b.srv.posts).toHaveLength(1));
+			await vi.waitFor(async () => expect(await a.store.entries()).toEqual([]));
+			expect(a.srv.posts).toHaveLength(1);
+		});
+	});
+});
+
+describe('another person signs in', () => {
+	it('asks the server when another tab announces another person, and ends only on its answer', async () => {
+		const onOtherUser = vi.fn();
+		const { app, srv, current } = await setup({ start: true, options: { onOtherUser } });
+		await vi.waitFor(() => expect(current()).toBeDefined());
+		// A stale announcement: the server still names this person.
+		announceIdentity(app, 'u2');
+		await vi.waitFor(() => expect(srv.fetch).toHaveBeenCalledTimes(1));
+		await new Promise((r) => setTimeout(r, 50));
+		expect(onOtherUser).not.toHaveBeenCalled();
+		expect(current().state).toBe('idle');
+
+		srv.identity.push(other());
+		announceIdentity(app, 'u2');
+		await vi.waitFor(() => expect(onOtherUser).toHaveBeenCalledTimes(1));
+		expect(current().state).toBe('sign_in');
+	});
+
+	it('without BroadcastChannel, asks the server once for each identity record naming another person', async () => {
+		vi.stubGlobal('BroadcastChannel', undefined);
+		const onOtherUser = vi.fn();
+		const { app, srv, time, current } = await setup({ start: true, options: { onOtherUser } });
+		await vi.waitFor(() => expect(current()).toBeDefined());
+		const record = (at: string): Identity => ({
+			...IDENTITY,
+			userId: 'u2',
+			username: 'bo',
+			fetchedAt: at
+		});
+		await writeIdentity(app, record('2027-01-15T08:00:00.000Z'));
+		srv.identity.push(json(503, {}));
+		await time.advance(2_000);
+		await time.advance(2_000);
+		await time.advance(2_000);
+		expect(srv.fetch).toHaveBeenCalledTimes(1);
+		expect(onOtherUser).not.toHaveBeenCalled();
+
+		await writeIdentity(app, record('2027-01-15T08:00:05.000Z'));
+		srv.identity.push(other());
+		await time.advance(2_000);
+		await vi.waitFor(() => expect(onOtherUser).toHaveBeenCalledTimes(1));
+		expect(srv.fetch).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('opened from the cached identity', () => {
+	it('asks the server at start, online and visible until it answers, then no more', async () => {
+		const { store, srv, outbox, current } = await setup({ options: { cached: true } });
+		srv.identity.push(json(503, {}), 'throw');
+		outbox.start();
+		await vi.waitFor(() => expect(srv.identity).toHaveLength(1));
+		// One request at a time: the next wakeup asks once the first answer is in.
+		await new Promise((r) => setTimeout(r, 50));
+		document.dispatchEvent(new Event('visibilitychange'));
+		await vi.waitFor(() => expect(srv.identity).toHaveLength(0));
+		expect(current().state).toBe('idle');
+		// Unanswered, it still drains: the route authorizes every upload.
+		await add(store, 'a');
+		await vi.waitFor(() => expect(srv.posts).toHaveLength(1));
+
+		window.dispatchEvent(new Event('online'));
+		await vi.waitFor(() => expect(srv.fetch).toHaveBeenCalledTimes(4));
+		window.dispatchEvent(new Event('online'));
+		document.dispatchEvent(new Event('visibilitychange'));
+		await new Promise((r) => setTimeout(r, 50));
+		expect(srv.fetch).toHaveBeenCalledTimes(4);
+	});
+
+	it('ends when the server names another person, and waits in sign_in on a 401', async () => {
+		const onOtherUser = vi.fn();
+		const switched = await setup({ options: { cached: true, onOtherUser } });
+		switched.srv.identity.push(other());
+		// The route refuses this person's entries under the other's session, as it does.
+		switched.srv.otherwise = () => json(409, { error: 'wrong_user' });
+		await add(switched.store, 'a');
+		switched.outbox.start();
+		await vi.waitFor(() => expect(onOtherUser).toHaveBeenCalledTimes(1));
+		expect(await switched.store.entries()).toHaveLength(1);
+
+		const ended = await setup({ options: { cached: true } });
+		ended.srv.identity.push(json(401, {}));
+		ended.outbox.start();
+		await vi.waitFor(() => expect(ended.current().state).toBe('sign_in'));
+		expect(ended.srv.posts).toHaveLength(0);
+	});
+
+	it('does not ask the server when the opener had its answer', async () => {
+		const { srv, current } = await setup({ start: true });
+		await vi.waitFor(() => expect(current()).toBeDefined());
+		window.dispatchEvent(new Event('online'));
+		document.dispatchEvent(new Event('visibilitychange'));
+		await new Promise((r) => setTimeout(r, 50));
+		expect(srv.fetch).not.toHaveBeenCalled();
 	});
 });

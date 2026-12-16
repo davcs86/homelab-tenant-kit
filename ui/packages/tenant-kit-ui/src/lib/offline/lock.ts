@@ -32,20 +32,29 @@ export type BusMessage =
 	| { type: 'released' }
 	| { type: 'hello' };
 
-/** Tells every outbox of the app, in this tab and others, that a user's entries changed. */
-/** Called after a commit: a broadcast failure must never fail the committed write. */
-export function notifyChanged(app: string, userId: string): void {
+function broadcast(app: string, message: BusMessage): void {
 	try {
 		if (typeof BroadcastChannel !== 'function') return;
 		const channel = new BroadcastChannel(channelName(app));
 		try {
-			channel.postMessage({ type: 'changed', userId } satisfies BusMessage);
+			channel.postMessage(message);
 		} finally {
 			channel.close();
 		}
 	} catch {
 		// Other tabs fall back to their next trigger.
 	}
+}
+
+/** Tells every outbox of the app, in this tab and others, that a user's entries changed. */
+/** Called after a commit: a broadcast failure must never fail the committed write. */
+export function notifyChanged(app: string, userId: string): void {
+	broadcast(app, { type: 'changed', userId });
+}
+
+/** Tells every outbox of the app, in this tab and others, whom the server just named as signed in. Never throws. */
+export function announceIdentity(app: string, userId: string): void {
+	broadcast(app, { type: 'identity', userId });
 }
 
 type LeaseOptions = { now: () => number; timers: Timers; onLost?: () => void };
