@@ -123,3 +123,6 @@ jobs:
           done
           echo "::error::the module proxy does not serve go/${VERSION}"
           exit 1
+      - name: Next, the template
+        run: |
+          echo "Released ${VERSION}. Next: dispatch \`refresh\` in davcs86/homelab-tenant-template, so its skills and kit pin move now; it also runs daily." >>"$GITHUB_STEP_SUMMARY"
