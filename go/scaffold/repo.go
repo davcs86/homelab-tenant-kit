@@ -156,7 +156,8 @@ func readConfig(dir string) (Config, error) {
 }
 
 // Check returns one line per kit-owned file that differs from what tenantkit.yaml generates, per entry a
-// part needs that platform-tenant.yml lacks, and when go.mod or ui/package.json pins another kit version.
+// part needs that platform-tenant.yml lacks, when go.mod or ui/package.json pins another kit version, and when the
+// tenant's .github/workflows/tenant.yml is missing or not a reusable workflow.
 func Check(dir string) ([]string, error) {
 	cfg, err := readConfig(dir)
 	if err != nil {
@@ -191,6 +192,7 @@ func Check(dir string) ([]string, error) {
 	problems = append(problems, resourceTypeProblems(dir)...)
 	problems = append(problems, grantOnlyRoleProblems(dir)...)
 	problems = append(problems, uiPinProblems(dir, cfg)...)
+	problems = append(problems, tenantWorkflowProblems(dir)...)
 	if v, err := requiredKit(dir); err != nil {
 		problems = append(problems, "go.mod: "+err.Error())
 	} else if v != cfg.Kit {
@@ -483,6 +485,7 @@ func Upgrade(ctx context.Context, dir, version string) error {
 // tenantFilesSince names the kit version that introduced each tenant-owned path after v1.0.0; v1.0.0 wrote every
 // other one. TestTenantFilesSinceIsComplete holds it to the v1.0.0 renders.
 var tenantFilesSince = map[string]string{
+	".github/workflows/tenant.yml":        "v1.4.2",
 	"api/internal/hooks/prechange.go":     "v1.4.0",
 	"api/internal/hooks/roleloss.go":      "v1.3.0",
 	"api/internal/hooks/usercreated.go":   "v1.4.2",

@@ -185,14 +185,20 @@ jobs:
           move_main [[.UIImageRepo]]
 [[- end]]
 
+  # The tenant's own jobs, in the tenant-owned reusable workflow .github/workflows/tenant.yml, with no secret.
+  tenant:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tenant.yml
+
   # The one check a ruleset requires: green only when every other job here succeeded, whatever jobs this ci.yml holds.
   # A skipped job fails it too: every job runs on every event this workflow runs on, so a skip means a job it needs did
-  # not succeed, or a condition kept it from running. It needs every other job of this file (TestCIGateNeedsEveryJob);
-  # a workflow file of the tenant's own cannot feed it.
+  # not succeed, or a condition kept it from running. It needs every other job of this file (TestCIGateNeedsEveryJob),
+  # the tenant's workflow's caller included.
   gate:
     name: CI Gate
     if: always()
-    needs: [contracts, api[[if .HasUI]], ui[[end]], image]
+    needs: [contracts, api[[if .HasUI]], ui[[end]], image, tenant]
     runs-on: ubuntu-24.04
     permissions: {}
     steps:
