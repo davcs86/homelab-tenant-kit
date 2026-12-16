@@ -143,3 +143,29 @@ func TestCIGateScript(t *testing.T) {
 		t.Errorf("the gate names only some jobs that did not succeed: %q", out)
 	}
 }
+
+// TestCICancelsSupersededPRRuns (kit v1.4.2, owner decision 2026-12-16): every covering configuration's ci.yml runs one
+// run per pull request at a time, a new push cancelling the one before it; a push to main is grouped by its own commit,
+// so it never cancels another run and is never cancelled.
+func TestCICancelsSupersededPRRuns(t *testing.T) {
+	for name, b := range coveringSet(t) {
+		t.Run(name, func(t *testing.T) {
+			_, src := renderedGate(t, b)
+			var w struct {
+				Concurrency struct {
+					Group            string `yaml:"group"`
+					CancelInProgress string `yaml:"cancel-in-progress"`
+				} `yaml:"concurrency"`
+			}
+			if err := yaml.Unmarshal([]byte(src), &w); err != nil {
+				t.Fatal(err)
+			}
+			if want := "${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}"; w.Concurrency.Group != want {
+				t.Errorf("concurrency.group %q, want %q", w.Concurrency.Group, want)
+			}
+			if want := "${{ github.event_name == 'pull_request' }}"; w.Concurrency.CancelInProgress != want {
+				t.Errorf("concurrency.cancel-in-progress %q, want %q", w.Concurrency.CancelInProgress, want)
+			}
+		})
+	}
+}

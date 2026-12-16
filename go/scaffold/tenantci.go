@@ -1,8 +1,10 @@
 package scaffold
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -26,8 +28,9 @@ func tenantWorkflowProblems(dir string) []string {
 // reusableWorkflowProblem describes why b is not a workflow another one can call, or returns "".
 func reusableWorkflowProblem(b []byte) string {
 	var w struct {
-		On   yaml.Node      `yaml:"on"`
-		Jobs map[string]any `yaml:"jobs"`
+		On          yaml.Node      `yaml:"on"`
+		Concurrency any            `yaml:"concurrency"`
+		Jobs        map[string]any `yaml:"jobs"`
 	}
 	if err := yaml.Unmarshal(b, &w); err != nil {
 		return "not YAML: " + err.Error()
@@ -45,11 +48,20 @@ func reusableWorkflowProblem(b []byte) string {
 			called = called || w.On.Content[i].Value == "workflow_call"
 		}
 	}
+	const sharedGroup = "has a concurrency group; remove it: a called workflow runs under ci.yml's name, so its " +
+		"group would be ci.yml's own and cancel the run that called it (ci.yml already cancels a pull request's superseded runs)"
 	switch {
 	case !called:
 		return "must be a reusable workflow, with on: workflow_call, since ci.yml calls it"
 	case len(w.Jobs) == 0:
 		return "has no jobs; a reusable workflow needs one (the default's is a no-op)"
+	case w.Concurrency != nil:
+		return sharedGroup
+	}
+	for _, name := range slices.Sorted(maps.Keys(w.Jobs)) {
+		if job, ok := w.Jobs[name].(map[string]any); ok && job["concurrency"] != nil {
+			return "job " + name + " " + sharedGroup
+		}
 	}
 	return ""
 }
