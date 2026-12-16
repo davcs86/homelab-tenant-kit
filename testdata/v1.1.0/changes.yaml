@@ -229,3 +229,6 @@
 - path: ui/src/routes/(app)/account/+page.server.ts
   change: modified
   reason: "Phase 6 Task A8: G23 v1.4: the account page's load also returns sections, each section's load run with the signed-in person's API clients (none by default); without local or sso the page gains that load (TestUISlots; account.spec.ts unchanged; slots.spec.ts on api-ui-local-sso-v14's overlay)"
+- path: ui/src/routes/auth/callback/+server.ts
+  change: modified
+  reason: "Phase 6 Task A7: G26, OQ-6: a tenant purpose's refusal goes back to the tenant's own page (the flow's return path with sso=<reason>), not to /login; a sign-in's and a link's outcomes route as before, and a tenant purpose's success already went to its return path (TestSSOCallbackSendsATenantPurposeBackToItsPage; tenant-kit-server's oidc.test.ts 'oidc tenant purpose'; sso.spec.ts unchanged; sso-purpose.spec.ts on api-ui-local-sso-v14's overlay)"

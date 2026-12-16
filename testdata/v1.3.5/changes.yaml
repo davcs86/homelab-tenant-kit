@@ -24,3 +24,6 @@
 - path: tenantkit.sum
   change: modified
   reason: "Phase 6 Task A8: G23 v1.4: records the digests of ui/src/hooks.server.ts, the (app) layout and the account page above (TestUISlots)"
+- path: ui/src/routes/auth/callback/+server.ts
+  change: modified
+  reason: "Phase 6 Task A7: G26, OQ-6: a tenant purpose's refusal goes back to the tenant's own page (the flow's return path with sso=<reason>), not to /login; a sign-in's and a link's outcomes route as before, and a tenant purpose's success already went to its return path (TestSSOCallbackSendsATenantPurposeBackToItsPage; tenant-kit-server's oidc.test.ts 'oidc tenant purpose'; sso.spec.ts unchanged; sso-purpose.spec.ts on api-ui-local-sso-v14's overlay)"

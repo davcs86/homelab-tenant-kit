@@ -235,6 +235,20 @@ func (a *Admin) Admit(ctx context.Context, res identity.Result, groupPrefix stri
 	return adm, err
 }
 
+// AdmitTx is Admit for a sign-in through the provider, made inside the caller's tx with identity.AdmitTx: the roles
+// res.Groups map to under groupPrefix, roles.yaml's rules, the sign-in change callback (WithSignInChanges), the record
+// and the directory user id are filled as Admit fills them, so a tenant cannot leave one out. It is how a tenant's
+// service-only RPC redeems an SSO invitation (spec 2026-12-09 G26): spend the invitation, identity.Link the claims'
+// identity to the user it names, AdmitTx, then session.Manager.CreateTx, in one transaction. It never creates a user
+// (identity.ExistingAccounts): an identity linked to nobody is identity.ErrNotLinked, so an invitation always names the
+// user it admits. Its refusals are identity.AdmitTx's, after which the caller rolls tx back; it writes no audit line,
+// so run it in Guarded's change or audit the redemption yourself.
+func (a *Admin) AdmitTx(ctx context.Context, tx *sql.Tx, res identity.Result, groupPrefix string) (identity.Admitted, error) {
+	return identity.AdmitTx(ctx, tx, identity.Admission{Result: res, Roles: a.roles.GroupRoles(groupPrefix, res.Groups),
+		Rules: a.roles, Accounts: identity.ExistingAccounts, Record: true, DirectoryUserID: directoryUserID(res, true),
+		Changes: a.signInChanges})
+}
+
 // directoryUserID is the LLDAP user id a recorded sign-in gives (spec 2026-12-09 decision 20): the username the source
 // proved, folded, which is the folded preferred_username for single sign-on and the uid for ldap.
 func directoryUserID(res identity.Result, record bool) string {
