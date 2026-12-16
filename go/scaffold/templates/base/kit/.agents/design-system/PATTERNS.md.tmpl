@@ -2,7 +2,7 @@
 
 A pattern is a combination of components with a fixed behaviour. Each pattern lists its states, the wording rules, the
 no-JS route and the checks. Components are in `COMPONENTS.md`; wording in `DESIGN.md` section 9. P1 to P8 hold in
-every tenant; P9 to P14 hold in a tenant that has the feature they describe, and are written in the placeholder terms
+every tenant; P9 to P15 hold in a tenant that has the feature they describe, and are written in the placeholder terms
 of `DESIGN.md` §0.1.
 
 ## P1. Record form (add/edit) in a sheet, page as the fallback
@@ -143,3 +143,28 @@ the only active manager of any subject cannot be disabled and the server says wh
 lives inside the app at `/admin/users` and `/admin/roles` (`UsersScreen`, `RolesScreen`), for the roles that grant it
 (a tenant may switch these screens off); with single sign-on a user's identity is unlinked or changed there too;
 an access token is shown once with a copy action (`AccessTokensScreen`).
+
+## P15. Offline changes and the sync sheet
+
+For a tenant with `ui.offline`. A screen under the `(offline)` route group saves to the device first and sends later
+(`DESIGN.md` §8.2, second table; principle 4's exception for JavaScript). `SyncStatus` in the header (`COMPONENTS.md`
+§19) opens `SyncSheet` (`open` binds; `outbox`, `store`, `names`, `updateReady`, `onUpdate`), a sheet titled "Sync".
+
+| Part                  | Content                                                                                                        |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Waiting entry         | the display name from `names` (the method's own name when it has none) and its age; no actions                 |
+| Group                 | entries that share a group and a state are one row with a `Badge` "N changes"; its actions act on all of them  |
+| Refused entry         | the refused sentence of `DESIGN.md` §8.2, then "Discard" and "Copy details"                                    |
+| Stuck entry           | the stuck sentence, then "Try again", "Discard" and "Copy details"; a stuck entry blocks the entries behind it |
+| Update ready          | a button "Update ready", only when `updateReady`; `onUpdate` applies the waiting update                        |
+| Storage not persisted | "The browser may remove unsent changes", only when the outbox reports storage as not persisted                 |
+| Nothing to show       | "Nothing is waiting to be sent."                                                                               |
+
+- **Discard** asks first, in an `AlertDialog` (P2): the consequence sentence, then "Discard" (the trigger's word) and
+  "Keep it". Nothing is dropped without the person.
+- **Copy details** copies plain text: the display name, the procedure, the created time, the state, and the refusal's
+  name and field. Never the request body. "Copied" or "Couldn't copy" appears beside the button.
+- **Try again** asks the outbox to send a stuck entry again; the status and the list follow the outbox.
+- **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else; the sync page is
+  one of them.
+- **Offline shell notices:** "You are offline"; "Sign in needs a connection" when no one has signed in on the device.

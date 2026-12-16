@@ -1,0 +1,59 @@
+<script lang="ts">
+	import CheckIcon from '@lucide/svelte/icons/check';
+	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
+	import ClockIcon from '@lucide/svelte/icons/clock';
+	import LogInIcon from '@lucide/svelte/icons/log-in';
+	import WifiOffIcon from '@lucide/svelte/icons/wifi-off';
+	import type { OutboxStatus } from '../../offline/index.js';
+	import { buttonVariants } from '../button/index.js';
+
+	// The outbox's state in one word and a count, with an icon: never colour alone (DESIGN §1, principle 2). Its words:
+	// PATTERNS P15.
+	let { status, href, deferSignIn }: { status: OutboxStatus; href: string; deferSignIn?: string } =
+		$props();
+
+	const notAccepted = $derived(status.stuck + status.refused);
+	const signIn = $derived(status.state === 'sign_in');
+	const word = $derived(
+		signIn
+			? 'Sign in to sync'
+			: notAccepted > 0
+				? `${notAccepted} not accepted`
+				: status.state === 'offline' && status.waiting > 0
+					? `Offline · ${status.waiting} waiting`
+					: status.waiting > 0
+						? `${status.waiting} waiting`
+						: 'Synced'
+	);
+	const Icon = $derived(
+		signIn
+			? LogInIcon
+			: notAccepted > 0
+				? CircleAlertIcon
+				: status.state === 'offline' && status.waiting > 0
+					? WifiOffIcon
+					: status.waiting > 0
+						? ClockIcon
+						: CheckIcon
+	);
+</script>
+
+{#if signIn && deferSignIn}
+	<span
+		data-slot="sync-status"
+		class="inline-flex flex-col gap-0.5 text-(length:--font-size-secondary-sm) text-foreground"
+	>
+		<span class="inline-flex items-center gap-2 font-(--control-weight)">
+			<Icon class="size-4 shrink-0" aria-hidden="true" />{word}
+		</span>
+		<span class="text-muted-foreground">{deferSignIn}</span>
+	</span>
+{:else}
+	<a
+		data-slot="sync-status"
+		href={signIn ? '/login' : href}
+		class={buttonVariants({ variant: 'outline' })}
+	>
+		<Icon aria-hidden="true" />{word}
+	</a>
+{/if}

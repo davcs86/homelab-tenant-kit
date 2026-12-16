@@ -203,3 +203,9 @@
 - path: proto/tenantkit/auth/v1/options.proto
   change: modified
   reason: "Kit v1.4.2, offline outbox Task 1: the vendored copy of the kit's options (TestVendoredCopiesMatchKit) gains the Replay message and the replay method option, declarations only: a method without the option generates the bytes it did before (TestReplayRecorded: the neighbour's entry carries no Replay; a package with none writes an empty replayProcedures)"
+- path: .agents/design-system/SECTIONS.md
+  change: modified
+  reason: "Kit v1.4.2, offline outbox Task 7: the section 'Sections the kit adds' lists the kit's offline sections (TestVendoredCopiesMatchKit; design-docs.node.test.ts: SECTIONS.md carries every section of the source)"
+- path: .agents/design-system/VERIFICATION.md
+  change: modified
+  reason: "Kit v1.4.2, offline outbox Task 7: section 2 item 7: the offline states a tenant with offline screens checks (TestVendoredCopiesMatchKit; kit-ui sync.browser.test.ts)"

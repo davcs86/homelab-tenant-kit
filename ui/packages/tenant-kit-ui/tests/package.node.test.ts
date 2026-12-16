@@ -74,7 +74,10 @@ const EXPORTED = [
 	'SsoSection',
 	'SsoOutcome',
 	// The design system's shell (v1.2).
-	'navModel'
+	'navModel',
+	// Offline status and sheet.
+	'SyncStatus',
+	'SyncSheet'
 ];
 
 // The compound primitives and the parts each exposes.

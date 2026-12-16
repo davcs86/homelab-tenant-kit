@@ -283,3 +283,22 @@ Each screen renders from its props and reports what the person did through callb
 | `PALETTE_TOKENS`, `PaletteToken`, `FIXED_TOKENS` | the tokens a tenant may override, and those it may not (`PALETTE.md`)                            |
 | `CONTRAST_PAIRS`, `contrastRatio`, `Srgb`        | the pairs a palette keeps, and WCAG 2's ratio of two sRGB colours                                |
 | `cn`                                             | class-name merging for Tailwind                                                                  |
+
+## 19. SyncStatus
+
+`SyncStatus` (`status`, `href`, `deferSignIn`): the outbox's state of a tenant with offline screens, in the shell
+header (`DESIGN.md` §8.7). It is a link, drawn as the outline `Button` (48 px), with an icon and one word, never colour
+alone; `status` is the offline library's `status` store value, and `href` is the sync page that opens `SyncSheet`
+(`PATTERNS.md` P15).
+
+| Word                  | When                                                       | Icon      |
+| --------------------- | ---------------------------------------------------------- | --------- |
+| "Sign in to sync"     | the outbox waits for a sign-in; the link goes to `/login`  | log in    |
+| "N not accepted"      | refused plus stuck entries, N of them                      | alert     |
+| "Offline · N waiting" | the device is offline and N entries wait                   | no signal |
+| "N waiting"           | N entries wait                                             | clock     |
+| "Synced"              | none of the above (offline with nothing waiting is Synced) | check     |
+
+The rows are tried in this order. `deferSignIn` is a sentence: where a sign-in would navigate away from a screen in the
+middle of something, the tenant passes it, and the status shows "Sign in to sync" with that sentence under it and no
+link.
