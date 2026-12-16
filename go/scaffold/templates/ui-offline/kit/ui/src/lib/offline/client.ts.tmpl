@@ -11,7 +11,7 @@ import {
 	type Store
 } from '@hom3lab/tenant-kit-ui/offline';
 import { appName } from '../app.js';
-import { collections, migrate, version } from './collections.js';
+import { applied, collections, migrate, version } from './collections.js';
 import { planSignOut } from './sign-out.js';
 
 export type Offline = { store: Store; outbox: Outbox; identity: Identity };
@@ -87,6 +87,7 @@ async function open(): Promise<Offline | NoIdentity> {
 		migrate
 	});
 	const outbox = createOutbox({ app: appName, store });
+	for (const [procedure, handler] of Object.entries(applied)) outbox.onApplied(procedure, handler);
 	outbox.start();
 	// The session ended: the outbox waits in sign_in for the same person.
 	if (fetched === 'unauthenticated') void outbox.refreshIdentity();

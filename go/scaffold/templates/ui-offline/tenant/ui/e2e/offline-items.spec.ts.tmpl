@@ -11,6 +11,32 @@ const SAVED = "Saved on this phone. It will be sent when you're back online.";
 
 const newTitle = () => `Item ${randomBytes(4).toString('hex')}`;
 
+/** What this device holds for the one person signed in here: their items store and their outbox entries. */
+const onDevice = (page: Page) =>
+	page.evaluate(async (prefix) => {
+		const names = (await indexedDB.databases()).flatMap((d) =>
+			d.name?.startsWith(prefix) ? [d.name] : []
+		);
+		if (names.length !== 1)
+			throw new Error(`${names.length} databases for a person on this device`);
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open(names[0]);
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const all = (store: string) =>
+			new Promise<unknown[]>((resolve, reject) => {
+				const get = db.transaction(store).objectStore(store).getAll();
+				get.onsuccess = () => resolve(get.result);
+				get.onerror = () => reject(get.error);
+			});
+		try {
+			return { items: await all('items'), entries: await all('__outbox') };
+		} finally {
+			db.close();
+		}
+	}, 'tk:[[.Name]]:u:');
+
 /** Waits until this page's origin has an active worker, so the (offline) pages load with the network gone. */
 async function workerActive(page: Page) {
 	await page.evaluate(async () => {
@@ -104,6 +130,7 @@ test('a blank title is refused on the device, and nothing is saved', async ({ pa
 	await expect(page.getByLabel('Title')).toHaveAttribute('aria-invalid', 'true');
 	await expect(page.getByText(SAVED)).toBeHidden();
 	await expect(status(page, 'Synced')).toBeVisible();
+	expect(await onDevice(page)).toEqual({ items: [], entries: [] });
 });
 
 test('an item added offline is saved, waits, and reaches the list exactly once', async ({
@@ -112,9 +139,14 @@ test('an item added offline is saved, waits, and reaches the list exactly once',
 }) => {
 	const title = newTitle();
 	await addItem(page, context, title, true);
-	await expect(status(page, /^(Offline · )?1 waiting$/)).toBeVisible();
+	await expect(status(page, 'Offline · 1 waiting')).toBeVisible();
+	const waiting = await onDevice(page);
+	expect(waiting.items).toEqual([expect.objectContaining({ title })]);
+	expect(waiting.entries).toHaveLength(1);
 	await context.setOffline(false);
 	await expect(status(page, 'Synced')).toBeVisible();
+	// The applied handler (lib/offline/collections.ts) removed the device's copy with the entry.
+	expect(await onDevice(page)).toEqual({ items: [], entries: [] });
 	await listedOnce(page, title);
 });
 
@@ -141,15 +173,28 @@ test('when the answer to the first upload is lost, the second delivery adds noth
 	await listedOnce(page, title);
 });
 
-test('the session ends while a change waits: "Sign in to sync", then "Synced" after signing in', async ({
+test('the session ends mid-drain: "Sign in to sync", then "Synced" after signing in', async ({
 	page,
 	context
 }) => {
 	const title = newTitle();
 	await addItem(page, context, title, true);
-	await context.clearCookies();
+	let uploads = 0;
+	// The first upload is under way when the session ends: it leaves without the cookie, as the jar now has none.
+	await context.route('**/offline/outbox', async (route) => {
+		if (++uploads > 1) return route.continue();
+		await context.clearCookies();
+		const headers = await route.request().allHeaders();
+		delete headers.cookie;
+		const response = await route.fetch({ headers });
+		expect(response.status()).toBe(401);
+		await route.fulfill({ response });
+	});
 	await context.setOffline(false);
 	await expect(status(page, 'Sign in to sync')).toBeVisible();
+	expect(uploads).toBe(1);
+	expect((await onDevice(page)).entries).toHaveLength(1);
+	await context.unrouteAll();
 	await signIn(page, person);
 	await expect(status(page, 'Synced')).toBeVisible();
 	await listedOnce(page, title);
