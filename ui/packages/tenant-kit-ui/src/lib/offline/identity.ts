@@ -79,6 +79,14 @@ export async function writeIdentity(app: string, identity: Identity | null): Pro
 	});
 }
 
+/** Removes the stored identity only if it is userId's: the comparison and the delete are one transaction. */
+export async function removeIdentity(app: string, userId: string): Promise<void> {
+	await withKit(app, 'readwrite', async (s) => {
+		const current = await request<Identity | undefined>(s.get(CURRENT));
+		if (current?.userId === userId) s.delete(CURRENT);
+	});
+}
+
 const PERSIST_KEY = 'persist';
 
 /** Asks the browser once to keep this origin's storage, and records the answer. Never throws. */

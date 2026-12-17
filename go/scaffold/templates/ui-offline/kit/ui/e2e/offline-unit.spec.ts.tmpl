@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { routePattern } from '../src/lib/offline/route-pattern';
 import { keepLabel, planSignOut } from '../src/lib/offline/sign-out';
+import { afterReopen, lostBy, lostSentence } from '../src/lib/offline/storage-lost';
 
 // The offline shell's pure parts, without a browser: which paths an (offline) route answers, and sign-out's plan.
 
@@ -75,4 +76,20 @@ test('a last attempt that fails or hangs goes on to count what is left', async (
 test('the sign-out action counts the changes it keeps', () => {
 	expect(keepLabel(1)).toBe('Sign out and keep 1 change on this device');
 	expect(keepLabel(3)).toBe('Sign out and keep 3 changes on this device');
+});
+
+test('a store closed for another person says so, and an upgrade keeps its own sentence', () => {
+	expect(lostBy(true)).toBe('other_user');
+	expect(lostBy(false)).toBe('updated');
+	expect(lostSentence('other_user')).toBe('Someone else is signed in on this device.');
+	expect(lostSentence('other_user')).not.toContain('updated in another tab');
+	expect(lostSentence('updated')).toBe(
+		'This app was updated in another tab. Reload to keep saving on this device.'
+	);
+});
+
+test('opening a store for the right person clears only the other-person alert', () => {
+	expect(afterReopen('other_user')).toBe(false);
+	expect(afterReopen('updated')).toBe('updated');
+	expect(afterReopen(false)).toBe(false);
 });

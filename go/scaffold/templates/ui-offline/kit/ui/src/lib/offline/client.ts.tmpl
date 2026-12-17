@@ -5,6 +5,7 @@ import {
 	OfflineError,
 	openStore,
 	readIdentity,
+	removeIdentity,
 	writeIdentity,
 	type Identity,
 	type Outbox,
@@ -14,6 +15,7 @@ import {
 import { appName } from '../app.js';
 import { applied, collections, migrate, version } from './collections.js';
 import { planSignOut } from './sign-out.js';
+import { afterReopen, lostBy, type StorageLost } from './storage-lost.js';
 
 export type Offline = { store: Store; outbox: Outbox; identity: Identity };
 
@@ -25,8 +27,8 @@ export type Sync = { status: OutboxStatus; href: string; signOut: () => void };
 
 const OPEN_TIMEOUT_MS = 3_000;
 
-/** Set when this device's storage stopped answering (another tab upgraded the schema): only a reload helps. */
-export const storageLost = writable(false);
+/** Set, with its cause, when a store this document holds stopped answering: only a reload helps that page. */
+export const storageLost = writable<StorageLost>(false);
 
 /** Counts the stores this document left because the route refused the session as their person's: layouts open again. */
 export const left = writable(0);
@@ -34,13 +36,17 @@ export const left = writable(0);
 /** Set when a newer service worker waits; applyUpdate activates it. */
 export const updateReady = writable(false);
 
-const lost = (e: unknown) => {
-	if (e instanceof OfflineError && e.code === 'storage_unavailable') storageLost.set(true);
+// handle.refused is set when the store was closed because an upload was refused as another person's.
+const lostFrom = (handle: { refused: boolean }) => (e: unknown) => {
+	if (e instanceof OfflineError && e.code === 'storage_unavailable')
+		storageLost.set(lostBy(handle.refused));
 	throw e;
 };
+const lost = lostFrom({ refused: false });
 
 /** The store as the tenant's pages see it: a storage_unavailable refusal also sets storageLost. */
-function watched(store: Store): Store {
+function watched(store: Store, handle: { refused: boolean }): Store {
+	const lost = lostFrom(handle);
 	return {
 		write: (fn) => store.write(fn).catch(lost),
 		read: <T>(collection: string, key: IDBValidKey) => store.read<T>(collection, key).catch(lost),
@@ -77,6 +83,8 @@ async function fetchIdentity(): Promise<Identity | 'unauthenticated' | undefined
 
 // The user the server last named to this document: a rendered page's, or /offline/identity's answer.
 let known: string | undefined;
+// Users the route refused in this document: their cached record opens nothing here until the server names them.
+const refused = new Set<string>();
 
 /** Leaves this document for one the server renders for whoever is signed in now; never resolves. */
 function reload(): Promise<never> {
@@ -92,13 +100,18 @@ async function open(): Promise<Offline | NoIdentity> {
 		// The session changed after the server rendered this page for someone else.
 		if (known !== undefined && fetched.userId !== known) return reload();
 		known = fetched.userId;
+		refused.delete(fetched.userId);
 		await writeIdentity(appName, fetched);
 		announceIdentity(appName, fetched.userId);
 		identity = fetched;
 	} else {
 		// The cached identity stands in only for a server that did not answer, never against what it said.
 		const cached = await readIdentity(appName);
-		if (cached && (known === undefined || cached.userId === known)) identity = cached;
+		const stands =
+			cached !== undefined &&
+			!refused.has(cached.userId) &&
+			(known === undefined || cached.userId === known);
+		if (stands) identity = cached;
 	}
 	if (!identity) return { reason: 'no_identity', signedOut: fetched === 'unauthenticated' };
 	const store = await openStore({
@@ -109,15 +122,20 @@ async function open(): Promise<Offline | NoIdentity> {
 		migrate
 	});
 	const mine = identity.userId;
+	const handle = { refused: false };
 	const outbox = createOutbox({
 		app: appName,
 		store,
 		cached: !answered,
-		onOtherUser: (userId) => otherUser(mine, userId)
+		onOtherUser: (userId) => {
+			handle.refused = true;
+			otherUser(mine, userId);
+		}
 	});
 	for (const [procedure, handler] of Object.entries(applied)) outbox.onApplied(procedure, handler);
 	outbox.start();
-	return { store: watched(store), outbox, identity };
+	storageLost.update(afterReopen);
+	return { store: watched(store, handle), outbox, identity };
 }
 
 let opened: Promise<Offline | NoIdentity> | undefined;
@@ -127,17 +145,12 @@ function otherUser(mine: string, userId?: string): void {
 	// Named by the server, their identity stored: their page is a new document.
 	if (userId !== undefined) return void reload();
 	// Only refused: no reload, which would open this store again from the record; the record goes instead.
-	opened = forget(mine).then(open).catch(lost);
+	refused.add(mine);
+	opened = removeIdentity(appName, mine)
+		.catch(() => undefined)
+		.then(open)
+		.catch(lost);
 	left.update((n) => n + 1);
-}
-
-/** Removes the cached identity if it is still userId's: the server has contradicted it. */
-async function forget(userId: string): Promise<void> {
-	try {
-		if ((await readIdentity(appName))?.userId === userId) await writeIdentity(appName, null);
-	} catch {
-		// A record that cannot be read opens no store either.
-	}
 }
 
 /**

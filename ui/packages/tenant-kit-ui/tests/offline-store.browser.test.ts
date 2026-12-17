@@ -12,6 +12,7 @@ import {
 	OfflineError,
 	openStore,
 	readIdentity,
+	removeIdentity,
 	writeIdentity,
 	type Identity,
 	type Store
@@ -299,6 +300,50 @@ describe('identity and persistence', () => {
 		expect((await readIdentity(app))?.username).toBe('bo');
 		await writeIdentity(app, null);
 		expect(await readIdentity(app)).toBeUndefined();
+	});
+
+	it('removeIdentity removes only the record of the user it names', async () => {
+		const app = freshApp();
+		await removeIdentity(app, 'u1');
+		await writeIdentity(app, { ...identity, userId: 'u2' });
+		await removeIdentity(app, 'u1');
+		expect((await readIdentity(app))?.userId).toBe('u2');
+		await removeIdentity(app, 'u2');
+		expect(await readIdentity(app)).toBeUndefined();
+	});
+
+	it('removeIdentity never deletes a record another tab writes while it compares', async () => {
+		const app = freshApp();
+		await writeIdentity(app, identity);
+		const transactions = vi.spyOn(IDBDatabase.prototype, 'transaction');
+		const realGet = IDBObjectStore.prototype.get;
+		let writing: Promise<void> | undefined;
+		// The other tab's write is asked for the moment the record has been read for the comparison.
+		vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (
+			this: IDBObjectStore,
+			key
+		) {
+			const request = realGet.call(this, key);
+			if (this.name === 'identity' && this.transaction.mode === 'readwrite')
+				writing ??= writeIdentity(app, { ...identity, userId: 'u2' });
+			return request;
+		});
+		await removeIdentity(app, 'u1');
+		expect(transactions.mock.calls.filter(([, mode]) => mode === 'readwrite')).toHaveLength(2);
+		expect(writing).toBeDefined();
+		await writing;
+		expect((await readIdentity(app))?.userId).toBe('u2');
+	});
+
+	it('removeIdentity rejects when the record cannot be deleted, leaving it', async () => {
+		const app = freshApp();
+		await writeIdentity(app, identity);
+		vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+			throw new DOMException('refused', 'UnknownError');
+		});
+		await expect(removeIdentity(app, 'u1')).rejects.toMatchObject({ name: 'OfflineError' });
+		vi.restoreAllMocks();
+		expect(await readIdentity(app)).toEqual(identity);
 	});
 
 	it('asks the browser to persist once and records the answer in the kit database', async () => {

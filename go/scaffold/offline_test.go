@@ -24,6 +24,7 @@ var (
 		"ui/src/lib/offline/routes.ts",
 		"ui/src/lib/offline/route-pattern.ts",
 		"ui/src/lib/offline/sign-out.ts",
+		"ui/src/lib/offline/storage-lost.ts",
 		"ui/src/lib/offline/client.ts",
 		"ui/src/lib/offline/SyncHost.svelte",
 		"ui/src/lib/server/offline.ts",

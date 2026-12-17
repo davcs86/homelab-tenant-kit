@@ -1,0 +1,15 @@
+/** Why this document's store stopped answering: another tab upgraded its schema, or the session is someone else's. */
+export type StorageLost = false | 'updated' | 'other_user';
+
+/** The alert's sentence for a cause; its action is Reload. */
+export const lostSentence = (cause: Exclude<StorageLost, false>): string =>
+	cause === 'other_user'
+		? 'Someone else is signed in on this device.'
+		: 'This app was updated in another tab. Reload to keep saving on this device.';
+
+/** The cause when a store refuses with storage_unavailable: refused says an upload was refused as another person's. */
+export const lostBy = (refused: boolean): Exclude<StorageLost, false> =>
+	refused ? 'other_user' : 'updated';
+
+/** The state once a store is open for the right person: another person's sign-in is over, an upgrade is not. */
+export const afterReopen = (was: StorageLost): StorageLost => (was === 'other_user' ? false : was);

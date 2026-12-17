@@ -146,8 +146,11 @@ routes read that record.
   store's user, the outbox ends, sends nothing more, and the page's handle on that database is closed; the first
   user's database is kept as it is. `/offline/identity` naming another user (asked when another tab announces its
   sign-in) loads the document again for that person. An upload answered `wrong_user` names nobody: the document is
-  not loaded again, the identity record is removed if it is still the first user's, and the `(offline)` pages show
-  "Sign in needs a connection" until the server names who is signed in.
+  not loaded again, the identity record is removed if it is still the first user's (compared and deleted in one
+  transaction; whether or not that succeeds, the record opens nothing in this document again), and the `(offline)`
+  pages show "Sign in needs a connection" until the server names who is signed in. A page still holding the closed
+  store is told "Someone else is signed in on this device." with Reload, not the "updated in another tab" sentence
+  of a schema upgrade; the notice goes once a store is open for the right person.
 - **Sign-out** (online): the outbox is drained first. Empty: that user's database and identity record are deleted.
   Not empty (uploads refused or failing): the person chooses "Sign out and keep N changes on this device" or "Stay".
   After "Sign out and keep" that user's database and identity record stay on the device. With a network every page

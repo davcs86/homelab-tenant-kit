@@ -13,6 +13,7 @@
 		type Sync
 	} from './client.js';
 	import { keepLabel } from './sign-out.js';
+	import { lostSentence } from './storage-lost.js';
 
 	// The kit's offline wiring inside a layout: it keeps the outbox draining, hands out sync for the Layout slot, asks
 	// before a sign-out that would leave changes behind, and offers a reload when the device's storage stopped.
@@ -64,7 +65,7 @@
 {#if $storageLost}
 	<Alert.Root variant="destructive" class="m-4 w-auto">
 		<Alert.Description>
-			This app was updated in another tab. Reload to keep saving on this device.
+			{lostSentence($storageLost)}
 		</Alert.Description>
 		<Button variant="outline" onclick={() => location.reload()}>Reload</Button>
 	</Alert.Root>

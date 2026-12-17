@@ -198,6 +198,7 @@ describe('package', () => {
 					'createOutbox',
 					'openStore',
 					'readIdentity',
+					'removeIdentity',
 					'writeIdentity'
 				].sort()
 			);

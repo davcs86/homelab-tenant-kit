@@ -439,6 +439,71 @@ test("an upload refused as another person's ends the first person's store on the
 	await expectApart(page, first, title, mine);
 	expect(uploads.filter((u) => u.users.includes(first) && u.status !== 409)).toEqual([]);
 	expect(loads).toBe(1);
+	// The page is the right person's again: nothing asks for a reload.
+	await expect(page.getByText(/Someone else is signed in|updated in another tab/)).toHaveCount(0);
+});
+
+test("a refusal whose identity record cannot be removed still opens nothing of the first person's, and sends once", async ({
+	page,
+	context,
+	browser
+}) => {
+	// The device refuses to delete the identity record, as storage that fails does.
+	await page.addInitScript(() => {
+		const real = IDBObjectStore.prototype.delete;
+		IDBObjectStore.prototype.delete = function (key) {
+			if (this.name === 'identity') throw new DOMException('refused', 'UnknownError');
+			return real.call(this, key);
+		};
+	});
+	const title = newTitle();
+	let held = true;
+	const uploads = await recordUploads(context, () => held);
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 waiting')).toBeVisible();
+	const first = ((await onDevice(page)).entries[0] as { userId: string }).userId;
+	let loads = 0;
+	page.on('load', () => loads++);
+	await page.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
+	const elsewhere = await browser.newContext({ baseURL: origin });
+	await signIn(await elsewhere.newPage(), member);
+	await context.clearCookies();
+	await context.addCookies(await elsewhere.cookies());
+	await elsewhere.close();
+
+	held = false;
+	await context.setOffline(true);
+	await context.setOffline(false);
+	const refused = page.getByRole('heading', { name: 'Sign in needs a connection' });
+	await expect(refused).toBeVisible();
+	// Past the first backoff's 2 s: one upload, one refusal, no second try and no reload.
+	await page.waitForTimeout(3_000);
+	expect(uploads.filter((u) => u.users.includes(first)).map((u) => u.status)).toEqual([409]);
+	expect(loads).toBe(0);
+	await expect(refused).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveCount(0);
+	expect((await onDevice(page)).entries).toEqual([expect.objectContaining({ state: 'waiting' })]);
+});
+
+test('a store another tab upgraded asks for a reload in its own words', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/items/new');
+	await expect(status(page, 'Synced')).toBeVisible();
+	// Another tab running a newer build opens the database at a higher version: this page's connection closes.
+	await page.evaluate(async (prefix) => {
+		const name = (await indexedDB.databases()).find((d) => d.name?.startsWith(prefix))!;
+		await new Promise<void>((resolve, reject) => {
+			const open = indexedDB.open(name.name!, name.version! + 1);
+			open.onsuccess = () => (open.result.close(), resolve());
+			open.onerror = () => reject(open.error);
+		});
+	}, 'tk:[[.Name]]:u:');
+	await page.getByLabel('Title').fill(newTitle());
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(
+		page.getByText('This app was updated in another tab. Reload to keep saving on this device.')
+	).toBeVisible();
+	await expect(page.getByText('Someone else is signed in on this device.')).toHaveCount(0);
 });
 
 test("after such a refusal the first person's cached identity opens nothing, online or off", async ({
