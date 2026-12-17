@@ -120,8 +120,11 @@ until the tenant names its own. v1.4 adds `api/internal/hooks/prechange.go` (the
 the transaction of a disable, an assignment, a revocation, a grant, an ungrant and a last-identity unlink; its error
 aborts the change) and, with `ui`, the slots `ui/src/lib/slots/Layout.svelte`, `account.ts` and `handle.ts`, written
 the same way; v1.4.2 adds `api/internal/hooks/usercreated.go` (the user-created hook, run last inside the transaction
-of every user the kit creates; its error fails the creation) and `.github/workflows/tenant.yml` (the tenant's own CI
-jobs, a reusable workflow `ci.yml` calls and its `CI Gate` job needs). From v1.4.2 every Connect handler built with
+of every user the kit creates; its error fails the creation; v1.5.2: for a user made with `admin create-external`, in
+the transaction of their first sign-in through the issuer, with the roles their groups give, whose error fails that
+sign-in; kit migration `0008` marks such a user until then, and users created before v1.5.2 are not marked) and
+`.github/workflows/tenant.yml` (the tenant's own CI jobs, a reusable workflow `ci.yml` calls and its `CI Gate` job
+needs). From v1.4.2 every Connect handler built with
 `rpc.NewHandler` reads at most `rpc.MaxRequestBytes` (1 MiB) of a request and refuses more with `resource_exhausted`,
 before any credential is read (the generated `TestEveryMethodRefusesAnOversizedBody`). In `api/acl/roles.yaml`, `retired_roles` lists roles to delete with their rows; dropping a role that still
 has rows without it stops the start. `scripts/upgrade-from-test.sh <git-ref> <config>` (CI's `upgrade-from` job, from
@@ -233,8 +236,10 @@ its end-to-end and visual-test setup (`scripts/ui-e2e.sh`), an image (`ui/Docker
 TypeScript for the tenant's contracts in `ui/src/lib/gen/`, and the manifest's `ui` image, route and service. The
 UI is the only routed service; the API stays unpublished. `ui/pnpm-lock.yaml` is the tenant's, written by its first
 `pnpm install`; `ui/README.md` lists a tenant's first-run steps. A tenant runs its UI tests from `ui/` with
-`pnpm check` and `pnpm test:e2e`, against the published packages. Upgrading to a kit whose packages name the
-cookies `__Host-<app>_session` and `__Host-<app>_oidc` (they were `__Secure-`) signs everyone out once: the browser's
+`pnpm check` and `pnpm test:e2e`, against the published packages. `signIn` and `ssoSignIn` in `ui/e2e/env.ts` wait
+for the tenant's landing, wherever it is, with a session (v1.5.2: they no longer require `/`); a test asserts the
+landing it expects. Upgrading to a kit whose packages name the cookies `__Host-<app>_session` and
+`__Host-<app>_oidc` (they were `__Secure-`) signs everyone out once: the browser's
 old cookie is no longer read.
 
 With `ui: {offline: true}` (spec `docs/superpowers/specs/2026-12-15-offline-shell-and-outbox-design.md`), set at
