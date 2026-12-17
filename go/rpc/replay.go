@@ -56,8 +56,10 @@ type replayState struct {
 }
 
 // replayFor refuses the header where it is not honoured and returns the call's replay state, nil without WithReplay.
+// On an OwnIdempotencyKey method the header is the handler's: left as sent, and the call is as one without it.
 func (c *chain) replayFor(req connect.AnyRequest, rule MethodAccess, p principal.Principal) (*replayState, error) {
 	keys, carried := req.Header()[http.CanonicalHeaderKey(idempotencyKeyHeader)]
+	carried = carried && !rule.OwnIdempotencyKey
 	if carried && (c.replay == nil || !rule.Replay || p.Kind != principal.User || !p.Session ||
 		len(keys) != 1 || !idempotencyKeyPattern.MatchString(keys[0])) {
 		return nil, Refuse(connect.CodeInvalidArgument, "idempotency_key_not_supported")

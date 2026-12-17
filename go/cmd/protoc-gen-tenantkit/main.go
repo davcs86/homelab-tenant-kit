@@ -294,6 +294,9 @@ func accessLiteral(a rpc.MethodAccess) string {
 	if a.Replay {
 		parts = append(parts, "Replay: true")
 	}
+	if a.OwnIdempotencyKey {
+		parts = append(parts, "OwnIdempotencyKey: true")
+	}
 	return strings.Join(parts, ", ")
 }
 

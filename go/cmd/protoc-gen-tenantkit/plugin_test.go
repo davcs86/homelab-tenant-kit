@@ -210,6 +210,51 @@ func TestReplayRefusedOnPublicAndService(t *testing.T) {
 	}
 }
 
+func withOwnIdempotencyKey(m *descriptorpb.MethodDescriptorProto) *descriptorpb.MethodDescriptorProto {
+	proto.SetExtension(m.Options, authv1.E_OwnIdempotencyKey, &authv1.OwnIdempotencyKey{})
+	return m
+}
+
+func TestOwnIdempotencyKeyRecorded(t *testing.T) {
+	stream := withOwnIdempotencyKey(method("Watch", "Empty", perm("report:read")))
+	stream.ServerStreaming = proto.Bool(true)
+	files, err := run(t, testFile(
+		withOwnIdempotencyKey(method("Probe", "Empty", perm("report:write"))),
+		withOwnIdempotencyKey(method("Open", "Empty", &authv1.Access{Rule: &authv1.Access_Public{Public: true}})),
+		stream,
+		withReplay(method("Write", "Empty", perm("report:write"))),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	goSrc := files["test/v1/permissions.gen.go"]
+	assertGofmt(t, goSrc)
+	for _, want := range []string{
+		`"/test.v1.TestService/Probe": {Permission: PermReportWrite, OwnIdempotencyKey: true},`,
+		`"/test.v1.TestService/Open":  {Public: true, OwnIdempotencyKey: true},`,
+		`"/test.v1.TestService/Watch": {Permission: PermReportRead, OwnIdempotencyKey: true},`,
+		`"/test.v1.TestService/Write": {Permission: PermReportWrite, Replay: true},`,
+	} {
+		if !strings.Contains(goSrc, want) {
+			t.Errorf("permissions.gen.go lacks %q:\n%s", want, goSrc)
+		}
+	}
+	// The outbox never sends a method that keeps its own key.
+	ts := files["test/v1/permissions.gen.ts"]
+	want := `export const replayProcedures: readonly string[] = ["/test.v1.TestService/Write"];`
+	if !strings.Contains(ts, want) {
+		t.Errorf("permissions.gen.ts lacks %q:\n%s", want, ts)
+	}
+}
+
+func TestOwnIdempotencyKeyRefusedBesideReplay(t *testing.T) {
+	_, err := run(t, testFile(withOwnIdempotencyKey(withReplay(method("Both", "Empty", perm("report:write"))))))
+	if err == nil || !strings.Contains(err.Error(), "test.v1.TestService.Both") ||
+		!strings.Contains(err.Error(), "own_idempotency_key and replay") {
+		t.Fatalf("a method marked replay and own_idempotency_key: err = %v", err)
+	}
+}
+
 func TestEmitTSWritesOnlyTypeScript(t *testing.T) {
 	files, err := runWith(t, "paths=source_relative,emit=ts", testFile(method("Read", "Empty", perm("report:read"))))
 	if err != nil {

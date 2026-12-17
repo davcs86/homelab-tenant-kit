@@ -362,6 +362,13 @@ func methodAccess(m *protogen.Method) (rpc.MethodAccess, error) {
 		}
 		a.Replay = true
 	}
+	// The header is the handler's own, so no access rule or method shape is refused; only replay beside it.
+	if proto.HasExtension(opts, authv1.E_OwnIdempotencyKey) {
+		if a.Replay {
+			return a, fmt.Errorf("%s: own_idempotency_key and replay are both set; the Idempotency-Key is either the method's own or replayed", name)
+		}
+		a.OwnIdempotencyKey = true
+	}
 	return a, nil
 }
 

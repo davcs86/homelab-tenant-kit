@@ -12,4 +12,6 @@ type MethodAccess struct {
 	ResourceField string // empty with ResourceType set: a list method
 	MCPTool       bool
 	Replay        bool // an outbox may replay it with an Idempotency-Key
+	// The handler reads Idempotency-Key itself; the chain passes it through and never replays the call.
+	OwnIdempotencyKey bool
 }
