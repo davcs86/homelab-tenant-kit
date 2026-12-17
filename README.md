@@ -237,8 +237,9 @@ TypeScript for the tenant's contracts in `ui/src/lib/gen/`, and the manifest's `
 UI is the only routed service; the API stays unpublished. `ui/pnpm-lock.yaml` is the tenant's, written by its first
 `pnpm install`; `ui/README.md` lists a tenant's first-run steps. A tenant runs its UI tests from `ui/` with
 `pnpm check` and `pnpm test:e2e`, against the published packages. `signIn` and `ssoSignIn` in `ui/e2e/env.ts` wait
-for the tenant's landing, wherever it is, with a session (v1.5.2: they no longer require `/`); a test asserts the
-landing it expects. Upgrading to a kit whose packages name the cookies `__Host-<app>_session` and
+for the tenant's landing, wherever it is, with a session (v1.5.2: they no longer require `/`), on the origin the
+sign-in started on, so they work in a context a test points at a UI of its own (v1.5.3; `scripts/ui-e2e.sh` starts
+a second UI on `E2E_SECOND_ORIGIN` for `auth.spec.ts` to show it); a test asserts the landing it expects. Upgrading to a kit whose packages name the cookies `__Host-<app>_session` and
 `__Host-<app>_oidc` (they were `__Secure-`) signs everyone out once: the browser's
 old cookie is no longer read.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the API with fresh accounts[[if .HasSSO]], a stub OpenID provider[[end]][[if .UsesDirectory]], a test directory[[end]] and the built UI, runs the UI's end-to-end tests, then[[if .HasLDAP]]
+# Starts the API with fresh accounts[[if .HasSSO]], a stub OpenID provider[[end]][[if .UsesDirectory]], a test directory[[end]] and the built UI on two origins, runs the UI's end-to-end tests, then[[if .HasLDAP]]
 # stops the directory for the directory-down project and[[end]] stops the API for the api-down project. `visual [args]` runs the visual
 # tests instead. Needs Go, pnpm and ui/ installed[[if or .Postgres .UsesDirectory]], and Docker[[end]][[if .UsesDirectory]] and openssl[[end]].
 # On a failure it prints the end of each log; with E2E_ARTIFACTS set it also copies the whole logs and Playwright's
@@ -11,6 +11,7 @@ ROOT="$PWD"
 WORK="$(mktemp -d)"
 API_PID=""
 UI_PID=""
+SECOND_UI_PID=""
 [[- if .HasSSO]]
 ISSUER_PID=""
 [[- end]]
@@ -23,10 +24,13 @@ DIRECTORY_SH="$PWD/scripts/directory.sh"
 [[- end]]
 API_URL="http://127.0.0.1:[[.APIPort]]"
 export E2E_ORIGIN="http://localhost:${E2E_UI_PORT:-13000}"
+# A second UI on its own origin, as a tenant's own test may start one: the harness's sign-in must work there too.
+export E2E_SECOND_ORIGIN="http://localhost:${E2E_SECOND_UI_PORT:-13002}"
 
 cleanup() {
   local code=$?
   [ -z "$UI_PID" ] || kill "$UI_PID" 2>/dev/null || true
+  [ -z "$SECOND_UI_PID" ] || kill "$SECOND_UI_PID" 2>/dev/null || true
   [ -z "$API_PID" ] || kill "$API_PID" 2>/dev/null || true
 [[- if .HasSSO]]
   [ -z "$ISSUER_PID" ] || kill "$ISSUER_PID" 2>/dev/null || true
@@ -301,7 +305,13 @@ PORT="${E2E_UI_PORT:-13000}" ORIGIN="$E2E_ORIGIN" API_BASE_URL="$API_URL" INTERN
   OIDC_CLIENT_ID="$E2E_OIDC_CLIENT_ID" OIDC_CLIENT_SECRET="$E2E_OIDC_CLIENT_SECRET" SESSION_SEAL_KEY="$(random 24)" \[[end]]
   node ui/build >"$WORK/ui.log" 2>&1 &
 UI_PID=$!
+PORT="${E2E_SECOND_UI_PORT:-13002}" ORIGIN="$E2E_SECOND_ORIGIN" API_BASE_URL="$API_URL" INTERNAL_API_TOKEN="$TOKEN" \
+  ADDRESS_HEADER=x-forwarded-for XFF_DEPTH=1 \[[if .HasSSO]]
+  OIDC_CLIENT_ID="$E2E_OIDC_CLIENT_ID" OIDC_CLIENT_SECRET="$E2E_OIDC_CLIENT_SECRET" SESSION_SEAL_KEY="$(random 24)" \[[end]]
+  node ui/build >"$WORK/second-ui.log" 2>&1 &
+SECOND_UI_PID=$!
 wait_for "$E2E_ORIGIN/healthz"
+wait_for "$E2E_SECOND_ORIGIN/healthz"
 
 cd ui
 if [ "${1:-}" = visual ]; then
