@@ -583,49 +583,85 @@ func TestReplayPrunesRowsOlderThan90Days(t *testing.T) {
 	})
 }
 
+// waitBehindHeld starts an UpdateReport that holds its transaction open, then a second call with the same key, built by
+// second, and returns once that one waits behind the first (PostgreSQL: on the key row; SQLite: for the writer).
+func waitBehindHeld(t *testing.T, e *replayEnv, driver string, second func() (context.Context, *connect.Request[refv1.UpdateReportRequest])) (waited, first chan error, release func()) {
+	t.Helper()
+	entered, release := e.svc.HoldNextUpdate()
+	t.Cleanup(release)
+	first, waited = make(chan error, 1), make(chan error, 1)
+	go func() {
+		_, err := e.client.UpdateReport(context.Background(), keyed("u1", replayKey, "r1", "held"))
+		first <- err
+	}()
+	<-entered
+	ctx, req := second()
+	waits := e.db.Writer().Stats().WaitCount
+	go func() {
+		_, err := e.client.UpdateReport(ctx, req)
+		waited <- err
+	}()
+	if driver == "postgres" {
+		waitForLockWait(t, e.db)
+		return waited, first, release
+	}
+	for deadline := time.Now().Add(10 * time.Second); e.db.Writer().Stats().WaitCount == waits; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the second call never waited for the writer")
+		}
+	}
+	return waited, first, release
+}
+
+// endedWaiting asserts the waiting call is the only one logged so far, on one line that is no ERROR and carries code,
+// then that the key is still usable: once the first call ends, a retry replays its answer and nothing ran twice.
+func endedWaiting(t *testing.T, e *replayEnv, code string, first chan error, release func()) {
+	t.Helper()
+	var lines []map[string]any
+	for deadline := time.Now().Add(5 * time.Second); len(lines) == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		lines = logLines(t, e.logs)
+	}
+	if len(lines) != 1 || lines[0]["code"] != code || lines[0]["level"] != "INFO" {
+		t.Fatalf("the waiting call's log, want one INFO line with code %s:\n%s", code, e.logs)
+	}
+	release()
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.update(t, keyed("u1", replayKey, "r1", "held"))
+	if err != nil || res.Header().Get(replayedHdr) != "true" || e.runs() != 1 {
+		t.Fatalf("retry: %v, replayed %q, runs %d", err, res.Header().Get(replayedHdr), e.runs())
+	}
+}
+
 // TestReplayDeadlineWhileWaitingIsDeadlineExceeded: a call whose deadline passes while it waits for another call's
-// transaction (PostgreSQL: on the key row; SQLite: for the writer) answers deadline_exceeded, not internal.
+// transaction answers deadline_exceeded, not internal. Only the server holds the deadline: the client sends the
+// protocol's timeout header and has none of its own, so it cannot cancel the request at the same moment.
 func TestReplayDeadlineWhileWaitingIsDeadlineExceeded(t *testing.T) {
 	eachDriver(t, func(t *testing.T, driver string) {
 		e := newReplayEnv(t, driver, replayConfig{})
-		entered, release := e.svc.HoldNextUpdate()
-		defer release()
-		first := make(chan error, 1)
-		go func() {
-			_, err := e.client.UpdateReport(context.Background(), keyed("u1", replayKey, "r1", "held"))
-			first <- err
-		}()
-		<-entered
-		ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-		defer cancel()
-		waited := make(chan error, 1)
-		go func() {
-			_, err := e.client.UpdateReport(ctx, keyed("u1", replayKey, "r1", "held"))
-			waited <- err
-		}()
-		if driver == "postgres" {
-			waitForLockWait(t, e.db)
-		}
+		waited, first, release := waitBehindHeld(t, e, driver, func() (context.Context, *connect.Request[refv1.UpdateReportRequest]) {
+			req := keyed("u1", replayKey, "r1", "held")
+			req.Header().Set("Connect-Timeout-Ms", "500")
+			return context.Background(), req
+		})
 		wantCode(t, <-waited, connect.CodeDeadlineExceeded)
-		// The server's own answer, on its log line, is deadline_exceeded too.
-		var code any
-		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-			if lines := logLines(t, e.logs); len(lines) > 0 {
-				code = lines[len(lines)-1]["code"]
-				break
-			}
-		}
-		if code != "deadline_exceeded" {
-			t.Fatalf("the waiting call's log line has code %v, want deadline_exceeded:\n%s", code, e.logs)
-		}
-		release()
-		if err := <-first; err != nil {
-			t.Fatal(err)
-		}
-		res, err := e.update(t, keyed("u1", replayKey, "r1", "held"))
-		if err != nil || res.Header().Get(replayedHdr) != "true" || e.runs() != 1 {
-			t.Fatalf("retry: %v, replayed %q, runs %d", err, res.Header().Get(replayedHdr), e.runs())
-		}
+		endedWaiting(t, e, "deadline_exceeded", first, release)
+	})
+}
+
+// TestReplayCanceledWhileWaitingIsCanceled: a call its client abandons while it waits answers canceled, not internal.
+func TestReplayCanceledWhileWaitingIsCanceled(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		waited, first, release := waitBehindHeld(t, e, driver, func() (context.Context, *connect.Request[refv1.UpdateReportRequest]) {
+			return ctx, keyed("u1", replayKey, "r1", "held")
+		})
+		cancel()
+		wantCode(t, <-waited, connect.CodeCanceled)
+		endedWaiting(t, e, "canceled", first, release)
 	})
 }
 
