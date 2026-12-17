@@ -13,13 +13,13 @@ import (
 // included. Write through tx only.
 //
 // It runs when a user is created by:
-//   - the admin CLI's create (u.Roles: the --role values) and create-external (no roles: the person's roles come
-//     from their groups when they first sign in);
+//   - the admin CLI's create (u.Roles: the --role values) and create-external (kit v1.5.2: at the person's first
+//     sign-in, in its transaction, with the roles their groups give; an error fails that sign-in);
 //   - the CreateUser admin RPC (u.Roles: the roles it gives);
 //   - identity.CreateUserTx, from the kit or from the tenant's own code (u.Roles: the roles it assigns);
 //   - a first sign-in that creates its user under external_accounts: provision (u.Roles: the roles its groups give).
 //
-// Assigning a role to an existing user, or a sign-in of an existing user, is not a creation and does not call it.
+// Assigning a role to an existing user, or any other sign-in, is not a creation and does not call it.
 //
 // This default does nothing.
 func UserCreated(ctx context.Context, tx *sql.Tx, u identity.CreatedUser) error {

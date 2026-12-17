@@ -248,7 +248,8 @@ type Admitted struct {
 // Admit lets in the enabled holder of the identity, or creates one under ProvisionAccounts, given a role. Refusals write
 // nothing but a holder's cleared or conflicting roles: ErrNoRole and acl.ErrRoleConflict (each with the holder's id),
 // ErrDisabled, ErrNotLinked, ErrLinkRequired.
-// A change to a holder's roles, cleared or recorded, is told to a.Changes in the same transaction.
+// A change to a holder's roles, cleared or recorded, is told to a.Changes in the same transaction. The first admitted
+// Record sign-in of a CreateExternal user runs the user-created hook there too, with a.Roles (kit v1.5.2).
 func Admit(ctx context.Context, db *store.DB, a Admission) (Admitted, error) {
 	res := a.Result
 	if _, err := checkAdmission(a); err != nil {
@@ -383,6 +384,10 @@ func AdmitTx(ctx context.Context, tx *sql.Tx, a Admission) (Admitted, error) {
 		if err := userCreatedTx(ctx, tx, out.ID, out.Username, a.Roles); err != nil {
 			return Admitted{}, err
 		}
+	} else if a.Record {
+		if err := pendingUserCreatedTx(ctx, tx, out.ID, out.Username, a.Roles); err != nil {
+			return Admitted{}, err
+		}
 	}
 	return out, nil
 }
@@ -455,7 +460,8 @@ func WithdrawWith(ctx context.Context, db *store.DB, res Result, change RoleChan
 }
 
 // CreateExternal adds a user whose only identity is (issuer, subject); it holds no password or role. The tenant's
-// user-created hook runs in its transaction, with no roles.
+// user-created hook does not run here: the user is marked to run it at their first sign-in through the issuer, with the
+// roles their groups give then (kit v1.5.2).
 func CreateExternal(ctx context.Context, db *store.DB, username, issuer, subject string) (id string, err error) {
 	if issuer == "" || subject == "" {
 		return "", errors.New("identity: an external identity needs an issuer and a subject")
@@ -470,7 +476,10 @@ func CreateExternal(ctx context.Context, db *store.DB, username, issuer, subject
 		if id, err = createExternal(ctx, tx, username, issuer, subject); err != nil {
 			return err
 		}
-		return userCreatedTx(ctx, tx, id, username, nil)
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET created_hook_pending = TRUE WHERE id = $1`, id); err != nil {
+			return fmt.Errorf("identity: mark the user-created hook pending: %w", err)
+		}
+		return nil
 	})
 	return id, err
 }

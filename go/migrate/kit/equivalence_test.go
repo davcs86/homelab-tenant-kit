@@ -26,10 +26,11 @@ var typeClass = map[string]string{
 }
 
 // sameAs maps the only PostgreSQL column descriptions allowed to differ to the SQLite ones they stand for:
-// SQLite has no boolean, and holds users.disabled, tenantkit_role_cleanup.held and tenantkit_cleanup_runner.suspended
-// as 0 or 1 under a CHECK.
+// SQLite has no boolean, and holds users.disabled and created_hook_pending, tenantkit_role_cleanup.held and
+// tenantkit_cleanup_runner.suspended as 0 or 1 under a CHECK.
 var sameAs = map[string]map[string]string{
-	"users":                    {"disabled boolean not null default false": "disabled integer not null default 0"},
+	"users": {"disabled boolean not null default false": "disabled integer not null default 0",
+		"created_hook_pending boolean not null default false": "created_hook_pending integer not null default 0"},
 	"tenantkit_role_cleanup":   {"held boolean not null default false": "held integer not null default 0"},
 	"tenantkit_cleanup_runner": {"suspended boolean not null": "suspended integer not null"},
 }
@@ -38,7 +39,8 @@ var sameAs = map[string]map[string]string{
 // 0-or-1 CHECK for PostgreSQL's boolean, and PostgreSQL's lowercase CHECK, with bytewise UNIQUE, for SQLite's
 // NOCASE (asserted by TestUsernameRulePerDialect).
 var dialectOnly = map[string]map[string][]string{
-	"sqlite": {"users": {"check disabled IN (0, 1)"}, "tenantkit_role_cleanup": {"check held IN (0, 1)"},
+	"sqlite": {"users": {"check disabled IN (0, 1)", "check created_hook_pending IN (0, 1)"},
+		"tenantkit_role_cleanup":   {"check held IN (0, 1)"},
 		"tenantkit_cleanup_runner": {"check suspended IN (0, 1)"}},
 	"postgres": {"users": {"check username = lower(username)"}},
 }

@@ -11,9 +11,10 @@ import (
 	"github.com/davcs86/homelab-tenant-kit/go/identity"
 )
 
-// TestCLICreationRunsTheUserCreatedHook (kit v1.4.2, owner decision 2026-12-16): the admin CLI's create and
-// create-external run the tenant's user-created hook once, in the creation's transaction, with the new user and the
-// roles given; its error fails the command and leaves no user. assign is not a creation.
+// TestCLICreationRunsTheUserCreatedHook (kit v1.4.2, owner decision 2026-12-16): the admin CLI's create runs the
+// tenant's user-created hook once, in the creation's transaction, with the new user and the roles given; its error
+// fails the command and leaves no user. assign is not a creation. create-external leaves the hook to the person's
+// first sign-in (kit v1.5.2), so it neither calls it nor fails on it.
 func TestCLICreationRunsTheUserCreatedHook(t *testing.T) {
 	c := newCLI(t)
 	var calls []identity.CreatedUser
@@ -35,7 +36,7 @@ func TestCLICreationRunsTheUserCreatedHook(t *testing.T) {
 	for i, u := range calls {
 		got[i] = u.Username + " " + strings.Join(u.Roles, ",")
 	}
-	if want := []string{"pam reader", "sam "}; !slices.Equal(got, want) {
+	if want := []string{"pam reader"}; !slices.Equal(got, want) {
 		t.Fatalf("hook calls %q, want %q", got, want)
 	}
 
@@ -43,10 +44,11 @@ func TestCLICreationRunsTheUserCreatedHook(t *testing.T) {
 	if err := c.run(pw+"\n", "create", "ray", "--role", "reader"); !errors.Is(err, fail) {
 		t.Errorf("create with a failing hook: %v", err)
 	}
-	if err := c.run("", "create-external", "sid", "--issuer", "https://sso.example.test", "--subject", "sub-sid"); !errors.Is(err, fail) {
-		t.Errorf("create-external with a failing hook: %v", err)
+	c.must(t, "", "create-external", "sid", "--issuer", "https://sso.example.test", "--subject", "sub-sid")
+	if n := c.users(t); n != 3 {
+		t.Errorf("%d users after a refused create and a create-external, want 3", n)
 	}
-	if n := c.users(t); n != 2 {
-		t.Errorf("%d users after two refused creations, want 2", n)
+	if len(calls) != 2 {
+		t.Errorf("%d hook calls, want 2: pam's and ray's refused one", len(calls))
 	}
 }
