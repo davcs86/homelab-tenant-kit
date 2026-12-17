@@ -65,6 +65,7 @@ test('the sign-in form returns to the page asked for, and never leaves the app',
 
 test('Sign in with SSO posts to the provider and signs the person in', async ({ page }) => {
 	await signIn(page, person);
+	await expect(page).toHaveURL('/');
 	await expect(page.getByText(`Signed in as ${person.username}`)).toBeVisible();
 	expect(await cookieNames(page)).toContain(sessionCookie);
 });

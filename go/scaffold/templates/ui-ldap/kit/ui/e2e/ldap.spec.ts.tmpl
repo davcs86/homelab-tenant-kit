@@ -4,12 +4,14 @@ import { [[if .HasLocal]]directoryPerson as who[[else]]person as who[[end]], ori
 
 test('a person in the directory signs in with the password they have there', async ({ page, browser }) => {
 	await signIn(page, who);
+	await expect(page).toHaveURL('/');
 	await expect(page.getByText(`Signed in as ${who.username}`)).toBeVisible();
 
 	// The same without JavaScript: the sign-in form posts to /login.
 	const plainContext = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
 	const plain = await plainContext.newPage();
 	await signIn(plain, who);
+	await expect(plain).toHaveURL('/');
 	await expect(plain.getByText(`Signed in as ${who.username}`)).toBeVisible();
 	await plainContext.close();
 });

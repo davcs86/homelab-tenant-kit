@@ -236,8 +236,10 @@ its end-to-end and visual-test setup (`scripts/ui-e2e.sh`), an image (`ui/Docker
 TypeScript for the tenant's contracts in `ui/src/lib/gen/`, and the manifest's `ui` image, route and service. The
 UI is the only routed service; the API stays unpublished. `ui/pnpm-lock.yaml` is the tenant's, written by its first
 `pnpm install`; `ui/README.md` lists a tenant's first-run steps. A tenant runs its UI tests from `ui/` with
-`pnpm check` and `pnpm test:e2e`, against the published packages. Upgrading to a kit whose packages name the
-cookies `__Host-<app>_session` and `__Host-<app>_oidc` (they were `__Secure-`) signs everyone out once: the browser's
+`pnpm check` and `pnpm test:e2e`, against the published packages. `signIn` and `ssoSignIn` in `ui/e2e/env.ts` wait
+for the tenant's landing, wherever it is, with a session (v1.5.2: they no longer require `/`); a test asserts the
+landing it expects. Upgrading to a kit whose packages name the cookies `__Host-<app>_session` and
+`__Host-<app>_oidc` (they were `__Secure-`) signs everyone out once: the browser's
 old cookie is no longer read.
 
 With `ui: {offline: true}` (spec `docs/superpowers/specs/2026-12-15-offline-shell-and-outbox-design.md`), set at

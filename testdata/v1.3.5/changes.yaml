@@ -74,16 +74,16 @@
   reason: "Kit v1.4.2, Phase 6 Task B9: P1's shell sheet: drawerRoutes takes a [param=matcher] segment, matched by the matcher passed in options.matchers (DrawerRoutesOptions, DrawerMatcher), instead of refusing it; rest and optional parameters, and a matcher not passed, are still refused by name (TestVendoredCopiesMatchKit holds it equal to ui/design-system/ after the header; kit-ui patterns.browser.test.ts drawerRoutes; design-docs.node.test.ts: every export documented); Kit v1.4.2, owner decision 2026-12-16: P1's savedAs takes SavedOptions (after: close, follow or stay; inPlace; undo, with UndoAlert for the page without JavaScript), and P2 says a save answered 404 shows the Not found page instead of failedSave (TestVendoredCopiesMatchKit; kit-ui patterns.browser.test.ts 'savedAs options' and the 404 tests; design-docs.node.test.ts); Kit v1.4.2, offline outbox Task 7: P15 (offline changes and the sync sheet) and the P9 to P15 scope sentence (TestVendoredCopiesMatchKit; kit-ui sync.browser.test.ts; design-docs.node.test.ts: every export documented)"
 - path: ui/e2e/auth.spec.ts
   change: modified
-  reason: "Kit v1.4.2, Phase 6 Task B9: an anonymous visitor's GET of a page needing a session goes to /login with that page (path and query) as next, / without one; signing in with the password returns to it, and a protocol-relative, backslash, absolute, javascript:, /auth/ or relative next signs in to / instead; ui.public_paths' refused paths go to /login with next (TestSignInReturnsToTheAskedPage; this spec in every UI covering configuration)"
+  reason: "Kit v1.4.2, Phase 6 Task B9: an anonymous visitor's GET of a page needing a session goes to /login with that page (path and query) as next, / without one; signing in with the password returns to it, and a protocol-relative, backslash, absolute, javascript:, /auth/ or relative next signs in to / instead; ui.public_paths' refused paths go to /login with next (TestSignInReturnsToTheAskedPage; this spec in every UI covering configuration); Kit v1.5.2, owner decision 2026-12-17: a test that reads the home page after signing in asserts it landed on /, which signIn and ssoSignIn no longer do (the generated e2e suites in CI)"
 - path: ui/e2e/nojs.spec.ts
   change: modified
-  reason: "Kit v1.4.2, Phase 6 Task B9: without JavaScript the sign-in form posts its page's next and returns there, and a protocol-relative next signs in to / (TestSignInReturnsToTheAskedPage; this spec's no-js project)"
+  reason: "Kit v1.4.2, Phase 6 Task B9: without JavaScript the sign-in form posts its page's next and returns there, and a protocol-relative next signs in to / (TestSignInReturnsToTheAskedPage; this spec's no-js project); Kit v1.5.2, owner decision 2026-12-17: a test that reads the home page after signing in asserts it landed on /, which signIn and ssoSignIn no longer do (the generated e2e suites in CI)"
 - path: ui/e2e/shell.spec.ts
   change: modified
   reason: "Kit v1.4.2, Phase 6 Task B9: after signing out, /account sends the visitor to /login with next=/account, the page asked for (hooks.server.ts's next; auth.spec.ts)"
 - path: ui/e2e/sso.spec.ts
   change: modified
-  reason: "Kit v1.4.2, Phase 6 Task B9: single sign-on started from /login?next= returns to that page, with JavaScript and without, and a protocol-relative, backslash, absolute or /auth/ next returns to / instead (TestSignInReturnsToTheAskedPage; generated-ui-smoke.sh's --without-member mode expects it to skip with the other member tests)"
+  reason: "Kit v1.4.2, Phase 6 Task B9: single sign-on started from /login?next= returns to that page, with JavaScript and without, and a protocol-relative, backslash, absolute or /auth/ next returns to / instead (TestSignInReturnsToTheAskedPage; generated-ui-smoke.sh's --without-member mode expects it to skip with the other member tests); Kit v1.5.2, owner decision 2026-12-17: a test that reads the home page after signing in asserts it landed on /, which signIn and ssoSignIn no longer do (the generated e2e suites in CI)"
 - path: ui/src/routes/login/+page.server.ts
   change: modified
   reason: "Kit v1.4.2, Phase 6 Task B9: a successful password sign-in redirects to safeReturnTo(next): a path of this app outside /auth/, else / as before (TestSignInReturnsToTheAskedPage; auth.spec.ts, nojs.spec.ts)"
@@ -119,7 +119,7 @@
   reason: "Kit v1.4.2, happybabytracker B9c: the stub provider takes authTimeAgo with the next person (POST /e2e/next), dating their sign-in that long before the authorization, so a test can show a stale auth_time refused; unset, auth_time is now as before (api-ui-local-sso-v14's sso-purpose.spec.ts: a tenant purpose refuses a sign-in 120 s old and accepts one 20 s old)"
 - path: ui/e2e/env.ts
   change: modified
-  reason: "Kit v1.4.2, happybabytracker B9c: SsoPerson takes authTimeAgo (seconds), which the stub provider uses to date the person's sign-in earlier, so a test can show a stale auth_time refused (api-ui-local-sso-v14's sso-purpose.spec.ts)"
+  reason: "Kit v1.4.2, happybabytracker B9c: SsoPerson takes authTimeAgo (seconds), which the stub provider uses to date the person's sign-in earlier, so a test can show a stale auth_time refused (api-ui-local-sso-v14's sso-purpose.spec.ts); Kit v1.5.2, owner decision 2026-12-17: signIn and ssoSignIn wait until the browser has left /login and the provider for the tenant's landing, wherever it is, with the session cookie set, instead of requiring / (the generated e2e suites in CI; a test that reads the home page asserts / itself)"
 - path: proto/tenantkit/auth/v1/options.proto
   change: modified
   reason: "Kit v1.4.2, offline outbox Task 1: the vendored copy of the kit's options (TestVendoredCopiesMatchKit) gains the Replay message and the replay method option, declarations only: a method without the option generates the bytes it did before (TestReplayRecorded: the neighbour's entry carries no Replay; a package with none writes an empty replayProcedures); Kit v1.5.1, owner decision 2026-12-17: it gains the OwnIdempotencyKey message and the own_idempotency_key method option, declarations only: a method without the option generates the bytes it did before (TestOwnIdempotencyKeyRecorded: the replay neighbour's entry carries no OwnIdempotencyKey; TestOwnIdempotencyKeyRefusedBesideReplay, TestOwnIdempotencyKeyPassesThrough)"
@@ -141,3 +141,10 @@
 - path: .agents/skills/add-offline-screen/SKILL.md
   change: added
   reason: "Kit v1.5, offline outbox Task 10: spec 2026-12-15 §7: the vendored add-offline-screen skill: a page under the (offline) route group, its collection, names and applied handler, a replay-marked RPC whose handler works inside rpc.ReplayTx only, a JSON endpoint under /api/ and their checks (TestNewVendorsTheKitSkills and TestUpgradeReplacesTheVendoredSkills hold the vendored copies equal to the kit's; TestEverySkillCommandResolves resolves every command they cite)"
+- path: ui/e2e/ldap.spec.ts
+  configs: [api-ui-local-ldap, api-ui-local-ldap-existing, api-ui-mcp-ldap]
+  change: modified
+  reason: "Kit v1.5.2, owner decision 2026-12-17: a test that reads the home page after signing in asserts it landed on /, which signIn and ssoSignIn no longer do (the generated e2e suites in CI)"
+- path: ui/e2e/visual/pages.visual.spec.ts
+  change: modified
+  reason: "Kit v1.5.2, owner decision 2026-12-17: a test that reads the home page after signing in asserts it landed on /, which signIn and ssoSignIn no longer do (the generated e2e suites in CI)"
