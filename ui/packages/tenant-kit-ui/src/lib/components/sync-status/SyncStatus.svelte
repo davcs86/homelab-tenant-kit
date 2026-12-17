@@ -38,7 +38,7 @@
 	);
 </script>
 
-<span data-slot="sync-status" role="status" class="inline-flex">
+<span data-slot="sync-status" role="status" class="inline-flex min-w-0">
 	{#if signIn && deferSignIn}
 		<span
 			class="inline-flex flex-col gap-0.5 text-(length:--font-size-secondary-sm) text-foreground"
@@ -49,7 +49,14 @@
 			<span class="text-muted-foreground">{deferSignIn}</span>
 		</span>
 	{:else}
-		<a href={signIn ? '/login' : href} class={buttonVariants({ variant: 'outline' })}>
+		<!-- At 200 % text on a phone the word wraps rather than scroll the page sideways (DESIGN §2). -->
+		<a
+			href={signIn ? '/login' : href}
+			class={buttonVariants({
+				variant: 'outline',
+				class: 'min-w-0 shrink wrap-anywhere whitespace-normal'
+			})}
+		>
 			<Icon aria-hidden="true" />{word}
 		</a>
 	{/if}

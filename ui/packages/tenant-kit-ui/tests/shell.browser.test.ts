@@ -3,11 +3,13 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { SvelteURL } from 'svelte/reactivity';
 import { navModel, toast, type NavEntry } from '../src/lib/index.js';
+import type { OutboxStatus } from '../src/lib/offline/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
 import { expectNoAxeViolations } from './axe.js';
 import AppShellHarness from './fixtures/AppShellHarness.svelte';
 import PageHeaderBackHarness from './fixtures/PageHeaderBackHarness.svelte';
 import ShellHarness from './fixtures/ShellHarness.svelte';
+import ShellStatusHarness from './fixtures/ShellStatusHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
 import { renderInMain } from './render.js';
 
@@ -23,6 +25,15 @@ const ENTRIES: NavEntry[] = [
 	{ href: '/account', label: 'Account' },
 	{ href: '/account/tokens', label: 'Access tokens' }
 ];
+
+const IDLE: OutboxStatus = {
+	state: 'idle',
+	waiting: 0,
+	refused: 0,
+	stuck: 0,
+	persisted: true,
+	reloadNeeded: false
+};
 
 /** Every label the navigation shows, in order: the entries, then the shell's own two. */
 const ALL = [...ENTRIES.map((e) => e.label), 'Change theme', 'Sign out'];
@@ -310,6 +321,38 @@ describe('AppShell with entries', () => {
 		await expect.element(skip).toHaveFocus();
 		await expect.element(skip).toHaveAttribute('href', '#main');
 	});
+
+	// Kit v1.5.4: a tenant named "trackstand" with ui.offline scrolled sideways at 390 px and 200 % text.
+	for (const [name, over, word] of [
+		['in sync', {}, 'Synced'],
+		['offline with changes waiting', { state: 'offline', waiting: 12 }, 'Offline · 12 waiting']
+	] as const) {
+		it(`at 390 px and 200 % text the header row wraps rather than scroll sideways (${name})`, async () => {
+			await page.viewport(390, 844);
+			const root = document.documentElement;
+			try {
+				root.style.fontSize = '200%';
+				const screen = await render(ShellStatusHarness, {
+					appName: 'trackstand',
+					entries: ENTRIES,
+					status: { ...IDLE, ...over }
+				});
+				await expect.element(screen.getByRole('link', { name: word, exact: true })).toBeVisible();
+				const header = screen.container.querySelector('[data-slot="app-shell-header"]')!;
+				const main = header.closest('main')!;
+				for (const el of header.querySelectorAll('a')) {
+					expect(el.getBoundingClientRect().right, el.textContent!).toBeLessThanOrEqual(
+						main.getBoundingClientRect().right
+					);
+				}
+				expect(header.scrollWidth).toBe(header.clientWidth);
+				expect(main.scrollWidth).toBe(main.clientWidth);
+				expect(document.scrollingElement!.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+			} finally {
+				root.style.fontSize = '';
+			}
+		});
+	}
 });
 
 describe('AppShell with the v1.1 props alone', () => {
