@@ -138,7 +138,9 @@ platform's LDAP directory). One run-time setting, `AUTH_MODE`, chooses among the
 (`@hom3lab/tenant-kit-server`'s `createOidcFlow`, routes `/auth/login`, `/auth/callback` and `/auth/link`) and hands the
 person it proved to the API's service-only `CreateOIDCSession`; the login page shows the password form, the SSO button
 or both. `identity: [sso]` alone generates no password form, password change, user creation or password reset; the
-admin CLI still disables users and links identities. Roles come from the provider's groups `<tenant>-<role>`, re-read
+admin CLI still disables users and links identities. Where the users screen offers no Add user (no `local` source, or
+`AUTH_MODE` `oidc`), it says under its title that people are added in the directory's groups `<tenant>` and
+`<tenant>-<role>`, and how their account then appears (v1.5.4). Roles come from the provider's groups `<tenant>-<role>`, re-read
 at every sign-in through it; without `directory`, a change reaches every session of that person at their next
 sign-in, and nothing syncs in the background. With a directory source (`sso`), `tenantkit check` refuses a role in `api/acl/roles.yaml` that the
 platform would refuse as a group name: it must match the tenant-name pattern and be at most 32 characters.

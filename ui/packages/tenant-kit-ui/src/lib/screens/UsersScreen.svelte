@@ -18,6 +18,8 @@
 		created?: boolean;
 		/** False when every user signs in through single sign-on: no creating, password reset or role editing. */
 		localAccounts?: boolean;
+		/** Said under the title when `localAccounts` is false: where people are added instead of Add user. */
+		directoryNote?: string;
 		/** Set false when a reset starts and true when it succeeds; true closes and clears the form. */
 		passwordReset?: boolean;
 		onCreate: (user: { username: string; password: string; roles: string[] }) => void;
@@ -90,6 +92,7 @@
 		busy = false,
 		created = false,
 		localAccounts = true,
+		directoryNote,
 		passwordReset = false,
 		onCreate,
 		onDisable,
@@ -277,7 +280,7 @@
 {/snippet}
 
 <section class="flex flex-col gap-4" aria-busy={busy}>
-	<PageHeader title="Users">
+	<PageHeader title="Users" description={localAccounts ? undefined : directoryNote}>
 		{#snippet actions()}
 			{#if busy}<Spinner label="Working" />{/if}
 			{#if localAccounts}

@@ -60,6 +60,32 @@ describe('UsersScreen', () => {
 		await expectNoAxeViolations();
 	});
 
+	// Kit v1.5.4: with no Add user, the screen says where people are added instead.
+	it('says where people are added only when it cannot add them', async () => {
+		const note = 'People are added in the directory.';
+		const without = await renderInMain(UsersScreen, {
+			users,
+			roles,
+			localAccounts: false,
+			directoryNote: note,
+			...callbacks()
+		});
+		const heading = without.getByRole('heading', { level: 1, name: 'Users' });
+		await expect.element(without.getByText(note, { exact: true })).toBeVisible();
+		expect(heading.element().closest('header')!.textContent).toContain(note);
+		await expectNoAxeViolations();
+		without.unmount();
+
+		const local = await renderInMain(UsersScreen, {
+			users,
+			roles,
+			directoryNote: note,
+			...callbacks()
+		});
+		await expect.element(local.getByRole('button', { name: 'Add user' })).toBeVisible();
+		await expect.element(local.getByText(note)).not.toBeInTheDocument();
+	});
+
 	it('disables an active user and enables a disabled one', async () => {
 		const cb = callbacks();
 		const screen = await renderInMain(UsersScreen, { users, roles, ...cb });
