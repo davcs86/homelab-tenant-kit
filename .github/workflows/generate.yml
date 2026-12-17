@@ -22,6 +22,10 @@ on:
         description: Artifact of this run holding the codegen image (codegen.tar.gz); without it the job builds the image
         type: string
         default: ""
+      role-sets:
+        description: With config, the role sets its UI tests run under, all or generated (a range of indices asks tenantkit)
+        type: string
+        default: all
 
 permissions:
   contents: read
@@ -47,6 +51,7 @@ jobs:
       CONFIG_FILE: ${{ inputs.config }}
       FIRST: ${{ inputs.first }}
       LAST: ${{ inputs.last }}
+      GENERATED_TENANTS_ROLE_SETS: ${{ inputs.role-sets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

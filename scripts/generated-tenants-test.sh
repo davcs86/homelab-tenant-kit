@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercises generated-tenants.sh's decisions with its steps replaced and a fake docker and go: what runs for which
 # configuration, the tenant's retried module download before its Go steps, what a failure, a timeout or a container
-# left running does, and what the summary says.
+# left running does, which role sets a tenant's UI runs under, and what the summary says.
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/generated-tenants.sh"
@@ -55,7 +55,7 @@ steps_code() {
     leak) echo "container-of-$name" >>"$FAKE_CONTAINERS" ;;
   esac
 }
-steps_ui() { echo "ui $(sed -n 's/^name: //p' tenantkit.yaml) checked=${1:-}" >>"$CALLS"; }
+steps_ui() { echo "ui $(sed -n 's/^name: //p' tenantkit.yaml) checked=${1:-} $2" >>"$CALLS"; }
 steps_ui_only() { echo "ui-only $(sed -n 's/^name: //p' tenantkit.yaml)" >>"$CALLS"; }
 HOOKS
 
@@ -73,7 +73,7 @@ run() {
   : >"$FAKE_CONTAINERS"
   rm -f "$WORK/summary.md"
   echo service >"$FAKE_CONTAINERS"
-  env PATH="$WORK/bin:$PATH" GENERATED_TENANTS_HOOKS="$WORK/hooks.sh" GENERATED_TENANT_TIMEOUT=2s GO_MOD_DOWNLOAD_WAITS=0,0,0 \
+  env PATH="$WORK/bin:$PATH" GENERATED_TENANTS_HOOKS="${HOOKS:-$WORK/hooks.sh}" GENERATED_TENANT_TIMEOUT=2s GO_MOD_DOWNLOAD_WAITS=0,0,0 \
     GITHUB_STEP_SUMMARY="$WORK/summary.md" GITHUB_SHA=1 "$BASH" "$SCRIPT" "$WORK/run" "$@" >"$WORK/out" 2>&1 || code=$?
   [ "$code" -eq "$want" ] || { echo "FAIL exit $code, want $want:" >&2; cat "$WORK/out" >&2; exit 1; }
 }
@@ -104,7 +104,7 @@ check "a tenant whose modules cannot be downloaded fails after four tries, befor
 check "and the next runs" eval 'row b passed && [ "$(calls "code b")" = 1 ]'
 
 run 0 "$(config a 'api/x.go ui/page')" "$(config b 'api/x.go ui/page' '' public)"
-check "the same files under another exposure skip the code steps" test "$(calls 'code a')$(calls 'code b')$(calls 'ui b checked=')" = 100
+check "the same files under another exposure skip the code steps" test "$(calls 'code a')$(calls 'code b')$(calls 'ui b checked= all')" = 100
 check "but run the steps every tenant runs" test "$(calls 'always b')$(calls 'go mod download b')" = 11
 check "and say whose code it is" row b "same code as a"
 
@@ -117,7 +117,32 @@ check "another identity line is another key" test "$(calls 'code c')" = 1
 
 run 0 "$(config a 'api/a.go ui/page')" "$(config b 'api/b.go ui/page')" "$(config c 'api/c.go ui/other')"
 check "the UI-only steps run once per ui/ tree" test "$(calls 'ui-only a')$(calls 'ui-only b')$(calls 'ui-only c')" = 101
-check "the role sets still run for each, the later one already checked" test "$(calls 'ui a checked=')$(calls 'ui b checked=1')$(calls 'ui c checked=')" = 111
+check "the role sets still run for each, the later one already checked" test "$(calls 'ui a checked= all')$(calls 'ui b checked=1 all')$(calls 'ui c checked= all')" = 111
+
+GENERATED_TENANTS_ROLE_SETS=generated run 0 "$(config a 'api/a.go ui/page')" "$(config b 'api/b.go')"
+check "GENERATED_TENANTS_ROLE_SETS=generated runs a tenant's UI under the generated role set only" test "$(calls 'ui a checked= generated')" = 1
+code=0
+env PATH="$WORK/bin:$PATH" GENERATED_TENANTS_HOOKS="$WORK/hooks.sh" GENERATED_TENANTS_ROLE_SETS=some "$BASH" "$SCRIPT" "$WORK/run" "$(config a api/a.go)" >"$WORK/out" 2>&1 || code=$?
+check "another GENERATED_TENANTS_ROLE_SETS is a usage error" eval '[ "$code" -eq 2 ] && grep -q "is all or generated, not some" "$WORK/out"'
+
+# --indices: a fake tenantkit lists three documents with one ui/ tree, of which #1 alone runs every role set.
+cat >"$WORK/tenantkit" <<'FAKE'
+#!/usr/bin/env bash
+case "$*" in
+  "cross-product role-sets") echo 1; echo 11 ;;
+  "cross-product get "*) printf 'name: t%s\nexposure: private\nidentity: [local]\n# files: api/%s.go ui/page\n# does: \n' "$3" "$3" ;;
+  *) exit 2 ;;
+esac
+FAKE
+chmod +x "$WORK/tenantkit"
+{
+  cat "$WORK/hooks.sh"
+  echo "batch_setup() { cp '$WORK/tenantkit' \"\$STATE/bin/tenantkit\"; }"
+} >"$WORK/hooks-indices.sh"
+HOOKS="$WORK/hooks-indices.sh" run 0 --indices 0 2
+check "of a range, only the indices tenantkit cross-product role-sets lists run every role set" \
+  test "$(calls 'ui t0 checked= generated')$(calls 'ui t1 checked=1 all')$(calls 'ui t2 checked=1 generated')" = 111
+check "each index has its row" eval 'row "#0" passed && row "#1" passed && row "#2" passed'
 
 run 1 "$(config a api/a.go hang)" "$(config b api/b.go)"
 check "a tenant past the timeout fails and the next runs" eval 'row a failed && row b passed'

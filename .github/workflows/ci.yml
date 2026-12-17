@@ -8,14 +8,51 @@ on:
 permissions:
   contents: read
 
-# A pull request's new commit cancels the run of its previous one: only the newest head's checks matter. A push to
-# main never cancels or is cancelled (its group is the commit itself), so every main commit keeps its run.
+# A pull request's new commit cancels the run of its previous one: only the newest head's checks matter. Pushes to
+# main share one group and never cancel a run under way: while one runs, GitHub keeps only the newest of those that
+# wait, so a burst of merges runs its first commit and its last, and the ones between show as cancelled. A release is
+# of main's head (release.sh verify), which is always the newest; a head whose run was cancelled by hand is re-run
+# from that run's page.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A push whose tree a run already passed (scripts/ci-verdict.sh) runs nothing more: main after a merge that left
+  # the pull request's own merge commit unchanged, most often. Every other job needs this one and is skipped then,
+  # which leaves the run green for release.sh verify. A pull request always runs: buf breaking reads its base branch,
+  # which the tree does not hold.
+  verdict:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tree: ${{ steps.verdict.outputs.tree }}
+      run: ${{ steps.verdict.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          passed=""
+          if [ "$EVENT" = push ]; then passed="$(scripts/ci-verdict.sh find "$tree")"; fi
+          if [ -n "$passed" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Tree \`$tree\` already passed in $passed: every other job is skipped." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   contracts:
+    needs: verdict
+    if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,6 +87,8 @@ jobs:
           git diff --exit-code
 
   go:
+    needs: verdict
+    if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     # The PostgreSQL tests' server: storetest creates and drops one database per test on it. Under CI they cannot skip.
     services:
@@ -180,6 +219,8 @@ jobs:
 
   # The LDAP source against the platform's pinned directory image, run as the platform runs it, with LDAPS.
   ldap:
+    needs: verdict
+    if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -195,6 +236,8 @@ jobs:
         run: scripts/ldap-integration-test.sh
 
   ui:
+    needs: verdict
+    if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -216,15 +259,30 @@ jobs:
       - run: pnpm build
 
   configs:
+    needs: verdict
+    if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     outputs:
       configs: ${{ steps.list.outputs.configs }}
+      all-role-sets: ${{ steps.list.outputs.all-role-sets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - name: Download the modules, retried on a proxy stream reset (go.sum still verifies each one)
+        run: scripts/go-mod-download.sh go
+      # all-role-sets: of the configurations with a UI, the first with each distinct one (scripts/role-set-configs.sh).
+      # Those run their UI tests under every role set; the others under the generated role set only.
       - id: list
-        run: echo "configs=$(ls testdata/configs/*.yaml | jq -R -s -c 'split("\n")[:-1]')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "configs=$(ls testdata/configs/*.yaml | jq -R -s -c 'split("\n")[:-1]')" >> "$GITHUB_OUTPUT"
+          all="$(scripts/role-set-configs.sh testdata/configs/*.yaml)"
+          test -n "$all"
+          echo "all-role-sets=$(jq -R -s -c 'split("\n")[:-1]' <<<"$all")" >> "$GITHUB_OUTPUT"
       - name: The generated-UI smoke script refuses a git work tree
         run: scripts/generated-ui-smoke-test.sh
       - name: The reference tenant script refuses each bad argument before it builds anything
@@ -243,10 +301,15 @@ jobs:
         run: scripts/release-test.sh
       - name: The platform-drift script's decisions, against a fake gh
         run: scripts/platform-drift-test.sh
+      - name: Which runs a passed tree is believed from, against a fake gh
+        run: scripts/ci-verdict-test.sh
+      - name: Which configurations run every role set, against a fake go
+        run: scripts/role-set-configs-test.sh
 
-  # Generates a tenant from each covering configuration and runs that tenant's own CI steps and smoke test.
+  # Generates a tenant from each covering configuration and runs that tenant's own CI steps and smoke test, with the
+  # codegen image batch-image built once for all of them.
   generate:
-    needs: configs
+    needs: [configs, batch-image]
     strategy:
       fail-fast: false
       matrix:
@@ -254,12 +317,16 @@ jobs:
     uses: ./.github/workflows/generate.yml
     with:
       config: ${{ matrix.config }}
+      codegen-artifact: codegen-image
+      role-sets: ${{ contains(fromJSON(needs.configs.outputs.all-role-sets), matrix.config) && 'all' || 'generated' }}
 
   # Spec 2026-12-09 6.6: the reference tenant (testdata/reference/README.md). api-ui-local-sso with tenant-owned
   # demonstration pages; every state compared with its kit-owned baseline at zero differing pixels, and checked by axe,
   # in the Chromium of the pinned Playwright image. The self-test then moves one palette token and requires the
   # comparison to fail. Baselines are written by hand (--update), never here.
   reference:
+    needs: verdict
+    if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -319,8 +386,10 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The codegen image as cross-product.yml hands it to its batches, for generate-batch.
+  # The codegen image as cross-product.yml hands it to its batches, for generate and generate-batch.
   batch-image:
+    needs: verdict
+    if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -354,6 +423,8 @@ jobs:
   # but the adds that release expects, and stays green, its UI included. api-ui-local-sso is the reference
   # configuration (spec 6.6). fetch-depth 0 fetches the release tags.
   upgrade-from:
+    needs: verdict
+    if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -416,3 +487,28 @@ jobs:
           REF: ${{ matrix.ref }}
           CONFIG: ${{ matrix.config }}
         run: scripts/upgrade-from-test.sh "$REF" "$CONFIG"
+
+  # Records that this commit's tree passed every job (scripts/ci-verdict.sh): a later push of the same tree is not
+  # run again. It runs only when each job it needs succeeded, none skipped.
+  green:
+    needs: [verdict, contracts, go, ldap, ui, configs, generate, reference, batch-image, generate-batch, upgrade-from]
+    if: needs.verdict.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: name
+        env:
+          TREE: ${{ needs.verdict.outputs.tree }}
+        run: |
+          test "$TREE" = "$(git rev-parse 'HEAD^{tree}')"
+          echo "name=$(scripts/ci-verdict.sh name "$TREE")" >> "$GITHUB_OUTPUT"
+          echo "$TREE" > "$RUNNER_TEMP/tree"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: ${{ runner.temp }}/tree
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
