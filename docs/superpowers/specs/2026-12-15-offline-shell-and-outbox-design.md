@@ -238,6 +238,10 @@ The route holds no state and may be retried whole.
   the internal token. Any other call carrying the header is refused (`idempotency_key_not_supported`): a caller that
   believes it is protected and is not would be worse than a refusal. The key must be 22–64 characters of
   `[A-Za-z0-9_-]`.
+- Kit v1.5.1, owner decision 2026-12-17: a method marked `(tenantkit.auth.v1.own_idempotency_key)` reads the header
+  itself (a tenant that already deduplicated on it in its own store, before v1.5.0). The chain passes it through
+  untouched and never keys a replay row; `rpc.ReplayTx` there is a plain transaction. The mark is an explicit opt-in,
+  so every other method keeps the refusal above, and code generation refuses it beside `replay`.
 - Kit table `idempotency_keys(user_id, key, method, request_hash, response, created_at)`, primary key
   `(user_id, key)`; kit migration `0007_idempotency_keys.sql` in both dialects, applied for every tenant.
 - Key present, same method and `request_hash` (SHA-256 of the request's deterministic protobuf encoding): the stored

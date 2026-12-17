@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -67,6 +69,7 @@ type replayConfig struct {
 	prune    func(ctx context.Context, db *store.DB, cutoff int64) error
 	// handler replaces the reference server as the service; it is given the database.
 	handler func(db *store.DB) refv1connect.ReportServiceHandler
+	methods map[string]rpc.MethodAccess // replaces refv1.Methods
 }
 
 // eachDriver runs f on a new, migrated database of each driver.
@@ -111,7 +114,11 @@ func newReplayEnv(t *testing.T, driver string, cfg replayConfig) *replayEnv {
 		svc = cfg.handler(db)
 	}
 	mux := http.NewServeMux()
-	mux.Handle(refv1connect.NewReportServiceHandler(svc, rpc.NewHandler(refv1.Methods, []rpc.Authenticator{sessionAuth{}}, authz, opts...)))
+	methods := refv1.Methods
+	if cfg.methods != nil {
+		methods = cfg.methods
+	}
+	mux.Handle(refv1connect.NewReportServiceHandler(svc, rpc.NewHandler(methods, []rpc.Authenticator{sessionAuth{}}, authz, opts...)))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	e.client = refv1connect.NewReportServiceClient(ts.Client(), ts.URL)
@@ -521,6 +528,87 @@ func TestReplayHeaderRefused(t *testing.T) {
 			})
 		})
 	}
+}
+
+// ownKeyServer is the reference server whose GetCaller records the Idempotency-Key values it was given and answers
+// from inside rpc.ReplayTx.
+type ownKeyServer struct {
+	refv1connect.ReportServiceHandler
+	mu   sync.Mutex
+	seen [][]string
+}
+
+func (s *ownKeyServer) GetCaller(ctx context.Context, req *connect.Request[refv1.GetCallerRequest]) (*connect.Response[refv1.GetCallerResponse], error) {
+	s.mu.Lock()
+	s.seen = append(s.seen, req.Header().Values("Idempotency-Key"))
+	s.mu.Unlock()
+	res, err := rpc.ReplayTx(ctx, func(*sql.Tx) (*refv1.GetCallerResponse, error) {
+		return &refv1.GetCallerResponse{Username: principal.FromContext(ctx).Username}, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
+}
+
+func TestOwnIdempotencyKeyPassesThrough(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		methods := maps.Clone(refv1.Methods)
+		getCaller := methods[refv1connect.ReportServiceGetCallerProcedure]
+		getCaller.OwnIdempotencyKey = true
+		methods[refv1connect.ReportServiceGetCallerProcedure] = getCaller
+		own := &ownKeyServer{}
+		e := newReplayEnv(t, driver, replayConfig{methods: methods,
+			handler: func(*store.DB) refv1connect.ReportServiceHandler { return own }})
+		own.ReportServiceHandler = e.svc
+
+		// Sent as is, whatever its form or the principal: the same key twice runs twice, and no row is kept.
+		for _, tc := range []struct{ key, session string }{
+			{replayKey, "1"}, {replayKey, "1"}, {"probe 1+2", "1"}, {replayKey, ""},
+		} {
+			req := withHeaders(&refv1.GetCallerRequest{}, "x-test-user", "u1", "x-test-session", tc.session, "Idempotency-Key", tc.key)
+			res, err := e.client.GetCaller(context.Background(), req)
+			if err != nil {
+				t.Fatalf("key %q, session %q: %v", tc.key, tc.session, err)
+			}
+			if res.Msg.GetUsername() != "u1" || res.Header().Get(replayedHdr) != "" {
+				t.Fatalf("key %q: response %v, x-replayed %q", tc.key, res.Msg, res.Header().Get(replayedHdr))
+			}
+			if _, ok := e.lastLine(t, "rpc")["replayed"]; ok {
+				t.Fatal("a pass-through key's log line carries replayed")
+			}
+		}
+		own.mu.Lock()
+		seen := own.seen
+		own.mu.Unlock()
+		want := [][]string{{replayKey}, {replayKey}, {"probe 1+2"}, {replayKey}}
+		if !slices.EqualFunc(seen, want, slices.Equal[[]string]) || e.keyRows(t) != 0 {
+			t.Fatalf("the handler saw %q, want %q; rows %d", seen, want, e.keyRows(t))
+		}
+
+		// Elsewhere the header is refused as before.
+		req := withHeaders(&refv1.ListReportsRequest{Limit: 10}, "x-test-user", "u1", "x-test-roles", "editor", "x-test-session", "1",
+			"Idempotency-Key", replayKey)
+		_, err := e.client.ListReports(context.Background(), req)
+		wantCode(t, err, connect.CodeInvalidArgument)
+		if !strings.Contains(err.Error(), "idempotency_key_not_supported") {
+			t.Fatalf("an unmarked method: %v", err)
+		}
+
+		// And a replay method still replays.
+		for i := range 2 {
+			res, err := e.update(t, keyed("u1", replayKey, "r1", "first"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if replayed := res.Header().Get(replayedHdr) == "true"; replayed != (i == 1) {
+				t.Fatalf("update %d: x-replayed %t", i, replayed)
+			}
+		}
+		if e.runs() != 1 || e.keyRows(t) != 1 {
+			t.Fatalf("replay method: runs %d, rows %d", e.runs(), e.keyRows(t))
+		}
+	})
 }
 
 func TestReplayNoHeaderIsPlainTransaction(t *testing.T) {

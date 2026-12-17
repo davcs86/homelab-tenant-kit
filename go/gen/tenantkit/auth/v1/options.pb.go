@@ -312,6 +312,44 @@ func (*Replay) Descriptor() ([]byte, []int) {
 	return file_tenantkit_auth_v1_options_proto_rawDescGZIP(), []int{2}
 }
 
+// The method reads the Idempotency-Key header itself: the chain passes it through untouched and never replays the call.
+// Not beside replay.
+type OwnIdempotencyKey struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OwnIdempotencyKey) Reset() {
+	*x = OwnIdempotencyKey{}
+	mi := &file_tenantkit_auth_v1_options_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OwnIdempotencyKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OwnIdempotencyKey) ProtoMessage() {}
+
+func (x *OwnIdempotencyKey) ProtoReflect() protoreflect.Message {
+	mi := &file_tenantkit_auth_v1_options_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OwnIdempotencyKey.ProtoReflect.Descriptor instead.
+func (*OwnIdempotencyKey) Descriptor() ([]byte, []int) {
+	return file_tenantkit_auth_v1_options_proto_rawDescGZIP(), []int{3}
+}
+
 // Marks the request field that carries the id of the resource the call acts on.
 type Resource struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -323,7 +361,7 @@ type Resource struct {
 
 func (x *Resource) Reset() {
 	*x = Resource{}
-	mi := &file_tenantkit_auth_v1_options_proto_msgTypes[3]
+	mi := &file_tenantkit_auth_v1_options_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -335,7 +373,7 @@ func (x *Resource) String() string {
 func (*Resource) ProtoMessage() {}
 
 func (x *Resource) ProtoReflect() protoreflect.Message {
-	mi := &file_tenantkit_auth_v1_options_proto_msgTypes[3]
+	mi := &file_tenantkit_auth_v1_options_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -348,7 +386,7 @@ func (x *Resource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Resource.ProtoReflect.Descriptor instead.
 func (*Resource) Descriptor() ([]byte, []int) {
-	return file_tenantkit_auth_v1_options_proto_rawDescGZIP(), []int{3}
+	return file_tenantkit_auth_v1_options_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Resource) GetType() string {
@@ -381,6 +419,14 @@ var file_tenantkit_auth_v1_options_proto_extTypes = []protoimpl.ExtensionInfo{
 		Field:         50003,
 		Name:          "tenantkit.auth.v1.replay",
 		Tag:           "bytes,50003,opt,name=replay",
+		Filename:      "tenantkit/auth/v1/options.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*OwnIdempotencyKey)(nil),
+		Field:         50004,
+		Name:          "tenantkit.auth.v1.own_idempotency_key",
+		Tag:           "bytes,50004,opt,name=own_idempotency_key",
 		Filename:      "tenantkit/auth/v1/options.proto",
 	},
 	{
@@ -425,24 +471,26 @@ var (
 	E_McpTool = &file_tenantkit_auth_v1_options_proto_extTypes[1]
 	// optional tenantkit.auth.v1.Replay replay = 50003;
 	E_Replay = &file_tenantkit_auth_v1_options_proto_extTypes[2]
+	// optional tenantkit.auth.v1.OwnIdempotencyKey own_idempotency_key = 50004;
+	E_OwnIdempotencyKey = &file_tenantkit_auth_v1_options_proto_extTypes[3]
 )
 
 // Extension fields to descriptorpb.FieldOptions.
 var (
 	// optional tenantkit.auth.v1.Resource resource = 50001;
-	E_Resource = &file_tenantkit_auth_v1_options_proto_extTypes[3]
+	E_Resource = &file_tenantkit_auth_v1_options_proto_extTypes[4]
 	// optional tenantkit.auth.v1.Presence presence = 50002;
-	E_Presence = &file_tenantkit_auth_v1_options_proto_extTypes[4]
+	E_Presence = &file_tenantkit_auth_v1_options_proto_extTypes[5]
 	// A string field holding stored JSON, which the compat MCP wire writes as JSON, not as a string.
 	//
 	// optional bool raw_json = 50003;
-	E_RawJson = &file_tenantkit_auth_v1_options_proto_extTypes[5]
+	E_RawJson = &file_tenantkit_auth_v1_options_proto_extTypes[6]
 	// The default of an MCP tool's request field under the compat MCP wire (mcp.wire: compat only), as a JSON literal of
 	// the field's type, for example "20": the input schema's default, and the value an absent argument takes before
 	// validation and dispatch. Without it the default is the proto zero value.
 	//
 	// optional string py_default = 50004;
-	E_PyDefault = &file_tenantkit_auth_v1_options_proto_extTypes[6]
+	E_PyDefault = &file_tenantkit_auth_v1_options_proto_extTypes[7]
 )
 
 var File_tenantkit_auth_v1_options_proto protoreflect.FileDescriptor
@@ -464,7 +512,8 @@ const file_tenantkit_auth_v1_options_proto_rawDesc = "" +
 	"\vpy_function\x18\x02 \x01(\tR\n" +
 	"pyFunction\x12%\n" +
 	"\x0euntyped_result\x18\x03 \x01(\bR\runtypedResult\"\b\n" +
-	"\x06Replay\"\x1e\n" +
+	"\x06Replay\"\x13\n" +
+	"\x11OwnIdempotencyKey\"\x1e\n" +
 	"\bResource\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type*k\n" +
 	"\bPresence\x12\x18\n" +
@@ -474,7 +523,8 @@ const file_tenantkit_auth_v1_options_proto_rawDesc = "" +
 	"\x13PRESENCE_NULL_UNSET\x10\x03:S\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\v2\x19.tenantkit.auth.v1.AccessR\x06access:W\n" +
 	"\bmcp_tool\x12\x1e.google.protobuf.MethodOptions\x18҆\x03 \x01(\v2\x1a.tenantkit.auth.v1.McpToolR\amcpTool:S\n" +
-	"\x06replay\x12\x1e.google.protobuf.MethodOptions\x18ӆ\x03 \x01(\v2\x19.tenantkit.auth.v1.ReplayR\x06replay:X\n" +
+	"\x06replay\x12\x1e.google.protobuf.MethodOptions\x18ӆ\x03 \x01(\v2\x19.tenantkit.auth.v1.ReplayR\x06replay:v\n" +
+	"\x13own_idempotency_key\x12\x1e.google.protobuf.MethodOptions\x18Ԇ\x03 \x01(\v2$.tenantkit.auth.v1.OwnIdempotencyKeyR\x11ownIdempotencyKey:X\n" +
 	"\bresource\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\v2\x1b.tenantkit.auth.v1.ResourceR\bresource:X\n" +
 	"\bpresence\x12\x1d.google.protobuf.FieldOptions\x18҆\x03 \x01(\x0e2\x1b.tenantkit.auth.v1.PresenceR\bpresence::\n" +
 	"\braw_json\x12\x1d.google.protobuf.FieldOptions\x18ӆ\x03 \x01(\bR\arawJson:>\n" +
@@ -494,33 +544,36 @@ func file_tenantkit_auth_v1_options_proto_rawDescGZIP() []byte {
 }
 
 var file_tenantkit_auth_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_tenantkit_auth_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_tenantkit_auth_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_tenantkit_auth_v1_options_proto_goTypes = []any{
 	(Presence)(0),                      // 0: tenantkit.auth.v1.Presence
 	(*Access)(nil),                     // 1: tenantkit.auth.v1.Access
 	(*McpTool)(nil),                    // 2: tenantkit.auth.v1.McpTool
 	(*Replay)(nil),                     // 3: tenantkit.auth.v1.Replay
-	(*Resource)(nil),                   // 4: tenantkit.auth.v1.Resource
-	(*descriptorpb.MethodOptions)(nil), // 5: google.protobuf.MethodOptions
-	(*descriptorpb.FieldOptions)(nil),  // 6: google.protobuf.FieldOptions
+	(*OwnIdempotencyKey)(nil),          // 4: tenantkit.auth.v1.OwnIdempotencyKey
+	(*Resource)(nil),                   // 5: tenantkit.auth.v1.Resource
+	(*descriptorpb.MethodOptions)(nil), // 6: google.protobuf.MethodOptions
+	(*descriptorpb.FieldOptions)(nil),  // 7: google.protobuf.FieldOptions
 }
 var file_tenantkit_auth_v1_options_proto_depIdxs = []int32{
-	5,  // 0: tenantkit.auth.v1.access:extendee -> google.protobuf.MethodOptions
-	5,  // 1: tenantkit.auth.v1.mcp_tool:extendee -> google.protobuf.MethodOptions
-	5,  // 2: tenantkit.auth.v1.replay:extendee -> google.protobuf.MethodOptions
-	6,  // 3: tenantkit.auth.v1.resource:extendee -> google.protobuf.FieldOptions
-	6,  // 4: tenantkit.auth.v1.presence:extendee -> google.protobuf.FieldOptions
-	6,  // 5: tenantkit.auth.v1.raw_json:extendee -> google.protobuf.FieldOptions
-	6,  // 6: tenantkit.auth.v1.py_default:extendee -> google.protobuf.FieldOptions
-	1,  // 7: tenantkit.auth.v1.access:type_name -> tenantkit.auth.v1.Access
-	2,  // 8: tenantkit.auth.v1.mcp_tool:type_name -> tenantkit.auth.v1.McpTool
-	3,  // 9: tenantkit.auth.v1.replay:type_name -> tenantkit.auth.v1.Replay
-	4,  // 10: tenantkit.auth.v1.resource:type_name -> tenantkit.auth.v1.Resource
-	0,  // 11: tenantkit.auth.v1.presence:type_name -> tenantkit.auth.v1.Presence
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	7,  // [7:12] is the sub-list for extension type_name
-	0,  // [0:7] is the sub-list for extension extendee
+	6,  // 0: tenantkit.auth.v1.access:extendee -> google.protobuf.MethodOptions
+	6,  // 1: tenantkit.auth.v1.mcp_tool:extendee -> google.protobuf.MethodOptions
+	6,  // 2: tenantkit.auth.v1.replay:extendee -> google.protobuf.MethodOptions
+	6,  // 3: tenantkit.auth.v1.own_idempotency_key:extendee -> google.protobuf.MethodOptions
+	7,  // 4: tenantkit.auth.v1.resource:extendee -> google.protobuf.FieldOptions
+	7,  // 5: tenantkit.auth.v1.presence:extendee -> google.protobuf.FieldOptions
+	7,  // 6: tenantkit.auth.v1.raw_json:extendee -> google.protobuf.FieldOptions
+	7,  // 7: tenantkit.auth.v1.py_default:extendee -> google.protobuf.FieldOptions
+	1,  // 8: tenantkit.auth.v1.access:type_name -> tenantkit.auth.v1.Access
+	2,  // 9: tenantkit.auth.v1.mcp_tool:type_name -> tenantkit.auth.v1.McpTool
+	3,  // 10: tenantkit.auth.v1.replay:type_name -> tenantkit.auth.v1.Replay
+	4,  // 11: tenantkit.auth.v1.own_idempotency_key:type_name -> tenantkit.auth.v1.OwnIdempotencyKey
+	5,  // 12: tenantkit.auth.v1.resource:type_name -> tenantkit.auth.v1.Resource
+	0,  // 13: tenantkit.auth.v1.presence:type_name -> tenantkit.auth.v1.Presence
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	8,  // [8:14] is the sub-list for extension type_name
+	0,  // [0:8] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name
 }
 
@@ -541,8 +594,8 @@ func file_tenantkit_auth_v1_options_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tenantkit_auth_v1_options_proto_rawDesc), len(file_tenantkit_auth_v1_options_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   4,
-			NumExtensions: 7,
+			NumMessages:   5,
+			NumExtensions: 8,
 			NumServices:   0,
 		},
 		GoTypes:           file_tenantkit_auth_v1_options_proto_goTypes,
