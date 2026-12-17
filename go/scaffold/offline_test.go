@@ -331,3 +331,26 @@ func TestCheckNeedsBodyLimitWithOffline(t *testing.T) {
 	plain := newRepo(t, uiConfig)
 	checkClean(t, plain)
 }
+
+// Kit v1.5.4: where the offline sample's test means that a session ended, it ends it on the server, as Sign out does.
+// A cookie cleared in the browser leaves the session open, and with sessions.sliding an answer in flight sets it again.
+func TestOfflineSampleEndsSessionsOnTheServer(t *testing.T) {
+	for name, config := range map[string]string{
+		"local":   offlineConfig,
+		"sliding": offlineConfig + "sessions: {sliding: true}\n",
+		"sso":     strings.Replace(offlineConfig, "identity: [local]", "identity: [sso]", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			spec := string(rendered(t, config)["ui/e2e/offline-items.spec.ts"])
+			if strings.Contains(spec, "clearCookies(") {
+				t.Error("offline-items.spec.ts ends a session by clearing the browser's cookies")
+			}
+			if !strings.Contains(spec, "context.request.post(url('/logout')") {
+				t.Error("offline-items.spec.ts does not end the session through the sign-out route")
+			}
+			if n := strings.Count(spec, "await endSession(context);"); n != 7 {
+				t.Errorf("offline-items.spec.ts ends a session %d times, want 7", n)
+			}
+		})
+	}
+}

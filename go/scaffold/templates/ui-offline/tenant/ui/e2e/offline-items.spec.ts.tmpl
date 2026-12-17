@@ -114,6 +114,17 @@ async function signInHere(page: Page, who: typeof person) {
 }
 
 const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
+
+/**
+ * Ends the session signed in on this context on the server, as Sign out does. Clearing the cookie alone leaves the
+ * session open, and a sliding session's answer still in flight sets the cookie again; ended, that cookie is refused.
+ */
+async function endSession(context: BrowserContext) {
+	const url = (path: string) => new URL(path, origin).href;
+	const res = await context.request.post(url('/logout'), { headers: { origin }, maxRedirects: 0 });
+	expect(res.status()).toBe(303);
+	expect((await context.request.get(url('/offline/identity'))).status()).toBe(401);
+}
 [[- if not .HasLocal]]
 
 /** The second person is the member: skips where roles.yaml has no role they could sign in with. */
@@ -271,13 +282,11 @@ test('the session ends mid-drain: "Sign in to sync", then "Synced" in every tab 
 	await second.goto('/items/new');
 	await expect(status(second, 'Offline · 1 waiting')).toBeVisible();
 	let uploads = 0;
-	// The first upload is under way when the session ends: it leaves without the cookie, as the jar now has none.
+	// The first upload is under way when the session ends on the server: the session it carries is refused.
 	await context.route('**/offline/outbox', async (route) => {
 		if (++uploads > 1) return route.continue();
-		await context.clearCookies();
-		const headers = await route.request().allHeaders();
-		delete headers.cookie;
-		const response = await route.fetch({ headers });
+		await endSession(context);
+		const response = await route.fetch();
 		expect(response.status()).toBe(401);
 		await route.fulfill({ response });
 	});
@@ -319,7 +328,7 @@ test("another person signs in from the status link: their own store, and the fir
 	const first = ((await onDevice(page)).entries[0] as { userId: string }).userId;
 	const uploads = await recordUploads(context);
 	// The first person's session ends with the app open, and the next upload says so.
-	await context.clearCookies();
+	await endSession(context);
 	await context.setOffline(false);
 	await expect(status(page, 'Sign in to sync')).toBeVisible();
 	await mark(page);
@@ -340,7 +349,7 @@ test("another person signs in from the status link: their own store, and the fir
 	expect(uploads.slice(asSecond).filter((u) => u.users.includes(first))).toEqual([]);
 
 	// The first person comes back the same way: a link, the sign-in page, and their change is sent once.
-	await context.clearCookies();
+	await endSession(context);
 	await primary(page).getByRole('link', { name: 'Items', exact: true }).click();
 	await signInHere(page, person);
 	await expect(page).toHaveURL('/items');
@@ -395,7 +404,7 @@ test("another person signs in in a second tab: the first tab leaves the first pe
 	// The route refuses the first person's entries under this session, should a tab still send them.
 	expect(uploads.filter((u) => u.users.includes(first) && u.status !== 409)).toEqual([]);
 
-	await context.clearCookies();
+	await endSession(context);
 	await primary(page).getByRole('link', { name: 'Items', exact: true }).click();
 	await signInHere(page, person);
 	await expect(page).toHaveURL('/items');
@@ -487,7 +496,7 @@ test("a refusal whose identity record cannot be removed still opens nothing of t
 	await page.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
 	const elsewhere = await browser.newContext({ baseURL: origin });
 	await signIn(await elsewhere.newPage(), member);
-	await context.clearCookies();
+	await endSession(context);
 	await context.addCookies(await elsewhere.cookies());
 	await elsewhere.close();
 
@@ -543,7 +552,7 @@ test("after such a refusal the first person's cached identity opens nothing, onl
 	// The session becomes the second person's with no page of theirs open: the record stays the first person's.
 	const elsewhere = await browser.newContext({ baseURL: origin });
 	await signIn(await elsewhere.newPage(), member);
-	await context.clearCookies();
+	await endSession(context);
 	await context.addCookies(await elsewhere.cookies());
 	await elsewhere.close();
 
@@ -586,7 +595,7 @@ test('the identity cached for one person never opens their store on a page rende
 	await signIn(page, person);
 	await expect(status(page, 'Synced')).toBeVisible();
 	// The first person's session ends, their identity still cached; then the server cannot say who is signed in.
-	await context.clearCookies();
+	await endSession(context);
 	await context.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
 	await signIn(page, member);
 	await primary(page).getByRole('link', { name: 'Add item', exact: true }).click();
