@@ -11,4 +11,5 @@ type MethodAccess struct {
 	ResourceType  string
 	ResourceField string // empty with ResourceType set: a list method
 	MCPTool       bool
+	Replay        bool // an outbox may replay it with an Idempotency-Key
 }

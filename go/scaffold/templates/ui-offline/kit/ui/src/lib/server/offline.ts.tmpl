@@ -1,0 +1,26 @@
+import type { DescService } from '@bufbuild/protobuf';
+import { offlineRoutes } from '@hom3lab/tenant-kit-server';
+import { server } from './api.js';
+
+// Every generated service and every package's replay list (buf.gen.yaml writes both into lib/gen).
+const messages = import.meta.glob<Record<string, unknown>>('../gen/**/*_pb.ts', { eager: true });
+const permissions = import.meta.glob<{ replayProcedures: readonly string[] }>(
+	'../gen/**/permissions.gen.ts',
+	{
+		eager: true
+	}
+);
+
+const isService = (v: unknown): v is DescService =>
+	typeof v === 'object' && v !== null && (v as { kind?: unknown }).kind === 'service';
+
+let routes: ReturnType<typeof offlineRoutes> | undefined;
+
+/** The kit's /offline/identity and /offline/outbox handlers, built on first use. */
+export function offline(): ReturnType<typeof offlineRoutes> {
+	return (routes ??= offlineRoutes({
+		api: server().api,
+		services: Object.values(messages).flatMap((m) => Object.values(m).filter(isService)),
+		replay: Object.values(permissions).flatMap((p) => p.replayProcedures)
+	}));
+}

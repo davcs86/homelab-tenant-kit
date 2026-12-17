@@ -1,0 +1,89 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { Alert, AlertDialog, Button } from '@hom3lab/tenant-kit-ui';
+	import {
+		holdOutbox,
+		left,
+		offline,
+		postSignOut,
+		signOutOffline,
+		storageLost,
+		watchUpdates,
+		type Offline,
+		type Sync
+	} from './client.js';
+	import { keepLabel } from './sign-out.js';
+	import { lostSentence } from './storage-lost.js';
+
+	// The kit's offline wiring inside a layout: it keeps the outbox draining, hands out sync for the Layout slot, asks
+	// before a sign-out that would leave changes behind, and offers a reload when the device's storage stopped.
+	// userId is the user the server rendered the page for; the (offline) pages have none.
+	let { sync = $bindable(), userId }: { sync?: Sync; userId?: string } = $props();
+
+	let keep = $state(0);
+	let asking = $state(false);
+	let opened: Offline | undefined;
+
+	async function signOut() {
+		if (!opened) return postSignOut();
+		const left = await signOutOffline(opened);
+		if (left > 0) {
+			keep = left;
+			asking = true;
+		}
+	}
+
+	onMount(watchUpdates);
+
+	// Runs again when the server names another user, or refuses this one: the first person's store is let go.
+	$effect(() => {
+		void $left;
+		let gone = false;
+		let release: (() => void) | undefined;
+		let unsubscribe: (() => void) | undefined;
+		offline(userId).then(
+			(o) => {
+				if (gone || 'reason' in o) return;
+				opened = o;
+				release = holdOutbox(o.outbox);
+				unsubscribe = o.outbox.status.subscribe((status) => {
+					sync = { status, href: '/offline/sync', signOut };
+				});
+			},
+			() => undefined
+		);
+		return () => {
+			gone = true;
+			unsubscribe?.();
+			release?.();
+			opened = undefined;
+			sync = undefined;
+		};
+	});
+</script>
+
+{#if $storageLost}
+	<Alert.Root variant="destructive" class="m-4 w-auto">
+		<Alert.Description>
+			{lostSentence($storageLost)}
+		</Alert.Description>
+		<Button variant="outline" onclick={() => location.reload()}>Reload</Button>
+	</Alert.Root>
+{/if}
+
+<AlertDialog.Root bind:open={asking}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title>Sign out with unsent changes?</AlertDialog.Title>
+			<AlertDialog.Description>
+				{keep === 1 ? '1 change has' : `${keep} changes have`} not been sent to your account yet.
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>Stay</AlertDialog.Cancel>
+			<AlertDialog.Action onclick={postSignOut}>
+				{keepLabel(keep)}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>

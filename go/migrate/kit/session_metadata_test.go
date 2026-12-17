@@ -35,7 +35,7 @@ var sessionID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // TestMigration0006GivesSessionsMetadata: on a v1.3.5 database with sessions, 0006 keeps every session and its columns,
 // gives each a distinct random id, no device label, and a creation and last use 12 hours before its expiry (v1.3.5's
-// only lifetime), in both dialects (spec 2026-12-09 G17, §6.8 :466-468; Phase 6 Task A2). The kit stream ends at 6.
+// only lifetime), in both dialects (spec 2026-12-09 G17, §6.8 :466-468; Phase 6 Task A2). The full kit stream runs on to 7.
 func TestMigration0006GivesSessionsMetadata(t *testing.T) {
 	want := []string{"id text not null", "device_label text null", "created_at integer not null",
 		"last_seen_at integer not null", "unique(id)"}
@@ -104,8 +104,8 @@ func TestMigration0006GivesSessionsMetadata(t *testing.T) {
 			if n := rowsOf(t, db, `SELECT count(*) FROM sessions`)[0][0]; n != "1" {
 				t.Errorf("%s sessions left after deleting u-1, want 1", n)
 			}
-			if v := rowsOf(t, db, `SELECT version FROM tenantkit_schema_version WHERE stream = 'kit'`)[0][0]; v != "6" {
-				t.Errorf("kit stream at version %s, want 6", v)
+			if v := rowsOf(t, db, `SELECT version FROM tenantkit_schema_version WHERE stream = 'kit'`)[0][0]; v != "7" {
+				t.Errorf("kit stream at version %s, want 7", v)
 			}
 		})
 	}

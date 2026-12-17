@@ -1,0 +1,233 @@
+import { writable } from 'svelte/store';
+import {
+	announceIdentity,
+	createOutbox,
+	OfflineError,
+	openStore,
+	readIdentity,
+	removeIdentity,
+	writeIdentity,
+	type Identity,
+	type Outbox,
+	type OutboxStatus,
+	type Store
+} from '@hom3lab/tenant-kit-ui/offline';
+import { appName } from '../app.js';
+import { applied, collections, migrate, version } from './collections.js';
+import { planSignOut } from './sign-out.js';
+import { afterReopen, lostBy, type StorageLost } from './storage-lost.js';
+
+export type Offline = { store: Store; outbox: Outbox; identity: Identity };
+
+/** No one has signed in on this device; signedOut when the server answered that this browser has no session. */
+export type NoIdentity = { reason: 'no_identity'; signedOut: boolean };
+
+/** What the kit's layouts hand the Layout slot once the page runs: the outbox's status and the sign-out to use. */
+export type Sync = { status: OutboxStatus; href: string; signOut: () => void };
+
+const OPEN_TIMEOUT_MS = 3_000;
+
+/** Set, with its cause, when a store this document holds stopped answering: only a reload helps that page. */
+export const storageLost = writable<StorageLost>(false);
+
+/** Counts the stores this document left because the route refused the session as their person's: layouts open again. */
+export const left = writable(0);
+
+/** Set when a newer service worker waits; applyUpdate activates it. */
+export const updateReady = writable(false);
+
+// handle.refused is set when the store was closed because an upload was refused as another person's.
+const lostFrom = (handle: { refused: boolean }) => (e: unknown) => {
+	if (e instanceof OfflineError && e.code === 'storage_unavailable')
+		storageLost.set(lostBy(handle.refused));
+	throw e;
+};
+const lost = lostFrom({ refused: false });
+
+/** The store as the tenant's pages see it: a storage_unavailable refusal also sets storageLost. */
+function watched(store: Store, handle: { refused: boolean }): Store {
+	const lost = lostFrom(handle);
+	return {
+		write: (fn) => store.write(fn).catch(lost),
+		read: <T>(collection: string, key: IDBValidKey) => store.read<T>(collection, key).catch(lost),
+		list: <T>(collection: string, opts?: Parameters<Store['list']>[1]) =>
+			store.list<T>(collection, opts).catch(lost),
+		entries: (filter) => store.entries(filter).catch(lost),
+		discard: (filter) => store.discard(filter).catch(lost),
+		destroy: () => store.destroy().catch(lost)
+	};
+}
+
+/** The session's identity: undefined when it cannot be read, unauthenticated on a 401. */
+async function fetchIdentity(): Promise<Identity | 'unauthenticated' | undefined> {
+	try {
+		const res = await fetch('/offline/identity', {
+			credentials: 'same-origin',
+			headers: { accept: 'application/json' },
+			signal: AbortSignal.timeout(OPEN_TIMEOUT_MS)
+		});
+		if (res.status === 401) return 'unauthenticated';
+		const data: unknown = res.ok ? await res.json() : undefined;
+		if (
+			typeof data !== 'object' ||
+			data === null ||
+			!('userId' in data) ||
+			typeof data.userId !== 'string'
+		)
+			return undefined;
+		return { ...(data as Omit<Identity, 'fetchedAt'>), fetchedAt: new Date().toISOString() };
+	} catch {
+		return undefined;
+	}
+}
+
+// The user the server last named to this document: a rendered page's, or /offline/identity's answer.
+let known: string | undefined;
+// Users the route refused in this document: their cached record opens nothing here until the server names them.
+const refused = new Set<string>();
+
+/** Leaves this document for one the server renders for whoever is signed in now; never resolves. */
+function reload(): Promise<never> {
+	location.reload();
+	return new Promise<never>(() => undefined);
+}
+
+async function open(): Promise<Offline | NoIdentity> {
+	const fetched = navigator.onLine === false ? undefined : await fetchIdentity();
+	const answered = fetched !== undefined && fetched !== 'unauthenticated';
+	let identity: Identity | undefined;
+	if (answered) {
+		// The session changed after the server rendered this page for someone else.
+		if (known !== undefined && fetched.userId !== known) return reload();
+		known = fetched.userId;
+		refused.delete(fetched.userId);
+		await writeIdentity(appName, fetched);
+		announceIdentity(appName, fetched.userId);
+		identity = fetched;
+	} else {
+		// The cached identity stands in only for a server that did not answer, never against what it said.
+		const cached = await readIdentity(appName);
+		const stands =
+			cached !== undefined &&
+			!refused.has(cached.userId) &&
+			(known === undefined || cached.userId === known);
+		if (stands) identity = cached;
+	}
+	if (!identity) return { reason: 'no_identity', signedOut: fetched === 'unauthenticated' };
+	const store = await openStore({
+		app: appName,
+		userId: identity.userId,
+		version,
+		collections,
+		migrate
+	});
+	const mine = identity.userId;
+	const handle = { refused: false };
+	const outbox = createOutbox({
+		app: appName,
+		store,
+		cached: !answered,
+		onOtherUser: (userId) => {
+			handle.refused = true;
+			otherUser(mine, userId);
+		}
+	});
+	for (const [procedure, handler] of Object.entries(applied)) outbox.onApplied(procedure, handler);
+	outbox.start();
+	storageLost.update(afterReopen);
+	return { store: watched(store, handle), outbox, identity };
+}
+
+let opened: Promise<Offline | NoIdentity> | undefined;
+
+/** The session is not mine's: their entries stay in their database, and this document stops using it. */
+function otherUser(mine: string, userId?: string): void {
+	// Named by the server, their identity stored: their page is a new document.
+	if (userId !== undefined) return void reload();
+	// Only refused: no reload, which would open this store again from the record; the record goes instead.
+	refused.add(mine);
+	opened = removeIdentity(appName, mine)
+		.catch(() => undefined)
+		.then(open)
+		.catch(lost);
+	left.update((n) => n + 1);
+}
+
+/**
+ * The signed-in person's local store and outbox. userId is the user the server rendered the page for: the store is
+ * theirs or none. Without it, the session's identity, or the one cached on this device when the server cannot be asked.
+ */
+export async function offline(userId?: string): Promise<Offline | NoIdentity> {
+	if (userId !== undefined) known = userId;
+	for (;;) {
+		const mine = (opened ??= open().catch(lost));
+		const o = await mine;
+		// No identity is asked again; a store opened for someone else is left, its outbox stopped.
+		if (!('reason' in o) && (known === undefined || o.identity.userId === known)) return o;
+		if (opened === mine) opened = undefined;
+		if ('reason' in o) return o;
+		o.outbox.stop();
+	}
+}
+
+let holders = 0;
+
+/** Keeps the outbox draining while a layout is mounted; the returned function lets go, stopping it after the last. */
+export function holdOutbox(outbox: Outbox): () => void {
+	holders++;
+	outbox.start();
+	return () => {
+		if (--holders === 0) outbox.stop();
+	};
+}
+
+let asked = false;
+let watching = false;
+
+/** Watches for a waiting worker, and reloads once the one the person asked for has taken over. */
+export function watchUpdates(): void {
+	const sw = navigator.serviceWorker;
+	if (watching || !sw) return;
+	watching = true;
+	sw.addEventListener('controllerchange', () => {
+		if (asked) location.reload();
+	});
+	void sw.getRegistration().then((reg) => {
+		if (!reg) return;
+		const check = () => updateReady.set(reg.waiting !== null && sw.controller !== null);
+		const watch = () => reg.installing?.addEventListener('statechange', check);
+		reg.addEventListener('updatefound', watch);
+		// A worker already installing announced itself before this listened.
+		watch();
+		check();
+	});
+}
+
+/** "Update ready": activates the waiting worker, then the page reloads; with none waiting, reloads at once. */
+export async function applyUpdate(): Promise<void> {
+	const waiting = (await navigator.serviceWorker?.getRegistration())?.waiting;
+	if (!waiting) return location.reload();
+	asked = true;
+	waiting.postMessage({ type: 'activate' });
+}
+
+/** Posts the sign-out form, as the shell's control does without JavaScript. */
+export function postSignOut(): void {
+	const form = document.createElement('form');
+	form.method = 'POST';
+	form.action = '/logout';
+	document.body.append(form);
+	form.submit();
+}
+
+/** Sign-out (spec 2026-12-15 §3): signs out unless changes are left, whose count it resolves for the person to choose. */
+export async function signOutOffline(o: Offline): Promise<number> {
+	const plan = await planSignOut({
+		outbox: o.outbox,
+		store: o.store,
+		clearIdentity: () => writeIdentity(appName, null)
+	});
+	if (plan.kind === 'keep') return plan.count;
+	postSignOut();
+	return 0;
+}

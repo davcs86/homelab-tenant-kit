@@ -1,2 +1,9 @@
 /** The app's own entries in the main navigation, after the kit's. */
+[[- if .Offline]]
+export const nav: { href: string; label: string }[] = [
+	{ href: '/items', label: 'Items' },
+	{ href: '/items/new', label: 'Add item' }
+];
+[[- else]]
 export const nav: { href: string; label: string }[] = [];
+[[- end]]

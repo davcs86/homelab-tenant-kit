@@ -168,6 +168,19 @@ admin.spec.ts › without the permission there is no admin navigation and the pa
 EOF
 )"
     fi
+    # The offline sample's tests that sign a second person in, the member, where no local account can be one.
+    if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml" && [ -f e2e/offline-items.spec.ts ]; then
+      expected="$(sort <<EOF
+$expected
+offline-items.spec.ts › a refusal whose identity record cannot be removed still opens nothing of the first person's, and sends once
+offline-items.spec.ts › after such a refusal the first person's cached identity opens nothing, online or off
+offline-items.spec.ts › an upload refused as another person's ends the first person's store on the page, whoever can be asked
+offline-items.spec.ts › another person signs in from the status link: their own store, and the first person's change waits for them
+offline-items.spec.ts › another person signs in in a second tab: the first tab leaves the first person's store
+offline-items.spec.ts › the identity cached for one person never opens their store on a page rendered for another
+EOF
+)"
+    fi
     expected="$(sed '/^$/d' <<<"$expected")"
   fi
   if [ "$skipped" != "$expected" ]; then

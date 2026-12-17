@@ -8,6 +8,7 @@ import {
 	fakeEvent,
 	startStubApi
 } from './stub-api.js';
+import { TestService } from './test-service.js';
 
 let stub: Awaited<ReturnType<typeof startStubApi>>;
 beforeAll(async () => {
@@ -73,6 +74,33 @@ describe('createApiClient', () => {
 		expect((await clients.admin.listRoles({})).roles.map((r) => r.name)).toEqual(['admin']);
 		expect(stub.state.seen.at(-1)!.headers['x-session-token']).toEqual([SESSION_TOKEN]);
 		expect((await clients.accessTokens.listTokens({})).grantableScopes).toEqual(['items.read']);
+	});
+
+	it('anonymous() sends no credential headers', async () => {
+		const api = createApiClient({
+			baseUrl: stub.baseUrl,
+			internalToken: INTERNAL_TOKEN,
+			appName: 'reports'
+		});
+		await api.anonymous().service(TestService).getStatus({});
+		const seen = stub.state.seen.at(-1)!;
+		expect(seen.procedure).toBe('GetStatus');
+		expect(seen.headers['authorization']).toBeUndefined();
+		expect(seen.headers['x-session-token']).toBeUndefined();
+		expect(seen.headers['x-client-address']).toBeUndefined();
+	});
+
+	it('anonymous() reaches a public method and is refused by a service method', async () => {
+		const api = createApiClient({
+			baseUrl: stub.baseUrl,
+			internalToken: INTERNAL_TOKEN,
+			appName: 'reports'
+		});
+		const anonymous = api.anonymous().service(TestService);
+		expect((await anonymous.getStatus({})).text).toBe('up');
+		const err = await anonymous.ping({}).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(ConnectError);
+		expect((err as ConnectError).code).toBe(Code.Unauthenticated);
 	});
 
 	it('lastManagerRefused recognises the lock-out refusal only', async () => {

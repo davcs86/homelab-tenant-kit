@@ -1,0 +1,11 @@
+import { routes } from '$app/manifest';
+import { routePattern } from './route-pattern.js';
+
+/** The pages of the (offline) group: a navigation to one is answered with the shell when the network is not there. */
+export const offlineRoutes: RegExp[] = routes
+	.filter((r) => r.page)
+	.map((r): string => r.id)
+	.filter((id) => id === '/(offline)' || id.startsWith('/(offline)/'))
+	.map(routePattern);
+
+export const isOfflineRoute = (path: string): boolean => offlineRoutes.some((r) => r.test(path));

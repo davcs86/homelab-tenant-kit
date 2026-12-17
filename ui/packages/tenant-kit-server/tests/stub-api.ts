@@ -12,6 +12,7 @@ import {
 	AdminService
 } from '../src/gen/tenantkit/identity/v1/admin_pb.js';
 import { SessionService, UserSchema } from '../src/gen/tenantkit/identity/v1/session_pb.js';
+import { TestService } from './test-service.js';
 
 export const INTERNAL_TOKEN = 'internal-token-of-at-least-32-characters';
 export const USERNAME = 'ada';
@@ -48,6 +49,10 @@ export async function startStubApi() {
 		oidc: undefined as { code: Code; lastManager?: boolean } | undefined,
 		// WhoAmI's session expiry and whether it slides; unset, it answers the user only.
 		whoAmI: undefined as { expiresAt: Date; sliding: boolean } | undefined,
+		// TestService.Save: its answers by Idempotency-Key, and a hook that makes a call fail.
+		saved: new Map<string, string>(),
+		saveFail: undefined as
+			((text: string, key: string | undefined) => ConnectError | undefined) | undefined,
 		seen: [] as Seen[]
 	};
 	let current: Record<string, string[]> = {};
@@ -86,6 +91,36 @@ export async function startStubApi() {
 				},
 				createToken: unimplemented,
 				revokeToken: unimplemented
+			});
+			router.service(TestService, {
+				getStatus() {
+					record('GetStatus', {});
+					return { text: 'up' };
+				},
+				ping(_req, ctx) {
+					record('Ping', {});
+					if (ctx.requestHeader.get('x-session-token') !== SESSION_TOKEN) {
+						throw new ConnectError('no session', Code.Unauthenticated);
+					}
+					return { text: 'pong' };
+				},
+				save(req, ctx) {
+					record('Save', req);
+					if (ctx.requestHeader.get('x-session-token') !== SESSION_TOKEN) {
+						throw new ConnectError('no session', Code.Unauthenticated);
+					}
+					const key = ctx.requestHeader.get('idempotency-key') ?? undefined;
+					const failure = state.saveFail?.(req.text, key);
+					if (failure) throw failure;
+					const stored = key === undefined ? undefined : state.saved.get(key);
+					if (stored !== undefined) {
+						ctx.responseHeader.set('x-replayed', 'true');
+						return { text: stored };
+					}
+					const text = `saved:${req.text}`;
+					if (key !== undefined) state.saved.set(key, text);
+					return { text };
+				}
 			});
 			router.service(SessionService, {
 				signIn(req) {
@@ -172,6 +207,7 @@ export function fakeEvent(
 		method?: string;
 		headers?: Record<string, string>;
 		url?: string;
+		body?: string;
 	} = {}
 ) {
 	const jar = new Map(Object.entries(init.cookies ?? {}));
@@ -191,7 +227,8 @@ export function fakeEvent(
 	};
 	const request = new Request(init.url ?? 'https://app.example.test/page', {
 		method: init.method ?? 'GET',
-		headers: init.headers
+		headers: init.headers,
+		body: init.body
 	});
 	const event = {
 		cookies,

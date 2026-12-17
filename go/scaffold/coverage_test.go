@@ -52,6 +52,8 @@ var v11Coverage = []v11Key{
 	// v1.4.2 (Phase 6 Task B9): api-ui-local-sso-v14, whose overlay confines member, the first role without user
 	// administration, as happybabytracker confines its admin.
 	{"ui.e2e_role", nil, [][]string{{"api", "ui"}}},
+	// v1.5 (offline outbox Task 8): api-ui-local-offline, the kit's offline shell and routes (spec 2026-12-15 §11).
+	{"ui.offline", []string{"true"}, [][]string{{"api", "ui"}}},
 }
 
 type v11Key struct {
@@ -164,4 +166,33 @@ func TestEveryV11OptionIsCovered(t *testing.T) {
 // sameParts reports whether a and b hold the same parts in any order.
 func sameParts(a, b []string) bool {
 	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
+}
+
+// The offline sample runs on both stores and with both sign-ins (spec 2026-12-15 §11): its SQL and its e2e sign-in
+// differ between them, so ui.offline is covered with each.
+func TestOfflineIsCoveredOnBothStoresAndSignIns(t *testing.T) {
+	stores, signIns := map[string]bool{}, map[string]bool{}
+	for name, b := range coveringSet(t) {
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !cfg.Offline() {
+			continue
+		}
+		stores[cfg.Store] = true
+		for _, id := range cfg.Identity {
+			signIns[id] = true
+		}
+	}
+	for _, s := range []string{"sqlite", "postgres"} {
+		if !stores[s] {
+			t.Errorf("no covering configuration sets ui.offline with store %s", s)
+		}
+	}
+	for _, id := range []string{"local", "sso"} {
+		if !signIns[id] {
+			t.Errorf("no covering configuration sets ui.offline with identity %s", id)
+		}
+	}
 }

@@ -1,0 +1,5 @@
+import { offline } from '../../../lib/server/offline.js';
+import type { RequestHandler } from './$types';
+
+// Who is signed in, for the shell to keep on the device (spec 2026-12-15 §3); 401 without a session.
+export const GET: RequestHandler = (event) => offline().identity(event);

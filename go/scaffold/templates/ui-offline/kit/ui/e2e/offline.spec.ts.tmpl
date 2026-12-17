@@ -1,0 +1,335 @@
+import { readdirSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+import { nav } from '../src/lib/nav';
+import { routePattern } from '../src/lib/offline/route-pattern';
+import { origin, person, signIn } from './env';
+
+// ui.offline (spec 2026-12-15 §2, §3): the kit's worker, its shell and its routes, whatever pages the app adds.
+
+const APP = '[[.Name]]';
+
+/** The (offline) group's pages as path patterns, from the route directories as SvelteKit reads them. */
+function offlinePatterns(): RegExp[] {
+	const root = 'src/routes/(offline)';
+	return readdirSync(root, { recursive: true, encoding: 'utf8' })
+		.filter((f) => f.split(/[/\\]/).at(-1) === '+page.svelte')
+		.map((f) => routePattern(`/(offline)/${f.split(/[/\\]/).slice(0, -1).join('/')}`));
+}
+
+/** Waits until this page's origin has an active worker. */
+async function workerActive(page: Page) {
+	await page.evaluate(async () => {
+		const reg = await navigator.serviceWorker.ready;
+		const worker = reg.active!;
+		if (worker.state !== 'activated')
+			await new Promise<void>((resolve) =>
+				worker.addEventListener('statechange', () => worker.state === 'activated' && resolve())
+			);
+	});
+}
+
+/** Waits until the page has cached who is signed in, which the offline pages read: the sync status shows then. */
+const identityCached = (page: Page) =>
+	expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+
+/** Every URL the origin's Cache Storage holds. */
+const cachedUrls = (page: Page) =>
+	page.evaluate(async () => {
+		const urls: string[] = [];
+		for (const name of await caches.keys())
+			for (const request of await (await caches.open(name)).keys()) urls.push(request.url);
+		return urls;
+	});
+
+test.describe('with the network gone', () => {
+	test.afterEach(async ({ context }) => context.setOffline(false));
+
+	test('an offline route never visited renders from the shell after one online visit', async ({
+		page,
+		context
+	}) => {
+		await signIn(page, person);
+		await workerActive(page);
+		await identityCached(page);
+		await context.setOffline(true);
+		const res = await page.goto('/offline/sync');
+		expect(res?.fromServiceWorker()).toBe(true);
+		await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+		await expect(page.getByText('Nothing is waiting to be sent.')).toBeVisible();
+	});
+
+	test('a page outside the group shows "You are offline" with links to the offline routes in nav.ts', async ({
+		page,
+		context
+	}) => {
+		await signIn(page, person);
+		await workerActive(page);
+		await identityCached(page);
+		await context.setOffline(true);
+		await page.goto('/account');
+		await expect(page.getByRole('heading', { level: 1, name: 'You are offline' })).toBeVisible();
+		const patterns = offlinePatterns();
+		const offline = [
+			{ href: '/offline/sync', label: 'Sync' },
+			...nav.filter((e) => {
+				const path = new URL(e.href, origin).pathname;
+				return path !== '/offline/sync' && patterns.some((p) => p.test(path));
+			})
+		];
+		const links = page.getByRole('navigation', { name: 'Available offline' }).getByRole('link');
+		await expect(links).toHaveCount(offline.length);
+		for (const [i, e] of offline.entries()) {
+			await expect(links.nth(i)).toHaveText(e.label);
+			await expect(links.nth(i)).toHaveAttribute('href', e.href);
+		}
+		// Followed with the network still gone, the link opens the sync page from the shell.
+		await links.first().click();
+		await expect(page).toHaveURL('/offline/sync');
+		await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+	});
+});
+
+test('the worker caches build files, static files, the shell and the offline page, and nothing else', async ({
+	page
+}) => {
+	await signIn(page, person);
+	await workerActive(page);
+	// Pages, data and the kit's routes, asked for while the worker runs.
+	await page.goto('/account');
+	await page.goto('/offline/sync');
+	await page.evaluate(async () => {
+		await fetch('/account/__data.json');
+		await fetch('/offline/identity');
+		await fetch('/api/e2e');
+	});
+	const urls = await cachedUrls(page);
+	expect(urls.length).toBeGreaterThan(2);
+	for (const url of urls) {
+		const path = new URL(url).pathname;
+		expect(path, url).not.toContain('__data.json');
+		expect(path, url).not.toMatch(/^\/(offline\/identity|offline\/outbox|api\/)/);
+		// HTML is the shell and the offline page only: every other entry is a file.
+		if (path !== '/offline/shell' && path !== '/offline/page')
+			expect(path, url).toMatch(/\.[a-z0-9]+$/i);
+	}
+	expect(urls.map((u) => new URL(u).pathname)).toEqual(
+		expect.arrayContaining(['/offline/shell', '/offline/page'])
+	);
+	// Fetched without the session: the shell names no one.
+	const shell = await page.evaluate(async () => (await caches.match('/offline/shell'))!.text());
+	expect(shell).not.toContain(person.username);
+	// Served under any URL, so its links name build files from the root.
+	for (const path of ['/offline/shell', '/offline/page']) {
+		const html = await page.evaluate(async (p) => (await caches.match(p))!.text(), path);
+		expect(html, path).toContain('"/_app/immutable/');
+		expect(html, path).not.toContain('"../');
+	}
+});
+
+/** Registers the worker under another URL, a new version to the browser as a deploy's would be, until it waits. */
+const newerWorkerWaits = (page: Page) =>
+	page.evaluate(async () => {
+		const reg = await navigator.serviceWorker.register('/service-worker.js?e2e=newer', {
+			type: 'module'
+		});
+		const installed = () => reg.waiting?.state === 'installed';
+		if (!installed())
+			await new Promise<void>((resolve) => {
+				const t = setInterval(() => installed() && (clearInterval(t), resolve()), 50);
+			});
+	});
+
+test('a newer worker waits, and the page reloads only after "Update ready"', async ({ page }) => {
+	await signIn(page, person);
+	await workerActive(page);
+	// A page the worker controls, as every page after the first visit.
+	await page.goto('/');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	await page.evaluate(() => ((window as unknown as { e2eMark: number }).e2eMark = 1));
+	await newerWorkerWaits(page);
+	await page.waitForTimeout(1000);
+	const marked = () => page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark);
+	expect(await marked(), 'the page reloaded on its own').toBe(1);
+
+	// Client-side to the sync sheet, so the mark stays until the person asks.
+	await page.getByRole('link', { name: /^(Synced|\d+ waiting)/ }).click();
+	await expect(page).toHaveURL('/offline/sync');
+	const update = page.getByRole('button', { name: 'Update ready' });
+	await expect(update).toBeVisible();
+	expect(await marked()).toBe(1);
+	await Promise.all([page.waitForEvent('load'), update.click()]);
+	expect(await marked(), 'the page reloaded').toBeUndefined();
+	await expect
+		.poll(() =>
+			page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting ?? null)
+		)
+		.toBeNull();
+});
+
+test('"Update ready" shows for a worker that was already installing when the page first looked', async ({
+	page
+}) => {
+	await signIn(page, person);
+	await workerActive(page);
+	// The page's first look at its registration is answered only once the newer worker has begun to install.
+	await page.addInitScript(() => {
+		const container = ServiceWorkerContainer.prototype;
+		const real = container.getRegistration;
+		container.getRegistration = async function (...args) {
+			const reg = await real.apply(this, args);
+			if (reg && !reg.installing && !reg.waiting)
+				await new Promise((resolve) =>
+					reg.addEventListener('updatefound', resolve, { once: true })
+				);
+			return reg;
+		};
+	});
+	await page.goto('/');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	await newerWorkerWaits(page);
+	await page.getByRole('link', { name: 'Synced' }).click();
+	await expect(page).toHaveURL('/offline/sync');
+	await expect(page.getByRole('button', { name: 'Update ready' })).toBeVisible();
+});
+
+test('the sync sheet is empty when nothing waits', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/offline/sync');
+	await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+	await expect(page.getByText('Nothing is waiting to be sent.')).toBeVisible();
+});
+
+test('an upload naming a method that is not replay-marked is refused not_replayable', async ({
+	page
+}) => {
+	await signIn(page, person);
+	const identity = await page.request.get('/offline/identity');
+	expect(identity.status()).toBe(200);
+	const { userId, username } = (await identity.json()) as { userId: string; username: string };
+	expect(username).toBe(person.username);
+	const id = randomBytes(16).toString('base64url');
+	const res = await page.request.post('/offline/outbox', {
+		headers: { origin },
+		data: {
+			v: 1,
+			entries: [
+				{
+					id,
+					userId,
+					method: '/tenantkit.identity.v1.SessionService/WhoAmI',
+					body: {},
+					createdAt: new Date().toISOString()
+				}
+			]
+		}
+	});
+	expect(res.status()).toBe(200);
+	expect(await res.json()).toEqual({
+		results: [{ id, result: 'refused', refusal: { name: 'not_replayable' } }]
+	});
+});
+
+test('signed out, the outbox routes and /api/ answer 401 and a page, /offline/sync included, redirects to /login', async ({
+	request
+}) => {
+	const upload = await request.post('/offline/outbox', {
+		headers: { origin },
+		data: { v: 1, entries: [] }
+	});
+	expect(upload.status()).toBe(401);
+	expect((await request.get('/offline/identity')).status()).toBe(401);
+	expect((await request.get('/api/x')).status()).toBe(401);
+	for (const [path, next] of [
+		['/account', '%2Faccount'],
+		['/offline/sync', '%2Foffline%2Fsync']
+	]) {
+		const page = await request.get(path, { maxRedirects: 0 });
+		expect(page.status(), path).toBe(303);
+		expect(page.headers().location).toBe(`/login?next=${next}`);
+	}
+});
+
+test('every page links the web manifest once, the sign-in page and an (offline) page alike', async ({
+	page
+}) => {
+	await page.goto('/login');
+	await expect(page.locator('head link[rel="manifest"][href="/manifest.webmanifest"]')).toHaveCount(
+		1
+	);
+	await signIn(page, person);
+	await page.goto('/offline/sync');
+	await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+	await expect(page.locator('head link[rel="manifest"][href="/manifest.webmanifest"]')).toHaveCount(
+		1
+	);
+});
+
+test('online and signed out, an (offline) page served from the shell sends the visitor to sign in', async ({
+	page
+}) => {
+	await page.goto('/offline/shell');
+	await expect(page).toHaveURL('/login?next=%2Foffline%2Fshell');
+});
+
+test('offline with no one signed in on the device, an (offline) page says sign-in needs a connection', async ({
+	page,
+	context
+}) => {
+	await page.goto('/login');
+	await workerActive(page);
+	await context.setOffline(true);
+	try {
+		await page.goto('/offline/sync');
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Sign in needs a connection' })
+		).toBeVisible();
+	} finally {
+		await context.setOffline(false);
+	}
+});
+
+test('the web manifest is JSON, standalone, with the three icons', async ({ request }) => {
+	const res = await request.get('/manifest.webmanifest');
+	expect(res.status()).toBe(200);
+	const manifest = (await res.json()) as {
+		display: string;
+		icons: { src: string; sizes: string; purpose?: string }[];
+	};
+	expect(manifest.display).toBe('standalone');
+	expect(manifest.icons.map((i) => [i.src, i.sizes, i.purpose ?? 'any'])).toEqual([
+		['/icons/icon-192.png', '192x192', 'any'],
+		['/icons/icon-512.png', '512x512', 'any'],
+		['/icons/maskable-512.png', '512x512', 'maskable']
+	]);
+	for (const icon of manifest.icons) {
+		const png = await request.get(icon.src);
+		expect(png.status(), icon.src).toBe(200);
+		expect(png.headers()['content-type']).toBe('image/png');
+	}
+});
+
+test("signing out with nothing waiting deletes the person's local database", async ({ page }) => {
+	const databases = () =>
+		page.evaluate(
+			async (app) =>
+				(await indexedDB.databases())
+					.map((d) => d.name)
+					.filter((n) => n?.startsWith(`tk:${app}:u:`)),
+			APP
+		);
+	await signIn(page, person);
+	await page.goto('/account');
+	await expect.poll(databases).toHaveLength(1);
+	await page
+		.getByRole('navigation', { name: 'Primary' })
+		.getByRole('button', { name: 'Sign out' })
+		.click();
+	await expect(page).toHaveURL('/login');
+	expect(await databases()).toEqual([]);
+});

@@ -2,7 +2,9 @@ package service_test
 
 import (
 	"bytes"
-	"context"
+	"context"[[if .Offline]]
+	"crypto/rand"
+	"encoding/base64"[[end]]
 	"io"
 	"log/slog"
 	"maps"
@@ -22,7 +24,8 @@ import (
 	"[[.KitModule]]/rpc"
 	"[[.KitModule]]/session"
 	kitstore "[[.KitModule]]/store"[[if .Postgres]]
-	"[[.KitModule]]/store/storetest"[[end]]
+	"[[.KitModule]]/store/storetest"[[end]][[if .Offline]]
+	"google.golang.org/protobuf/proto"[[end]]
 
 	aclfiles "[[.ModulePath]]/api/acl"
 	"[[.ModulePath]]/api/internal/service"
@@ -94,7 +97,7 @@ func newEnv(t *testing.T) env {
 	}
 	methods := maps.Clone(apiv1.Methods)
 	maps.Copy(methods, identityv1.Methods)
-	chain := rpc.NewHandler(methods, []rpc.Authenticator{internal, sessions}, acl.NewAuthorizer(db, roles), rpc.WithLogger(discard))
+	chain := rpc.NewHandler(methods, []rpc.Authenticator{internal, sessions}, acl.NewAuthorizer(db, roles), rpc.WithLogger(discard)[[if .Offline]], rpc.WithReplay(db)[[end]])
 	logs := &syncBuffer{}
 	mux := http.NewServeMux()
 	mux.Handle(apiv1connect.New[[.Service]]Handler(service.New(db, slog.New(slog.NewJSONHandler(logs, nil))), chain))
@@ -134,6 +137,19 @@ func as[T any](token string, msg *T) *connect.Request[T] {
 	return req
 }
 
+[[- if .Offline]]
+
+// newID returns an id in the form the UI's outbox gives items and idempotency keys.
+func newID(t *testing.T) string {
+	t.Helper()
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		t.Fatal(err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b[:])
+}
+[[- end]]
+
 func TestGetStatusIsPublic(t *testing.T) {
 	res, err := newEnv(t).client.GetStatus(context.Background(), connect.NewRequest(&apiv1.GetStatusRequest{}))
 	if err != nil {
@@ -148,7 +164,7 @@ func TestAdminCreatesAndListsItems(t *testing.T) {
 	e := newEnv(t)
 	_, token := e.signIn(t, "tester", "admin")
 	ctx := context.Background()
-	created, err := e.client.CreateItem(ctx, as(token, &apiv1.CreateItemRequest{Title: "first"}))
+	created, err := e.client.CreateItem(ctx, as(token, &apiv1.CreateItemRequest{[[if .Offline]]Id: newID(t), [[end]]Title: "first"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +180,7 @@ func TestAdminCreatesAndListsItems(t *testing.T) {
 func TestEmptyTitleIsInvalid(t *testing.T) {
 	e := newEnv(t)
 	_, token := e.signIn(t, "tester", "admin")
-	_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{}))
+	_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{[[if .Offline]]Id: newID(t)[[end]]}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("err %v, want invalid_argument", err)
 	}
@@ -176,7 +192,7 @@ func TestStoreFailureIsLoggedNotLeaked(t *testing.T) {
 	if _, err := e.db.Writer().Exec(`DROP TABLE items`); err != nil {
 		t.Fatal(err)
 	}
-	_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{Title: "a private title"}))
+	_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{[[if .Offline]]Id: newID(t), [[end]]Title: "a private title"}))
 	if connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("err %v, want internal", err)
 	}
@@ -195,11 +211,81 @@ func TestStoreFailureIsLoggedNotLeaked(t *testing.T) {
 func TestUserWithoutRoleIsDenied(t *testing.T) {
 	e := newEnv(t)
 	_, token := e.signIn(t, "tester")
-	_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{Title: "first"}))
+	_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{[[if .Offline]]Id: newID(t), [[end]]Title: "first"}))
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err %v, want permission_denied", err)
 	}
 }
+[[- if .Offline]]
+
+// The outbox may deliver one write twice: the second call answers the first's response and writes nothing.
+func TestCreateItemTwiceWithOneKeyMakesOneRow(t *testing.T) {
+	e := newEnv(t)
+	_, token := e.signIn(t, "tester", "admin")
+	ctx := context.Background()
+	msg, key := &apiv1.CreateItemRequest{Id: newID(t), Title: "first"}, newID(t)
+	var answers []*connect.Response[apiv1.CreateItemResponse]
+	for range 2 {
+		req := as(token, msg)
+		req.Header().Set("Idempotency-Key", key)
+		res, err := e.client.CreateItem(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answers = append(answers, res)
+	}
+	if !proto.Equal(answers[0].Msg, answers[1].Msg) {
+		t.Fatalf("answers differ: %v, then %v", answers[0].Msg, answers[1].Msg)
+	}
+	if answers[1].Header().Get("x-replayed") != "true" {
+		t.Fatal("the second call ran the method again instead of answering the stored response")
+	}
+	var rows int
+	if err := e.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM items`).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 {
+		t.Fatalf("%d rows, want 1", rows)
+	}
+}
+
+func TestCreateItemWithATakenIDIsAlreadyExists(t *testing.T) {
+	e := newEnv(t)
+	_, token := e.signIn(t, "tester", "admin")
+	ctx := context.Background()
+	id := newID(t)
+	create := func(title string) error {
+		req := as(token, &apiv1.CreateItemRequest{Id: id, Title: title})
+		req.Header().Set("Idempotency-Key", newID(t))
+		_, err := e.client.CreateItem(ctx, req)
+		return err
+	}
+	if err := create("first"); err != nil {
+		t.Fatal(err)
+	}
+	if err := create("second"); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("err %v, want already_exists", err)
+	}
+	res, err := e.client.ListItems(ctx, as(token, &apiv1.ListItemsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Msg.GetItems()) != 1 || res.Msg.GetItems()[0].GetTitle() != "first" {
+		t.Fatalf("items %v, want the first one only", res.Msg.GetItems())
+	}
+}
+
+func TestCreateItemNeedsAnIDOfTheOutboxForm(t *testing.T) {
+	e := newEnv(t)
+	_, token := e.signIn(t, "tester", "admin")
+	for _, id := range []string{"", "short", strings.Repeat("a", 65), "not/an-id-of-the-outbox-form"} {
+		_, err := e.client.CreateItem(context.Background(), as(token, &apiv1.CreateItemRequest{Id: id, Title: "first"}))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("id %q: err %v, want invalid_argument", id, err)
+		}
+	}
+}
+[[- end]]
 [[- if .ACL.ResourceGrants]]
 
 func TestGrantShowsThatItemOnly(t *testing.T) {
@@ -208,7 +294,7 @@ func TestGrantShowsThatItemOnly(t *testing.T) {
 	_, admin := e.signIn(t, "tester", "admin")
 	var ids []string
 	for _, title := range []string{"first", "second"} {
-		res, err := e.client.CreateItem(ctx, as(admin, &apiv1.CreateItemRequest{Title: title}))
+		res, err := e.client.CreateItem(ctx, as(admin, &apiv1.CreateItemRequest{[[if .Offline]]Id: newID(t), [[end]]Title: title}))
 		if err != nil {
 			t.Fatal(err)
 		}

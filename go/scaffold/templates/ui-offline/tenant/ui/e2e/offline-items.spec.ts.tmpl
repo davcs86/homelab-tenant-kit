@@ -1,0 +1,672 @@
+import { randomBytes } from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { [[if not .HasPassword]]atProvider, [[end]]member, [[if not .HasLocal]]memberRoleSkipReason, [[end]]origin, person, signIn } from './env';
+import { viewport, WIDTHS } from './views';
+
+// The sample's offline path (spec 2026-12-15 §11): an item added on /items/new is saved on the device, waits, and
+// reaches the server's list exactly once.
+
+const SAVED = "Saved on this phone. It will be sent when you're back online.";
+
+const newTitle = () => `Item ${randomBytes(4).toString('hex')}`;
+
+/** What this device holds for the one person signed in here: their items store and their outbox entries. */
+const onDevice = (page: Page) =>
+	page.evaluate(async (prefix) => {
+		const names = (await indexedDB.databases()).flatMap((d) =>
+			d.name?.startsWith(prefix) ? [d.name] : []
+		);
+		if (names.length !== 1)
+			throw new Error(`${names.length} databases for a person on this device`);
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open(names[0]);
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const all = (store: string) =>
+			new Promise<unknown[]>((resolve, reject) => {
+				const get = db.transaction(store).objectStore(store).getAll();
+				get.onsuccess = () => resolve(get.result);
+				get.onerror = () => reject(get.error);
+			});
+		try {
+			return { items: await all('items'), entries: await all('__outbox') };
+		} finally {
+			db.close();
+		}
+	}, 'tk:[[.Name]]:u:');
+
+type Held = { items: { title: string }[]; entries: { userId: string; body: { title: string } }[] };
+
+/** Every person's database on this device, by name: their items store and their outbox entries. */
+const everyone = (page: Page) =>
+	page.evaluate(async (prefix) => {
+		const held: Record<string, unknown> = {};
+		for (const { name } of await indexedDB.databases()) {
+			if (!name?.startsWith(prefix)) continue;
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open(name);
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const all = (store: string) =>
+				new Promise<unknown[]>((resolve, reject) => {
+					const get = db.transaction(store).objectStore(store).getAll();
+					get.onsuccess = () => resolve(get.result);
+					get.onerror = () => reject(get.error);
+				});
+			try {
+				held[name] = { items: await all('items'), entries: await all('__outbox') };
+			} finally {
+				db.close();
+			}
+		}
+		return held;
+	}, 'tk:[[.Name]]:u:') as Promise<Record<string, Held>>;
+
+/**
+ * What the device holds once a second person has added mine: the first person's change is still theirs alone, in
+ * their own database, and no database mixes two people's entries.
+ */
+async function expectApart(page: Page, first: string, title: string, mine: string) {
+	const held = Object.values(await everyone(page));
+	const theirs = held.filter((d) => JSON.stringify(d).includes(title));
+	expect(theirs).toHaveLength(1);
+	expect(theirs[0].items).toEqual([expect.objectContaining({ title })]);
+	expect(theirs[0].entries).toEqual([expect.objectContaining({ userId: first })]);
+	for (const d of held) expect(new Set(d.entries.map((e) => e.userId)).size).toBeLessThanOrEqual(1);
+	for (const d of held)
+		for (const e of d.entries) if (e.body.title === mine) expect(e.userId).not.toBe(first);
+}
+
+type Upload = { users: string[]; status: number };
+
+/** Records every upload that reaches the route: whose entries it carried and how it was answered. */
+async function recordUploads(context: BrowserContext, held: () => boolean = () => false) {
+	const uploads: Upload[] = [];
+	await context.route('**/offline/outbox', async (route) => {
+		if (held()) return route.abort('failed');
+		const { entries } = route.request().postDataJSON() as { entries: { userId: string }[] };
+		const response = await route.fetch();
+		uploads.push({ users: entries.map((e) => e.userId), status: response.status() });
+		await route.fulfill({ response });
+	});
+	return uploads;
+}
+
+type Marked = { e2eMark?: number };
+/** A mark on the document: it is gone once the document was loaded again. */
+const mark = (page: Page) => page.evaluate(() => ((window as unknown as Marked).e2eMark = 1));
+const marked = (page: Page) => page.evaluate(() => (window as unknown as Marked).e2eMark);
+
+/** Signs in on the sign-in page the app's own links led to, as a person does: no fresh load of /login. */
+async function signInHere(page: Page, who: typeof person) {
+	await expect(page).toHaveURL(/\/login(\?|$)/);
+[[- if .HasPassword]]
+	await page.getByLabel('Username').fill(who.username);
+	await page.getByLabel('Password').fill(who.password);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+[[- else]]
+	await atProvider(who);
+	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+[[- end]]
+}
+
+const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
+[[- if not .HasLocal]]
+
+/** The second person is the member: skips where roles.yaml has no role they could sign in with. */
+function needsMember() {
+	const reason = memberRoleSkipReason();
+	test.skip(reason !== undefined, reason);
+}
+[[- end]]
+
+/** Waits until this page's origin has an active worker, so the (offline) pages load with the network gone. */
+async function workerActive(page: Page) {
+	await page.evaluate(async () => {
+		const reg = await navigator.serviceWorker.ready;
+		const worker = reg.active!;
+		if (worker.state !== 'activated')
+			await new Promise<void>((resolve) =>
+				worker.addEventListener('statechange', () => worker.state === 'activated' && resolve())
+			);
+	});
+}
+
+/** The header's sync status, by the words it shows. */
+const status = (page: Page, words: string | RegExp) => page.getByRole('link', { name: words });
+
+/** Signs in, then adds an item on /items/new, with the network gone when offline is set. */
+async function addItem(page: Page, context: BrowserContext, title: string, offline: boolean) {
+	await signIn(page, person);
+	await workerActive(page);
+	// The status shows once the page has cached who is signed in, which the offline pages read.
+	await expect(status(page, 'Synced')).toBeVisible();
+	if (offline) await context.setOffline(true);
+	const res = await page.goto('/items/new');
+	if (offline) expect(res?.fromServiceWorker()).toBe(true);
+	await page.getByLabel('Title').fill(title);
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+}
+
+/** The server's list shows title exactly once. */
+async function listedOnce(page: Page, title: string) {
+	await page.goto('/items');
+	await expect(page.getByRole('cell', { name: title, exact: true })).toHaveCount(1);
+}
+
+/** Adds an item the API refuses: a title over the proto's 200 characters, past the field's own limit. */
+async function addRefused(page: Page) {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/items/new');
+	const field = page.getByLabel('Title');
+	await field.evaluate((el) => el.removeAttribute('maxlength'));
+	await field.fill('x'.repeat(201));
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	await expect(status(page, '1 not accepted')).toBeVisible();
+}
+
+test.afterEach(async ({ context }) => context.setOffline(false));
+
+for (const theme of ['light', 'dark'] as const) {
+	test.describe(`${theme} theme`, () => {
+		test.use({ colorScheme: theme });
+		test.beforeEach(async ({ context }) => {
+			await context.addCookies([{ name: 'tenantkit_theme', value: theme, url: origin }]);
+		});
+
+		test('Items and Add item, refused and saved, pass axe at 390, 980 and 1280 px', async ({
+			page
+		}) => {
+			await signIn(page, person);
+			const axe = async (where: string) => {
+				await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+				const { violations } = await new AxeBuilder({ page }).analyze();
+				expect.soft(violations, where).toEqual([]);
+			};
+			for (const width of WIDTHS) {
+				await page.setViewportSize(viewport(width));
+				await page.goto('/items');
+				await expect(page.getByRole('heading', { level: 1, name: 'Items' })).toBeVisible();
+				await axe(`Items at ${width} px`);
+				await page.goto('/items/new');
+				await page.getByRole('button', { name: 'Add item' }).click();
+				await expect(page.getByText('Check the fields with a message.')).toBeVisible();
+				await axe(`Add item, refused, at ${width} px`);
+				await page.getByLabel('Title').fill(newTitle());
+				await page.getByRole('button', { name: 'Add item' }).click();
+				await expect(page.getByText(SAVED)).toBeVisible();
+				await axe(`Add item, saved, at ${width} px`);
+			}
+		});
+	});
+}
+
+test('a blank title is refused on the device, and nothing is saved', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/items/new');
+	await page.getByLabel('Title').fill('   ');
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText('Check the fields with a message.')).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveAttribute('aria-invalid', 'true');
+	await expect(page.getByText(SAVED)).toBeHidden();
+	await expect(status(page, 'Synced')).toBeVisible();
+	expect(await onDevice(page)).toEqual({ items: [], entries: [] });
+});
+
+test('an item added offline is saved, waits, and reaches the list exactly once', async ({
+	page,
+	context
+}) => {
+	const title = newTitle();
+	await addItem(page, context, title, true);
+	await expect(status(page, 'Offline · 1 waiting')).toBeVisible();
+	const waiting = await onDevice(page);
+	expect(waiting.items).toEqual([expect.objectContaining({ title })]);
+	expect(waiting.entries).toHaveLength(1);
+	await context.setOffline(false);
+	await expect(status(page, 'Synced')).toBeVisible();
+	// The applied handler (lib/offline/collections.ts) removed the device's copy with the entry.
+	expect(await onDevice(page)).toEqual({ items: [], entries: [] });
+	await listedOnce(page, title);
+});
+
+test('when the answer to the first upload is lost, the second delivery adds nothing', async ({
+	page,
+	context
+}) => {
+	const title = newTitle();
+	await addItem(page, context, title, true);
+	await expect(status(page, 'Offline · 1 waiting')).toBeVisible();
+	const answers: string[] = [];
+	// The batch reaches the API and is applied; only its first answer is lost, so the outbox sends it again.
+	await context.route('**/offline/outbox', async (route) => {
+		const response = await route.fetch();
+		const { results } = (await response.json()) as { results: { result: string }[] };
+		answers.push(results.map((r) => r.result).join());
+		if (answers.length === 1) await route.abort('failed');
+		else await route.fulfill({ response });
+	});
+	await context.setOffline(false);
+	// The retry waits out the backoff of two failed sends: up to 2 s, then 4 s.
+	await expect(status(page, 'Synced')).toBeVisible({ timeout: 15_000 });
+	expect(answers).toEqual(['applied', 'duplicate']);
+	await context.unrouteAll();
+	await listedOnce(page, title);
+});
+
+test('the session ends mid-drain: "Sign in to sync", then "Synced" in every tab after signing in from its link', async ({
+	page,
+	context
+}) => {
+	const title = newTitle();
+	await addItem(page, context, title, true);
+	// A second open tab, on a page the worker serves with the network gone.
+	const second = await context.newPage();
+	await second.goto('/items/new');
+	await expect(status(second, 'Offline · 1 waiting')).toBeVisible();
+	let uploads = 0;
+	// The first upload is under way when the session ends: it leaves without the cookie, as the jar now has none.
+	await context.route('**/offline/outbox', async (route) => {
+		if (++uploads > 1) return route.continue();
+		await context.clearCookies();
+		const headers = await route.request().allHeaders();
+		delete headers.cookie;
+		const response = await route.fetch({ headers });
+		expect(response.status()).toBe(401);
+		await route.fulfill({ response });
+	});
+	await context.setOffline(false);
+	for (const tab of [page, second]) await expect(status(tab, 'Sign in to sync')).toBeVisible();
+	// Signed out, a tab is answered 401 once and sends nothing after it: not at the first backoff's 2 s either.
+	await page.waitForTimeout(2_500);
+	expect(uploads).toBeLessThanOrEqual(2);
+	expect((await onDevice(page)).entries).toHaveLength(1);
+	await context.unrouteAll();
+	for (const tab of [page, second]) await mark(tab);
+
+	await status(page, 'Sign in to sync').click();
+	await signInHere(page, person);
+	await expect(page).toHaveURL('/');
+	// The entry leaves the device once the upload is acknowledged.
+	await expect.poll(async () => (await onDevice(page)).entries).toEqual([]);
+	await expect(status(page, 'Synced')).toBeVisible();
+	await expect(status(second, 'Synced')).toBeVisible();
+[[- if .HasPassword]]
+	// The password form's redirect is the client's: the outbox resumed in the document that had paused.
+	expect(await marked(page), 'the tab that signed in was loaded again').toBe(1);
+[[- end]]
+	expect(await marked(second), 'the second tab was loaded again').toBe(1);
+	await listedOnce(page, title);
+});
+
+test("another person signs in from the status link: their own store, and the first person's change waits for them", async ({
+	page,
+	context
+}) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
+	const title = newTitle();
+	const mine = newTitle();
+	await addItem(page, context, title, true);
+	await expect(status(page, 'Offline · 1 waiting')).toBeVisible();
+	const first = ((await onDevice(page)).entries[0] as { userId: string }).userId;
+	const uploads = await recordUploads(context);
+	// The first person's session ends with the app open, and the next upload says so.
+	await context.clearCookies();
+	await context.setOffline(false);
+	await expect(status(page, 'Sign in to sync')).toBeVisible();
+	await mark(page);
+
+	await status(page, 'Sign in to sync').click();
+	await signInHere(page, member);
+	await expect(page).toHaveURL('/');
+	// The second person's own outbox: nothing of theirs waits, and nobody is asked to sign in.
+	await expect(status(page, 'Synced')).toBeVisible();
+	const asSecond = uploads.length;
+	await primary(page).getByRole('link', { name: 'Add item', exact: true }).click();
+	await page.getByLabel('Title').fill(mine);
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	// Sent under their own session; whether the API takes it is their role's business.
+	await expect(status(page, /^(Synced|1 not accepted)$/)).toBeVisible();
+	await expectApart(page, first, title, mine);
+	expect(uploads.slice(asSecond).filter((u) => u.users.includes(first))).toEqual([]);
+
+	// The first person comes back the same way: a link, the sign-in page, and their change is sent once.
+	await context.clearCookies();
+	await primary(page).getByRole('link', { name: 'Items', exact: true }).click();
+	await signInHere(page, person);
+	await expect(page).toHaveURL('/items');
+	const applied = () => uploads.filter((u) => u.users.includes(first) && u.status === 200);
+	await expect.poll(applied).toHaveLength(1);
+	await expect(status(page, 'Synced')).toBeVisible();
+[[- if .HasPassword]]
+	expect(await marked(page), 'a sign-in loaded the document again').toBe(1);
+[[- end]]
+	await listedOnce(page, title);
+});
+
+test("another person signs in in a second tab: the first tab leaves the first person's store", async ({
+	page,
+	context
+}) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
+	const title = newTitle();
+	const mine = newTitle();
+	let held = true;
+	// No upload gets through while the first person is signed in: their change waits.
+	const uploads = await recordUploads(context, () => held);
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 waiting')).toBeVisible();
+	const first = ((await onDevice(page)).entries[0] as { userId: string }).userId;
+	await mark(page);
+
+	const second = await context.newPage();
+	await second.goto('/');
+	// The status shows once this tab's sign-out knows of the waiting change.
+	await expect(status(second, '1 waiting')).toBeVisible();
+	await primary(second).getByRole('button', { name: 'Sign out' }).click();
+	await second
+		.getByRole('alertdialog', { name: 'Sign out with unsent changes?' })
+		.getByRole('button', { name: 'Sign out and keep 1 change on this device' })
+		.click();
+	await expect(second).toHaveURL(/\/login/);
+	await signIn(second, member);
+	await expect(status(second, 'Synced')).toBeVisible();
+
+	// The first tab still showed the first person's page: it is loaded again, for whoever is signed in now.
+	await expect(status(page, 'Synced')).toBeVisible();
+	expect(await marked(page), 'the first tab kept its document').toBeUndefined();
+	held = false;
+	await page.getByLabel('Title').fill(mine);
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	await expect(status(page, /^(Synced|1 not accepted)$/)).toBeVisible();
+	await expectApart(page, first, title, mine);
+	// The route refuses the first person's entries under this session, should a tab still send them.
+	expect(uploads.filter((u) => u.users.includes(first) && u.status !== 409)).toEqual([]);
+
+	await context.clearCookies();
+	await primary(page).getByRole('link', { name: 'Items', exact: true }).click();
+	await signInHere(page, person);
+	await expect(page).toHaveURL('/items');
+	const applied = () => uploads.filter((u) => u.users.includes(first) && u.status === 200);
+	await expect.poll(applied).toHaveLength(1);
+	await expect(status(page, 'Synced')).toBeVisible();
+	await listedOnce(page, title);
+});
+
+test("an upload refused as another person's ends the first person's store on the page, whoever can be asked", async ({
+	page,
+	context
+}) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
+	const title = newTitle();
+	const mine = newTitle();
+	let held = true;
+	const uploads = await recordUploads(context, () => held);
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 waiting')).toBeVisible();
+	const first = ((await onDevice(page)).entries[0] as { userId: string }).userId;
+	let loads = 0;
+	page.on('load', () => loads++);
+	// This tab cannot learn who is signed in: only the route's refusal tells it.
+	await page.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
+
+	const second = await context.newPage();
+	await second.goto('/');
+	await expect(status(second, '1 waiting')).toBeVisible();
+	await primary(second).getByRole('button', { name: 'Sign out' }).click();
+	await second
+		.getByRole('alertdialog', { name: 'Sign out with unsent changes?' })
+		.getByRole('button', { name: 'Sign out and keep 1 change on this device' })
+		.click();
+	await expect(second).toHaveURL(/\/login/);
+	await signIn(second, member);
+	await expect(status(second, 'Synced')).toBeVisible();
+
+	// The first tab's next upload, on the browser's online event, is answered wrong_user.
+	held = false;
+	await context.setOffline(true);
+	await context.setOffline(false);
+	await expect(page.getByRole('heading', { name: 'Sign in needs a connection' })).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveCount(0);
+	expect(uploads.filter((u) => u.users.includes(first)).map((u) => u.status)).toEqual([409]);
+	await page.waitForTimeout(2_500);
+	expect(loads, 'the first tab was loaded again').toBe(0);
+	expect(uploads.filter((u) => u.users.includes(first))).toHaveLength(1);
+
+	// Opened afresh, the page is the second person's, from the record their own tab stored.
+	await page.goto('/items/new');
+	await page.getByLabel('Title').fill(mine);
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	await expect(status(page, /^(Synced|1 not accepted)$/)).toBeVisible();
+	await expectApart(page, first, title, mine);
+	expect(uploads.filter((u) => u.users.includes(first) && u.status !== 409)).toEqual([]);
+	expect(loads).toBe(1);
+	// The page is the right person's again: nothing asks for a reload.
+	await expect(page.getByText(/Someone else is signed in|updated in another tab/)).toHaveCount(0);
+});
+
+test("a refusal whose identity record cannot be removed still opens nothing of the first person's, and sends once", async ({
+	page,
+	context,
+	browser
+}) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
+	// The device refuses to delete the identity record, as storage that fails does.
+	await page.addInitScript(() => {
+		const real = IDBObjectStore.prototype.delete;
+		IDBObjectStore.prototype.delete = function (key) {
+			if (this.name === 'identity') throw new DOMException('refused', 'UnknownError');
+			return real.call(this, key);
+		};
+	});
+	const title = newTitle();
+	let held = true;
+	const uploads = await recordUploads(context, () => held);
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 waiting')).toBeVisible();
+	const first = ((await onDevice(page)).entries[0] as { userId: string }).userId;
+	let loads = 0;
+	page.on('load', () => loads++);
+	await page.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
+	const elsewhere = await browser.newContext({ baseURL: origin });
+	await signIn(await elsewhere.newPage(), member);
+	await context.clearCookies();
+	await context.addCookies(await elsewhere.cookies());
+	await elsewhere.close();
+
+	held = false;
+	await context.setOffline(true);
+	await context.setOffline(false);
+	const refused = page.getByRole('heading', { name: 'Sign in needs a connection' });
+	await expect(refused).toBeVisible();
+	// Past the first backoff's 2 s: one upload, one refusal, no second try and no reload.
+	await page.waitForTimeout(3_000);
+	expect(uploads.filter((u) => u.users.includes(first)).map((u) => u.status)).toEqual([409]);
+	expect(loads).toBe(0);
+	await expect(refused).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveCount(0);
+	expect((await onDevice(page)).entries).toEqual([expect.objectContaining({ state: 'waiting' })]);
+});
+
+test('a store another tab upgraded asks for a reload in its own words', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/items/new');
+	await expect(status(page, 'Synced')).toBeVisible();
+	// Another tab running a newer build opens the database at a higher version: this page's connection closes.
+	await page.evaluate(async (prefix) => {
+		const name = (await indexedDB.databases()).find((d) => d.name?.startsWith(prefix))!;
+		await new Promise<void>((resolve, reject) => {
+			const open = indexedDB.open(name.name!, name.version! + 1);
+			open.onsuccess = () => (open.result.close(), resolve());
+			open.onerror = () => reject(open.error);
+		});
+	}, 'tk:[[.Name]]:u:');
+	await page.getByLabel('Title').fill(newTitle());
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(
+		page.getByText('This app was updated in another tab. Reload to keep saving on this device.')
+	).toBeVisible();
+	await expect(page.getByText('Someone else is signed in on this device.')).toHaveCount(0);
+});
+
+test("after such a refusal the first person's cached identity opens nothing, online or off", async ({
+	page,
+	context,
+	browser
+}) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
+	const title = newTitle();
+	let held = true;
+	await recordUploads(context, () => held);
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 waiting')).toBeVisible();
+	await page.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
+	// The session becomes the second person's with no page of theirs open: the record stays the first person's.
+	const elsewhere = await browser.newContext({ baseURL: origin });
+	await signIn(await elsewhere.newPage(), member);
+	await context.clearCookies();
+	await context.addCookies(await elsewhere.cookies());
+	await elsewhere.close();
+
+	held = false;
+	await context.setOffline(true);
+	await context.setOffline(false);
+	await expect(page.getByRole('heading', { name: 'Sign in needs a connection' })).toBeVisible();
+	const record = () =>
+		page.evaluate(
+			(name) =>
+				new Promise((resolve, reject) => {
+					const open = indexedDB.open(name);
+					open.onerror = () => reject(open.error);
+					open.onsuccess = () => {
+						const get = open.result.transaction('identity').objectStore('identity').get('current');
+						get.onsuccess = () => (open.result.close(), resolve(get.result ?? null));
+						get.onerror = () => reject(get.error);
+					};
+				}),
+			'tk:[[.Name]]:kit'
+		);
+	await expect.poll(record).toBeNull();
+	// The first person's change is still theirs, for their next sign-in.
+	expect((await onDevice(page)).entries).toEqual([expect.objectContaining({ state: 'waiting' })]);
+
+	await context.setOffline(true);
+	const res = await page.goto('/items/new');
+	expect(res?.fromServiceWorker()).toBe(true);
+	await expect(page.getByRole('heading', { name: 'Sign in needs a connection' })).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveCount(0);
+});
+
+test('the identity cached for one person never opens their store on a page rendered for another', async ({
+	page,
+	context
+}) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
+	await signIn(page, person);
+	await expect(status(page, 'Synced')).toBeVisible();
+	// The first person's session ends, their identity still cached; then the server cannot say who is signed in.
+	await context.clearCookies();
+	await context.route('**/offline/identity', (route) => route.fulfill({ status: 503, body: '' }));
+	await signIn(page, member);
+	await primary(page).getByRole('link', { name: 'Add item', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Sign in needs a connection' })).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveCount(0);
+
+	await context.unrouteAll();
+	await page.goto('/items/new');
+	await expect(status(page, 'Synced')).toBeVisible();
+	await expect(page.getByLabel('Title')).toBeVisible();
+});
+
+test('a change the API refuses is not accepted, and Discard removes it', async ({ page }) => {
+	await addRefused(page);
+	await status(page, '1 not accepted').click();
+	await expect(page).toHaveURL('/offline/sync');
+	await expect(page.getByText(/^This couldn't be saved to your account: /)).toHaveText(
+		/^This couldn't be saved to your account: .*title.*\. It's kept here until you discard it\.$/,
+		{ useInnerText: true }
+	);
+	await page.getByRole('button', { name: 'Discard' }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+	await expect(page.getByText('Nothing is waiting to be sent.')).toBeVisible();
+});
+
+test('a change whose upload keeps failing on the server is stuck after five attempts, and Try again sends it', async ({
+	page,
+	context
+}) => {
+	test.setTimeout(120_000);
+	const title = newTitle();
+	let attempts = 0;
+	// The API cannot be made to fail on demand, so the route's answer stands in for an internal error.
+	await context.route('**/offline/outbox', async (route) => {
+		attempts++;
+		const { entries } = route.request().postDataJSON() as { entries: { id: string }[] };
+		await route.fulfill({
+			json: {
+				results: entries.map((e, i) => ({
+					id: e.id,
+					result: i === 0 ? 'server_error' : 'not_attempted'
+				}))
+			}
+		});
+	});
+	await addItem(page, context, title, false);
+	await expect(status(page, '1 not accepted')).toBeVisible({ timeout: 60_000 });
+	expect(attempts).toBe(5);
+	await status(page, '1 not accepted').click();
+	await expect(
+		page.getByText(
+			"Something went wrong on our side and this hasn't been sent. Try again, or discard it."
+		)
+	).toBeVisible();
+	await context.unrouteAll();
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.getByText('Nothing is waiting to be sent.')).toBeVisible();
+	await listedOnce(page, title);
+});
+
+test('signing out with a refused change asks first, and the change is still here at the next sign-in', async ({
+	page
+}) => {
+	await addRefused(page);
+	const signOut = () =>
+		page
+			.getByRole('navigation', { name: 'Primary' })
+			.getByRole('button', { name: 'Sign out' })
+			.click();
+	const dialog = page.getByRole('alertdialog', { name: 'Sign out with unsent changes?' });
+	await signOut();
+	await expect(dialog.getByRole('button', { name: 'Stay' })).toBeVisible();
+	await dialog.getByRole('button', { name: 'Stay' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(status(page, '1 not accepted')).toBeVisible();
+	await signOut();
+	await dialog.getByRole('button', { name: 'Sign out and keep 1 change on this device' }).click();
+	await expect(page).toHaveURL(/\/login/);
+	await signIn(page, person);
+	await expect(status(page, '1 not accepted')).toBeVisible();
+	await page.goto('/offline/sync');
+	await expect(page.getByText(/^This couldn't be saved to your account: /)).toBeVisible();
+});

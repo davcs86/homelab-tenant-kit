@@ -222,9 +222,14 @@ func (p *goPackage) writeTS(gen *protogen.Plugin) {
 	for _, c := range consts {
 		ts.P("export const ", c, " = ", strconv.Quote(p.perms[c]), ";")
 	}
-	if len(consts) == 0 {
-		ts.P("export {};")
+	var replay []string
+	for _, m := range p.methods {
+		if m.access.Replay {
+			replay = append(replay, strconv.Quote(m.procedure))
+		}
 	}
+	slices.Sort(replay)
+	ts.P("export const replayProcedures: readonly string[] = [", strings.Join(replay, ", "), "];")
 }
 
 func (p *goPackage) write(gen *protogen.Plugin) error {
@@ -285,6 +290,9 @@ func accessLiteral(a rpc.MethodAccess) string {
 	}
 	if a.MCPTool {
 		parts = append(parts, "MCPTool: true")
+	}
+	if a.Replay {
+		parts = append(parts, "Replay: true")
 	}
 	return strings.Join(parts, ", ")
 }

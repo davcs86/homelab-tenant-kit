@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test';
+import { routePattern } from '../src/lib/offline/route-pattern';
+import { keepLabel, planSignOut } from '../src/lib/offline/sign-out';
+import { afterReopen, lostBy, lostSentence } from '../src/lib/offline/storage-lost';
+
+// The offline shell's pure parts, without a browser: which paths an (offline) route answers, and sign-out's plan.
+
+test('a route id becomes the pattern of the paths it answers', () => {
+	const cases: [string, string[], string[]][] = [
+		['/(offline)/rides', ['/rides', '/rides/'], ['/rides/1', '/ride', '/(offline)/rides']],
+		['/(offline)/rides/[id]', ['/rides/7', '/rides/a-b'], ['/rides', '/rides/7/edit', '/rides/']],
+		['/(offline)/rides/[[ "[[" ]]page]]', ['/rides', '/rides/2'], ['/rides/2/3']],
+		['/(offline)/files/[...path]', ['/files', '/files/a', '/files/a/b/c'], ['/filesx']],
+		['/(offline)/rides/v[id]', ['/rides/v7'], ['/rides/7']],
+		['/(offline)', ['/'], ['/rides']]
+	];
+	for (const [id, matches, misses] of cases) {
+		const re = routePattern(id);
+		for (const path of matches) expect(re.test(path), `${id} answers ${path}`).toBe(true);
+		for (const path of misses) expect(re.test(path), `${id} does not answer ${path}`).toBe(false);
+	}
+});
+
+type Calls = { destroyed: number; stopped: number; cleared: number };
+
+function stub(o: { kick?: () => Promise<void>; entries?: () => Promise<unknown[]> }) {
+	const calls: Calls = { destroyed: 0, stopped: 0, cleared: 0 };
+	const deps = {
+		outbox: { kick: o.kick ?? (async () => undefined), stop: () => void calls.stopped++ },
+		store: {
+			entries: o.entries ?? (async () => []),
+			destroy: async () => void calls.destroyed++
+		},
+		clearIdentity: async () => void calls.cleared++
+	};
+	return { deps, calls };
+}
+
+test('sign-out deletes the local data only when the store reads back empty', async () => {
+	const empty = stub({});
+	expect(await planSignOut(empty.deps)).toEqual({ kind: 'cleared' });
+	expect(empty.calls).toEqual({ destroyed: 1, stopped: 1, cleared: 1 });
+
+	const left = stub({ entries: async () => [{}, {}] });
+	expect(await planSignOut(left.deps)).toEqual({ kind: 'keep', count: 2 });
+	expect(left.calls).toEqual({ destroyed: 0, stopped: 0, cleared: 0 });
+});
+
+test('a store that cannot be read keeps everything and signs out', async () => {
+	const unreadable = stub({
+		entries: () => Promise.reject(new Error('storage_unavailable'))
+	});
+	expect(await planSignOut(unreadable.deps)).toEqual({ kind: 'unknown' });
+	expect(unreadable.calls.destroyed).toBe(0);
+	expect(unreadable.calls.cleared).toBe(0);
+});
+
+test('a last attempt that fails or hangs goes on to count what is left', async () => {
+	const failed = stub({
+		kick: () => Promise.reject(new Error('down')),
+		entries: async () => [{}]
+	});
+	expect(await planSignOut(failed.deps)).toEqual({ kind: 'keep', count: 1 });
+	expect(failed.calls.destroyed).toBe(0);
+
+	const hanging = stub({
+		kick: () => new Promise<void>(() => undefined),
+		entries: async () => [{}]
+	});
+	const started = Date.now();
+	expect(await planSignOut({ ...hanging.deps, timeoutMs: 50 })).toEqual({ kind: 'keep', count: 1 });
+	expect(Date.now() - started).toBeLessThan(5_000);
+	expect(hanging.calls.destroyed).toBe(0);
+});
+
+test('the sign-out action counts the changes it keeps', () => {
+	expect(keepLabel(1)).toBe('Sign out and keep 1 change on this device');
+	expect(keepLabel(3)).toBe('Sign out and keep 3 changes on this device');
+});
+
+test('a store closed for another person says so, and an upgrade keeps its own sentence', () => {
+	expect(lostBy(true)).toBe('other_user');
+	expect(lostBy(false)).toBe('updated');
+	expect(lostSentence('other_user')).toBe('Someone else is signed in on this device.');
+	expect(lostSentence('other_user')).not.toContain('updated in another tab');
+	expect(lostSentence('updated')).toBe(
+		'This app was updated in another tab. Reload to keep saving on this device.'
+	);
+});
+
+test('opening a store for the right person clears only the other-person alert', () => {
+	expect(afterReopen('other_user')).toBe(false);
+	expect(afterReopen('updated')).toBe('updated');
+	expect(afterReopen(false)).toBe(false);
+});

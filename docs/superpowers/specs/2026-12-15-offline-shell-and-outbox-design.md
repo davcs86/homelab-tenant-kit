@@ -109,10 +109,11 @@ imports after registering its own listeners; its default does nothing. A slot li
   `+layout.server.ts` or `+server.ts` under the group. For a navigation to one of them the worker tries the network
   for 3 s, then answers with the cached shell; the client router renders the route from the URL.
 - **Every other navigation** goes to the network only. When it fails, the worker answers with a kit page: "You are
-  offline", listing the offline routes (the group's entries in the tenant's `nav.ts`).
+  offline", listing the offline routes (the kit's `/offline/sync`, then the group's entries in the tenant's `nav.ts`).
 - **Reading the server from an offline page.** No server load, but a page may `fetch` the tenant's own JSON
   endpoints, which live outside the group under `/api/` (tenant-owned `+server.ts` files, session required). The
-  kit's `signedIn` handle answers 401 there, not the redirect to `/login`, so client code can tell. The worker never
+  kit's `signedIn` handle answers 401 there (and at `/offline/identity` and `/offline/outbox`; every other path,
+  `/offline/sync` included, still redirects to `/login`), so client code can tell. The worker never
   caches them; what a page keeps, it puts in the local store.
 - **Never cached:** any HTML but the shell, `__data.json`, any response to a request with a body, anything under
   `/offline/` (§ 3, § 4). The shell holds no person's data.
@@ -128,8 +129,8 @@ Icons are tenant-owned files under `ui/static/icons/` (192, 512, maskable 512), 
 
 ### 3. Who is signed in, offline
 
-Kit-owned `GET /offline/identity` (session required; without one it answers 401, as `/offline/outbox` does, where
-other paths redirect to `/login`) returns `{userId, username, permissions, sessionExpiresAt, sliding}`, the last two from `WhoAmI`'s existing
+Kit-owned `GET /offline/identity` (session required; without one it answers 401, as `/offline/outbox` and `/api/`
+do; every other path, the `(offline)` pages included, redirects to `/login`) returns `{userId, username, permissions, sessionExpiresAt, sliding}`, the last two from `WhoAmI`'s existing
 `expires_at` and `sliding`. The shell calls it on
 every online start and stores the answer in the kit's own IndexedDB database. Offline, the shell and the offline
 routes read that record.
@@ -138,11 +139,30 @@ routes read that record.
 - The record is a display aid and a partition key, never an authority: every upload is authorized by the API.
 - Local data is partitioned by user: one database per `(app, userId)`. Another person signing in on the device opens
   their own database and cannot reach the first one's through the UI.
+- **The open store is the server-known user's.** The `(app)` layout's server load returns the session's user id, and
+  the shell opens that user's database or none. The identity record stands in only when the server gave no answer
+  (no network, a timeout, a 5xx), never against a user the server named to this document. A sign-in in the same
+  document reopens the store for the person it names. When a server answer says the session is not the open
+  store's user, the outbox ends, sends nothing more, and the page's handle on that database is closed; the first
+  user's database is kept as it is. `/offline/identity` naming another user (asked when another tab announces its
+  sign-in) loads the document again for that person. An upload answered `wrong_user` names nobody: the document is
+  not loaded again, the identity record is removed if it is still the first user's (compared and deleted in one
+  transaction; whether or not that succeeds, the record opens nothing in this document again), and the `(offline)`
+  pages show "Sign in needs a connection" until the server names who is signed in. A page still holding the closed
+  store is told "Someone else is signed in on this device." with Reload, not the "updated in another tab" sentence
+  of a schema upgrade; the notice goes once a store is open for the right person.
 - **Sign-out** (online): the outbox is drained first. Empty: that user's database and identity record are deleted.
   Not empty (uploads refused or failing): the person chooses "Sign out and keep N changes on this device" or "Stay".
+  After "Sign out and keep" that user's database and identity record stay on the device. With a network every page
+  redirects to `/login`; with none, the `(offline)` pages still open on that record, so whoever holds the device can
+  read and add to that user's local data until they sign in again and the outbox is emptied (§ 8).
 - **Session ended while offline or mid-drain** (the route answers 401): the outbox pauses in state `sign_in`, the
   sync status says so, and it resumes after a sign-in as the same `userId`. Entries of another user are never sent:
   each entry carries its `userId`, and the route refuses a batch whose entries do not match the session's user.
+  `sign_in` ends only on `/offline/identity` naming the same user. The outbox asks it when it starts, on the `online`
+  event and when the page becomes visible; a tab that is answered tells the others
+  (`BroadcastChannel`, else they poll the identity record), and each of them asks for itself. A tab in `sign_in`
+  gives up the drain lease, so a tab that is signed in drains.
 
 ### 4. Local store and outbox (browser)
 
@@ -190,8 +210,8 @@ extend google.protobuf.MethodOptions { Replay replay = 50003; }
 ```
 
 Code generation refuses it on a streaming method and on one whose `access` is `public` or `service`.
-`protoc-gen-tenantkit` adds the marked methods to `permissions.gen.go` (`ReplayMethods`) and writes
-`ui/src/lib/gen/replay.gen.ts` (method name → descriptor) for the route.
+`protoc-gen-tenantkit` sets `Replay: true` on the marked methods' entries in the generated `Methods` table
+(`rpc.MethodAccess.Replay`) and lists their procedures in `permissions.gen.ts` as `replayProcedures` for the route.
 
 **Route.** Kit-owned `POST /offline/outbox` on the UI server; session required, behind `originGuard` as every POST.
 Body `{entries: [{id, userId, method, body, createdAt}]}`, at most 50 entries. For each, in order:
@@ -214,7 +234,7 @@ The route holds no state and may be retried whole.
 
 **API.** A step in `go/rpc`'s chain, after authorization, for calls that carry `Idempotency-Key`:
 
-- Honoured only when the method is in `ReplayMethods` and the principal is a user authenticated by a session beside
+- Honoured only when the method has `MethodAccess.Replay` and the principal is a user authenticated by a session beside
   the internal token. Any other call carrying the header is refused (`idempotency_key_not_supported`): a caller that
   believes it is protected and is not would be worse than a refusal. The key must be 22–64 characters of
   `[A-Za-z0-9_-]`.
@@ -229,7 +249,7 @@ The route holds no state and may be retried whole.
   response, commits, and hands the response back. The callback returns the response because the alternative, a
   transaction the chain commits after the handler returns, would deadlock SQLite's single writer connection the
   first time a handler touched `db.Writer()` (`go/store/store.go`). Store functions called inside therefore take the
-  `*sql.Tx`. The chain gains the store (`rpc.WithReplay(db, ReplayMethods)`, wired in the kit-owned `main.go`). Only
+  `*sql.Tx`. The chain gains the store (`rpc.WithReplay(db)`, wired in the kit-owned `main.go`). Only
   a success is stored; a refused call leaves nothing, so its retry runs again and is refused again.
 - A replay-marked handler that returns success for a keyed call without having used `rpc.ReplayTx` fails the call
   with `internal` and one ERROR line naming the method: a programming error, caught by the tenant's first test of

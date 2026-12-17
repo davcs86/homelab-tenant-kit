@@ -210,13 +210,18 @@ func (c Config) UnlinkOff() bool { return c.AdminCLI.Unlink != nil && !*c.AdminC
 // API's RPCs and the admin CLI stay. public_paths (v1.4) are the tenant's paths an anonymous visitor reaches besides
 // the kit's: an exact path, or a pattern ending in /* for every path below it. e2e_role (v1.4.2) is the role without
 // user administration scripts/ui-e2e.sh gives the people its tests sign in: the member's, and the person's when no
-// role manages users; unset, the first such role api/acl/roles.yaml lists.
+// role manages users; unset, the first such role api/acl/roles.yaml lists. offline (v1.5, spec 2026-12-15 §1) adds the
+// kit's service worker, the (offline) route group and the outbox's routes; it is set at tenantkit new only.
 type UI struct {
 	UserScreens *bool    `yaml:"user_screens"`
 	TokenScreen *bool    `yaml:"token_screen"`
 	PublicPaths []string `yaml:"public_paths"`
 	E2ERole     string   `yaml:"e2e_role"`
+	Offline     *bool    `yaml:"offline"`
 }
+
+// Offline reports whether ui.offline is true.
+func (c Config) Offline() bool { return c.UI.Offline != nil && *c.UI.Offline }
 
 // UserScreens reports whether the UI renders the users and roles screens: unless ui.user_screens is false.
 func (c Config) UserScreens() bool { return c.UI.UserScreens == nil || *c.UI.UserScreens }
@@ -464,7 +469,7 @@ func (c Config) validate() error {
 	for _, k := range []struct {
 		key string
 		set bool
-	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}, {"ui.public_paths", c.UI.PublicPaths != nil}, {"ui.e2e_role", c.UI.E2ERole != ""}} {
+	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}, {"ui.public_paths", c.UI.PublicPaths != nil}, {"ui.e2e_role", c.UI.E2ERole != ""}, {"ui.offline", c.UI.Offline != nil}} {
 		if k.set && !slices.Contains(c.Parts, "ui") {
 			errs = append(errs, fmt.Errorf("%s is set but parts has no ui", k.key))
 		}

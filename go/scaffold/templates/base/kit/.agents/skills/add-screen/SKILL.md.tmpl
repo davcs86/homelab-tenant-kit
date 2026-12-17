@@ -64,6 +64,15 @@ Three files under `ui/src/lib/slots/` are yours, written once with a default tha
 `..` segment and a repeat are refused. Put a public page outside `(app)/`, whose layout still sends a visitor without
 a session to `/login`, and never assume a signed-in person there. Unset, the kit's set is unchanged.
 
+A public page calls the API through `server().api.anonymous()` and nothing else: its clients send no credential, so
+the API sees an anonymous caller and only methods whose access is `public` answer. `forRequest` and `forService` send
+the UI server's internal token, which would give a page open to the internet the UI server's privilege. The API cannot
+see the visitor's address on an anonymous call; throttle such a page with the manifest's `rate_limits`.
+
+With `ui: {offline: true}` a fourth slot, `worker.ts`, holds worker code of your own, and the layout slot is also
+handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and the sign-out that keeps unsent changes. A screen that must work with no connection goes under
+`ui/src/routes/(offline)/`: the `add-offline-screen` skill.
+
 ## Steps
 
 1. **Contract first.** If the screen needs a method the API lacks, add it to `proto/<pkg>/v1/` with its access

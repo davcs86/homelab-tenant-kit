@@ -21,6 +21,7 @@ service ReportService {
   // Permission with a resource field.
   rpc UpdateReport(UpdateReportRequest) returns (UpdateReportResponse) {
     option (tenantkit.auth.v1.access) = {permission: "report:write"};
+    option (tenantkit.auth.v1.replay) = {};
   }
 
   rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {

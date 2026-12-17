@@ -9,6 +9,7 @@ export { createApiClient, type ApiClient, type ApiClientOptions, type Clients } 
 export { auth, sessionHandle, type User } from './auth.js';
 export { deviceLabel } from './device-label.js';
 export { healthRoutes } from './health.js';
+export { offlineRoutes } from './offline.js';
 export {
 	createOidcFlow,
 	safeReturnTo,

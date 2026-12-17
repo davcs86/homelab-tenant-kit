@@ -122,6 +122,7 @@ func TestTenantFilesSinceIsComplete(t *testing.T) {
 		t.Fatalf("tenant-owned templates %v: %v", templateFiles, err)
 	}
 	renderedTemplates := map[string]bool{}
+	v100Any := map[string]bool{}
 	for _, d := range digests {
 		name := strings.TrimSuffix(filepath.Base(d), ".digests")
 		b, err := os.ReadFile(d)
@@ -132,6 +133,7 @@ func TestTenantFilesSinceIsComplete(t *testing.T) {
 		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 			if f := strings.SplitN(line, "  ", 3); len(f) == 3 && f[1] == "tenant" {
 				v100[f[2]] = true
+				v100Any[f[2]] = true
 			}
 		}
 		for p := range tenantFilesSince {
@@ -169,9 +171,35 @@ func TestTenantFilesSinceIsComplete(t *testing.T) {
 			}
 		}
 	}
+	// A key added after v1.0.0 renders its tenant-owned templates only in the covering configurations that set it.
+	for name, b := range coveringSet(t) {
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		files, err := Render(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := newData(cfg)
+		for _, f := range files {
+			if f.Owner != Tenant {
+				continue
+			}
+			if _, listed := tenantFilesSince[f.Path]; !listed && !v100Any[f.Path] {
+				t.Errorf("%s: %s is tenant-owned and in no v1.0.0 render; list it in tenantFilesSince", name, f.Path)
+			}
+			for _, tf := range templateFiles {
+				rel := strings.TrimSuffix(strings.Join(strings.Split(tf, "/")[3:], "/"), ".tmpl")
+				if strings.NewReplacer("__name__", d.Name, "__pkg__", d.Pkg).Replace(rel) == f.Path {
+					renderedTemplates[tf] = true
+				}
+			}
+		}
+	}
 	for _, tf := range templateFiles {
 		if !renderedTemplates[tf] {
-			t.Errorf("no configuration with v1.0.0 digests renders %s", tf)
+			t.Errorf("no covering configuration renders %s", tf)
 		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(tenantFilesSince)) {

@@ -14,9 +14,10 @@ service [[.Service]] {
     option (tenantkit.auth.v1.access) = {public: true};
   }
 
-  // Adds an item.
+  // Adds an item.[[if .Offline]] The UI's outbox may send it again: it answers the first call's response.[[end]]
   rpc CreateItem(CreateItemRequest) returns (CreateItemResponse) {
-    option (tenantkit.auth.v1.access) = {permission: "item:write"};
+    option (tenantkit.auth.v1.access) = {permission: "item:write"};[[if .Offline]]
+    option (tenantkit.auth.v1.replay) = {};[[end]]
   }
 
   // Lists the items the caller may see. Also an MCP tool, served when tenantkit.yaml's parts hold mcp.
@@ -44,7 +45,12 @@ message CreateItemRequest {
   string title = 1 [(buf.validate.field).string = {
     min_len: 1
     max_len: 200
-  }];
+  }];[[if .Offline]]
+  // Chosen by the client, which may be offline. A taken id is refused (already_exists), never replaced.
+  string id = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{22,64}$"
+  ];[[end]]
 }
 
 message CreateItemResponse {

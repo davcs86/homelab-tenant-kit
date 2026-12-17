@@ -51,7 +51,7 @@ func TestKitMigration0005AddsUpdatedAt(t *testing.T) {
 }
 
 // TestMigration0005SetsUpdatedAtToCreatedAt: a v1.3.0 database's users get updated_at equal to their created_at, every
-// other column of theirs unchanged, and the full kit stream runs on to version 6.
+// other column of theirs unchanged, and the full kit stream runs on to version 7.
 func TestMigration0005SetsUpdatedAtToCreatedAt(t *testing.T) {
 	for _, driver := range []string{"sqlite", "postgres"} {
 		t.Run(driver, func(t *testing.T) {
@@ -82,8 +82,8 @@ func TestMigration0005SetsUpdatedAtToCreatedAt(t *testing.T) {
 			if !slices.EqualFunc(got, want, slices.Equal) {
 				t.Errorf("updated_at %q, want %q", got, want)
 			}
-			if v := rowsOf(t, db, `SELECT version FROM tenantkit_schema_version WHERE stream = 'kit'`)[0][0]; v != "6" {
-				t.Errorf("kit stream at version %s, want 6", v)
+			if v := rowsOf(t, db, `SELECT version FROM tenantkit_schema_version WHERE stream = 'kit'`)[0][0]; v != "7" {
+				t.Errorf("kit stream at version %s, want 7", v)
 			}
 		})
 	}

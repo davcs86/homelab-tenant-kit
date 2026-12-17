@@ -2,3 +2,4 @@
 
 export const PermReportRead = "report:read";
 export const PermReportWrite = "report:write";
+export const replayProcedures: readonly string[] = ["/ref.v1.ReportService/UpdateReport"];

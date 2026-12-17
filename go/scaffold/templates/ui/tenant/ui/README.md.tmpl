@@ -34,3 +34,20 @@ From `ui/`, with Go, Node 24 and pnpm:
   address the API's sign-in limit counts by is wrong: set `XFF_DEPTH` in the `ui` service's env in
   `platform-tenant.yml` to the number of proxies.
 - `ORIGIN`, `API_BASE_URL` and `INTERNAL_API_TOKEN` come from the manifest; the UI refuses to start without them.
+[[- if .Offline]]
+
+## Offline
+
+`tenantkit.yaml` sets `ui: {offline: true}`: pages under `src/routes/(offline)/` load from the kit's service worker
+with no network, keep their data in the browser and queue their writes in an outbox, sent when the network and a
+session allow (the kit's `add-offline-screen` skill). Known limits:
+
+- What the device keeps is plaintext in the browser profile, in one IndexedDB database per person signed in there.
+  Anyone with the unlocked device and its browser can read it, as they could the signed-in app. Signing out removes it
+  once nothing is left to send.
+- The browser may evict stored data, unsent changes included. The app asks it to keep them, and the sync sheet says
+  "The browser may remove unsent changes" when it declined.
+- A browser without service workers (some iOS web views, Bluefy for one) gets no offline shell: its pages need the
+  network to load. The outbox still keeps and sends changes once a page is open.
+- Chrome on Android runs no timers while the app is hidden: waiting changes are sent when it is shown again.
+[[- end]]

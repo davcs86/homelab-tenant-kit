@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -343,4 +344,81 @@ func ManifestMemLimit(dir, service string) (string, error) {
 		return "", fmt.Errorf("%s: services.%s.mem_limit is not a size the platform schema accepts (%s)", ManifestFile, service, pattern)
 	}
 	return have.(string), nil
+}
+
+// offlineBodyLimit is the least body_limit ui.offline needs on a UI route: the outbox's batch is up to 56 KB.
+const offlineBodyLimit = 64_000
+
+// sizeUnits are the byte multiples of the units the platform schema's size pattern has today.
+var sizeUnits = map[string]int64{"": 1, "B": 1, "KB": 1000, "MB": 1000_000, "KiB": 1 << 10, "MiB": 1 << 20}
+
+// sizeStringPattern is the platform schema's pattern for a size written as a string, nil when the schema has none.
+func sizeStringPattern() *regexp.Regexp {
+	var s struct {
+		Defs struct {
+			Size struct {
+				OneOf []struct {
+					Pattern string `json:"pattern"`
+				} `json:"oneOf"`
+			} `json:"size"`
+		} `json:"$defs"`
+	}
+	if json.Unmarshal(vendoredSchema(), &s) != nil {
+		return nil
+	}
+	for _, alt := range s.Defs.Size.OneOf {
+		if re, err := regexp.Compile(alt.Pattern); alt.Pattern != "" && err == nil {
+			return re
+		}
+	}
+	return nil
+}
+
+var sizeParts = regexp.MustCompile(`^([0-9]+)([A-Za-z]*)$`)
+
+// sizeBytes reads a manifest size as bytes: an integer, or a string the schema's size pattern accepts with a unit this
+// kit knows. A unit the schema gains later reads as not ok, so check names it rather than misreading it.
+func sizeBytes(v any) (int64, bool) {
+	switch v := v.(type) {
+	case int:
+		return int64(v), true
+	case string:
+		re := sizeStringPattern()
+		m := sizeParts.FindStringSubmatch(v)
+		if re == nil || !re.MatchString(v) || m == nil {
+			return 0, false
+		}
+		unit, known := sizeUnits[m[2]]
+		n, err := strconv.ParseInt(m[1], 10, 64)
+		if !known || err != nil {
+			return 0, false
+		}
+		return n * unit, true
+	}
+	return 0, false
+}
+
+// offlineBodyLimitProblems names each route to the ui service in platform-tenant.yml whose body_limit is under 64KB.
+func offlineBodyLimitProblems(dir string) []string {
+	b, err := os.ReadFile(filepath.Join(dir, ManifestFile))
+	if err != nil {
+		return nil // manifestProblems names it
+	}
+	var m struct {
+		Routes map[string]map[string]any `yaml:"routes"`
+	}
+	if yaml.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	var problems []string
+	for _, name := range slices.Sorted(maps.Keys(m.Routes)) {
+		r := m.Routes[name]
+		if r["service"] != "ui" {
+			continue
+		}
+		if n, ok := sizeBytes(r["body_limit"]); !ok || n < offlineBodyLimit {
+			problems = append(problems, fmt.Sprintf("%s: ui.offline needs routes.%s.body_limit of at least 64KB, for the outbox's batch of up to 56 KB", ManifestFile, name))
+		}
+	}
+	return problems
 }

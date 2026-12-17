@@ -1,0 +1,45 @@
+/** How long a sign-out waits for the outbox's last attempt before counting what is left. */
+export const KICK_TIMEOUT_MS = 10_000;
+
+/** What a sign-out leaves on the device: nothing, a known number of changes, or an unknown one kept as it is. */
+export type SignOutPlan =
+	{ kind: 'cleared' } | { kind: 'keep'; count: number } | { kind: 'unknown' };
+
+/**
+ * Sign-out's local half (spec 2026-12-15 §3): one last attempt to send, then the person's data is deleted only when
+ * the store reads back empty; a read or delete that fails keeps everything on the device.
+ */
+export async function planSignOut(o: {
+	outbox: { kick(): Promise<void>; stop(): void };
+	store: { entries(): Promise<unknown[]>; destroy(): Promise<void> };
+	clearIdentity: () => Promise<void>;
+	timeoutMs?: number;
+}): Promise<SignOutPlan> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	await Promise.race([
+		o.outbox.kick().catch(() => undefined),
+		new Promise<void>((resolve) => {
+			timer = setTimeout(resolve, o.timeoutMs ?? KICK_TIMEOUT_MS);
+		})
+	]);
+	clearTimeout(timer);
+	let count: number;
+	try {
+		count = (await o.store.entries()).length;
+	} catch {
+		return { kind: 'unknown' };
+	}
+	if (count > 0) return { kind: 'keep', count };
+	o.outbox.stop();
+	try {
+		await o.store.destroy();
+	} catch {
+		return { kind: 'unknown' };
+	}
+	await o.clearIdentity().catch(() => undefined);
+	return { kind: 'cleared' };
+}
+
+/** The sign-out dialog's action for count changes left on the device. */
+export const keepLabel = (count: number): string =>
+	`Sign out and keep ${count} ${count === 1 ? 'change' : 'changes'} on this device`;

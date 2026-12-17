@@ -1,0 +1,55 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { SyncSheet } from '@hom3lab/tenant-kit-ui';
+	import { names } from '../../../../lib/offline/collections.js';
+	import {
+		applyUpdate,
+		offline,
+		updateReady,
+		type Offline
+	} from '../../../../lib/offline/client.js';
+
+	// The sync sheet's page (PATTERNS P15): SyncStatus links here. Done goes back where the person came from.
+	let opened = $state<Offline>();
+	let open = $state(true);
+	let reloadNeeded = $state(false);
+
+	onMount(() => {
+		let unsubscribe: (() => void) | undefined;
+		let gone = false;
+		offline().then(
+			(o) => {
+				if (gone || 'reason' in o) return;
+				opened = o;
+				unsubscribe = o.outbox.status.subscribe((s) => (reloadNeeded = s.reloadNeeded));
+			},
+			() => undefined
+		);
+		return () => {
+			gone = true;
+			unsubscribe?.();
+		};
+	});
+
+	$effect(() => {
+		if (open) return;
+		if (history.length > 1) history.back();
+		else void goto('/');
+	});
+</script>
+
+<svelte:head>
+	<title>Sync</title>
+</svelte:head>
+
+{#if opened}
+	<SyncSheet
+		bind:open
+		outbox={opened.outbox}
+		store={opened.store}
+		{names}
+		updateReady={$updateReady || reloadNeeded}
+		onUpdate={applyUpdate}
+	/>
+{/if}

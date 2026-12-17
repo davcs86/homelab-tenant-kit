@@ -1,0 +1,599 @@
+import { describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { SyncSheet, SyncStatus } from '../src/lib/index.js';
+import type { Entry, Outbox, OutboxStatus, Store } from '../src/lib/offline/index.js';
+import { expectNoAxeViolations } from './axe.js';
+import { renderInMain, settled } from './render.js';
+
+const idle: OutboxStatus = {
+	state: 'idle',
+	waiting: 0,
+	refused: 0,
+	stuck: 0,
+	persisted: true,
+	reloadNeeded: false
+};
+
+const status = (over: Partial<OutboxStatus>): OutboxStatus => ({ ...idle, ...over });
+
+describe('SyncStatus', () => {
+	const cases: [string, Partial<OutboxStatus>, string][] = [
+		['synced', {}, 'Synced'],
+		['one waiting', { state: 'draining', waiting: 1 }, '1 waiting'],
+		['several waiting', { state: 'backing_off', waiting: 3 }, '3 waiting'],
+		['offline with entries', { state: 'offline', waiting: 2 }, 'Offline · 2 waiting'],
+		['offline with nothing waiting', { state: 'offline' }, 'Synced'],
+		['sign in', { state: 'sign_in', waiting: 2 }, 'Sign in to sync'],
+		['refused', { refused: 2 }, '2 not accepted'],
+		['stuck', { state: 'blocked', waiting: 4, stuck: 1 }, '1 not accepted'],
+		['stuck and refused', { stuck: 1, refused: 2, waiting: 1 }, '3 not accepted'],
+		['not accepted beats offline', { state: 'offline', waiting: 1, refused: 1 }, '1 not accepted'],
+		['sign in beats not accepted', { state: 'sign_in', refused: 1 }, 'Sign in to sync']
+	];
+
+	for (const [name, over, word] of cases) {
+		it(`says "${word}" with an icon (${name}) and passes axe`, async () => {
+			const screen = await renderInMain(SyncStatus, {
+				status: status(over),
+				href: '/offline/sync'
+			});
+			const link = screen.getByRole('link', { name: word, exact: true });
+			await expect.element(link).toBeVisible();
+			const el = link.element() as HTMLElement;
+			await expect.element(screen.getByRole('status')).toHaveTextContent(word);
+			expect(el.textContent?.trim()).toBe(word);
+			const icon = el.querySelector('svg');
+			expect(icon, 'an icon').not.toBeNull();
+			expect(icon!.getAttribute('aria-hidden')).toBe('true');
+			expect(el.getAttribute('href')).toBe(word === 'Sign in to sync' ? '/login' : '/offline/sync');
+			expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+			await expectNoAxeViolations('component');
+		});
+	}
+
+	it('replaces the sign-in link with the tenant sentence when sign-in is deferred', async () => {
+		const sentence = 'Sign in when you finish this ride.';
+		const screen = await renderInMain(SyncStatus, {
+			status: status({ state: 'sign_in', waiting: 2 }),
+			href: '/offline/sync',
+			deferSignIn: sentence
+		});
+		await expect.element(screen.getByText(sentence)).toBeVisible();
+		await expect.element(screen.getByText('Sign in to sync')).toBeVisible();
+		await expect.element(screen.getByRole('link')).not.toBeInTheDocument();
+		const region = screen.getByRole('status').element().textContent;
+		expect(region).toContain('Sign in to sync');
+		expect(region).toContain(sentence);
+		await expectNoAxeViolations('component');
+	});
+
+	it('keeps its link in the other states when sign-in is deferred', async () => {
+		const screen = await renderInMain(SyncStatus, {
+			status: status({ waiting: 1 }),
+			href: '/offline/sync',
+			deferSignIn: 'Sign in later.'
+		});
+		await expect.element(screen.getByRole('link', { name: '1 waiting' })).toBeVisible();
+		await expect.element(screen.getByText('Sign in later.')).not.toBeInTheDocument();
+	});
+});
+
+const entry = (over: Partial<Entry> & { id: string }): Entry => ({
+	userId: 'u1',
+	method: 'acme.v1.Rides/Add',
+	body: { secret: 'request-body-value' },
+	createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+	state: 'waiting',
+	attempts: 0,
+	serverErrors: 0,
+	...over
+});
+
+/** A store and an outbox over one list: `discard` and `retryStuck` change it and tell the status's listeners. */
+function fakes(entries: Entry[], start: OutboxStatus = idle) {
+	let current = start;
+	const listeners = new Set<(s: OutboxStatus) => void>();
+	const emit = (next: Partial<OutboxStatus> = {}) => {
+		current = { ...current, ...next };
+		listeners.forEach((l) => l(current));
+	};
+	const list = [...entries];
+	const store = {
+		entries: vi.fn(async () => [...list]),
+		discard: vi.fn(async (f: { group?: string; ids?: string[]; states?: Entry['state'][] }) => {
+			let n = 0;
+			for (let i = list.length - 1; i >= 0; i--) {
+				const e = list[i];
+				if (
+					(f.group === undefined || e.group === f.group) &&
+					(f.ids === undefined || f.ids.includes(e.id)) &&
+					(f.states === undefined || f.states.includes(e.state))
+				) {
+					list.splice(i, 1);
+					n++;
+				}
+			}
+			emit();
+			return n;
+		})
+	} as unknown as Store;
+	const outbox = {
+		status: {
+			subscribe(run: (s: OutboxStatus) => void) {
+				listeners.add(run);
+				run(current);
+				return () => listeners.delete(run);
+			}
+		},
+		retryStuck: vi.fn(async () => {}),
+		kick: vi.fn(async () => {})
+	} as unknown as Outbox;
+	return { store, outbox, emit, list };
+}
+
+const names = { 'acme.v1.Rides/Add': 'Add a ride' };
+const noop = () => {};
+
+describe('SyncSheet', () => {
+	it('lists waiting entries by display name and age, and a method without a name by its procedure', async () => {
+		const { store, outbox } = fakes(
+			[
+				entry({ id: 'a' }),
+				entry({ id: 'b', method: 'acme.v1.Rides/Remove', createdAt: new Date().toISOString() })
+			],
+			status({ state: 'draining', waiting: 2 })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect.element(sheet).toBeVisible();
+		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
+		await expect.element(sheet.getByText('5 minutes ago')).toBeVisible();
+		await expect.element(sheet.getByText('acme.v1.Rides/Remove')).toBeVisible();
+		await expect.element(sheet.getByText('just now')).toBeVisible();
+		await expect.element(sheet.getByText('Update ready')).not.toBeInTheDocument();
+		await expect
+			.element(sheet.getByText('The browser may remove unsent changes'))
+			.not.toBeInTheDocument();
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+	});
+
+	it('groups entries that share a group into one row with a count', async () => {
+		const { store, outbox } = fakes(
+			[
+				entry({ id: 'a', group: 'ride-1' }),
+				entry({ id: 'b', group: 'ride-1' }),
+				entry({ id: 'c', group: 'ride-1' }),
+				entry({ id: 'd', group: 'ride-2' }),
+				entry({ id: 'e' })
+			],
+			status({ state: 'draining', waiting: 5 })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect.element(sheet.getByText('3 changes')).toBeVisible();
+		expect(sheet.getByRole('listitem').elements()).toHaveLength(3);
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+	});
+
+	it('shows a refused entry with its sentence, Discard and Copy details; Discard asks first', async () => {
+		const { store, outbox, list } = fakes(
+			[
+				entry({
+					id: 'r1',
+					state: 'refused',
+					refusal: { name: 'ride_overlaps', field: 'started_at' }
+				}),
+				entry({ id: 'w1' })
+			],
+			status({ state: 'draining', waiting: 1, refused: 1 })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect
+			.element(
+				sheet.getByText(
+					"This couldn't be saved to your account: ride_overlaps (started_at). It's kept here until you discard it."
+				)
+			)
+			.toBeVisible();
+		await expect.element(sheet.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+		for (const name of ['Discard', 'Copy details']) {
+			const button = sheet.getByRole('button', { name }).element();
+			expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+		}
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+
+		await sheet.getByRole('button', { name: 'Discard' }).click();
+		const confirm = page.getByRole('alertdialog');
+		await expect.element(confirm).toBeVisible();
+		expect(store.discard).not.toHaveBeenCalled();
+		await settled(confirm.element());
+		await expect.element(confirm).toHaveAccessibleName('Discard Add a ride?');
+		await expectNoAxeViolations('component');
+		await confirm.getByRole('button', { name: 'Keep it' }).click();
+		await expect.element(confirm).not.toBeInTheDocument();
+		expect(store.discard).not.toHaveBeenCalled();
+		expect(list).toHaveLength(2);
+
+		await sheet.getByRole('button', { name: 'Discard' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+		expect(store.discard).toHaveBeenCalledExactlyOnceWith({ ids: ['r1'] });
+		await expect.element(sheet.getByText(/ride_overlaps/)).not.toBeInTheDocument();
+		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
+	});
+
+	it('shows a stuck entry with its sentence and Try again, Discard and Copy details', async () => {
+		const { store, outbox } = fakes(
+			[entry({ id: 's1', state: 'stuck', serverErrors: 5 })],
+			status({ state: 'blocked', stuck: 1 })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect
+			.element(
+				sheet.getByText(
+					"Something went wrong on our side and this hasn't been sent. Try again, or discard it."
+				)
+			)
+			.toBeVisible();
+		for (const name of ['Try again', 'Discard', 'Copy details']) {
+			await expect.element(sheet.getByRole('button', { name })).toBeVisible();
+		}
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+		await sheet.getByRole('button', { name: 'Try again' }).click();
+		expect(outbox.retryStuck).toHaveBeenCalledExactlyOnceWith('s1');
+	});
+
+	it('acts on every entry of a group row at once', async () => {
+		const { store, outbox } = fakes(
+			[
+				entry({ id: 'a', group: 'g', state: 'refused', refusal: { name: 'no' } }),
+				entry({ id: 'b', group: 'g', state: 'refused', refusal: { name: 'no' } }),
+				entry({ id: 'c', group: 'h', state: 'stuck' }),
+				entry({ id: 'd', group: 'h', state: 'stuck' })
+			],
+			status({ refused: 2, stuck: 2, state: 'blocked' })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await sheet.getByRole('button', { name: 'Try again' }).click();
+		expect(outbox.retryStuck).toHaveBeenCalledTimes(2);
+		expect(outbox.retryStuck).toHaveBeenCalledWith('c');
+		expect(outbox.retryStuck).toHaveBeenCalledWith('d');
+		await sheet.getByRole('button', { name: 'Discard' }).first().click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+		expect(store.discard).toHaveBeenCalledExactlyOnceWith({ ids: ['a', 'b'] });
+	});
+
+	it('Copy details copies a plain description of the entry and never its body', async () => {
+		const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+		const { store, outbox } = fakes(
+			[
+				entry({
+					id: 'r1',
+					state: 'refused',
+					createdAt: '2026-12-16T08:30:00.000Z',
+					refusal: { name: 'ride_overlaps', field: 'started_at' }
+				})
+			],
+			status({ refused: 1 })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await sheet.getByRole('button', { name: 'Copy details' }).click();
+		expect(writeText).toHaveBeenCalledOnce();
+		const text = writeText.mock.calls[0][0];
+		expect(text).toBe(
+			[
+				'Method: Add a ride',
+				'Procedure: acme.v1.Rides/Add',
+				'Created: 2026-12-16T08:30:00.000Z',
+				'State: refused',
+				'Refusal: ride_overlaps',
+				'Field: started_at'
+			].join('\n')
+		);
+		expect(text).not.toContain('request-body-value');
+		await expect.element(sheet.getByText('Copied')).toBeVisible();
+	});
+
+	it('shows "Update ready" only when an update waits, and it calls onUpdate', async () => {
+		const { store, outbox } = fakes([], idle);
+		const onUpdate = vi.fn();
+		const screen = await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: true,
+			onUpdate
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+		await sheet.getByRole('button', { name: 'Update ready' }).click();
+		expect(onUpdate).toHaveBeenCalledOnce();
+		await screen.rerender({ updateReady: false });
+		await expect
+			.element(sheet.getByRole('button', { name: 'Update ready' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('warns that the browser may remove unsent changes only when storage is not persisted', async () => {
+		const { store, outbox } = fakes([entry({ id: 'a' })], status({ waiting: 1, persisted: false }));
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect.element(sheet.getByText('The browser may remove unsent changes')).toBeVisible();
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+	});
+
+	it('follows the status: an entry that arrives appears, an empty list says so', async () => {
+		const { store, outbox, emit, list } = fakes([], idle);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).toBeVisible();
+		list.push(entry({ id: 'new' }));
+		emit({ state: 'draining', waiting: 1 });
+		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
+		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).not.toBeInTheDocument();
+	});
+
+	it('Done closes the sheet', async () => {
+		const { store, outbox } = fakes([], idle);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		const done = sheet.getByRole('button', { name: 'Done' });
+		await settled(sheet.element());
+		expect(done.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+		await done.click();
+		await expect.element(sheet).not.toBeInTheDocument();
+	});
+	it('a group Discard states the count and removes exactly the entries it showed', async () => {
+		const { store, outbox, list, emit } = fakes(
+			[
+				entry({ id: 'a', group: 'g', state: 'refused', refusal: { name: 'no' } }),
+				entry({ id: 'b', group: 'g', state: 'refused', refusal: { name: 'no' } })
+			],
+			status({ refused: 2 })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await sheet.getByRole('button', { name: 'Discard' }).click();
+		const confirm = page.getByRole('alertdialog', { name: 'Discard 2 changes: Add a ride?' });
+		await expect.element(confirm).toBeVisible();
+		// A third entry joins the group after the list was read, before the click.
+		list.push(entry({ id: 'late', group: 'g', state: 'refused', refusal: { name: 'no' } }));
+		await confirm.getByRole('button', { name: 'Discard' }).click();
+		expect(store.discard).toHaveBeenCalledExactlyOnceWith({ ids: ['a', 'b'] });
+		expect(list.map((e) => e.id)).toEqual(['late']);
+		emit();
+		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
+	});
+
+	it('keeps the dialog title while it closes and moves focus into the sheet after a discard', async () => {
+		const { store, outbox } = fakes([
+			entry({ id: 'r1', state: 'refused', refusal: { name: 'no' } })
+		]);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await sheet.getByRole('button', { name: 'Discard' }).click();
+		const confirm = page.getByRole('alertdialog');
+		await confirm.getByRole('button', { name: 'Discard' }).click();
+		await expect.element(confirm).not.toBeInTheDocument();
+		await expect.element(sheet.getByText('Sync', { exact: true })).toHaveFocus();
+		expect(document.body.textContent).not.toContain('Discard ?');
+	});
+
+	it('splits a group by state and by refusal, so a row never mixes them', async () => {
+		const { store, outbox } = fakes(
+			[
+				entry({ id: 'a', group: 'g', state: 'refused', refusal: { name: 'overlaps' } }),
+				entry({ id: 'b', group: 'g', state: 'refused', refusal: { name: 'too_long' } }),
+				entry({ id: 'c', group: 'g', state: 'refused', refusal: { name: 'overlaps' } }),
+				entry({ id: 'd', group: 'g' })
+			],
+			status({ waiting: 1, refused: 3 })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		expect(sheet.getByRole('listitem').elements()).toHaveLength(3);
+		await expect.element(sheet.getByText(/overlaps/)).toBeVisible();
+		await expect.element(sheet.getByText(/too_long/)).toBeVisible();
+		await expect.element(sheet.getByText('2 changes')).toBeVisible();
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+	});
+
+	it('shows no empty sentence while loading, and a spinner instead', async () => {
+		const { store, outbox } = fakes([], idle);
+		let release!: (e: Entry[]) => void;
+		store.entries = vi.fn(() => new Promise<Entry[]>((r) => (release = r)));
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect.element(sheet.getByText('Loading')).toBeInTheDocument();
+		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).not.toBeInTheDocument();
+		release([]);
+		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).toBeVisible();
+	});
+
+	it('says so when the entries cannot be read, and Try again reads them again', async () => {
+		const { store, outbox } = fakes([entry({ id: 'a' })], status({ waiting: 1 }));
+		const read = store.entries;
+		store.entries = vi.fn().mockRejectedValueOnce(new Error('closed')).mockImplementation(read);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect
+			.element(sheet.getByRole('alert'))
+			.toHaveTextContent("Couldn't read what is saved on this phone.");
+		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).not.toBeInTheDocument();
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+		await sheet.getByRole('button', { name: 'Try again' }).click();
+		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
+		await expect.element(sheet.getByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('shows a status line when Discard fails, and keeps the entry', async () => {
+		const { store, outbox } = fakes([
+			entry({ id: 'r1', state: 'refused', refusal: { name: 'no' } })
+		]);
+		store.discard = vi.fn().mockRejectedValue(new Error('closed'));
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await sheet.getByRole('button', { name: 'Discard' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+		await expect.element(sheet.getByText("Couldn't discard")).toBeVisible();
+		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
+	});
+
+	it('Try again tries every entry of a group and reports a failure', async () => {
+		const { store, outbox } = fakes([
+			entry({ id: 'c', group: 'h', state: 'stuck' }),
+			entry({ id: 'd', group: 'h', state: 'stuck' })
+		]);
+		outbox.retryStuck = vi.fn(async (id: string) => {
+			if (id === 'c') throw new Error('closed');
+		});
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await sheet.getByRole('button', { name: 'Try again' }).click();
+		expect(outbox.retryStuck).toHaveBeenCalledTimes(2);
+		expect(outbox.retryStuck).toHaveBeenCalledWith('d');
+		await expect.element(sheet.getByText("Couldn't try again")).toBeVisible();
+	});
+
+	it('says "Couldn\'t copy" when the clipboard is missing or refuses', async () => {
+		const { store, outbox } = fakes([
+			entry({ id: 'r1', state: 'refused', refusal: { name: 'no' } })
+		]);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined as unknown as Clipboard);
+		await sheet.getByRole('button', { name: 'Copy details' }).click();
+		await expect.element(sheet.getByText("Couldn't copy")).toBeVisible();
+	});
+});
