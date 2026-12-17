@@ -196,3 +196,18 @@ func TestOfflineIsCoveredOnBothStoresAndSignIns(t *testing.T) {
 		}
 	}
 }
+
+// Kit v1.5.4: the offline sample runs with a sliding session, whose answers set the cookie again, so its tests end a
+// session on the server (offline-items.spec.ts).
+func TestOfflineIsCoveredWithSlidingSessions(t *testing.T) {
+	for name, b := range coveringSet(t) {
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if cfg.Offline() && keyValues(cfg, "sessions.sliding") != nil {
+			return
+		}
+	}
+	t.Error("no covering configuration sets ui.offline with sessions.sliding")
+}

@@ -201,3 +201,45 @@ func TestUsersScreenSingleSignOnActions(t *testing.T) {
 		})
 	}
 }
+
+// Kit v1.5.4: where no one is added on the users screen (no local passwords, or AUTH_MODE oidc), it says where people
+// come from: the directory's groups named after the tenant, and how their account appears.
+func TestUsersScreenSaysWherePeopleAreAdded(t *testing.T) {
+	const groups = "People are added in the directory: put them in the group reports and in the group reports-<role> of each role they need. "
+	const firstSignIn = groups + "Their account appears here after their first sign-in."
+	const operator = groups + "An operator then adds their account with the admin command create-external."
+	existing := func(c string) string { return c + "external_accounts: existing\n" }
+	for name, c := range map[string]struct {
+		config, note string
+	}{
+		"local":         {uiConfig, ""},
+		"local+ldap":    {strings.Replace(uiConfig, "identity: [local]", "identity: [local, ldap]", 1), ""},
+		"local+sso":     {strings.Replace(uiConfig, "identity: [local]", "identity: [local, sso]", 1), firstSignIn},
+		"sso":           {strings.Replace(uiConfig, "identity: [local]", "identity: [sso]", 1), firstSignIn},
+		"sso existing":  {existing(strings.Replace(uiConfig, "identity: [local]", "identity: [sso]", 1)), operator},
+		"ldap":          {strings.Replace(uiConfig, "identity: [local]", "identity: [ldap]", 1), firstSignIn},
+		"ldap existing": {existing(strings.Replace(uiConfig, "identity: [local]", "identity: [ldap]", 1)), operator},
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := rendered(t, c.config)
+			page := string(files["ui/src/routes/(app)/admin/users/+page.svelte"])
+			spec := string(files["ui/e2e/admin.spec.ts"])
+			if c.note == "" {
+				// Passwords are always offered: the screen shows Add user and never the sentence.
+				if strings.Contains(page, "directoryNote") || strings.Contains(spec, "People are added in the directory:") {
+					t.Error("the users page or its test has the directory sentence where Add user is always offered")
+				}
+				return
+			}
+			if !strings.Contains(page, "'"+c.note+"'") || !strings.Contains(page, "{directoryNote}") {
+				t.Errorf("the users page does not pass UsersScreen the sentence %q", c.note)
+			}
+			// The end-to-end test asserts it where the API offers no password (no local source); with local, its
+			// absence under AUTH_MODE both.
+			local := strings.Contains(name, "local")
+			if got := strings.Contains(spec, c.note); got == local {
+				t.Errorf("admin.spec.ts asserts the sentence: %t, want %t", got, !local)
+			}
+		})
+	}
+}

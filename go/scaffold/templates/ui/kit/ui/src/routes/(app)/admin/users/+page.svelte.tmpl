@@ -12,7 +12,11 @@
 	let busy = $state(false);
 	let lockedOut = $state(false);
 	let errors = $state<Partial<Record<Action, string>>>({});[[if .HasSSO]]
-	let unlinked = $state(false);[[end]]
+	let unlinked = $state(false);[[end]][[if or .HasSSO (not .HasLocal)]]
+
+	// Shown when no one is added here: the directory's groups, as the platform names them from the roles.
+	const directoryNote =
+		'People are added in the directory: put them in the group [[.Name]] and in the group [[.Name]]-<role> of each role they need. [[if eq .ExternalAccounts "existing"]]An operator then adds their account with the admin command create-external.[[else]]Their account appears here after their first sign-in.[[end]]';[[end]]
 
 	const answer = $derived(
 		form?.action === 'disable' || form?.action === 'enable' ? form : undefined
@@ -62,7 +66,8 @@ sheet too (relinkHref); Unlink single sign-on asks first, in a dialog or on this
 <UsersScreen
 	users={data.users}
 	roles={data.roles}[[if or .HasSSO (not .HasLocal)]]
-	localAccounts={data.localAccounts}[[end]]
+	localAccounts={data.localAccounts}
+	{directoryNote}[[end]]
 	{busy}
 	lockedOut={lockedOut || answer?.lockedOut === true[[if .HasSSO]] || unlinkAnswer?.lockedOut === true[[end]]}
 	disableError={errors.disable ?? (answer?.action === 'disable' ? answer.message : undefined)}

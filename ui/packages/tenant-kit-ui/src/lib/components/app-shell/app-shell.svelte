@@ -148,15 +148,18 @@
 			tabindex="-1"
 			class="min-w-0 flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:pb-7"
 		>
-			<header data-slot="app-shell-header" class="flex min-h-12 items-center gap-2">
+			<header data-slot="app-shell-header" class="flex min-h-12 flex-wrap items-center gap-2">
 				{#if header}
 					{@render header()}
 				{:else}
-					<a href={homeHref} class="flex min-h-11 items-center text-base font-bold md:hidden">
+					<a
+						href={homeHref}
+						class="flex min-h-11 min-w-0 items-center text-base font-bold wrap-anywhere md:hidden"
+					>
 						{appName}
 					</a>
 				{/if}
-				{#if actions}<div class="ml-auto flex shrink-0 items-center gap-2">
+				{#if actions}<div class="ml-auto flex min-w-0 items-center gap-2">
 						{@render actions()}
 					</div>{/if}
 			</header>

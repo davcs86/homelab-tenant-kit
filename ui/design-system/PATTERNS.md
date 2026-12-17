@@ -142,7 +142,11 @@ names or any count. List with a status filter (ToggleGroup chips, links without 
 the only active manager of any subject cannot be disabled and the server says why. In the kit, user administration
 lives inside the app at `/admin/users` and `/admin/roles` (`UsersScreen`, `RolesScreen`), for the roles that grant it
 (a tenant may switch these screens off); with single sign-on a user's identity is unlinked or changed there too;
-an access token is shown once with a copy action (`AccessTokensScreen`).
+an access token is shown once with a copy action (`AccessTokensScreen`). _(Owner decision, 2026-12-17:)_ where Users
+offers no Add user (no local passwords, or `AUTH_MODE` `oidc`), a note under its title says where people come
+from: "People are added in the directory: put them in the group {tenant} and in the group {tenant}-<role> of each
+role they need." then "Their account appears here after their first sign-in.", or with `external_accounts: existing`
+"An operator then adds their account with the admin command create-external." ({tenant} is the tenant's name).
 
 ## P15. Offline changes and the sync sheet
 

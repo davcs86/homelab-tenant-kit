@@ -120,6 +120,7 @@ role_set() {
         cat <<'EOF'
 admin.spec.ts › an administrator creates, promotes, disables and enables a user
 admin.spec.ts › disabling the last administrator shows the lock-out and changes nothing
+admin.spec.ts › the users page says where people are added only when it cannot add them
 EOF
       fi
       if [ -d "src/routes/(app)/admin/users/[id]/relink" ]; then

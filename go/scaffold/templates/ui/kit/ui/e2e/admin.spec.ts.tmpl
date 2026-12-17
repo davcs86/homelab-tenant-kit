@@ -150,6 +150,26 @@ test('without the permission there is no admin navigation and the pages answer 4
 	}
 });
 
+test('the users page says where people are added only when it cannot add them', async ({ page }) => {
+	await signIn(page, person);
+	const skip = await adminSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	await page.goto('/admin/users');
+	await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
+	const note = page.getByText('People are added in the directory');
+[[- if .HasLocal]]
+	// Passwords are offered (AUTH_MODE local or both): Add user, and no sentence.
+	await expect(page.getByRole('link', { name: 'Add user' })).toBeVisible();
+	await expect(note).toHaveCount(0);
+[[- else]]
+	// No password is ever offered for a new user here: no Add user, and the sentence says where people come from.
+	await expect(page.getByRole('link', { name: 'Add user' })).toHaveCount(0);
+	await expect(note).toHaveText(
+		'People are added in the directory: put them in the group [[.Name]] and in the group [[.Name]]-<role> of each role they need. [[if eq .ExternalAccounts "existing"]]An operator then adds their account with the admin command create-external.[[else]]Their account appears here after their first sign-in.[[end]]'
+	);
+[[- end]]
+});
+
 [[- if .HasSSO]]
 
 test('an administrator changes and unlinks a user\'s single sign-on, with JavaScript and without', async ({

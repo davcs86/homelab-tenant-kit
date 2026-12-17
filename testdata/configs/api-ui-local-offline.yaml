@@ -9,3 +9,4 @@ acl: {resource_grants: false}
 service_auth: token
 exposure: private
 ui: {offline: true}
+sessions: {sliding: true}
