@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { [[if not .HasPassword]]atProvider, [[end]]member, origin, person, signIn } from './env';
+import { [[if not .HasPassword]]atProvider, [[end]]member, [[if not .HasLocal]]memberRoleSkipReason, [[end]]origin, person, signIn } from './env';
 import { viewport, WIDTHS } from './views';
 
 // The sample's offline path (spec 2026-12-15 §11): an item added on /items/new is saved on the device, waits, and
@@ -114,6 +114,14 @@ async function signInHere(page: Page, who: typeof person) {
 }
 
 const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
+[[- if not .HasLocal]]
+
+/** The second person is the member: skips where roles.yaml has no role they could sign in with. */
+function needsMember() {
+	const reason = memberRoleSkipReason();
+	test.skip(reason !== undefined, reason);
+}
+[[- end]]
 
 /** Waits until this page's origin has an active worker, so the (offline) pages load with the network gone. */
 async function workerActive(page: Page) {
@@ -301,6 +309,9 @@ test("another person signs in from the status link: their own store, and the fir
 	page,
 	context
 }) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
 	const title = newTitle();
 	const mine = newTitle();
 	await addItem(page, context, title, true);
@@ -346,6 +357,9 @@ test("another person signs in in a second tab: the first tab leaves the first pe
 	page,
 	context
 }) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
 	const title = newTitle();
 	const mine = newTitle();
 	let held = true;
@@ -395,6 +409,9 @@ test("an upload refused as another person's ends the first person's store on the
 	page,
 	context
 }) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
 	const title = newTitle();
 	const mine = newTitle();
 	let held = true;
@@ -448,6 +465,9 @@ test("a refusal whose identity record cannot be removed still opens nothing of t
 	context,
 	browser
 }) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
 	// The device refuses to delete the identity record, as storage that fails does.
 	await page.addInitScript(() => {
 		const real = IDBObjectStore.prototype.delete;
@@ -511,6 +531,9 @@ test("after such a refusal the first person's cached identity opens nothing, onl
 	context,
 	browser
 }) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
 	const title = newTitle();
 	let held = true;
 	await recordUploads(context, () => held);
@@ -557,6 +580,9 @@ test('the identity cached for one person never opens their store on a page rende
 	page,
 	context
 }) => {
+[[- if not .HasLocal]]
+	needsMember();
+[[- end]]
 	await signIn(page, person);
 	await expect(status(page, 'Synced')).toBeVisible();
 	// The first person's session ends, their identity still cached; then the server cannot say who is signed in.
