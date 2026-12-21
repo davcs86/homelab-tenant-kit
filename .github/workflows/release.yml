@@ -23,6 +23,7 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read
@@ -46,6 +47,7 @@ jobs:
   image:
     needs: verify
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -63,6 +65,7 @@ jobs:
   npm:
     needs: image
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -97,6 +100,7 @@ jobs:
   tag:
     needs: npm
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -113,6 +117,7 @@ jobs:
   proxy:
     needs: tag
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: The Go module resolves through the public module proxy
         run: |
