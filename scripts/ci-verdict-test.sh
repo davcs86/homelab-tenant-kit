@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Exercises ci-verdict.sh's decisions against a fake gh: which runs it believes, and that any doubt means "not passed".
+# Exercises ci-verdict.sh's decisions against a fake gh: which runs it believes, and that any doubt means "not passed";
+# and the gate's decisions.
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/ci-verdict.sh"
@@ -63,3 +64,22 @@ FAKE_RUNS="7 8" FAKE_RUN_FAILS=7 FAKE_URL_8=https://example/runs/8 expect "find:
 FAKE_RUNS=7 FAKE_URL_7=https://example/runs/7 FAKE_LIST_FAILS=1 expect "find: GitHub cannot list the artifacts, nothing printed and no failure" 0 "" find "$tree"
 grep -q "taking the tree as not passed" "$WORK/err" || { echo "FAIL find does not say why it found nothing" >&2; exit 1; }
 echo "PASS find: says it takes the tree as not passed"
+
+expect "gate: every job passed" 0 "" gate true success success success
+expect "gate: a job failed" 1 "" gate true success failure success
+expect "gate: a job was skipped in a run that ran" 1 "" gate true success skipped success
+expect "gate: the run was cancelled" 1 "" gate true success cancelled cancelled
+expect "gate: the tree had passed, nothing else ran" 0 "" gate false success skipped skipped
+expect "gate: the tree had passed, yet a job failed" 1 "" gate false success failure skipped
+expect "gate: verdict failed, so run is empty" 1 "" gate "" failure skipped skipped
+expect "gate: nothing succeeded" 1 "" gate false skipped skipped
+expect "gate: no result given" 2 "" gate true
+
+green="$(awk '/^  green:$/{f=1} f' "$(dirname "$SCRIPT")/../.github/workflows/ci.yml")"
+grep -qxF '    name: CI Gate' <<<"$green" || { echo "FAIL ci.yml: green is not the check named CI Gate" >&2; exit 1; }
+grep -qxF '    if: always()' <<<"$green" || { echo "FAIL ci.yml: green does not run always()" >&2; exit 1; }
+# shellcheck disable=SC2016  # the workflow's own text, not expanded here
+grep -qF 'scripts/ci-verdict.sh gate "$RUN" $RESULTS' <<<"$green" || { echo "FAIL ci.yml: green does not call the gate" >&2; exit 1; }
+[ "$(grep -cxF "        if: needs.verdict.outputs.run == 'true'" <<<"$green")" -eq 2 ] ||
+  { echo "FAIL ci.yml: green records a tree on a run that ran nothing" >&2; exit 1; }
+echo "PASS ci.yml: green is CI Gate, runs always, calls the gate, records only a run that ran"
