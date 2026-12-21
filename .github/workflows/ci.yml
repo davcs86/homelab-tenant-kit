@@ -19,9 +19,9 @@ concurrency:
 
 jobs:
   # A push whose tree a run already passed (scripts/ci-verdict.sh) runs nothing more: main after a merge that left
-  # the pull request's own merge commit unchanged, most often. Every other job needs this one and is skipped then,
-  # which leaves the run green for release.sh verify. A pull request always runs: buf breaking reads its base branch,
-  # which the tree does not hold.
+  # the pull request's own merge commit unchanged, most often. Every job but green needs this one and is skipped
+  # then, and green passes, which leaves the run green for release.sh verify. A pull request always runs: buf
+  # breaking reads its base branch, which the tree does not hold.
   verdict:
     runs-on: ubuntu-24.04
     permissions:
@@ -45,7 +45,7 @@ jobs:
           if [ "$EVENT" = push ]; then passed="$(scripts/ci-verdict.sh find "$tree")"; fi
           if [ -n "$passed" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Tree \`$tree\` already passed in $passed: every other job is skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "Tree \`$tree\` already passed in $passed: every job but green is skipped." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
@@ -301,7 +301,7 @@ jobs:
         run: scripts/release-test.sh
       - name: The platform-drift script's decisions, against a fake gh
         run: scripts/platform-drift-test.sh
-      - name: Which runs a passed tree is believed from, against a fake gh
+      - name: Which runs a passed tree is believed from, against a fake gh; the gate's decisions
         run: scripts/ci-verdict-test.sh
       - name: Which configurations run every role set, against a fake go
         run: scripts/role-set-configs-test.sh
@@ -488,17 +488,26 @@ jobs:
           CONFIG: ${{ matrix.config }}
         run: scripts/upgrade-from-test.sh "$REF" "$CONFIG"
 
-  # Records that this commit's tree passed every job (scripts/ci-verdict.sh): a later push of the same tree is not
-  # run again. It runs only when each job it needs succeeded, none skipped.
+  # The check to require on main. Fails unless every job passed, none skipped; a push of a tree that had passed
+  # runs nothing else and passes. Only a run that ran every job records its tree (scripts/ci-verdict.sh).
   green:
+    name: CI Gate
     needs: [verdict, contracts, go, ldap, ui, configs, generate, reference, batch-image, generate-batch, upgrade-from]
-    if: needs.verdict.outputs.run == 'true'
+    if: always()
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Every job passed, or the tree had passed and none ran
+        env:
+          RUN: ${{ needs.verdict.outputs.run }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          # shellcheck disable=SC2086  # one result per word
+          scripts/ci-verdict.sh gate "$RUN" $RESULTS
       - id: name
+        if: needs.verdict.outputs.run == 'true'
         env:
           TREE: ${{ needs.verdict.outputs.tree }}
         run: |
@@ -506,6 +515,7 @@ jobs:
           echo "name=$(scripts/ci-verdict.sh name "$TREE")" >> "$GITHUB_OUTPUT"
           echo "$TREE" > "$RUNNER_TEMP/tree"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.verdict.outputs.run == 'true'
         with:
           name: ${{ steps.name.outputs.name }}
           path: ${{ runner.temp }}/tree
