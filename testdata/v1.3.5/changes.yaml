@@ -161,3 +161,6 @@
 - path: ui/e2e/account.spec.ts
   change: modified
   reason: "After kit v1.5.4, 2026-12-22: the changed-password test ends its session on the server with endSession before it tries the old password, where it cleared the browser's cookies (TestE2ESpecsNeverClearTheBrowsersCookies; account.spec.ts)"
+- path: api/Dockerfile
+  change: modified
+  reason: "After kit v1.5.4, 2026-12-22: the build stage is golang:1.27.5-trixie by digest, and a tenant's go.mod asks for Go 1.27.5: Go 1.27.4's net/http and encoding/json carry GO-2026-7052, GO-2026-7051, GO-2026-7049 and GO-2026-7038, which govulncheck finds reachable from the kit and 1.27.5 fixes (TestDefaultsRegenerate*; the generated tenants' image builds in CI)"

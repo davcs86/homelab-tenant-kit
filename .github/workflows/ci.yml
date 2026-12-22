@@ -261,6 +261,9 @@ jobs:
           cp "$tls"/ca.pem "$tls"/ca-key.pem "$RUNNER_TEMP/postgres-tls-pooled/"
           jq --arg s "${address}:56433" '.server = $s' "$tls/tls.json" >"$RUNNER_TEMP/postgres-tls-pooled/tls.json"
           echo "TENANTKIT_TEST_PGBOUNCER=$pooler/pgbouncer.json" >> "$GITHUB_ENV"
+      # Known vulnerabilities the kit's code can reach, its Go release's included.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: go test -race ./...
       - name: The kit's suite and the TLS cases again, through PgBouncer; then PgBouncer must have served them
         # scaffold is left out: its generated tenants' database tests run against PostgreSQL directly, not the pooler.
