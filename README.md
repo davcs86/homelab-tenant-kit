@@ -57,6 +57,9 @@ The scaffold tests generate and test real tenant repositories: they need `buf`, 
 `protoc-gen-connect-go` and `protoc-gen-es` on `PATH` at the versions in `codegen/Dockerfile` (`protoc-gen-es`:
 `npm ci --prefix codegen`, then `codegen/node_modules/.bin`), and network access for Go modules and the
 protovalidate dependency.
+`TestGeneratedRepoBuildsAndTests` builds and tests every covering configuration; `TENANTKIT_TEST_BUILD_CONFIG` (a
+file name in `testdata/configs/`) narrows it to one, which CI's `go` job does because its `generate` legs run the
+same steps on all of them.
 
 The UI packages (from `ui/`, Node 24 and pnpm):
 

@@ -45,6 +45,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --update) UPDATE=1; shift ;;
     --palette | --baselines | --tolerance | --pages)
+      # shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
       [ $# -ge 2 ] && [ -n "$2" ] || refuse "$1 needs a value"
       case "$1" in
         --palette) PALETTE="$2" ;;
@@ -74,7 +75,7 @@ if [ -z "$PAGES" ]; then
 else
   IFS=, read -r -a SELECTED <<<"$PAGES"
   for p in "${SELECTED[@]}"; do
-    printf '%s\n' "${KNOWN[@]}" | grep -qxF -- "$p" || refuse "--pages: no page $p; the pages are ${KNOWN[*]}"
+    printf '%s\n' "${KNOWN[@]}" | grep -xF -- "$p" >/dev/null || refuse "--pages: no page $p; the pages are ${KNOWN[*]}"
   done
 fi
 [ -n "$UPDATE" ] || [ -d "$BASELINES" ] || refuse "--baselines $BASELINES: no such directory (write it with --update)"
@@ -126,6 +127,7 @@ lay() {
   owned="$({ sed -n 's/^[0-9a-f]\{64\}  //p' "$TENANT/tenantkit.sum"; printf '%s\n' tenantkit.sum tenantkit.yaml; } | sort -u)"
   while IFS= read -r -d '' rel; do
     rel="${rel#./}"
+    # shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
     [ -f "$from/$rel" ] && [ ! -L "$from/$rel" ] || refuse "the overlay holds plain files only: $rel"
     at="$to/$rel"
     while [ "$at" != "$TENANT" ] && [ "$at" != / ]; do
@@ -198,6 +200,7 @@ roles="$("$WORK/api" admin roles | grep -v '^{' | tail -n +2)"
 manages='(^|,)tenantkit_users:manage(,|$)'
 ADMIN_ROLE="$(awk -v m="$manages" '$2 ~ m { print $1; exit }' <<<"$roles")"
 MEMBER_ROLE="$(awk -v m="$manages" '$2 !~ m { print $1; exit }' <<<"$roles")"
+# shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
 [ -n "$ADMIN_ROLE" ] && [ -n "$MEMBER_ROLE" ] || { echo "reference-tenant.sh: roles.yaml lacks an admin or a member role" >&2; exit 1; }
 REFERENCE_ADMIN_PASSWORD="$(random 16)"
 REFERENCE_MEMBER_PASSWORD="$(random 16)"
@@ -227,11 +230,11 @@ docker run -d --rm --init --name "$CONTAINER" --platform linux/amd64 --ipc=host 
   npx -y "playwright@$PLAYWRIGHT_VERSION" run-server --port 3000 --host 0.0.0.0 --unsafe >/dev/null
 WS_PORT="$(docker port "$CONTAINER" 3000/tcp | head -n 1 | sed 's/.*://')"
 for _ in $(seq 1 240); do
-  if docker logs "$CONTAINER" 2>&1 | grep -q 'Listening on'; then break; fi
+  if docker logs "$CONTAINER" 2>&1 | grep 'Listening on' >/dev/null; then break; fi
   docker inspect "$CONTAINER" >/dev/null 2>&1 || { echo "reference-tenant.sh: the browser container stopped" >&2; exit 1; }
   sleep 0.5
 done
-docker logs "$CONTAINER" 2>&1 | grep -q 'Listening on' || {
+docker logs "$CONTAINER" 2>&1 | grep 'Listening on' >/dev/null || {
   docker logs "$CONTAINER" >&2
   echo "reference-tenant.sh: run-server did not start within 120 s" >&2
   exit 1

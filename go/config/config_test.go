@@ -14,7 +14,7 @@ type spec struct {
 	Workers int           `env:"WORKERS" default:"4"`
 	Debug   bool          `env:"DEBUG"`
 	Timeout time.Duration `env:"TIMEOUT" default:"5s"`
-	ignored string
+	ignored string        //lint:ignore U1000 a field without a tag, which Load leaves alone
 }
 
 func env(m map[string]string) func(string) string {

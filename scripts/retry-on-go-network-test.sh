@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2034 # code is read by check's eval
+# shellcheck disable=SC2034,SC2016 # code is read by check's eval; the fakes' and the expected texts are literal
 # scripts/retry-on-go-network.sh's decisions, with fake commands: which failures it retries, how often, and what it
 # cleans between attempts. A checksum mismatch and any other failure are never retried.
 set -euo pipefail

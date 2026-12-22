@@ -66,5 +66,5 @@ echo "PASS proceeds outside any repository"
 
 code=0
 out="$("$BASH" "$SCRIPT" "$WORK/plain" --every-role 2>&1)" || code=$?
-[ "$code" -eq 2 ] && grep -q "all-role-sets" <<<"$out" || { echo "FAIL an unknown flag: exit $code: $out" >&2; exit 1; }
+if [ "$code" -ne 2 ] || ! grep -q "all-role-sets" <<<"$out"; then echo "FAIL an unknown flag: exit $code: $out" >&2; exit 1; fi
 echo "PASS refuses an unknown flag, naming the ones it takes"

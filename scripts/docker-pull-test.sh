@@ -35,10 +35,10 @@ echo "sleep $*" >>"$CALLS"
 FAKE
 chmod +x "$WORK/bin/docker" "$WORK/bin/sleep"
 
-GOLANG="golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28"
+GOLANG="golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50"
 NODE="node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4"
-HUB500="Error response from daemon: Get \"https://registry-1.docker.io/v2/library/golang/manifests/sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28\": received unexpected HTTP status: 500 Internal Server Error"
-HUB_TOKEN_TIMEOUT="Error response from daemon: Get \"https://registry-1.docker.io/v2/library/golang/manifests/sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28\": Get \"https://auth.docker.io/token?account=githubactions&scope=repository%3Alibrary%2Fgolang%3Apull&service=registry.docker.io\": net/http: request canceled (Client.Timeout exceeded while awaiting headers)"
+HUB500="Error response from daemon: Get \"https://registry-1.docker.io/v2/library/golang/manifests/sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50\": received unexpected HTTP status: 500 Internal Server Error"
+HUB_TOKEN_TIMEOUT="Error response from daemon: Get \"https://registry-1.docker.io/v2/library/golang/manifests/sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50\": Get \"https://auth.docker.io/token?account=githubactions&scope=repository%3Alibrary%2Fgolang%3Apull&service=registry.docker.io\": net/http: request canceled (Client.Timeout exceeded while awaiting headers)"
 cat >"$WORK/Dockerfile" <<EOF
 # syntax=docker/dockerfile:1
 FROM --platform=linux/amd64 $GOLANG AS build

@@ -28,7 +28,7 @@ const Header = "tenantkit: generated, do not edit"
 var KitModule = strings.TrimSuffix(reflect.TypeFor[Config]().PkgPath(), "/scaffold")
 
 // goVersion is the go directive of a tenant's go.mod; it follows the kit's.
-const goVersion = "1.27.4"
+const goVersion = "1.27.5"
 
 // codegenRepository is the kit publisher's codegen image, tagged with the kit version.
 const codegenRepository = "ghcr.io/davcs86/homelab-tenant-kit/codegen"

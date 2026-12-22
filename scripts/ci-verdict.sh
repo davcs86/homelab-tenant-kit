@@ -40,6 +40,7 @@ if [ "${1:-}" = gate ]; then
   echo "ci-verdict.sh: run=$run, results: $*" >&2
   exit 1
 fi
+# shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
 [ $# -eq 2 ] && [[ "$2" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || usage
 name="ci-green-$2"
 

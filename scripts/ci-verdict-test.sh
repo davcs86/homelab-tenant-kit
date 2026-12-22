@@ -154,6 +154,7 @@ grep -qxF '          fetch-depth: 2' <<<"$verdict" || { echo "FAIL ci.yml: verdi
 [ "$(grep -cF 'scripts/ci-verdict.sh docs-only' <<<"$verdict")" -eq 2 ] || { echo "FAIL ci.yml: verdict does not ask docs-only for a pull request and a push" >&2; exit 1; }
 # shellcheck disable=SC2016  # the workflow's own text, not expanded here
 grep -qF 'scripts/ci-verdict.sh green-push "$BEFORE"' <<<"$verdict" || { echo "FAIL ci.yml: a docs-only push skips without a green previous commit" >&2; exit 1; }
+# shellcheck disable=SC2016  # the workflow's own text, not expanded here
 [ "$(grep -cF '[[ "$passed" == https://* ]]' <<<"$verdict")" -eq 2 ] || { echo "FAIL ci.yml: verdict believes an answer that is not a run's URL" >&2; exit 1; }
 echo "PASS ci.yml: verdict has both parents, asks docs-only for both events and a push for its green previous commit"
 

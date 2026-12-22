@@ -10,6 +10,7 @@ set -euo pipefail
 usage="usage: retry-on-go-network.sh [--clean <path>] -- <command>... (RETRY_WAITS=<s>,<s>,<s>, default 5,15,45)"
 clean=""
 if [ "${1:-}" = --clean ]; then clean="${2:?$usage}"; shift 2; fi
+# shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
 [ "${1:-}" = -- ] && [ "$#" -ge 2 ] || { echo "$usage" >&2; exit 2; }
 shift
 IFS=, read -r -a waits <<<"${RETRY_WAITS:-5,15,45}"
@@ -23,7 +24,7 @@ trap 'rm -f "$out"' EXIT
 # "SECURITY ERROR" are never one.
 go_network_fault() {
   grep -E '(proxy|sum)\.golang\.org' "$out" | grep -v -E 'checksum mismatch|SECURITY ERROR' |
-    grep -q -E 'stream error|INTERNAL_ERROR|connection reset|i/o timeout|TLS handshake timeout|unexpected EOF|EOF$|50[234] '
+    grep -E 'stream error|INTERNAL_ERROR|connection reset|i/o timeout|TLS handshake timeout|unexpected EOF|EOF$|50[234] ' >/dev/null
 }
 
 attempt=1

@@ -171,6 +171,9 @@ jobs:
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
       - run: go vet ./...
+      # The version generated tenants run on their own code (ci.yml.tmpl).
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.3
@@ -258,7 +261,13 @@ jobs:
           cp "$tls"/ca.pem "$tls"/ca-key.pem "$RUNNER_TEMP/postgres-tls-pooled/"
           jq --arg s "${address}:56433" '.server = $s' "$tls/tls.json" >"$RUNNER_TEMP/postgres-tls-pooled/tls.json"
           echo "TENANTKIT_TEST_PGBOUNCER=$pooler/pgbouncer.json" >> "$GITHUB_ENV"
+      # Known vulnerabilities the kit's code can reach, its Go release's included.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: go test -race ./...
+        env:
+          # One configuration here: the generate legs build and test all of them.
+          TENANTKIT_TEST_BUILD_CONFIG: api-ui-mcp-sso.yaml
       - name: The kit's suite and the TLS cases again, through PgBouncer; then PgBouncer must have served them
         # scaffold is left out: its generated tenants' database tests run against PostgreSQL directly, not the pooler.
         run: |
@@ -313,6 +322,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - name: Known vulnerabilities in what the packages ship, reported and not yet enforced
+        run: |
+          { echo '```'; pnpm audit --prod || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   configs:
     needs: verdict
@@ -340,6 +352,8 @@ jobs:
           all="$(scripts/role-set-configs.sh testdata/configs/*.yaml)"
           test -n "$all"
           echo "all-role-sets=$(jq -R -s -c 'split("\n")[:-1]' <<<"$all")" >> "$GITHUB_OUTPUT"
+      - name: shellcheck, the runner's, on the kit's scripts
+        run: shellcheck scripts/*.sh
       - name: The generated-UI smoke script refuses a git work tree
         run: scripts/generated-ui-smoke-test.sh
       - name: The reference tenant script refuses each bad argument before it builds anything
@@ -376,7 +390,7 @@ jobs:
     needs: [configs, batch-image]
     strategy:
       fail-fast: false
-      max-parallel: 9
+      max-parallel: 12
       matrix:
         config: ${{ fromJSON(needs.configs.outputs.configs) }}
     uses: ./.github/workflows/generate.yml
@@ -497,7 +511,7 @@ jobs:
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # With generate's 9, a run holds at most 13 matrix jobs of the account's 20, and other repositories' jobs start.
+    # With generate's 12, a run holds at most 16 matrix jobs of the account's 20, and other repositories' jobs start.
     strategy:
       fail-fast: false
       max-parallel: 4

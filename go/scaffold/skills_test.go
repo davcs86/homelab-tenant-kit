@@ -138,10 +138,8 @@ var (
 	toolLine   = regexp.MustCompile(`(?m)^tool\s+(\S+)$`)
 	literalURL = regexp.MustCompile(`[a-z]+://[A-Za-z0-9]`)
 	// programLike is an inline span's first word that reads as a program: it must resolve.
-	programLike  = regexp.MustCompile(`^[a-z][a-z0-9.-]*$`)
-	apiBinary    = regexp.MustCompile(`^[^/:\s]+-api$`)
-	optionalFlag = regexp.MustCompile(`\[--[a-z-]+(?: <[^>]+>)?\]`)
-	valueFlag    = regexp.MustCompile(`(?m)^\s+-([a-z][a-z-]*) \S`)
+	programLike = regexp.MustCompile(`^[a-z][a-z0-9.-]*$`)
+	apiBinary   = regexp.MustCompile(`^[^/:\s]+-api$`)
 )
 
 // fenceLanguages are the code fences a skill may open; only sh holds commands.

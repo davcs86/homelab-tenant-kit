@@ -227,8 +227,18 @@ func TestNewIsDeterministic(t *testing.T) {
 	}
 }
 
+// TENANTKIT_TEST_BUILD_CONFIG names the one covering configuration to build and test here; unset, it is all of them.
+// CI sets it: its generate legs run these steps and more on every configuration.
 func TestGeneratedRepoBuildsAndTests(t *testing.T) {
-	for name, dir := range generatedRepos(t) {
+	repos := generatedRepos(t)
+	if only := os.Getenv("TENANTKIT_TEST_BUILD_CONFIG"); only != "" {
+		dir, ok := repos[only]
+		if !ok {
+			t.Fatalf("TENANTKIT_TEST_BUILD_CONFIG=%s is not in testdata/configs", only)
+		}
+		repos = map[string]string{only: dir}
+	}
+	for name, dir := range repos {
 		t.Run(name, func(t *testing.T) {
 			if out := run(t, dir, "gofmt", "-l", "."); strings.TrimSpace(out) != "" {
 				t.Fatalf("gofmt: unformatted files:\n%s", out)

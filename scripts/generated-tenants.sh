@@ -231,6 +231,7 @@ labels=()
 configs=()
 role_sets=()
 if [ "${1:-}" = --indices ]; then
+  # shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
   [ "$#" -eq 3 ] && [[ "$2" =~ ^[0-9]+$ ]] && [[ "$3" =~ ^[0-9]+$ ]] && [ "$2" -le "$3" ] || { echo "$USAGE" >&2; exit 2; }
   "$STATE/bin/tenantkit" cross-product role-sets >"$STATE/role-sets"
   for i in $(seq "$2" "$3"); do
@@ -271,6 +272,7 @@ for n in "${!labels[@]}"; do
   E2E_ARTIFACTS="${log%.log}-e2e" timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-30m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" "${role_sets[$n]}" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
   result=failed
   if [ "$code" -eq 0 ] && [ -f "$STATE/result" ]; then result="$(cat "$STATE/result")"; fi
+  # shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
   [ "$code" -ne 124 ] && [ "$code" -ne 137 ] || echo "--- timed out after ${GENERATED_TENANT_TIMEOUT:-30m}" | tee -a "$log"
   # A container this configuration left running fails it, and does not reach the next one.
   left="$(comm -13 <(echo "$before") <(containers))"
