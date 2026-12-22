@@ -78,7 +78,11 @@ mapfile -t before <"$work/before.list"
 echo "== go tool tenantkit upgrade with this checkout's kit"
 go -C "$root/go" build -o "$work/bin/protoc-gen-tenantkit" ./cmd/protoc-gen-tenantkit
 kit=$(go -C "$root/go" list -m)
-(cd "$tenant" && go mod edit -replace="$kit=$root/go" && go tool tenantkit upgrade)
+# go get raises the tenant's requirements to this kit's, as the documented go get <kit>@<version> does; without it go
+# refuses to run the tool once a kit dependency has moved. A proxy or sum transport fault is retried.
+(cd "$tenant" && go mod edit -replace="$kit=$root/go")
+"$root/scripts/retry-on-go-network.sh" -- go -C "$tenant" get "$kit"
+(cd "$tenant" && go tool tenantkit upgrade)
 
 echo "== tenant-owned files"
 (cd "$tenant" && sha256sum --quiet -c "$work/before.sha256") || { echo "upgrade changed tenant-owned files" >&2; exit 1; }
