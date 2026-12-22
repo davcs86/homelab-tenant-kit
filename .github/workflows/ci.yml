@@ -18,35 +18,51 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A push whose tree a run already passed (scripts/ci-verdict.sh) runs nothing more: main after a merge that left
-  # the pull request's own merge commit unchanged, most often. Every job but green needs this one and is skipped
-  # then, and green passes, which leaves the run green for release.sh verify. A pull request always runs: buf
-  # breaking reads its base branch, which the tree does not hold.
+  # A push whose tree the merged pull request's run already passed (scripts/ci-verdict.sh) runs nothing more: main
+  # after a merge that left the pull request's own merge commit unchanged, most often. Nor does a change under docs/
+  # only: a pull request's, or a push's onto a commit whose own push ran green. Every job but green needs this one
+  # and is skipped then, and green passes, which leaves the run green for release.sh verify. Any other pull request
+  # runs: buf breaking reads its base branch, which the tree does not hold.
   verdict:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: read
       contents: read
+      pull-requests: read
     outputs:
       tree: ${{ steps.verdict.outputs.tree }}
       run: ${{ steps.verdict.outputs.run }}
     steps:
+      # Two commits: a pull request's merge commit and its first parent, the base docs-only compares it with.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
       - id: verdict
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
         run: |
           tree="$(git rev-parse 'HEAD^{tree}')"
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          passed=""
-          if [ "$EVENT" = push ]; then passed="$(scripts/ci-verdict.sh find "$tree")"; fi
-          if [ -n "$passed" ]; then
+          why=""
+          if [ "$EVENT" = push ]; then
+            passed="$(scripts/ci-verdict.sh find "$tree")"
+            if [[ "$passed" == https://* ]]; then
+              why="Tree \`$tree\` already passed in $passed"
+            elif scripts/ci-verdict.sh docs-only "$BEFORE"; then
+              passed="$(scripts/ci-verdict.sh green-push "$BEFORE")"
+              if [[ "$passed" == https://* ]]; then why="Only docs/ changed since \`$BEFORE\`, which passed in $passed"; fi
+            fi
+          elif base="$(git rev-parse -q --verify 'HEAD^2^{commit}' >/dev/null && git rev-parse 'HEAD^1')" &&
+            scripts/ci-verdict.sh docs-only "$base"; then
+            why="Only docs/ changed against \`$base\`"
+          fi
+          if [ -n "$why" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Tree \`$tree\` already passed in $passed: every job but green is skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "$why: every job but green is skipped." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
@@ -307,7 +323,7 @@ jobs:
         run: scripts/release-test.sh
       - name: The platform-drift script's decisions, against a fake gh
         run: scripts/platform-drift-test.sh
-      - name: Which runs a passed tree is believed from, against a fake gh; the gate's decisions
+      - name: Which runs a passed tree is believed from, against a fake gh; the gate's decisions; which changes are docs/ only
         run: scripts/ci-verdict-test.sh
       - name: Every job that runs steps has a timeout
         run: scripts/workflow-timeouts-test.sh
