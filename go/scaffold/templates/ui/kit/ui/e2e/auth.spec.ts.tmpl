@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { [[if .HasPassword]]nobody, origin, ownAddress, [[end]]person, secondOrigin, sessionCookie, signIn } from './env';
+import { [[if .HasPassword]]endSession, nobody, ownAddress, [[end]]origin, person, secondOrigin, sessionCookie, signIn } from './env';
 
 test('an anonymous visitor is sent to /login, with the page asked for as next', async ({ page }) => {
 	await page.goto('/');
@@ -51,7 +51,7 @@ test('signing in returns to the page asked for, and never leaves the app', async
 	await expect(page).toHaveURL('/account?from=e2e');
 	await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
 	for (const next of ELSEWHERE) {
-		await page.context().clearCookies();
+		await endSession(page);
 		await page.goto(`/login?next=${encodeURIComponent(next)}`);
 		await signInHere();
 		await expect(page, next).toHaveURL('/');
@@ -87,7 +87,7 @@ test('signing out returns to /login and removes the session cookie', async ({ pa
 	await expect(page).toHaveURL('/login');
 });
 
-test('signing in again ends the session the browser held', async ({ page }) => {
+test('signing in again ends the session the browser held', async ({ page, browser }) => {
 	const session = async () =>
 		(await page.context().cookies()).find((c) => c.name === sessionCookie);
 	await signIn(page, person);
@@ -95,10 +95,14 @@ test('signing in again ends the session the browser held', async ({ page }) => {
 	expect(old).toBeDefined();
 	await signIn(page, person);
 	expect((await session())?.value).not.toBe(old?.value);
-	await page.context().clearCookies();
-	await page.context().addCookies([old!]);
-	await page.goto('/');
-	await expect(page).toHaveURL('/login');
+	// The old cookie is tried in a context of its own. On this page an answer still in flight can set the new
+	// session's cookie again (sessions.sliding sets it on every answer), and the old one would never be sent.
+	const elsewhere = await browser.newContext({ baseURL: origin });
+	await elsewhere.addCookies([old!]);
+	const held = await elsewhere.newPage();
+	await held.goto('/');
+	await expect(held).toHaveURL('/login');
+	await elsewhere.close();
 });
 [[- if .HasPassword]]
 

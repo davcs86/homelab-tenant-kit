@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 [[- if .HasLocal]]
-import { changer, member, ownAddress, signIn } from './env';
+import { changer, endSession, member, ownAddress, signIn } from './env';
 
 test.describe(() => {
 	test.use({ extraHTTPHeaders: ownAddress('account: old password stops working') });
@@ -16,7 +16,7 @@ test.describe(() => {
 		await expect(page.getByText('Your password has been changed.')).toBeVisible();
 		await expect(page.getByLabel('Current password')).toHaveValue('');
 
-		await page.context().clearCookies();
+		await endSession(page);
 		await page.goto('/login');
 		await page.getByLabel('Username').fill(changer.username);
 		await page.getByLabel('Password').fill(changer.password);
