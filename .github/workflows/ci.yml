@@ -311,6 +311,11 @@ jobs:
         run: scripts/ci-verdict-test.sh
       - name: Every job that runs steps has a timeout
         run: scripts/workflow-timeouts-test.sh
+      # Expressions, contexts, needs and action inputs; its shellcheck and pyflakes passes are off, as on the platform.
+      - name: The workflows pass actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" -shellcheck= -pyflakes=
       - name: Which configurations run every role set, against a fake go
         run: scripts/role-set-configs-test.sh
 
