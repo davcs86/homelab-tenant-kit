@@ -141,7 +141,7 @@ EOF
   # local account can be the member, the admin test's. A tenant's own role without it (one ui.e2e_role names, say)
   # outlives the member's removal, and then nothing skips.
   if [ "$MODE" = --without-member ] &&
-    ! sed -n '/^roles:/,/^[^ ]/p' "$roles" | grep -E '^  [a-z][a-z0-9_.-]*:' | grep -qv 'tenantkit_users:manage'; then
+    ! sed -n '/^roles:/,/^[^ ]/p' "$roles" | grep -E '^  [a-z][a-z0-9_.-]*:' | grep -v 'tenantkit_users:manage' >/dev/null; then
     if grep -Eq '^identity: *\[.*\bsso\b' "$TENANT/tenantkit.yaml"; then
       expected="$(sort <<'EOF'
 sso.spec.ts › the provider signs a person in, with a session token the browser did not hold

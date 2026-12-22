@@ -23,7 +23,7 @@ trap 'rm -f "$out"' EXIT
 # "SECURITY ERROR" are never one.
 go_network_fault() {
   grep -E '(proxy|sum)\.golang\.org' "$out" | grep -v -E 'checksum mismatch|SECURITY ERROR' |
-    grep -q -E 'stream error|INTERNAL_ERROR|connection reset|i/o timeout|TLS handshake timeout|unexpected EOF|EOF$|50[234] '
+    grep -E 'stream error|INTERNAL_ERROR|connection reset|i/o timeout|TLS handshake timeout|unexpected EOF|EOF$|50[234] ' >/dev/null
 }
 
 attempt=1

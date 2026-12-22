@@ -74,7 +74,7 @@ if [ -z "$PAGES" ]; then
 else
   IFS=, read -r -a SELECTED <<<"$PAGES"
   for p in "${SELECTED[@]}"; do
-    printf '%s\n' "${KNOWN[@]}" | grep -qxF -- "$p" || refuse "--pages: no page $p; the pages are ${KNOWN[*]}"
+    printf '%s\n' "${KNOWN[@]}" | grep -xF -- "$p" >/dev/null || refuse "--pages: no page $p; the pages are ${KNOWN[*]}"
   done
 fi
 [ -n "$UPDATE" ] || [ -d "$BASELINES" ] || refuse "--baselines $BASELINES: no such directory (write it with --update)"
@@ -227,11 +227,11 @@ docker run -d --rm --init --name "$CONTAINER" --platform linux/amd64 --ipc=host 
   npx -y "playwright@$PLAYWRIGHT_VERSION" run-server --port 3000 --host 0.0.0.0 --unsafe >/dev/null
 WS_PORT="$(docker port "$CONTAINER" 3000/tcp | head -n 1 | sed 's/.*://')"
 for _ in $(seq 1 240); do
-  if docker logs "$CONTAINER" 2>&1 | grep -q 'Listening on'; then break; fi
+  if docker logs "$CONTAINER" 2>&1 | grep 'Listening on' >/dev/null; then break; fi
   docker inspect "$CONTAINER" >/dev/null 2>&1 || { echo "reference-tenant.sh: the browser container stopped" >&2; exit 1; }
   sleep 0.5
 done
-docker logs "$CONTAINER" 2>&1 | grep -q 'Listening on' || {
+docker logs "$CONTAINER" 2>&1 | grep 'Listening on' >/dev/null || {
   docker logs "$CONTAINER" >&2
   echo "reference-tenant.sh: run-server did not start within 120 s" >&2
   exit 1

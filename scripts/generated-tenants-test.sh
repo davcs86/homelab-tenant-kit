@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # the fakes' and the expected texts are literal
 # Exercises generated-tenants.sh's decisions with its steps replaced and a fake docker and go: what runs for which
 # configuration, the tenant's retried module download before its Go steps, what a failure, a timeout or a container
 # left running does, which role sets a tenant's UI runs under, and what the summary says.

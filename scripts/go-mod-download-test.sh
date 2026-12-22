@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # the fakes' and the expected texts are literal
 # Exercises go-mod-download.sh against a fake go and a fake sleep: a download that fails twice then passes is retried
 # and verified, one that fails four times fails with its last error, a verify failure is never retried, and the script
 # leaves every checksum setting as it found it.

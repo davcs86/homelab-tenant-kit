@@ -171,6 +171,9 @@ jobs:
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
       - run: go vet ./...
+      # The version generated tenants run on their own code (ci.yml.tmpl).
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.3
@@ -313,6 +316,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - name: Known vulnerabilities in what the packages ship, reported and not yet enforced
+        run: |
+          { echo '```'; pnpm audit --prod || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   configs:
     needs: verdict
@@ -340,6 +346,8 @@ jobs:
           all="$(scripts/role-set-configs.sh testdata/configs/*.yaml)"
           test -n "$all"
           echo "all-role-sets=$(jq -R -s -c 'split("\n")[:-1]' <<<"$all")" >> "$GITHUB_OUTPUT"
+      - name: shellcheck, the runner's, on the kit's scripts
+        run: shellcheck scripts/*.sh
       - name: The generated-UI smoke script refuses a git work tree
         run: scripts/generated-ui-smoke-test.sh
       - name: The reference tenant script refuses each bad argument before it builds anything

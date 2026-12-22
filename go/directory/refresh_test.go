@@ -31,12 +31,11 @@ type entry struct {
 // fakeLDAP resolves as ldap.Directory does (decision 20): by entryUUID (an ldap identity's subject when none is
 // stored), then by sso-sub, then by the recorded user id. err fails every resolution; probe fails the probe.
 type fakeLDAP struct {
-	people  []*entry
-	err     error
-	probe   error
-	asked   int
-	probed  int
-	blocked bool
+	people []*entry
+	err    error
+	probe  error
+	asked  int
+	probed int
 }
 
 func (f *fakeLDAP) Resolve(ctx context.Context, p ldap.Person) (ldap.Answer, error) {
