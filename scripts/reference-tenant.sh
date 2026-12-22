@@ -45,6 +45,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --update) UPDATE=1; shift ;;
     --palette | --baselines | --tolerance | --pages)
+      # shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
       [ $# -ge 2 ] && [ -n "$2" ] || refuse "$1 needs a value"
       case "$1" in
         --palette) PALETTE="$2" ;;
@@ -126,6 +127,7 @@ lay() {
   owned="$({ sed -n 's/^[0-9a-f]\{64\}  //p' "$TENANT/tenantkit.sum"; printf '%s\n' tenantkit.sum tenantkit.yaml; } | sort -u)"
   while IFS= read -r -d '' rel; do
     rel="${rel#./}"
+    # shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
     [ -f "$from/$rel" ] && [ ! -L "$from/$rel" ] || refuse "the overlay holds plain files only: $rel"
     at="$to/$rel"
     while [ "$at" != "$TENANT" ] && [ "$at" != / ]; do
@@ -198,6 +200,7 @@ roles="$("$WORK/api" admin roles | grep -v '^{' | tail -n +2)"
 manages='(^|,)tenantkit_users:manage(,|$)'
 ADMIN_ROLE="$(awk -v m="$manages" '$2 ~ m { print $1; exit }' <<<"$roles")"
 MEMBER_ROLE="$(awk -v m="$manages" '$2 !~ m { print $1; exit }' <<<"$roles")"
+# shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
 [ -n "$ADMIN_ROLE" ] && [ -n "$MEMBER_ROLE" ] || { echo "reference-tenant.sh: roles.yaml lacks an admin or a member role" >&2; exit 1; }
 REFERENCE_ADMIN_PASSWORD="$(random 16)"
 REFERENCE_MEMBER_PASSWORD="$(random 16)"
