@@ -56,6 +56,9 @@ type Config struct {
 	AdminCLI AdminCLI `yaml:"admin_cli"`
 	// Sessions are the sessions' lifetimes (spec 2026-12-09 G17, §6.8, v1.4); unset, 12 hours and fixed, as before.
 	Sessions Sessions `yaml:"sessions"`
+	// CodegenDigest is the codegen image's digest at Kit, which tenantkit new and upgrade resolve and write; unset, the
+	// image is named by its tag alone, as before.
+	CodegenDigest string `yaml:"codegen_digest"`
 }
 
 // Sessions is sessions: ttl (12h unless set), sliding (false unless set) and touch_interval (1h unless set), and in
@@ -400,6 +403,9 @@ func (c Config) validate() error {
 	var errs []error
 	if !versionPattern.MatchString(c.Kit) {
 		errs = append(errs, fmt.Errorf("kit %q must be a version such as v1.4.0", c.Kit))
+	}
+	if c.CodegenDigest != "" && !digestPattern.MatchString(c.CodegenDigest) {
+		errs = append(errs, fmt.Errorf("%s %q must be sha256: and 64 hexadecimal digits; tenantkit upgrade writes it", codegenDigestKey, c.CodegenDigest))
 	}
 	if !tenantName.MatchString(c.Name) || len(c.Name) > maxTenantLength {
 		errs = append(errs, fmt.Errorf("name %q must match %s and be at most %d characters", c.Name, tenantName, maxTenantLength))

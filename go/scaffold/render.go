@@ -232,7 +232,7 @@ func newData(cfg Config) data {
 		GoPkg:        strings.ReplaceAll(cfg.Name, "-", "") + "v1",
 		Service:      pascal + "Service",
 		ImageRepo:    cfg.ImageRepository("api"),
-		CodegenImage: CodegenImage(cfg.Kit),
+		CodegenImage: CodegenImage(cfg.Kit, cfg.CodegenDigest),
 		KitModule:    KitModule,
 		Header:       Header,
 
@@ -357,9 +357,12 @@ var generatedRoles = sync.OnceValue(func() []string {
 // npmVersion is the version of the kit's npm packages at kit version v.
 func npmVersion(v string) string { return strings.TrimPrefix(v, "v") }
 
-// CodegenImage is the kit's codegen image at version.
-func CodegenImage(version string) string {
-	return codegenRepository + ":" + version
+// CodegenImage is the kit's codegen image at version, by digest too when one is given.
+func CodegenImage(version, digest string) string {
+	if digest == "" {
+		return codegenRepository + ":" + version
+	}
+	return codegenRepository + ":" + version + "@" + digest
 }
 
 func execute(name string, src []byte, d data) ([]byte, error) {

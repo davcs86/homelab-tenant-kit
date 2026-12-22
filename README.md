@@ -78,7 +78,10 @@ go -C go run ./cmd/tenantkit new --config ../testdata/configs/api-local.yaml --k
 unless `module` is given) and `image.registry` (for example `ghcr.io/<owner>`; the API image is
 `<registry>/<name>-api`, the UI image `<registry>/<name>-ui`, unless `image.repositories` names an image's
 repository, as in `{api: ghcr.io/<owner>/<repo>}`, with no tag or digest). `--kit-path` points the tenant's `go.mod` at this checkout until the kit is released. `tenantkit new` ends by running
-`tenantkit gen`, which uses the codegen image `ghcr.io/davcs86/homelab-tenant-kit/codegen:<kit>`; set
+`tenantkit gen`, which uses the codegen image `ghcr.io/davcs86/homelab-tenant-kit/codegen:<kit>`. Without `--kit-path`,
+`new` reads that image's digest from the registry and writes it to `tenantkit.yaml` as `codegen_digest`, and `upgrade`
+does the same when it moves to another version or finds none (it removes the key while `go.mod` replaces the kit module); `tenantkit gen`
+and the tenant's CI then run the image by that digest. Set
 `TENANTKIT_CODEGEN=local` to use `buf` and the plugins on `PATH` instead. Inside a tenant the scaffolder runs as
 `go tool tenantkit`, pinned by the tenant's `go.mod`. Files whose first line (second after a shebang or a front matter's opening `---`, as in
 a vendored skill) is `tenantkit: generated, do not edit` belong to the kit; `tenantkit.sum` records them, and `add` and `upgrade` refuse to
