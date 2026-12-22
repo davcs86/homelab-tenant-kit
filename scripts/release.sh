@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # One step of a kit release, resumable on its commit: an artefact this version already has is skipped when it is this
-# commit's and refused, with nothing written, when it is another's. Needs GITHUB_SHA and GITHUB_REPOSITORY.
+# commit's and refused, with nothing written, when it is another's. Needs GITHUB_SHA and GITHUB_REPOSITORY. The commit
+# is RELEASE_SHA when set, a commit of main that verify checks, else GITHUB_SHA; image and npm take its files from
+# the directory they run in, which the caller checks out at that commit.
 set -euo pipefail
 shopt -s inherit_errexit
 
 usage() {
-  echo "usage: release.sh verify <version> | tag <tag> | image <image> | npm <package-dir> <version>" >&2
+  echo "usage: release.sh verify <version> | tag <tag> | image <image> | npm <package-dir> <version> | release <version>" >&2
   exit 2
 }
 
-sha="${GITHUB_SHA:?GITHUB_SHA is unset}"
+head="${GITHUB_SHA:?GITHUB_SHA is unset}"
+sha="${RELEASE_SHA:-$head}"
+here="$(cd "$(dirname "$0")" && pwd)"
 repo="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is unset}"
 
 note() {
@@ -79,6 +83,13 @@ case "${1:-}" in
     version="$2"
     [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "version $version is not vX.Y.Z or vX.Y.Z-<suffix>"
     [ "${GITHUB_REF:-}" = refs/heads/main ] || fail "a release runs on main, not ${GITHUB_REF:-an unknown ref}"
+    [[ "$sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || fail "the commit to release, $sha, is not a full commit SHA"
+    if [ "$sha" != "$head" ]; then
+      # compare/<base>...<head> says where head stands: ahead of a commit that is in its history.
+      if ! ahead="$(gh api "repos/${repo}/compare/${sha}...${head}" --jq .status)"; then ahead=unknown; fi
+      [ "$ahead" = ahead ] || fail "$sha is not a commit of main behind its head: $head is ${ahead:-unknown} against it"
+      note "releasing $sha, a commit of main behind its head $head"
+    fi
     # ci.yml runs on the push; cross-product.yml only when dispatched on main, for a commit about to be released.
     for workflow in ci:push cross-product:workflow_dispatch; do
       event="${workflow#*:}"
@@ -108,11 +119,17 @@ case "${1:-}" in
     [ $# -eq 2 ] || usage
     state="$(image_state "$2")"
     if [ "$state" = absent ]; then
-      docker build -f codegen/Dockerfile --label "org.opencontainers.image.revision=${sha}" -t "$2" .
+      [ "$(git rev-parse HEAD)" = "$sha" ] || fail "the image would be built from $(git rev-parse HEAD), not $sha"
+      "$here/docker-pull.sh" -f codegen/Dockerfile
+      "$here/retry-on-go-network.sh" -- docker build -f codegen/Dockerfile --label "org.opencontainers.image.revision=${sha}" -t "$2" .
+    fi
+    # A pushed tag is never overwritten, so the image lints this commit's proto before it is pushed.
+    docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" "$2" lint || fail "$2 fails lint on this commit; this step pushed nothing"
+    if [ "$state" = absent ]; then
       docker push "$2"
-      note "codegen image: pushed $(docker inspect --format '{{index .RepoDigests 0}}' "$2")"
+      note "codegen image: lint passed, pushed $(docker inspect --format '{{index .RepoDigests 0}}' "$2")"
     else
-      note "codegen image: $(docker inspect --format '{{index .RepoDigests 0}}' "$2") already holds $sha, skipped"
+      note "codegen image: $(docker inspect --format '{{index .RepoDigests 0}}' "$2") already holds $sha and passes lint, skipped"
     fi
     ;;
   npm)
@@ -126,6 +143,21 @@ case "${1:-}" in
       note "npm ${name}@${3#v}: published under $dist"
     else
       note "npm ${name}@${3#v}: already published from $sha, skipped"
+    fi
+    ;;
+  release)
+    [ $# -eq 2 ] || usage
+    [ "$(tag_state "$2")" = here ] || fail "tag $2 is not at $sha: the release follows the tags"
+    # On an error gh prints GitHub's answer on stdout: only a 404 means there is none.
+    if out="$(gh api "repos/${repo}/releases/tags/$2" --jq .html_url 2>&1)"; then
+      note "release $2: $out exists, skipped"
+    elif grep -q 'HTTP 404' <<<"$out"; then
+      prerelease=false
+      if [[ "$2" == *-* ]]; then prerelease=true; fi
+      url="$(gh api "repos/${repo}/releases" -f "tag_name=$2" -F generate_release_notes=true -F "prerelease=${prerelease}" --jq .html_url)"
+      note "release $2: created $url"
+    else
+      fail "cannot tell whether release $2 exists: $out"
     fi
     ;;
   *) usage ;;
