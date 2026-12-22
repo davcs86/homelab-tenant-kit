@@ -104,8 +104,39 @@ jobs:
           git add --intent-to-add --all
           git diff --exit-code
 
-  go:
+  # buf and the two Go plugins at the codegen image's versions, built once for go, reference and upgrade-from.
+  # The artifact is kept one day: a job re-run later than that fails for want of it, as generate does for the image.
+  tools:
     needs: verdict
+    if: needs.verdict.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - name: Build buf, protoc-gen-go and protoc-gen-connect-go
+        env:
+          GOBIN: ${{ runner.temp }}/bin
+        run: |
+          go install github.com/bufbuild/buf/cmd/buf@v1.75.0
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
+          tar -czf "$RUNNER_TEMP/tools.tar.gz" -C "$GOBIN" buf protoc-gen-go protoc-gen-connect-go
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kit-tools
+          path: ${{ runner.temp }}/tools.tar.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  go:
+    needs: [verdict, tools]
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -143,11 +174,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.3
-      - name: Install buf and the plugins the scaffold tests generate with (the codegen image's versions)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kit-tools
+          path: ${{ runner.temp }}/kit-tools
+      - name: buf and the plugins the scaffold tests generate with, as the tools job built them
         run: |
-          go install github.com/bufbuild/buf/cmd/buf@v1.75.0
-          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
-          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
+          mkdir "$RUNNER_TEMP/kit-tools/bin"
+          tar -xzf "$RUNNER_TEMP/kit-tools/tools.tar.gz" -C "$RUNNER_TEMP/kit-tools/bin"
+          echo "$RUNNER_TEMP/kit-tools/bin" >> "$GITHUB_PATH"
           npm ci --prefix ../codegen --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/codegen/node_modules/.bin" >> "$GITHUB_PATH"
       - name: A PostgreSQL server with TLS on a non-loopback address, its certificates made now
@@ -341,6 +376,7 @@ jobs:
     needs: [configs, batch-image]
     strategy:
       fail-fast: false
+      max-parallel: 9
       matrix:
         config: ${{ fromJSON(needs.configs.outputs.configs) }}
     uses: ./.github/workflows/generate.yml
@@ -354,7 +390,7 @@ jobs:
   # in the Chromium of the pinned Playwright image. The self-test then moves one palette token and requires the
   # comparison to fail. Baselines are written by hand (--update), never here.
   reference:
-    needs: verdict
+    needs: [verdict, tools]
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -372,11 +408,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.3
-      - name: Install buf and the plugins tenantkit generates with (the codegen image's versions)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kit-tools
+          path: ${{ runner.temp }}/kit-tools
+      - name: buf and the plugins tenantkit generates with, as the tools job built them
         run: |
-          go install github.com/bufbuild/buf/cmd/buf@v1.75.0
-          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
-          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
+          mkdir "$RUNNER_TEMP/kit-tools/bin"
+          tar -xzf "$RUNNER_TEMP/kit-tools/tools.tar.gz" -C "$RUNNER_TEMP/kit-tools/bin"
+          echo "$RUNNER_TEMP/kit-tools/bin" >> "$GITHUB_PATH"
           npm ci --prefix codegen --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/codegen/node_modules/.bin" >> "$GITHUB_PATH"
       - run: corepack enable
@@ -453,12 +493,14 @@ jobs:
   # but the adds that release expects, and stays green, its UI included. api-ui-local-sso is the reference
   # configuration (spec 6.6). fetch-depth 0 fetches the release tags.
   upgrade-from:
-    needs: verdict
+    needs: [verdict, tools]
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # With generate's 9, a run holds at most 13 matrix jobs of the account's 20, and other repositories' jobs start.
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         include:
           - {ref: v1.0.0, config: testdata/configs/api-mcp-sso.yaml}
@@ -491,11 +533,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.3
-      - name: Install buf and the plugins tenantkit generates with (the codegen image's versions)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kit-tools
+          path: ${{ runner.temp }}/kit-tools
+      - name: buf and the plugins tenantkit generates with, as the tools job built them
         run: |
-          go install github.com/bufbuild/buf/cmd/buf@v1.75.0
-          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
-          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
+          mkdir "$RUNNER_TEMP/kit-tools/bin"
+          tar -xzf "$RUNNER_TEMP/kit-tools/tools.tar.gz" -C "$RUNNER_TEMP/kit-tools/bin"
+          echo "$RUNNER_TEMP/kit-tools/bin" >> "$GITHUB_PATH"
           npm ci --prefix codegen --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/codegen/node_modules/.bin" >> "$GITHUB_PATH"
       - run: corepack enable
@@ -526,7 +572,7 @@ jobs:
   # runs nothing else and passes. Only a run that ran every job records its tree (scripts/ci-verdict.sh).
   green:
     name: CI Gate
-    needs: [verdict, contracts, go, ldap, ui, configs, generate, reference, batch-image, generate-batch, upgrade-from]
+    needs: [verdict, tools, contracts, go, ldap, ui, configs, generate, reference, batch-image, generate-batch, upgrade-from]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
