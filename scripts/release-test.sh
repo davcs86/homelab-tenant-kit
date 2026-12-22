@@ -153,6 +153,12 @@ if [ "$order" = "docker build docker run docker push " ]; then
 else
   echo "FAIL: image: ran $order"; failures=$((failures + 1))
 fi
+# The one pull is image_state's, of the tag itself: a base image pulled into the daemon first breaks the push.
+if [ "$(grep -cE '^docker (pull|image inspect)' "$CALLS")" = "$(grep -c '^docker pull --quiet example/codegen:v1.2.3$' "$CALLS")" ]; then
+  echo "PASS: image: no base image is pulled before the build"
+else
+  echo "FAIL: image: pulled $(grep -E '^docker (pull|image inspect)' "$CALLS" | tr '\n' ';')"; failures=$((failures + 1))
+fi
 FAKE_IMAGE=absent FAKE_BUILD_RESETS=2 expect "image: a build that fails twice on the Go proxy is retried" 0 "docker push example/codegen:v1.2.3" image example/codegen:v1.2.3
 FAKE_IMAGE=absent FAKE_LINT_FAILS=1 expect "image: one that fails lint is not pushed" 1 - image example/codegen:v1.2.3
 FAKE_IMAGE=$GITHUB_SHA expect "image: already this commit's is skipped" 0 - image example/codegen:v1.2.3

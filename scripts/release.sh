@@ -120,7 +120,8 @@ case "${1:-}" in
     state="$(image_state "$2")"
     if [ "$state" = absent ]; then
       [ "$(git rev-parse HEAD)" = "$sha" ] || fail "the image would be built from $(git rev-parse HEAD), not $sha"
-      "$here/docker-pull.sh" -f codegen/Dockerfile
+      # No docker-pull.sh here: with the base images pulled into the daemon first, the push to ghcr.io ends in
+      # "unknown blob" (v1.6.0, twice). The build pulls them itself, as it did for every release that was pushed.
       "$here/retry-on-go-network.sh" -- docker build -f codegen/Dockerfile --label "org.opencontainers.image.revision=${sha}" -t "$2" .
     fi
     # A pushed tag is never overwritten, so the image lints this commit's proto before it is pushed.
