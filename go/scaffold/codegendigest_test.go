@@ -69,6 +69,10 @@ func TestRegistryDigest(t *testing.T) {
 		t.Helper()
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /token", func(w http.ResponseWriter, r *http.Request) {
+			if manifest == nil {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
 			if got := r.URL.Query().Get("scope"); got != "repository:"+path+":pull" {
 				t.Errorf("token scope %q", got)
 			}
@@ -103,6 +107,7 @@ func TestRegistryDigest(t *testing.T) {
 		}, testDigest, ""},
 		"a version with no image": {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) },
 			"", "no such image"},
+		"no token": {nil, "", "token endpoint"},
 		"a registry fault": {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) },
 			"", "502"},
 		"an answer without a digest": {func(http.ResponseWriter, *http.Request) {}, "", `digest ""`},
@@ -120,7 +125,8 @@ func TestRegistryDigest(t *testing.T) {
 	}
 }
 
-// Upgrade's edit writes the new version's digest, replaces an older version's, keeps the one it has for an unchanged
+// pinCodegen, the edit Upgrade applies to tenantkit.yaml (an Upgrade that asks the registry needs a released kit, which
+// no test has), writes the new version's digest, replaces an older version's, keeps the one it has for an unchanged
 // version without asking, and with the kit module replaced names none; a failed lookup is its error.
 func TestUpgradePinsTheCodegenImage(t *testing.T) {
 	released := "module example.com/t\n\ngo 1.27\n\nrequire " + KitModule + " v1.6.0\n"
@@ -174,17 +180,23 @@ func TestUpgradePinsTheCodegenImage(t *testing.T) {
 	}
 }
 
-// New adds the digest to the configuration it writes and leaves the rest of the file as given; a configuration that
-// names one is not looked up, and a kit path (no released image) is never looked up (plan 2.8, decision D16).
+// withCodegenDigest, which New applies without a kit path, adds the digest as the last key, drops trailing blank
+// lines and leaves the caller's bytes alone; a configuration that names a digest is not looked up; New with a kit
+// path never asks, and New without one writes nothing when the lookup fails (plan 2.8, decision D16).
 func TestNewPinsTheCodegenImage(t *testing.T) {
 	cfg, err := ParseConfig([]byte(baseConfig))
 	if err != nil {
 		t.Fatal(err)
 	}
 	asked := stubDigest(t, testDigest, nil)
-	out, pinned, err := withCodegenDigest(context.Background(), []byte(baseConfig+"\n\n"), cfg)
+	// As os.ReadFile returns it: spare capacity after the content, which an append in place would write into.
+	in := append(make([]byte, 0, 4096), baseConfig+"\n\n"...)
+	out, pinned, err := withCodegenDigest(context.Background(), in, cfg)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if string(in) != baseConfig+"\n\n" {
+		t.Errorf("the given configuration was changed: %q", in)
 	}
 	if want := baseConfig + "codegen_digest: " + testDigest + "\n"; string(out) != want || pinned.CodegenDigest != testDigest {
 		t.Errorf("got %q (digest %q), want %q", out, pinned.CodegenDigest, want)

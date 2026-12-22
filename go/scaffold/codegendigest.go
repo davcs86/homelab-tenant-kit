@@ -9,14 +9,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
 )
 
-// codegenDigestKey is the tenantkit.yaml key holding the codegen image's digest at kit:. New and Upgrade write it, so
-// a tenant's CI and tenantkit gen run the image the kit's release pushed and not whatever the tag names later.
+// codegenDigestKey is the tenantkit.yaml key holding the codegen image's digest at kit:. New and Upgrade write what
+// the registry serves for the tag at that moment, so a tenant's CI and tenantkit gen run that image and not whatever
+// the tag names later. Nothing ties the digest to the kit module go.sum verifies: it is trusted on first use.
 const codegenDigestKey = "codegen_digest"
 
 var digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -148,7 +150,8 @@ func withCodegenDigest(ctx context.Context, config []byte, cfg Config) ([]byte, 
 	if err != nil {
 		return nil, Config{}, err
 	}
-	out := append(bytes.TrimRight(config, "\n"), []byte("\n"+codegenDigestKey+": "+digest+"\n")...)
+	// A new slice: appending to config's own array would change the caller's bytes.
+	out := slices.Concat(bytes.TrimRight(config, "\n"), []byte("\n"+codegenDigestKey+": "+digest+"\n"))
 	pinned, err := ParseConfig(out)
 	if err != nil {
 		return nil, Config{}, fmt.Errorf("scaffold: adding %s to the configuration: %w", codegenDigestKey, err)
