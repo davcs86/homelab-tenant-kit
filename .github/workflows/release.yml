@@ -68,6 +68,15 @@ jobs:
           ref: ${{ inputs.commit || github.sha }}
           path: kit
           persist-credentials: false
+      # Diagnostics for the "unknown blob" the v1.6.0 push ends in; to be removed with its cause.
+      - name: Docker's versions and storage driver; the daemon logs at debug level
+        run: |
+          docker version
+          docker info | grep -iE 'storage driver|driver-type|snapshotter|server version' || true
+          sudo sh -c '[ -s /etc/docker/daemon.json ] || echo "{}" > /etc/docker/daemon.json'
+          sudo sh -c 'jq ".debug = true" /etc/docker/daemon.json > /etc/docker/daemon.json.new && mv /etc/docker/daemon.json.new /etc/docker/daemon.json'
+          sudo systemctl restart docker
+          date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/push-since"
       - name: Push the codegen image unless this commit's is there; never over another, nor one that fails lint
         working-directory: kit
         env:
@@ -75,6 +84,12 @@ jobs:
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           ../head/scripts/release.sh image "ghcr.io/davcs86/homelab-tenant-kit/codegen:${VERSION}"
+      - name: What the daemon logged about the push, less any line that could carry a credential
+        if: failure()
+        run: |
+          docker image inspect --format '{{json .RootFS.Layers}}' "ghcr.io/davcs86/homelab-tenant-kit/codegen:${VERSION}" || true
+          sudo journalctl -u docker --no-pager --since "$(cat "$RUNNER_TEMP/push-since")" \
+            | grep -iE 'push|blob|manifest|mount|upload|unknown|error|ghcr' | grep -viE 'authorization|bearer|password|token' | tail -n 400
 
   npm:
     needs: image
