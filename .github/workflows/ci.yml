@@ -24,6 +24,7 @@ jobs:
   # breaking reads its base branch, which the tree does not hold.
   verdict:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       actions: read
       contents: read
@@ -54,6 +55,7 @@ jobs:
     needs: verdict
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,6 +92,7 @@ jobs:
     needs: verdict
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     # The PostgreSQL tests' server: storetest creates and drops one database per test on it. Under CI they cannot skip.
     services:
       postgres:
@@ -222,6 +225,7 @@ jobs:
     needs: verdict
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -239,6 +243,7 @@ jobs:
     needs: verdict
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: ui
@@ -262,6 +267,7 @@ jobs:
     needs: verdict
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       configs: ${{ steps.list.outputs.configs }}
       all-role-sets: ${{ steps.list.outputs.all-role-sets }}
@@ -303,6 +309,8 @@ jobs:
         run: scripts/platform-drift-test.sh
       - name: Which runs a passed tree is believed from, against a fake gh; the gate's decisions
         run: scripts/ci-verdict-test.sh
+      - name: Every job that runs steps has a timeout
+        run: scripts/workflow-timeouts-test.sh
       - name: Which configurations run every role set, against a fake go
         run: scripts/role-set-configs-test.sh
 
@@ -391,6 +399,7 @@ jobs:
     needs: verdict
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -426,6 +435,7 @@ jobs:
     needs: verdict
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -495,6 +505,7 @@ jobs:
     needs: [verdict, contracts, go, ldap, ui, configs, generate, reference, batch-image, generate-batch, upgrade-from]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

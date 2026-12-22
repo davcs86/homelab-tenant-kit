@@ -20,6 +20,7 @@ jobs:
   # indices `tenantkit cross-product role-sets` lists. The codegen image every batch needs is built here, once.
   prepare:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs:
       batches: ${{ steps.plan.outputs.batches }}
     env:
@@ -71,6 +72,7 @@ jobs:
     needs: [prepare, batch]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - name: Every configuration of the cross product passed
         env:
