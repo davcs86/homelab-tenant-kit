@@ -604,3 +604,31 @@ func TestSignInReturnsToTheAskedPage(t *testing.T) {
 		})
 	}
 }
+
+// A test that means "signed out" ends the session on the server (env.ts's endSession, the offline sample's own). Cookies
+// cleared in the browser leave the session open, and with sessions.sliding an answer in flight sets its cookie again.
+func TestE2ESpecsNeverClearTheBrowsersCookies(t *testing.T) {
+	specs := 0
+	for name, b := range coveringSet(t) {
+		cfg, err := ParseConfig(b)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		files, err := Render(cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, f := range files {
+			if !strings.HasPrefix(f.Path, "ui/e2e/") {
+				continue
+			}
+			specs++
+			if strings.Contains(string(f.Data), "clearCookies(") {
+				t.Errorf("%s: %s clears the browser's cookies; end the session with endSession", name, f.Path)
+			}
+		}
+	}
+	if specs == 0 {
+		t.Error("no covering configuration renders a file under ui/e2e/")
+	}
+}
