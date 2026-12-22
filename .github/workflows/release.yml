@@ -1,13 +1,18 @@
 name: release
 
 # Resumable on one commit: each job skips an artefact this commit already published and refuses one of another commit
-# (scripts/release.sh). Cheapest to undo first, tags last.
+# (scripts/release.sh). Cheapest to undo first, tags last. The scripts are main's head's (head/); the files released
+# are the commit's (kit/), so a commit older than a script change is still released by today's rules.
 on:
   workflow_dispatch:
     inputs:
       version:
         description: Kit version to release, vX.Y.Z (a pre-release vX.Y.Z-<suffix> publishes under the npm tag next)
         required: true
+        type: string
+      commit:
+        description: Full SHA of a commit of main to release instead of its head, with green ci and cross-product runs
+        required: false
         type: string
 
 permissions:
@@ -19,6 +24,7 @@ concurrency:
 
 env:
   VERSION: ${{ inputs.version }}
+  RELEASE_SHA: ${{ inputs.commit || github.sha }}
 
 jobs:
   verify:
@@ -39,8 +45,9 @@ jobs:
         run: |
           {
             echo "This run publishes, in order: the codegen image, @hom3lab/tenant-kit-server, @hom3lab/tenant-kit-ui, then"
-            echo "the tags $VERSION and go/$VERSION. One that stops partway keeps what it published and has no tags yet."
-            echo "Re-run it on this commit (re-run failed jobs, or dispatch $VERSION again while main is at it): each"
+            echo "the tags $VERSION and go/$VERSION, then the GitHub Release. One that stops partway keeps what it published"
+            echo "and has no tags yet. Re-run it on this commit (re-run failed jobs, or dispatch $VERSION again with"
+            echo "commit $RELEASE_SHA): each"
             echo "artefact already this commit's is skipped, and one of another commit stops it with nothing written."
           } >>"$GITHUB_STEP_SUMMARY"
 
@@ -54,13 +61,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: head
           persist-credentials: false
-      - name: Push the codegen image unless this commit's is there; never over another
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          path: kit
+          persist-credentials: false
+      - name: Push the codegen image unless this commit's is there; never over another, nor one that fails lint
+        working-directory: kit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          scripts/release.sh image "ghcr.io/davcs86/homelab-tenant-kit/codegen:${VERSION}"
+          ../head/scripts/release.sh image "ghcr.io/davcs86/homelab-tenant-kit/codegen:${VERSION}"
 
   npm:
     needs: image
@@ -72,6 +86,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: head
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          path: kit
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -84,7 +104,7 @@ jobs:
             exit 1
           fi
       - name: Build both UI packages at the version
-        working-directory: ui
+        working-directory: kit/ui
         run: |
           corepack enable
           pnpm install --frozen-lockfile
@@ -93,9 +113,10 @@ jobs:
           done
           pnpm build
       - name: Publish each package unless this commit published it, with no stored token
+        working-directory: kit
         run: |
-          scripts/release.sh npm ui/packages/tenant-kit-server "$VERSION"
-          scripts/release.sh npm ui/packages/tenant-kit-ui "$VERSION"
+          ../head/scripts/release.sh npm ui/packages/tenant-kit-server "$VERSION"
+          ../head/scripts/release.sh npm ui/packages/tenant-kit-ui "$VERSION"
 
   tag:
     needs: npm
@@ -123,11 +144,27 @@ jobs:
         run: |
           url="https://proxy.golang.org/github.com/davcs86/homelab-tenant-kit/go/@v/${VERSION}.info"
           for _ in $(seq 1 30); do
-            if curl -fsS "$url"; then exit 0; fi
+            if curl -fsS --max-time 20 "$url"; then exit 0; fi
             sleep 10
           done
           echo "::error::the module proxy does not serve go/${VERSION}"
           exit 1
+
+  # After the proxy serves the module: the notes are for a tenant deciding whether to upgrade.
+  release:
+    needs: proxy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The GitHub Release with generated notes, unless it exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release.sh release "$VERSION"
       - name: Next, the template
         run: |
           echo "Released ${VERSION}. Next: dispatch \`refresh\` in davcs86/homelab-tenant-template, so its skills and kit pin move now; it also runs daily." >>"$GITHUB_STEP_SUMMARY"
