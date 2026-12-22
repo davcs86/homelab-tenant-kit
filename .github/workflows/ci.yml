@@ -390,7 +390,7 @@ jobs:
     needs: [configs, batch-image]
     strategy:
       fail-fast: false
-      max-parallel: 9
+      max-parallel: 12
       matrix:
         config: ${{ fromJSON(needs.configs.outputs.configs) }}
     uses: ./.github/workflows/generate.yml
@@ -511,7 +511,7 @@ jobs:
     if: needs.verdict.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # With generate's 9, a run holds at most 13 matrix jobs of the account's 20, and other repositories' jobs start.
+    # With generate's 12, a run holds at most 16 matrix jobs of the account's 20, and other repositories' jobs start.
     strategy:
       fail-fast: false
       max-parallel: 4
