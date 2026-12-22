@@ -451,6 +451,9 @@ jobs:
           - {ref: v1.3.5, config: testdata/configs/api-ui-local-sso-v13.yaml}
           - {ref: v1.3.5, config: testdata/configs/api-ui-local-sso.yaml}
           - {ref: v1.4.1, config: testdata/configs/api-ui-local-sso.yaml}
+          - {ref: v1.4.2, config: testdata/configs/api-ui-local-sso.yaml}
+          - {ref: v1.5.0, config: testdata/configs/api-ui-local-sso.yaml}
+          - {ref: v1.5.4, config: testdata/configs/api-ui-local-sso.yaml}
     env:
       GOTOOLCHAIN: local
     steps:
