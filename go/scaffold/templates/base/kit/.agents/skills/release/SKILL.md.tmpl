@@ -53,8 +53,8 @@ is not part of the gate. `go tool tenantkit check` refuses a `tenant.yml` that i
    pushing over a digest.
 
 5. **Moving to a newer kit** is its own pull request: `go get [[.KitModule]]@<version>`, then `go mod tidy`,
-   then `go tool tenantkit upgrade`. Without the tidy, the tool stops at a missing `go.sum` entry when the kit moved a
-   module only the tool imports. The upgrade changes `kit:` in `tenantkit.yaml`, `go.mod`, the kit packages in
+   then `go tool tenantkit upgrade`. Without the tidy, the tool stops at a missing `go.sum` entry when the kit moved one
+   of its dependencies. The upgrade changes `kit:` in `tenantkit.yaml`, `go.mod`, the kit packages in
    `ui/package.json` and only kit-owned files. It then ships like any other change.
    A kit version is released once its tags exist. A kit release that stopped partway can already have pushed the
    codegen image and published the npm packages without tagging: the Go module version then does not resolve. Do not

@@ -79,7 +79,7 @@ echo "== go tool tenantkit upgrade with this checkout's kit"
 go -C "$root/go" build -o "$work/bin/protoc-gen-tenantkit" ./cmd/protoc-gen-tenantkit
 kit=$(go -C "$root/go" list -m)
 # go get and go mod tidy, as the documented upgrade runs them: go get raises the tenant's requirements to this kit's and
-# tidy records the sums of what only the tool imports; without them go refuses to run the tool once a kit dependency moved.
+# tidy records the sums go get leaves out; without them go refuses to run the tool once a kit dependency has moved.
 (cd "$tenant" && go mod edit -replace="$kit=$root/go")
 "$root/scripts/retry-on-go-network.sh" -- go -C "$tenant" get "$kit"
 "$root/scripts/retry-on-go-network.sh" -- go -C "$tenant" mod tidy
