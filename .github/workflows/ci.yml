@@ -265,6 +265,9 @@ jobs:
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: go test -race ./...
+        env:
+          # One configuration here: the generate legs build and test all of them.
+          TENANTKIT_TEST_BUILD_CONFIG: api-ui-mcp-sso.yaml
       - name: The kit's suite and the TLS cases again, through PgBouncer; then PgBouncer must have served them
         # scaffold is left out: its generated tenants' database tests run against PostgreSQL directly, not the pooler.
         run: |
