@@ -33,12 +33,19 @@ type NewOptions struct {
 	KitPath string
 }
 
-// New generates a tenant repository in dir from config, then generates code and tidies go.mod.
+// New generates a tenant repository in dir from config, then generates code and tidies go.mod. Without a KitPath it
+// adds the codegen image's digest to the configuration it writes.
 // It refuses to overwrite any file except a tenantkit.yaml equal to config.
 func New(ctx context.Context, dir string, config []byte, opts NewOptions) error {
 	cfg, err := ParseConfig(config)
 	if err != nil {
 		return err
+	}
+	given := config
+	if opts.KitPath == "" {
+		if config, cfg, err = withCodegenDigest(ctx, config, cfg); err != nil {
+			return err
+		}
 	}
 	files, err := Render(cfg)
 	if err != nil {
@@ -53,7 +60,7 @@ func New(ctx context.Context, dir string, config []byte, opts NewOptions) error 
 	if len(exist) > 0 {
 		return fmt.Errorf("scaffold: new writes only into a fresh repository; these exist: %s", strings.Join(exist, ", "))
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, ConfigFile)); err == nil && !bytes.Equal(b, config) {
+	if b, err := os.ReadFile(filepath.Join(dir, ConfigFile)); err == nil && !bytes.Equal(b, given) {
 		return fmt.Errorf("scaffold: %s exists and differs from the given configuration", ConfigFile)
 	}
 	gomod, err := goMod(cfg, opts.KitPath)
@@ -461,7 +468,8 @@ func Add(ctx context.Context, dir, part string, out io.Writer) error {
 	return err
 }
 
-// Upgrade moves the repository to kit version: tenantkit.yaml, go.mod, the kit packages ui/package.json pins
+// Upgrade moves the repository to kit version: tenantkit.yaml (kit, and codegen_digest from the registry), go.mod,
+// the kit packages ui/package.json pins
 // and every kit-owned file. Of the absent tenant-owned files it writes only those a kit later than the tenant's
 // previous one introduced, so a file the tenant deleted stays deleted.
 // It changes nothing when a kit-owned file was edited.
@@ -479,7 +487,7 @@ func Upgrade(ctx context.Context, dir, version string) error {
 			return fmt.Errorf("scaffold: %s's kit %q is not a kit version", ConfigFile, v.Value)
 		}
 		from, v.Value = v.Value, version
-		return nil
+		return pinCodegen(ctx, dir, doc, from, version)
 	}, func(p string) bool { return compareVersions(tenantFileSince(p), from) > 0 })
 }
 
@@ -744,7 +752,7 @@ func Gen(ctx context.Context, dir string) error {
 		}
 		cmd = exec.CommandContext(ctx, "docker", "run", "--rm",
 			"--user", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()),
-			"-v", abs+":/workspace", CodegenImage(cfg.Kit), "generate")
+			"-v", abs+":/workspace", CodegenImage(cfg.Kit, cfg.CodegenDigest), "generate")
 	default:
 		return fmt.Errorf("scaffold: %s must be unset or local", CodegenEnv)
 	}

@@ -13,6 +13,10 @@ import (
 var v100Keys = []string{"kit", "name", "repository", "module", "image.registry", "parts", "store", "identity",
 	"acl.resource_grants", "service_auth", "external_accounts", "exposure"}
 
+// writtenKeys are the keys tenantkit new and upgrade write and no tenant chooses. No covering configuration sets one:
+// codegen_digest names a released image, which a kit under test has none of (TestCIRunsTheCodegenImageByDigest renders it).
+var writtenKeys = []string{codegenDigestKey}
+
 // v11Coverage pairs each key added since v1.0.0 with its non-default values (nil: any non-zero value) and the part
 // combinations a covering configuration must set it with: plan Task 16's table, its mcp.* row one per key (OQ-22).
 var v11Coverage = []v11Key{
@@ -105,13 +109,24 @@ func keyValues(cfg Config, key string) []string {
 
 // Every v1.1 option is covered (spec 2026-12-09 G10): each non-default value of each key added since v1.0.0 is set
 // by a covering configuration, with each part combination Task 16's table pairs it with. A key Config gains is
-// either a v1.0.0 key or must join v11Coverage, so no new key escapes the audit.
+// a v1.0.0 key, one the kit writes (writtenKeys) or must join v11Coverage, so no new option escapes the audit.
 func TestEveryV11OptionIsCovered(t *testing.T) {
 	keys := configKeys(reflect.TypeFor[Config](), "")
 	for _, k := range keys {
-		inV11 := slices.ContainsFunc(v11Coverage, func(c v11Key) bool { return c.key == k })
-		if slices.Contains(v100Keys, k) == inV11 {
-			t.Errorf("tenantkit.yaml key %s must be in exactly one of v100Keys and v11Coverage", k)
+		in := 0
+		for _, listed := range []bool{slices.Contains(v100Keys, k), slices.Contains(writtenKeys, k),
+			slices.ContainsFunc(v11Coverage, func(c v11Key) bool { return c.key == k })} {
+			if listed {
+				in++
+			}
+		}
+		if in != 1 {
+			t.Errorf("tenantkit.yaml key %s must be in exactly one of v100Keys, writtenKeys and v11Coverage", k)
+		}
+	}
+	for _, k := range writtenKeys {
+		if !slices.Contains(keys, k) {
+			t.Errorf("writtenKeys lists %s, which Config does not have", k)
 		}
 	}
 	for _, k := range v100Keys {
