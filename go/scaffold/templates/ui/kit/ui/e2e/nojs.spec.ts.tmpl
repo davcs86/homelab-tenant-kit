@@ -7,6 +7,7 @@ import {
 	member,
 [[- end]]
 [[- if .HasPassword]]
+	endSession,
 	ownAddress,
 [[- end]]
 	person,
@@ -56,7 +57,7 @@ test('the sign-in form returns to the page asked for, and never leaves the app',
 	await expect(page).toHaveURL('/login?next=%2Faccount');
 	await signInHere();
 	await expect(page).toHaveURL('/account');
-	await page.context().clearCookies();
+	await endSession(page);
 	await page.goto(`/login?next=${encodeURIComponent('//elsewhere.example/x')}`);
 	await signInHere();
 	await expect(page).toHaveURL('/');

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { [[if .HasPassword]]nobody, ownAddress, [[end]]origin, person, secondOrigin, sessionCookie, signIn } from './env';
+import { [[if .HasPassword]]endSession, nobody, ownAddress, [[end]]origin, person, secondOrigin, sessionCookie, signIn } from './env';
 
 test('an anonymous visitor is sent to /login, with the page asked for as next', async ({ page }) => {
 	await page.goto('/');
@@ -51,7 +51,7 @@ test('signing in returns to the page asked for, and never leaves the app', async
 	await expect(page).toHaveURL('/account?from=e2e');
 	await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
 	for (const next of ELSEWHERE) {
-		await page.context().clearCookies();
+		await endSession(page);
 		await page.goto(`/login?next=${encodeURIComponent(next)}`);
 		await signInHere();
 		await expect(page, next).toHaveURL('/');

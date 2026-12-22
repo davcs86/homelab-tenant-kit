@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
 	atProvider,
+	endSession,
 	issuer,[[if .HasLocal]]
 	lastAuthorize,
 	linker,
@@ -138,7 +139,7 @@ test('single sign-on returns to the page asked for, and never leaves the app', a
 	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
 	await expect(page).toHaveURL('/account?from=e2e');
 	for (const next of ['//elsewhere.example/x', '/\\elsewhere.example/x', 'https://elsewhere.example/x', '/auth/login']) {
-		await page.context().clearCookies();
+		await endSession(page);
 		await atProvider(who);
 		await page.goto(`/login?next=${encodeURIComponent(next)}`);
 		await page.getByRole('button', { name: 'Sign in with SSO' }).click();
@@ -190,7 +191,7 @@ test('linking asks the provider for a fresh sign-in and attaches it to the signe
 	expect([asked.prompt, asked.max_age]).toEqual(['login', '1']);
 	expect(await session(page)).not.toBe(before);
 
-	await page.context().clearCookies();
+	await endSession(page);
 	await ssoSignIn(page, who);
 	await expect(page).toHaveURL('/');
 	await expect(page.getByText(`Signed in as ${linker.username}`)).toBeVisible();
