@@ -3,6 +3,7 @@ package scaffold
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -141,5 +142,84 @@ func TestUpgradeAddsTenantWorkflowOnce(t *testing.T) {
 	}
 	if again, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(tenantWorkflow))); err != nil || string(again) != string(edited) {
 		t.Fatalf("a second upgrade rewrote tenant.yml: %v\n%s", err, again)
+	}
+}
+
+// TestCIJobsAreBounded (plan 2026-12-21 task 2.9): in every covering configuration's ci.yml each job that runs steps
+// has timeout-minutes, so a hung job holds a runner for that long and not GitHub's 360 minutes; the job that calls the
+// tenant's workflow takes none, as GitHub allows none there.
+func TestCIJobsAreBounded(t *testing.T) {
+	for name, b := range coveringSet(t) {
+		t.Run(name, func(t *testing.T) {
+			_, text := renderedGate(t, b)
+			var ci struct {
+				Jobs map[string]map[string]any `yaml:"jobs"`
+			}
+			if err := yaml.Unmarshal([]byte(text), &ci); err != nil {
+				t.Fatal(err)
+			}
+			for id, job := range ci.Jobs {
+				minutes, bounded := job["timeout-minutes"].(int)
+				switch _, calls := job["uses"]; {
+				case calls && job["timeout-minutes"] != nil:
+					t.Errorf("job %s calls a workflow and has timeout-minutes, which GitHub refuses", id)
+				case !calls && (!bounded || minutes < 1 || minutes > 120):
+					t.Errorf("job %s has timeout-minutes %v, want 1 to 120", id, job["timeout-minutes"])
+				}
+			}
+		})
+	}
+}
+
+// TestCIKeepsOnlyUbuntuAptSources (plan 2026-12-21 task 2.9): where ci.yml installs Playwright's system packages, the
+// step before it sets aside the runner's third-party apt sources, one of which failing fails apt-get update and the
+// job (the kit's scripts/ci-apt-ubuntu-only.sh, 2026-12-11). The step's script, run on a directory of sources, keeps
+// Ubuntu's and moves the rest.
+func TestCIKeepsOnlyUbuntuAptSources(t *testing.T) {
+	for name, b := range coveringSet(t) {
+		t.Run(name, func(t *testing.T) {
+			w, _ := renderedGate(t, b)
+			ui, ok := w.Jobs["ui"]
+			if !ok {
+				return
+			}
+			install := slices.IndexFunc(ui.Steps, func(s ciStep) bool { return strings.Contains(s.Run, "playwright install --with-deps") })
+			if install < 1 {
+				t.Fatalf("the ui job's Playwright install is step %d", install)
+			}
+			script := ui.Steps[install-1].Run
+			if !strings.Contains(script, "/etc/apt/sources.list.d") {
+				t.Fatalf("the step before the Playwright install does not touch apt's sources:\n%s", script)
+			}
+			dir := t.TempDir()
+			for file, content := range map[string]string{
+				"ubuntu.sources":      "URIs: mirror+file:/etc/apt/apt-mirrors.txt\n",
+				"security.list":       "deb http://security.ubuntu.com/ubuntu noble-security main\n",
+				"microsoft-prod.list": "deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n",
+				"azure-cli.sources":   "URIs: https://packages.microsoft.com/repos/azure-cli/\n",
+				"notes.txt":           "not a source\n",
+			} {
+				if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			script = strings.ReplaceAll(strings.ReplaceAll(script, "/etc/apt/sources.list.d", dir), "sudo ", "")
+			cmd := exec.Command("bash", "-e", "-o", "pipefail", "-c", script)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("the step: %v\n%s", err, out)
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var left []string
+			for _, e := range entries {
+				left = append(left, e.Name())
+			}
+			want := []string{"azure-cli.sources.disabled", "microsoft-prod.list.disabled", "notes.txt", "security.list", "ubuntu.sources"}
+			if !slices.Equal(left, want) {
+				t.Errorf("the step left %v, want %v", left, want)
+			}
+		})
 	}
 }
