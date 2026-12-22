@@ -72,17 +72,30 @@ test('a provider that says nothing of the groups signs nobody in, asking for an 
 });
 
 test('a callback is spent at its first use: replaying it signs nobody in', async ({ page }) => {
-	let captured: Promise<{ url: string; cookie: string }> | undefined;
+	const who = ssoSigner(memberGroup());
+	// With nobody to sign in the provider answers 400 and the browser stops there, holding the cookie of the
+	// sign-in under way: it is read from the browser's jar, never from a request's headers, which can lack it.
+	expect((await fetch(`${issuer}/e2e/next`, { method: 'POST', body: 'null' })).status).toBe(200);
+	await page.goto('/login');
+	const app = new URL(page.url()).origin;
+	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await page.waitForURL((url) => url.href.startsWith(`${issuer}/authorize?`));
+	const authorize = page.url();
+	const oidc = (await page.context().cookies(app)).find((c) => c.name === oidcCookie)?.value;
+	expect(oidc).toBeTruthy();
+	let callback: string | undefined;
 	page.on('request', (r) => {
-		if (new URL(r.url()).pathname === '/auth/callback') {
-			captured = r.allHeaders().then((h) => ({ url: r.url(), cookie: h.cookie ?? '' }));
-		}
+		if (new URL(r.url()).pathname === '/auth/callback') callback = r.url();
 	});
-	await ssoSignIn(page, ssoSigner(memberGroup()));
-	const replay = await captured;
-	expect(replay?.cookie).toContain(oidcCookie);
-	const res = await page.request.get(replay!.url, {
-		headers: { cookie: replay!.cookie },
+	await atProvider(who);
+	await page.goto(authorize);
+	await page.waitForURL(
+		(url) => url.origin === app && url.pathname !== '/login' && !url.pathname.startsWith('/auth/')
+	);
+	expect(await session(page)).toBeDefined();
+	expect(callback).toBeDefined();
+	const res = await page.request.get(callback!, {
+		headers: { cookie: `${oidcCookie}=${oidc}` },
 		maxRedirects: 0
 	});
 	expect(res.status()).toBe(303);
