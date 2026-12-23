@@ -96,7 +96,8 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
   wide (≥ 1280, designed at 1280). Nothing changes below 1280.
 - **Fixed block.** At ≥ 1280 the content block beside the 225 px side nav is **920 px** wide (448 + 24 gap + 448),
   centred in the main area. It does not grow above 1280; extra width is empty margin. Columns are 448 px; row gap 18,
-  column gap 24. `main` padding is unchanged.
+  column gap 24. `main` padding is unchanged. Enlarged text widens the side nav; the two columns then narrow alike, so
+  the page never scrolls sideways at 200 % text _(UX audit, 2026-12-23)_.
 - **Left = the task, right = context.** The left column holds what the person came to do (the form, the list, the
   current state); the right column holds what supports it (optional fields, history, people, help). **Source order =
   reading order = tab order:** the left column is always earlier in the DOM; the layout never reorders with `order`
@@ -111,7 +112,7 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
 - **Sheets** keep their width (480 max); they are not split.
 - **Pages outside the shell** (sign in, set password, errors) stay one centred card.
 - **Implementation.** `@media (min-width: 1280px)` (Tailwind 4's `xl:`; token `--bp-wide`). Wrap the content in a
-  `class="grid xl:grid-cols-[448px_448px] xl:gap-x-6 xl:gap-y-[18px] xl:w-[920px] xl:mx-auto"` container; mark column
+  `class="grid xl:grid-cols-[repeat(2,minmax(0,448px))] xl:gap-x-6 xl:gap-y-[18px] xl:w-[920px] xl:max-w-full xl:mx-auto"` container; mark column
   wrappers `display: contents` below 1280 so the DOM is one flat column there. Forms use `xl:grid-rows-[auto_1fr]`
   with the optional group spanning two rows. Never use a container-width media query that depends on the side nav
   being present.
