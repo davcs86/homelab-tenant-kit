@@ -52,11 +52,11 @@ test('what starts after the tap is not reloaded, by the limit or by the worker',
 	await holdBack(page, context);
 	await openSheet(page);
 	await update(page).click();
-	await closeSheet(page);
-	await page.getByRole('button', { name: 'Start something' }).click();
+	// The sheet stays while the update runs, so only the app itself can start something under it.
+	await page.evaluate(() => void (window as unknown as { start: () => void }).start());
 	await page.waitForTimeout(4000);
 	expect(await marked(page), 'the page reloaded under the ride').toBe('kept');
-	await openSheet(page);
+	await expect(page.getByRole('button', { name: 'Done' })).toBeEnabled();
 	await expect(page.getByText('An update is ready. You can apply it when you are done here.')).toBeVisible();
 	await expect(update(page)).toHaveCount(0);
 });

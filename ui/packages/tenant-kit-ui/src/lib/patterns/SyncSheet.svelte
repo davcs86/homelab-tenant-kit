@@ -25,8 +25,11 @@
 		updateReady: boolean;
 		/** What to say in place of "Update ready", while the page runs something that a reload would end. */
 		updateHeld?: string;
-		/** The button is busy until what it returns has settled. */
-		onUpdate: () => void | Promise<void>;
+		/**
+		 * The button is busy, and the sheet stays open, until what it returns has settled. The signal aborts when the sheet
+		 * closes after that, or when the person asks again: nothing may reload the page for this call any more.
+		 */
+		onUpdate: (signal: AbortSignal) => void | Promise<void>;
 	} = $props();
 
 	// Entries that share a group, a state and a refusal are one row; the row's actions act on exactly the entries it shows.
@@ -41,6 +44,7 @@
 	let title = $state<HTMLElement | null>(null);
 	let loads = 0;
 	let updating = $state(false);
+	let attempt: AbortController | undefined;
 
 	const rows = $derived.by(() => {
 		const out: Row[] = [];
@@ -74,13 +78,19 @@
 	});
 
 	async function update(): Promise<void> {
+		attempt?.abort();
+		const { signal } = (attempt = new AbortController());
 		updating = true;
 		try {
-			await onUpdate();
+			await onUpdate(signal);
 		} finally {
 			updating = false;
 		}
 	}
+
+	$effect(() => {
+		if (open) return () => attempt?.abort();
+	});
 
 	const nameOf = (e: Entry) => names[e.method] ?? e.method;
 
@@ -146,7 +156,8 @@
 	}
 </script>
 
-<Sheet.Root bind:open>
+<!-- What the person types on the page under a sheet closed too early is lost with the reload. -->
+<Sheet.Root bind:open={() => open, (next) => (open = next || updating)}>
 	<Sheet.Content>
 		<Sheet.Header>
 			<Sheet.Title bind:ref={title} tabindex={-1}>Sync</Sheet.Title>
@@ -232,7 +243,7 @@
 			</ul>
 		{/if}
 		<Sheet.Footer>
-			<Button size="lg" onclick={() => (open = false)}>Done</Button>
+			<Button size="lg" disabled={updating} onclick={() => (open = false)}>Done</Button>
 		</Sheet.Footer>
 	</Sheet.Content>
 </Sheet.Root>

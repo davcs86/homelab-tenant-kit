@@ -215,28 +215,33 @@ export function watchUpdates(): void {
 	});
 }
 
-/** "Update ready": activates the waiting worker and reloads; resolves without a reload only while a screen holds the page. */
-export async function applyUpdate(): Promise<void> {
+/**
+ * "Update ready": activates the waiting worker and reloads, unless a screen holds the page. It settles at the latest
+ * after 3 s, when a reload that has not come yet can still come: until then, or until the signal aborts, which stops it.
+ */
+export async function applyUpdate(signal?: AbortSignal): Promise<void> {
+	const limit = new Promise<void>((resolve) => setTimeout(resolve, TAKE_OVER_TIMEOUT_MS));
+	let reloading = false;
+	const leave = () => {
+		if (signal?.aborted || get(updateHeld) !== undefined) return;
+		reloading = true;
+		location.reload();
+	};
+	signal?.addEventListener('abort', () => reloading && window.stop(), { once: true });
 	const sw = navigator.serviceWorker;
 	const waiting = (await sw?.getRegistration())?.waiting;
 	if (waiting) {
 		asked = true;
+		// Also after the limit: the old worker may be stopped with the first reload unanswered.
 		const takenOver = new Promise<void>((resolve) =>
 			sw.addEventListener('controllerchange', () => resolve(), { once: true })
-		);
+		).then(leave);
 		waiting.postMessage({ type: 'activate' });
 		// Chromium restarts an old worker that a request reaches as it stops, and hands over 30 s to 5 minutes later.
-		const late = await Promise.race([
-			takenOver.then(() => false),
-			new Promise<boolean>((resolve) => setTimeout(resolve, TAKE_OVER_TIMEOUT_MS, true))
-		]);
-		if (late && get(updateHeld) === undefined) {
-			// The old worker may be stopped with this reload unanswered: the page reloads again under the new one.
-			location.reload();
-			await takenOver;
-		}
+		await Promise.race([takenOver, limit]);
 	}
-	if (get(updateHeld) === undefined) await reload();
+	if (!reloading) leave();
+	if (reloading) await limit;
 }
 
 /** Posts the sign-out form, as the shell's control does without JavaScript. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { SyncSheet, SyncStatus } from '../src/lib/index.js';
 import type { Entry, Outbox, OutboxStatus, Store } from '../src/lib/offline/index.js';
 import { expectNoAxeViolations } from './axe.js';
@@ -387,6 +387,58 @@ describe('SyncSheet', () => {
 		settle();
 		await expect.element(update).toBeEnabled();
 		await expect.element(update).toHaveAttribute('aria-busy', 'false');
+	});
+
+	it('stays open while an update runs, and closing it afterwards calls the update off', async () => {
+		const { store, outbox } = fakes([], idle);
+		let settle = () => {};
+		let signal: AbortSignal | undefined;
+		const onUpdate = vi.fn((s: AbortSignal) => {
+			signal = s;
+			return new Promise<void>((resolve) => (settle = resolve));
+		});
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: true,
+			onUpdate
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		const done = sheet.getByRole('button', { name: 'Done' });
+		await sheet.getByRole('button', { name: 'Update ready' }).click();
+		await expect.element(done).toBeDisabled();
+		await userEvent.keyboard('{Escape}');
+		await sheet.getByRole('button', { name: 'Close' }).click();
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		await expect.element(sheet).toBeVisible();
+		expect(signal?.aborted).toBe(false);
+		// What it returned has settled and the page is still here: a reload would now meet what the person does next.
+		settle();
+		await expect.element(done).toBeEnabled();
+		expect(signal?.aborted).toBe(false);
+		await done.click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		expect(signal?.aborted).toBe(true);
+	});
+
+	it('a second "Update ready" calls the first off', async () => {
+		const { store, outbox } = fakes([], idle);
+		const signals: AbortSignal[] = [];
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: true,
+			onUpdate: (s: AbortSignal) => void signals.push(s)
+		});
+		const update = page.getByRole('button', { name: 'Update ready' });
+		await update.click();
+		await expect.element(update).toBeEnabled();
+		await update.click();
+		expect(signals.map((s) => s.aborted)).toEqual([true, false]);
 	});
 
 	it('says why an update waits instead of offering it while something holds the page', async () => {

@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { routePattern } from '../src/lib/offline/route-pattern';
 import { origin, person, signIn } from './env';
@@ -155,6 +155,29 @@ const newerWorkerWaits = (page: Page) =>
 			});
 	});
 
+/**
+ * A worker takes over only once the old one has no work left: here the old one keeps some until it is told
+ * 'e2e: done' with the function returned.
+ */
+async function holdBack(page: Page, context: BrowserContext) {
+	const old = context.serviceWorkers().find((w) => w.url().endsWith('/service-worker.js'))!;
+	await old.evaluate(() =>
+		self.addEventListener('message', (event) => {
+			const { data, waitUntil } = event as MessageEvent & { waitUntil: (p: Promise<void>) => void };
+			const global = self as unknown as { e2eDone: () => void };
+			if (data === 'e2e: work')
+				waitUntil.call(event, new Promise<void>((resolve) => (global.e2eDone = resolve)));
+			if (data === 'e2e: done') global.e2eDone();
+		})
+	);
+	const tellOld = (message: string) =>
+		page.evaluate(async (m) => {
+			(await navigator.serviceWorker.getRegistration())!.active!.postMessage(m);
+		}, message);
+	await tellOld('e2e: work');
+	return tellOld;
+}
+
 test('a newer worker waits, and the page reloads only after "Update ready"', async ({ page }) => {
 	await signIn(page, person);
 	await workerActive(page);
@@ -194,28 +217,17 @@ test('"Update ready" reloads the page though the browser holds the new worker ba
 	await expect
 		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
 		.toBe(true);
-	// A worker takes over only once the old one has no work left: here the old one keeps some until it is told.
-	const old = context.serviceWorkers().find((w) => w.url().endsWith('/service-worker.js'))!;
-	await old.evaluate(() =>
-		self.addEventListener('message', (event) => {
-			const { data, waitUntil } = event as MessageEvent & { waitUntil: (p: Promise<void>) => void };
-			const global = self as unknown as { e2eDone: () => void };
-			if (data === 'e2e: work')
-				waitUntil.call(event, new Promise<void>((resolve) => (global.e2eDone = resolve)));
-			if (data === 'e2e: done') global.e2eDone();
-		})
-	);
-	const tellOld = (message: string) =>
-		page.evaluate(async (m) => {
-			(await navigator.serviceWorker.getRegistration())!.active!.postMessage(m);
-		}, message);
-	await tellOld('e2e: work');
+	const tellOld = await holdBack(page, context);
 	await newerWorkerWaits(page);
 
 	const update = page.getByRole('button', { name: 'Update ready' });
 	const reloaded = page.waitForEvent('load', { timeout: 10_000 });
 	await update.click();
 	await expect(update, 'the tap shows at once').toBeDisabled();
+	// Nothing can be typed that the reload would lose: the sheet stays until then.
+	await expect(page.getByRole('button', { name: 'Done' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toBeVisible();
 	await reloaded;
 
 	// Offered again, and the page reloads no more on its own; once the old worker is done, a tap brings the new one.
@@ -252,6 +264,43 @@ test('"Update ready" reloads the page though a request starts the old worker aga
 	await expect
 		.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL))
 		.toContain('?e2e=newer');
+});
+
+test('an update whose reload the person stops lets the sheet close, and then asks for no other', async ({
+	page,
+	context
+}) => {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	const tellOld = await holdBack(page, context);
+	await newerWorkerWaits(page);
+	// A page of the tenant's own that asks before it is left.
+	let asked = 0;
+	page.on('dialog', (dialog) => {
+		asked++;
+		void dialog.dismiss();
+	});
+	await page.evaluate(() => addEventListener('beforeunload', (e) => e.preventDefault()));
+
+	await page.getByRole('link', { name: 'Synced' }).click();
+	const update = page.getByRole('button', { name: 'Update ready' });
+	const done = page.getByRole('button', { name: 'Done' });
+	await update.click();
+	await expect(done).toBeDisabled();
+	await expect.poll(() => asked, { timeout: 10_000 }).toBe(1);
+	await expect(update).toBeEnabled();
+	await done.click();
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toHaveCount(0);
+	await tellOld('e2e: done');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL))
+		.toContain('?e2e=newer');
+	await page.waitForTimeout(500);
+	expect(asked, 'the new worker reloaded a page whose sheet was closed').toBe(1);
 });
 
 test('"Update ready" shows for a worker that was already installing when the page first looked', async ({

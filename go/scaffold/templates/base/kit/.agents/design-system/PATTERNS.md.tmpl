@@ -194,8 +194,9 @@ For a tenant with `ui.offline`. A screen under the `(offline)` route group saves
   name and field. Never the request body. "Copied" or "Couldn't copy" appears beside the button; a failed Discard or Try again says "Couldn't discard" or "Couldn't try again" the same way.
 - **Try again** asks the outbox to send a stuck entry again; the status and the list follow the outbox.
 - **Update ready** is busy from the tap until the page reloads, which is at most 3 seconds: the page does not wait for a
-  browser that holds the new version back, and offers "Update ready" again if it still waits. Only a tap reloads
-  _(UX audit, 2026-12-23)_.
+  browser that holds the new version back, and offers "Update ready" again if it still waits. Until then the sheet stays
+  open, so nothing is typed that the reload would lose; where the page is still there after it, closing the sheet calls
+  the update off. Only a tap reloads _(UX audit, 2026-12-23)_.
 - **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else; the sync page is
   one of them.
 - **Offline shell notices:** "You are offline"; "Sign in needs a connection" when no one has signed in on the device.
