@@ -161,7 +161,8 @@ selector is a different control: two or three 44 px segments, radius 10, 1 px `-
 `Alert.alertVariants` and `Alert.AlertVariant` give the two looks to another element. `Toaster` is mounted once (the
 shell mounts it); `toast` is svelte-sonner's, with `failure` added, and clears the toast before it _(UX audit, 2026-12-23)_. An alert's own step (Sign in, Reload) is an `outline` Button under its text _(UX audit, 2026-12-23)_. A toast takes pointer events even while a sheet or
 dialog holds the page (whose content then takes none), so its Undo can be tapped over an open sheet; the page behind
-stays out of reach. `--toast-link` flips between themes on purpose; do not substitute `--primary`. `Spinner` is a labelled status (`label`, "Loading" by default) for a wait that has no
+stays out of reach. While it leaves, only its buttons take a tap: what lies under it and beside it can be tapped at once
+_(UX audit, 2026-12-23)_. `--toast-link` flips between themes on purpose; do not substitute `--primary`. `Spinner` is a labelled status (`label`, "Loading" by default) for a wait that has no
 button to carry `aria-busy`.
 
 ## 9. Sheet (bottom drawer)

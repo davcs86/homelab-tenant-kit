@@ -19,10 +19,10 @@
 	toastOptions={{
 		unstyled: true,
 		classes: {
-			// pointer-events-auto: an open sheet or dialog turns pointer events off on the page, and a toast's Undo must
-			// still be tapped over it; the page behind stays off.
+			// An open sheet or dialog turns pointer events off on the page, but a toast's Undo must be tapped over it.
+			// A toast that leaves still covers, unseen, more than it showed for 200 ms: only its buttons take a tap.
 			toast:
-				'pointer-events-auto flex min-h-(--control-height) w-full items-center gap-3 rounded-(--radius-control) bg-foreground py-1.5 pr-1.5 pl-4 text-(length:--font-size-secondary) text-background shadow-(--shadow-menu)',
+				'pointer-events-auto data-[removed=true]:pointer-events-none data-[removed=true]:[&_:is(a,button)]:pointer-events-auto flex min-h-(--control-height) w-full items-center gap-3 rounded-(--radius-control) bg-foreground py-1.5 pr-1.5 pl-4 text-(length:--font-size-secondary) text-background shadow-(--shadow-menu)',
 			title: 'font-medium',
 			actionButton: buttonVariants({ variant: 'toast', class: 'ml-auto' }),
 			cancelButton: buttonVariants({ variant: 'toast' })

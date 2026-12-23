@@ -401,6 +401,7 @@ describe('PageHeader', () => {
 
 describe('Toaster', () => {
 	afterEach(() => {
+		vi.unstubAllGlobals();
 		vi.useRealTimers();
 	});
 
@@ -452,6 +453,55 @@ describe('Toaster', () => {
 		toast('Sending', { id: 'one' });
 		toast('Sent', { id: 'one' });
 		expect(toast.getActiveToasts().map(({ id, title }) => [id, title])).toEqual([['one', 'Sent']]);
+	});
+
+	describe('while a toast leaves (200 ms, held here), what lies there can be tapped', () => {
+		/** A button from the toast's place down to the edge of the window, as a row or the tab bar lies there. */
+		async function under() {
+			await page.viewport(390, 844);
+			await render(ToasterHarness);
+			const tapped = vi.fn();
+			const button = document.createElement('button');
+			button.textContent = 'Under it';
+			button.style.cssText = 'position: fixed; inset: auto 0 0; height: 132px';
+			button.onclick = tapped;
+			document.querySelector('main')!.append(button);
+			// svelte-sonner takes a toast out of the page 200 ms after it has left: never, here.
+			const later = window.setTimeout;
+			vi.stubGlobal('setTimeout', (...args: Parameters<typeof later>) =>
+				args[1] === 200 ? 0 : later(...args)
+			);
+			return { tapped, button };
+		}
+		const toastOf = (text: string) => page.getByRole('listitem').filter({ hasText: text });
+
+		it('once another took its place', async () => {
+			const { tapped, button } = await under();
+			toast('User disabled');
+			await expect.poll(() => toastOf('User disabled').query()).not.toBeNull();
+			toast('User enabled');
+			await expect.poll(() => toastOf('User enabled').query()).not.toBeNull();
+			expect(toastOf('User disabled').element().getAttribute('data-removed')).toBe('true');
+			// 60 px up: below the toast in view, inside the one that leaves.
+			await userEvent.click(button, { position: { x: 195, y: 72 } });
+			expect(tapped).toHaveBeenCalledOnce();
+		});
+
+		it('once its time is over, but its Undo still counts', async () => {
+			const { tapped, button } = await under();
+			const undone = vi.fn();
+			toast('User disabled', { action: { label: 'Undo', onClick: undone } });
+			await expect.poll(() => toastOf('User disabled').query()).not.toBeNull();
+			toast.dismiss();
+			await expect
+				.poll(() => toastOf('User disabled').element().getAttribute('data-removed'))
+				.toBe('true');
+			await userEvent.click(button, { position: { x: 100, y: 72 } });
+			expect(tapped).toHaveBeenCalledOnce();
+			await userEvent.click(toastOf('User disabled').getByRole('button', { name: 'Undo' }));
+			expect(undone).toHaveBeenCalledOnce();
+			expect(tapped).toHaveBeenCalledOnce();
+		});
 	});
 
 	it('a toast is polite and leaves after 6 s', async () => {
