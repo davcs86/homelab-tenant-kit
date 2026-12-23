@@ -1,10 +1,10 @@
 import { getContext, setContext, type Component } from 'svelte';
 import type { ActionResult, SubmitFunction } from '$app/forms';
-import { goto, refreshAll } from '$app/navigation';
+import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { toast } from '../components/toaster/toast.js';
 import { once } from './once.js';
-import { loadAgain } from './load-again.js';
+import { loadAgain, loadNow } from './load-again.js';
 import { frontForm } from './places.js';
 import { awayFailure, saveFailure, tell, unanswered } from './save-failure.js';
 import { stillAt } from './still-at.js';
@@ -137,10 +137,15 @@ export function isEmbed(): boolean {
 	return getContext<boolean | undefined>(EMBED) === true;
 }
 
+let closing: Promise<void> | undefined;
+
 /** Closes the open sheet: Back, so the history entry it pushed goes with it. */
 export function closeDrawer(): void {
-	history.back();
+	void closeAndWait();
 }
+
+/** Resolves once no sheet is on its way out: Back takes effect later, and would take a sheet opened meanwhile. */
+export const drawerClosed = (): Promise<void> => closing ?? Promise.resolve();
 
 /** savedAs's Undo: the action it posts (with data) when the person taps Undo in the toast; message is toasted after. */
 export type SavedUndo = {
@@ -158,9 +163,14 @@ export type SavedOptions = {
 	undo?: SavedUndo;
 };
 
-async function closeAndWait(): Promise<void> {
-	closeDrawer();
-	for (let i = 0; i < 100 && drawerOf(page.state); i++) {
+function closeAndWait(): Promise<void> {
+	return (closing ??= goBack().finally(() => (closing = undefined)));
+}
+
+async function goBack(): Promise<void> {
+	const { state } = page;
+	history.back();
+	for (let i = 0; i < 100 && page.state === state; i++) {
 		await new Promise((r) => setTimeout(r, 20));
 	}
 }
@@ -277,7 +287,7 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 			await closeAndWait();
 			// The toast does not wait for the load, which can be slow or fail.
 			if (after === 'follow' && result.type === 'redirect') void goto(result.location);
-			else if (!inPlace) void keepTyped(refreshAll);
+			else if (!inPlace) void loadNow();
 			savedToast(message, undo, inPlace);
 		};
 	});

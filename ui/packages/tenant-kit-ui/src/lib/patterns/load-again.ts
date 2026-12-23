@@ -26,6 +26,20 @@ export function loadAgain(load?: () => unknown): void {
 	else if (!pageIsForm()) void loadPage();
 }
 
+/** Loads the page's data and keeps what is typed: false when SvelteKit dropped the load, as a sheet opened over it. */
+async function refreshed(): Promise<boolean> {
+	const { state } = page;
+	const opened = sheetsOpened();
+	await keepTyped(refreshAll);
+	return page.state === state && opened === sheetsOpened();
+}
+
+/** Loads the page's data at once, after a stored change; if a sheet drops that load, again when the sheet closes. */
+export async function loadNow(): Promise<void> {
+	const path = page.url.pathname;
+	if (!(await refreshed()) && page.url.pathname === path) loadAgain();
+}
+
 async function loadPage(): Promise<void> {
 	const path = page.url.pathname;
 	if (waiting?.path === path) {
@@ -40,11 +54,7 @@ async function loadPage(): Promise<void> {
 		if (!(await signedIn(wanted, mine))) break;
 		if (sheetOpen()) continue;
 		mine.again = false;
-		const { state } = page;
-		const opened = sheetsOpened();
-		await keepTyped(refreshAll);
-		// SvelteKit drops a load when a sheet opens over the page meanwhile.
-		if (page.state !== state || opened !== sheetsOpened()) mine.again = true;
+		if (!(await refreshed())) mine.again = true;
 	}
 	if (waiting === mine) waiting = undefined;
 }

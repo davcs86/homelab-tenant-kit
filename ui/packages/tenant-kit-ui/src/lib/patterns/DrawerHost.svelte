@@ -3,7 +3,13 @@
 	import { page, updated } from '$app/state';
 	import { toast } from '../components/toaster/toast.js';
 	import { SENTENCES } from '../sentences.js';
-	import { closeDrawer, drawerOf, type DrawerRoutes, type DrawerState } from './drawer.js';
+	import {
+		closeDrawer,
+		drawerClosed,
+		drawerOf,
+		type DrawerRoutes,
+		type DrawerState
+	} from './drawer.js';
 	import FormSheet from './FormSheet.svelte';
 
 	// With JavaScript, a plain click on a link marked data-drawer="Title" opens its page in a FormSheet over this
@@ -26,17 +32,16 @@
 		if (a.origin !== location.origin || !routes.match(a.pathname)) return;
 		if (a.pathname + a.search === page.url.pathname + page.url.search) return;
 		e.preventDefault();
-		trigger = a;
-		void show(a.pathname + a.search + a.hash, a.dataset.drawer ?? '', a.dataset.drawerFocus);
+		void show(a, a.pathname + a.search + a.hash, a.dataset.drawer ?? '', a.dataset.drawerFocus);
 	}
 
-	async function show(href: string, title: string, focus: string | undefined) {
+	async function show(link: HTMLElement, href: string, title: string, focus: string | undefined) {
 		const online = navigator.onLine;
 		const result = await preloadData(href);
 		// No answer, or none from a working server: the page stays. After a deploy its files are gone, so it is visited.
 		if (result.type === 'error' && result.status >= 500 && !(await updated.check())) {
 			toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, {
-				retry: () => void show(href, title, focus)
+				retry: () => void show(link, href, title, focus)
 			});
 			return;
 		}
@@ -47,6 +52,8 @@
 		}
 		const state: DrawerState = { href, title, data: result.data };
 		if (focus) state.focus = focus;
+		await drawerClosed();
+		trigger = link;
 		earlier = page.form;
 		await goto(href, { state: { drawer: state }, shallow: true });
 	}

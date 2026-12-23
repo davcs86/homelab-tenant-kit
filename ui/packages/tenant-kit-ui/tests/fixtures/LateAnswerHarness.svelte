@@ -18,5 +18,6 @@
 	<label>Filter <input name="filter" /></label>
 {/if}
 <a href="/items/new" data-drawer="Add item">Add item</a>
+<a href="/users/new" data-drawer="Add user">Add user</a>
 <DrawerHost {routes} />
 <Toaster />

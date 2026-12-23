@@ -39,6 +39,8 @@ export const kit = {
 	/** While it is set, a submission waits for it before its answer, as on a slow line. */
 	held: undefined as Promise<void> | undefined,
 	updated: false,
+	/** While it is set, a load of the page's data waits for it, as on a slow line. */
+	loading: undefined as Promise<void> | undefined,
 	/** Runs when the page's data loads, as the page's own fields then take the stored values. */
 	loaded: () => {},
 	/** The person follows a link to pathname, whose page `arrives` puts there once `load` is over. */
@@ -66,6 +68,7 @@ export const kit = {
 		this.submissions = [];
 		this.held = undefined;
 		this.updated = false;
+		this.loading = undefined;
 		this.loaded = () => {};
 		underWay = null;
 		page.form = null;
@@ -78,7 +81,11 @@ const addresses: (string | undefined)[] = [undefined];
 let address: string | undefined;
 const DEPTH = 'tenantKitFakeDepth';
 
+/** How often the person has gone somewhere, a sheet and Back included. */
+let moves = 0;
+
 globalThis.window?.addEventListener('popstate', (event) => {
+	moves++;
 	const depth = (event.state as Record<string, number> | null)?.[DEPTH] ?? 0;
 	page.state = states[depth] ?? {};
 	address = addresses[depth];
@@ -97,6 +104,7 @@ export async function goto(url: string | URL, opts: GotoOptions = {}): Promise<v
 		kit.gotos.push(String(url));
 		return;
 	}
+	moves++;
 	const current = (history.state as Record<string, number> | null)?.[DEPTH] ?? 0;
 	const depth = opts.replace ? current : current + 1;
 	states[depth] = opts.state ?? {};
@@ -105,9 +113,12 @@ export async function goto(url: string | URL, opts: GotoOptions = {}): Promise<v
 	page.state = states[depth];
 }
 
+/** SvelteKit drops a load when the person goes anywhere while it runs, also into a sheet. */
 export async function refreshAll(): Promise<void> {
 	kit.refreshes++;
-	kit.loaded();
+	const since = moves;
+	if (kit.loading) await kit.loading;
+	if (moves === since) kit.loaded();
 }
 
 /** Posts nothing: the submission answers `kit.result`, through the page's submit function as SvelteKit's does. */
