@@ -38,6 +38,7 @@
 </script>
 
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import * as Alert from '../components/alert/index.js';
 	import * as AlertDialog from '../components/alert-dialog/index.js';
 	import { Badge } from '../components/badge/index.js';
@@ -87,6 +88,10 @@
 	let ttl = $state(30 * DAY);
 	let copyResult = $state('');
 	let tokenInput = $state<HTMLInputElement | null>(null);
+	// Copy leads until it was used, since Done closes the only view of the token. The server draws Done filled.
+	let running = $state(false);
+	onMount(() => (running = true));
+	const copyLeads = $derived(running && !copyResult);
 	let revoking = $state<Token | null>(null);
 
 	$effect(() => {
@@ -172,12 +177,23 @@
 								readonly
 								value={created.token}
 							/>
-							<Button variant="outline" onclick={() => copy(created.token)}>Copy the token</Button>
+							<Button
+								variant={copyLeads ? 'default' : 'outline'}
+								onclick={() => copy(created.token)}
+							>
+								Copy the token
+							</Button>
 						</div>
 					{/snippet}
 				</Field>
 				<p aria-live="polite" class="text-(length:--font-size-secondary-sm)">{copyResult}</p>
-				<Button class="self-start" onclick={() => onDismissCreated()}>Done</Button>
+				<Button
+					variant={copyLeads ? 'outline' : 'default'}
+					class="self-start"
+					onclick={() => onDismissCreated()}
+				>
+					Done
+				</Button>
 			</Alert.Description>
 		</Alert.Root>
 	{/if}
@@ -338,8 +354,8 @@
 			</AlertDialog.Header>
 			{@render errorAlert(revokeError)}
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 				<Button variant="destructive" disabled={busy} onclick={revoke}>Revoke</Button>
+				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 			</AlertDialog.Footer>
 		</AlertDialog.Content>
 	{/if}

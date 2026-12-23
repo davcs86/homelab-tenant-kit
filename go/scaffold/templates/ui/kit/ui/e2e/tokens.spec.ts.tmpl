@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { origin, ownAddress, person, signIn, tokenSkipReason } from './env';
 
 test('a person creates an access token, sees it once, and revokes it', async ({ page, browser }) => {
@@ -19,8 +19,17 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	await expect(shown).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
 	const token = await shown.inputValue();
 	expect(JSON.stringify(await page.context().storageState())).not.toContain(token);
+	// Copy the token is the filled button until it was used (a refused copy counts), then Done is.
+	const copy = sheet.getByRole('button', { name: 'Copy the token' });
+	const close = sheet.getByRole('button', { name: 'Done' });
+	const fill = (button: Locator) => button.evaluate((el) => getComputedStyle(el).backgroundColor);
+	const [filled, plainFill] = [await fill(copy), await fill(close)];
+	expect(filled).not.toBe(plainFill);
+	await copy.click();
+	await expect.poll(() => fill(close)).toBe(filled);
+	expect(await fill(copy)).not.toBe(filled);
 	// The token is shown in the sheet; Done closes it onto the list.
-	await sheet.getByRole('button', { name: 'Done' }).click();
+	await close.click();
 	await expect(sheet).toBeHidden();
 	await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
 
@@ -58,6 +67,8 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	await plain.getByRole('button', { name: 'Create token' }).click();
 	const plainShown = plain.getByLabel('New token');
 	await expect(plainShown).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
+	// Copy needs JavaScript, so without it Done is the filled button.
+	expect(await fill(plain.getByRole('link', { name: 'Done' }))).toBe(filled);
 	const plainToken = await plainShown.inputValue();
 	expect(JSON.stringify(await plainContext.storageState())).not.toContain(plainToken);
 	await plain.getByRole('link', { name: 'Done' }).click();

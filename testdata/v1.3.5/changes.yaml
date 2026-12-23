@@ -178,7 +178,7 @@
   reason: "UX audit 2026-12-23: the refused sign-in reads Incorrect username or password (KIT-11; the spec itself)"
 - path: ui/e2e/tokens.spec.ts
   change: modified
-  reason: "UX audit 2026-12-23: the link, the sheet and the button are all named Create token (KIT-12), and a blank form names each field (KIT-50; the spec itself)"
+  reason: "UX audit 2026-12-23: the link, the sheet and the button are all named Create token (KIT-12), and a blank form names each field (KIT-50; the spec itself); it proves which of Copy the token and Done is filled (KIT-39; the spec itself)"
 - path: ui/e2e/views.ts
   change: modified
   reason: "UX audit 2026-12-23: the Create token sheet and page are named and prepared as the page now offers them, only with a scope to give (KIT-08, KIT-12; a11y.spec.ts, targets.spec.ts)"
@@ -196,7 +196,7 @@
   reason: "UX audit 2026-12-23: every wrong field is refused at once, by field, a taken name under Name (KIT-35, KIT-50), and without a scope to give the page leads back to Access tokens (KIT-08; tokens.spec.ts, TestNameTakenIsKitServersSentence)"
 - path: ui/src/routes/(app)/account/tokens/new/+page.svelte
   change: modified
-  reason: "UX audit 2026-12-23: named Create token throughout (KIT-12), on Fieldset, FormActions and FormErrorSummary (KIT-20, KIT-22, KIT-50; tokens.spec.ts)"
+  reason: "UX audit 2026-12-23: named Create token throughout (KIT-12), on Fieldset, FormActions and FormErrorSummary (KIT-20, KIT-22, KIT-50; tokens.spec.ts); Copy the token is the filled button until it was used, then Done (KIT-39; tokens.spec.ts)"
 - path: ui/src/routes/(app)/admin/users/+page.svelte
   change: modified
   reason: "UX audit 2026-12-23: a failure reads the fixed sentences, telling offline from a server that fails (KIT-11; admin.spec.ts)"

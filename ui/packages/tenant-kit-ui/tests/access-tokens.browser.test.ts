@@ -9,6 +9,8 @@ const tokens = [
 ];
 const scopes = ['report:read', 'report:write'];
 const DAY = 24 * 60 * 60;
+const token = (name: string) =>
+	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 describe('AccessTokensScreen', () => {
 	it('from 1280 px the table spans both columns, so Revoke is never cut off (KIT-06)', async () => {
@@ -102,8 +104,16 @@ describe('AccessTokensScreen', () => {
 		await expect.element(screen.getByLabelText('New token')).toHaveValue('tok-secret-value');
 		await expect.element(screen.getByText(/not shown again/)).toBeVisible();
 		await expectNoAxeViolations();
+		const fill = (name: string) =>
+			getComputedStyle(screen.getByRole('button', { name }).element()).backgroundColor;
+		// Copy is the filled button until it was used, then Done is (KIT-39).
+		const [filled, plain] = [fill('Copy the token'), fill('Done')];
+		expect(filled).toBe(token('--primary'));
+		expect(plain).not.toBe(filled);
 		await screen.getByRole('button', { name: 'Copy the token' }).click();
 		expect(writeText).toHaveBeenCalledExactlyOnceWith('tok-secret-value');
+		await expect.poll(() => fill('Done')).toBe(filled);
+		expect(fill('Copy the token')).not.toBe(filled);
 		await expect.element(screen.getByText('Copied')).toBeVisible();
 		expect(localStorage.length).toBe(0);
 		expect(sessionStorage.length).toBe(0);
@@ -130,6 +140,9 @@ describe('AccessTokensScreen', () => {
 			.toBeVisible();
 		const input = screen.getByLabelText('New token').element() as HTMLInputElement;
 		await expect.element(input).toHaveFocus();
+		expect(
+			getComputedStyle(screen.getByRole('button', { name: 'Done' }).element()).backgroundColor
+		).toBe(token('--primary'));
 		expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe('tok-secret-value');
 	});
 
