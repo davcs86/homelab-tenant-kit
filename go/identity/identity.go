@@ -142,6 +142,16 @@ func Lookup(ctx context.Context, db *store.DB, id string) (User, error) {
 	return u, nil
 }
 
+// LinkedTo reports whether the user userID holds an identity from issuer.
+func LinkedTo(ctx context.Context, db *store.DB, userID, issuer string) (bool, error) {
+	var linked bool
+	if err := db.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND issuer = $2)`,
+		userID, issuer).Scan(&linked); err != nil {
+		return false, fmt.Errorf("identity: read identities: %w", err)
+	}
+	return linked, nil
+}
+
 // List returns every user, ordered by username.
 func List(ctx context.Context, db *store.DB) ([]User, error) {
 	rows, err := db.Reader().QueryContext(ctx, userColumns+` ORDER BY u.username`)

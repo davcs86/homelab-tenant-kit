@@ -180,6 +180,27 @@ func TestHooksAnswer401ForApiAndTheOutboxRoutes(t *testing.T) {
 	}
 }
 
+// Who is signed in (KIT-66): the route answers 401 itself, since ui.public_paths can admit an anonymous visitor to it,
+// sends the username alone and lets nobody store an answer.
+func TestSessionRouteAnswersTheUsernameAndIsNeverStored(t *testing.T) {
+	const route = "ui/src/routes/api/session/+server.ts"
+	for _, config := range []string{uiConfig, uiConfig + "ui: {public_paths: ['/api/*']}\n", offlineConfig} {
+		got := string(rendered(t, config)[route])
+		for _, text := range []string{
+			"const headers = { 'cache-control': 'no-store' };",
+			"if (user === null) return new Response(null, { status: 401, headers });",
+			"return json({ username: user.username }, { headers });",
+		} {
+			if !strings.Contains(got, text) {
+				t.Errorf("%s lacks %q:\n%s", route, text, got)
+			}
+		}
+	}
+	if _, ok := rendered(t, baseConfig)[route]; ok {
+		t.Errorf("a tenant without a UI renders %s", route)
+	}
+}
+
 // checkHas fails unless one of Check's problems contains want.
 func checkHas(t *testing.T, dir, want string) {
 	t.Helper()

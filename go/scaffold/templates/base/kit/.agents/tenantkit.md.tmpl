@@ -24,6 +24,7 @@
 | `ui/` | SvelteKit UI on `@hom3lab/tenant-kit-server` and `@hom3lab/tenant-kit-ui`; kit-owned files carry the header | mixed |
 | `ui/package.json`, `ui/pnpm-lock.yaml` | Dependencies; the two kit packages stay at the kit version | you |
 | `ui/src/routes/(app)/` | Pages for signed-in people, inside the app shell; `+page.svelte` (home) is yours; the layout, `account/` (with `account/tokens/`) and `admin/` (users, roles) the kit's | mixed |
+| `ui/src/routes/api/session/` | `GET /api/session`: the signed-in username, or 401 | kit |
 | `ui/src/lib/nav.ts` | Your entries in the main navigation | you |
 | `ui/src/routes/layout.css`, `ui/src/app.html` | Token overrides; the page shell (keep `data-theme="%theme%"`) | you |
 | `ui/src/lib/gen/` | TypeScript for your contracts, from `tenantkit gen` | generated |

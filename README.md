@@ -239,7 +239,8 @@ With `ui` in `parts` (`tenantkit new`, or `tenantkit add ui` later), the tenant 
 holds them there, `upgrade` moves them): sign-in, sign-out, account and home pages, user administration (`/admin/users`, `/admin/roles`, shown to holders
 of `tenantkit_users:read`; with `sso`, Unlink single sign-on and Change single sign-on, `/admin/users/<id>/relink`, for
 each user who signs in through the provider) and the person's access tokens (`/account/tokens`), each left out by
-`ui: {user_screens: false}` or `{token_screen: false}`, `/healthz` and `/healthz/api`,
+`ui: {user_screens: false}` or `{token_screen: false}`, `/healthz` and `/healthz/api`, `/api/session` (who is
+signed in: the username, or 401),
 its end-to-end and visual-test setup (`scripts/ui-e2e.sh`), an image (`ui/Dockerfile`, `scripts/ui-smoke.sh`),
 TypeScript for the tenant's contracts in `ui/src/lib/gen/`, and the manifest's `ui` image, route and service. The
 UI is the only routed service; the API stays unpublished. `ui/pnpm-lock.yaml` is the tenant's, written by its first

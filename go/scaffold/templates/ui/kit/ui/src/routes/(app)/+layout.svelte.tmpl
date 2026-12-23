@@ -1,6 +1,8 @@
 <script lang="ts">
 [[- if or .TokenScreen .UserScreens]]
-	import { drawerRoutes } from '@hom3lab/tenant-kit-ui';
+	import { drawerRoutes, type NavEntry } from '@hom3lab/tenant-kit-ui';
+[[- else]]
+	import type { NavEntry } from '@hom3lab/tenant-kit-ui';
 [[- end]]
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
@@ -15,6 +17,7 @@
 	let sync = $state<Sync>();
 [[- end]]
 
+	const own: NavEntry[] = nav;
 	const entries = $derived([
 		{ href: '/account', label: 'Account' },
 [[- if .TokenScreen]]
@@ -28,7 +31,7 @@
 				]
 			: []),
 [[- end]]
-		...nav
+		...own.filter((e) => e.permission === undefined || data.permissions.includes(e.permission))
 	]);
 [[- if or .TokenScreen .UserScreens]]
 

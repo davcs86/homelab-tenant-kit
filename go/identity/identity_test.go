@@ -169,6 +169,11 @@ func TestCreateExternalAndLink(t *testing.T) {
 	if got, err := identity.FindUser(ctx, db, identity.Result{Issuer: extIssuer, Subject: "s1"}); err != nil || got != id {
 		t.Fatalf("FindUser %q, %v", got, err)
 	}
+	for issuer, want := range map[string]bool{extIssuer: true, extIssuer + "/other": false, identity.LocalIssuer: false} {
+		if got, err := identity.LinkedTo(ctx, db, id, issuer); err != nil || got != want {
+			t.Errorf("LinkedTo %s: %t, %v; want %t", issuer, got, err, want)
+		}
+	}
 }
 
 // TestExternalUsernamesFollowTheLocalPattern: an issuer's username is lowercased and must then match the

@@ -37,6 +37,7 @@ afterAll(() => stub.close());
 beforeEach(() => {
 	stub.state.fail = undefined;
 	stub.state.whoAmI = undefined;
+	stub.state.user = undefined;
 });
 
 const signedIn = () => fakeEvent({ cookies: { [COOKIE]: SESSION_TOKEN } });
@@ -117,6 +118,12 @@ describe('auth', () => {
 		expect(user?.username).toBe(USERNAME);
 	});
 
+	it('currentUser says whether the single sign-on provider knows the user', async () => {
+		expect((await auth.currentUser(signedIn().event, api))?.ssoLinked).toBe(false);
+		stub.state.user = { id: USER.id, username: USERNAME, ssoLinked: true };
+		expect((await auth.currentUser(signedIn().event, api))?.ssoLinked).toBe(true);
+	});
+
 	it("currentUser re-sets the cookie to a sliding session's new expiry", async () => {
 		const moved = new Date('2030-02-01T03:04:05Z');
 		stub.state.whoAmI = { expiresAt: moved, sliding: true };
@@ -145,10 +152,11 @@ describe('auth', () => {
 		expect(jar.has(COOKIE)).toBe(false);
 	});
 
-	it('currentUser keeps the cookie and throws 503 when the API is unavailable', async () => {
+	it('currentUser keeps the cookie and throws 503 when the API is unavailable or too slow', async () => {
 		for (const [client, fail] of [
 			[down, undefined],
-			[api, Code.Unavailable]
+			[api, Code.Unavailable],
+			[api, Code.DeadlineExceeded]
 		] as const) {
 			stub.state.fail = fail;
 			const { event, jar } = signedIn();

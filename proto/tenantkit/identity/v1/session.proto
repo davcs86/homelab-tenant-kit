@@ -52,6 +52,8 @@ message User {
   string username = 2;
   repeated string roles = 3;
   repeated string permissions = 4;
+  // The user holds an identity from the configured single sign-on provider; false where single sign-on is off.
+  bool sso_linked = 5;
 }
 
 message SignInRequest {

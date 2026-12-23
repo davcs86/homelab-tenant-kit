@@ -80,6 +80,34 @@ func TestUISlots(t *testing.T) {
 	}
 }
 
+// NavEntry's permission (KIT-25): both layouts leave out an entry of nav.ts whose permission the person does not hold
+// before they hand the entries to the Layout slot, (app) by the server's answer, (offline) by the identity on the device.
+func TestLayoutsLeaveOutEntriesWithoutPermission(t *testing.T) {
+	const own = "const own: NavEntry[] = nav;"
+	for _, identity := range []string{"[local]", "[local, sso]", "[ldap]"} {
+		for _, offline := range []string{"", "ui: {offline: true}\n"} {
+			files := rendered(t, strings.Replace(uiConfig, "identity: [local]", "identity: "+identity, 1)+offline)
+			for _, c := range []struct{ file, text string }{
+				{"ui/src/routes/(app)/+layout.server.ts", "permissions: user.permissions,"},
+				{"ui/src/routes/(app)/+layout.svelte", own},
+				{"ui/src/routes/(app)/+layout.svelte",
+					"...own.filter((e) => e.permission === undefined || data.permissions.includes(e.permission))"},
+				{"ui/src/routes/(offline)/+layout.svelte", own},
+				{"ui/src/routes/(offline)/+layout.svelte", "permissions = o.identity.permissions;"},
+				{"ui/src/routes/(offline)/+layout.svelte",
+					"...own.filter((e) => e.permission === undefined || permissions.includes(e.permission))"},
+			} {
+				if strings.Contains(c.file, "(offline)") && offline == "" {
+					continue
+				}
+				if !strings.Contains(string(files[c.file]), c.text) {
+					t.Errorf("identity %s, %q: %s lacks %q", identity, offline, c.file, c.text)
+				}
+			}
+		}
+	}
+}
+
 // ui.public_paths (G23, OQ-14): exact paths and patterns ending in /*, which join the paths an anonymous visitor
 // reaches; / and /* are refused, as are a path that is not one, a repeat and the key without the ui part.
 func TestUIPublicPaths(t *testing.T) {

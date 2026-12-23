@@ -7,6 +7,8 @@ export type NavEntry = {
 	icon?: Component;
 	primary?: boolean;
 	note?: string;
+	/** The generated layouts leave the entry out for a person who does not hold it: presentation, the API still decides. */
+	permission?: string;
 	/**
 	 * More sections the entry is current in (kit v1.4.2): path patterns, each `/`-separated, where a segment `*` is
 	 * exactly one path segment and every other segment is literal: `['/kids/' + '*' + '/growth']` reads as /kids, any one

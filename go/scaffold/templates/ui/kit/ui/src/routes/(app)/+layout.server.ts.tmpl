@@ -8,6 +8,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	return {
 		user: { [[if .Offline]]id: user.id, [[end]]username: user.username, roles: user.roles },
 		// Presentation only: the API refuses the admin pages' calls without the permission.
+		permissions: user.permissions,
 		canReadUsers: user.permissions.includes(PermTenantkitUsersRead)
 	};
 };

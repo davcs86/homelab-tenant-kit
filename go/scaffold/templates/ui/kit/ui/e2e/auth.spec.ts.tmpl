@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { [[if .HasPassword]]endSession, [[end]]expectHome, expectSignedInAs, [[if .HasPassword]]nobody, ownAddress, [[end]]origin, person, secondOrigin, sessionCookie, signIn } from './env';
+import { endSession, expectHome, expectSignedInAs, [[if .HasPassword]]nobody, ownAddress, [[end]]origin, person, secondOrigin, sessionCookie, signIn } from './env';
 
 test('an anonymous visitor is sent to /login, with the page asked for as next', async ({ page }) => {
 	await page.goto('/');
@@ -85,6 +85,20 @@ test('signing out returns to /login and removes the session cookie', async ({ pa
 	expect((await page.context().cookies()).map((c) => c.name)).not.toContain(sessionCookie);
 	await page.goto('/');
 	await expect(page).toHaveURL('/login');
+});
+
+test('/api/session names the signed-in user and nothing else, is never cached, and answers 401 without a session', async ({
+	page
+}) => {
+	const ask = () => page.request.get('/api/session', { maxRedirects: 0 });
+	expect((await ask()).status()).toBe(401);
+	await signIn(page, person);
+	const res = await ask();
+	expect(res.status()).toBe(200);
+	expect(res.headers()['cache-control']).toBe('no-store');
+	expect(await res.json()).toEqual({ username: person.username });
+	await endSession(page);
+	expect((await ask()).status()).toBe(401);
 });
 
 test('signing in again ends the session the browser held', async ({ page, browser }) => {
