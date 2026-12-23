@@ -1,9 +1,8 @@
-/** The app's own entries in the main navigation, after the kit's. */
-[[- if .Offline]]
-export const nav: { href: string; label: string }[] = [
+import { navIcons, type NavEntry } from '@hom3lab/tenant-kit-ui';
+
+/** The app's own entries in the main navigation, before the kit's. Up to three `primary` ones are a phone's tabs. */
+export const nav: NavEntry[] = [
+	{ href: '/', label: 'Home', icon: navIcons.home, primary: true }[[if .Offline]],
 	{ href: '/items', label: 'Items' },
-	{ href: '/items/new', label: 'Add item' }
+	{ href: '/items/new', label: 'Add item' }[[end]]
 ];
-[[- else]]
-export const nav: { href: string; label: string }[] = [];
-[[- end]]

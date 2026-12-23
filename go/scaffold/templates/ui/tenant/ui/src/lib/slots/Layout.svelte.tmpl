@@ -6,7 +6,7 @@
 [[- end]]
 
 	// The shell around every signed-in page (routes/(app)), drawn by the kit's layout. It is handed the app's name, the
-	// navigation (the kit's entries, then lib/nav.ts), the kit's pages a data-drawer link opens in a sheet, and the
+	// navigation (lib/nav.ts, then the kit's entries), the kit's pages a data-drawer link opens in a sheet, and the
 [[- if .Offline]]
 	// signed-in user, and, once the page runs, the outbox's sync: its status and the sign-out that keeps unsent
 	// changes. The (offline) pages draw it too, with no drawer and no roles. This default draws the kit's AppShell;

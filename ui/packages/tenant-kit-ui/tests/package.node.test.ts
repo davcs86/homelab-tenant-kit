@@ -76,6 +76,7 @@ const EXPORTED = [
 	'SsoOutcome',
 	// The design system's shell (v1.2).
 	'navModel',
+	'navIcons',
 	// Offline status and sheet.
 	'SyncStatus',
 	'SyncSheet',

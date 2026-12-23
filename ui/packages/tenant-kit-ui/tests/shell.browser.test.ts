@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { SvelteURL } from 'svelte/reactivity';
-import { navModel, toast, type NavEntry } from '../src/lib/index.js';
+import { navIcons, navModel, toast, type NavEntry } from '../src/lib/index.js';
 import type { OutboxStatus } from '../src/lib/offline/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
 import { expectNoAxeViolations } from './axe.js';
@@ -248,9 +248,125 @@ describe('AppShell with entries', () => {
 		await expect
 			.element(nav.getByRole('link', { name: 'Account' }))
 			.not.toHaveAttribute('aria-current');
-		expect(style(nav.getByRole('link', { name: 'Access tokens' }).element()).color).toBe(
+	});
+
+	// KIT-04: the look of a chosen row, whose border is seen where the fill is not (--accent on --card is 1.09:1).
+	it('the current entry has the accent fill and a primary border, in the side nav and in More', async () => {
+		const looks = (link: Element) => {
+			const s = style(link);
+			return [s.backgroundColor, s.borderTopWidth, s.borderTopColor];
+		};
+		at('/account');
+		await page.viewport(1280, 800);
+		const wide = await render(ShellHarness, { entries: ENTRIES });
+		const side = wide.getByRole('navigation', { name: 'Primary' });
+		const current = side.getByRole('link', { name: 'Account' }).element();
+		const other = side.getByRole('link', { name: 'Plans' }).element();
+		expect(looks(current)).toEqual([token('--accent'), '1px', token('--primary')]);
+		expect(looks(other).slice(0, 2)).toEqual(['rgba(0, 0, 0, 0)', '0px']);
+		// The border moves neither the label nor the row.
+		const label = (link: Element) => {
+			const range = document.createRange();
+			range.selectNodeContents(link.lastChild!);
+			return range.getBoundingClientRect().left;
+		};
+		expect(label(current)).toBe(label(other));
+		expect(current.getBoundingClientRect().height).toBe(other.getBoundingClientRect().height);
+		// Hover is the fill alone.
+		await userEvent.hover(other);
+		expect(looks(other).slice(0, 2)).toEqual([token('--accent'), '0px']);
+		await wide.unmount();
+
+		await page.viewport(390, 844);
+		const phone = await render(ShellHarness, { entries: ENTRIES });
+		await phone.getByRole('button', { name: 'More' }).click();
+		const more = page.getByRole('dialog', { name: 'More' });
+		await expect.element(more).toBeVisible();
+		expect(looks(more.getByRole('link', { name: 'Account' }).element())).toEqual([
+			token('--accent'),
+			'1px',
 			token('--primary')
-		);
+		]);
+		expect(looks(more.getByRole('link', { name: 'Plans' }).element())[1]).toBe('0px');
+		await expectNoAxeViolations();
+	});
+
+	// KIT-31: colour is not the only signal, and a page of the More sheet marks More.
+	it('the icon of the current tab sits in a pill, and More has it when the page is in its sheet', async () => {
+		await page.viewport(390, 844);
+		const pill = (tab: Element) => {
+			const box = tab.querySelector('[data-tab-icon]')!;
+			const s = style(box);
+			const { width, height } = box.getBoundingClientRect();
+			return [s.borderTopWidth, s.borderTopColor, s.backgroundColor, width, height];
+		};
+		const marked = ['1px', token('--primary'), token('--accent'), 56, 28];
+		at('/reports/2026');
+		const reports = await render(ShellHarness, { entries: ENTRIES });
+		const bar = reports.getByRole('navigation', { name: 'Primary' });
+		const tab = bar.getByRole('link', { name: 'Reports' });
+		const more = bar.getByRole('button', { name: 'More', exact: true });
+		expect(pill(tab.element())).toEqual(marked);
+		expect(pill(bar.getByRole('link', { name: 'People' }).element())[0]).toBe('0px');
+		expect(pill(more.element())[0]).toBe('0px');
+		await expect.element(more).not.toHaveAttribute('aria-current');
+		expect(tab.element().getBoundingClientRect().height).toBe(52);
+		await reports.unmount();
+
+		at('/account/tokens');
+		const tokens = await render(ShellHarness, { entries: ENTRIES });
+		const moreHere = tokens
+			.getByRole('navigation', { name: 'Primary' })
+			.getByRole('button', { name: 'More', exact: true });
+		await expect.element(moreHere).toHaveAttribute('aria-current', 'true');
+		expect(pill(moreHere.element())).toEqual(marked);
+		expect(style(moreHere.element()).color).toBe(token('--primary'));
+		await expectNoAxeViolations();
+	});
+
+	// KIT-05: no hole in the column of icons.
+	it('an entry without an icon gets a dot, in the side nav, in More and in the tabs', async () => {
+		const entries: NavEntry[] = [
+			{ href: '/reports', label: 'Reports', primary: true },
+			{ href: '/', label: 'Home', primary: true, icon: navIcons.home },
+			{ href: '/plans', label: 'Plans' },
+			{ href: '/account', label: 'Account', icon: navIcons.account }
+		];
+		const mark = (item: Element) =>
+			item.querySelector('svg') ? 'icon' : item.querySelector('[data-nav-dot]') ? 'dot' : 'hole';
+		const marks = (items: Iterable<Element>) =>
+			Object.fromEntries([...items].map((i) => [i.textContent!.trim(), mark(i)]));
+		await page.viewport(1280, 800);
+		const wide = await render(ShellHarness, { entries });
+		const side = wide.getByRole('navigation', { name: 'Primary' }).element();
+		expect(marks(side.querySelectorAll('[data-entry]'))).toEqual({
+			Reports: 'dot',
+			Home: 'icon',
+			Plans: 'dot',
+			Account: 'icon',
+			'Change theme': 'icon',
+			'Sign out': 'icon'
+		});
+		const dot = side.querySelector('[data-nav-dot]')!;
+		expect(dot.closest('[aria-hidden="true"]')).not.toBeNull();
+		expect(dot.getBoundingClientRect().width).toBe(6);
+		await wide.unmount();
+
+		await page.viewport(390, 844);
+		const phone = await render(ShellHarness, { entries });
+		const bar = phone.getByRole('navigation', { name: 'Primary' });
+		expect(marks(bar.element().querySelectorAll('a, button'))).toEqual({
+			Reports: 'dot',
+			Home: 'icon',
+			More: 'icon'
+		});
+		await bar.getByRole('button', { name: 'More' }).click();
+		const more = page.getByRole('dialog', { name: 'More' });
+		await expect.element(more).toBeVisible();
+		expect(marks(more.element().querySelectorAll('li a'))).toEqual({
+			Plans: 'dot',
+			Account: 'icon'
+		});
 	});
 
 	it("an entry's match marks it current in the tab bar and the side nav", async () => {
@@ -278,9 +394,6 @@ describe('AppShell with entries', () => {
 		await expect
 			.element(side.getByRole('link', { name: 'Kids' }))
 			.not.toHaveAttribute('aria-current');
-		expect(style(side.getByRole('link', { name: 'Growth' }).element()).color).toBe(
-			token('--primary')
-		);
 	});
 
 	it('Sign out posts the sign-out form, or calls onSignOut', async () => {

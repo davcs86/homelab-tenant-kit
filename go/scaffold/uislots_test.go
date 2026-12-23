@@ -104,6 +104,13 @@ func TestLayoutsLeaveOutEntriesWithoutPermission(t *testing.T) {
 					t.Errorf("identity %s, %q: %s lacks %q", identity, offline, c.file, c.text)
 				}
 			}
+			// The app's own entries stand before the kit's.
+			for _, file := range []string{"ui/src/routes/(app)/+layout.svelte", "ui/src/routes/(offline)/+layout.svelte"} {
+				if layout, ok := files[file]; ok &&
+					strings.Index(string(layout), "...own.filter(") > strings.Index(string(layout), "href: '/account',") {
+					t.Errorf("identity %s, %q: %s puts the kit's entries first", identity, offline, file)
+				}
+			}
 		}
 	}
 }

@@ -12,6 +12,7 @@
 	import { getTheme, type Theme } from '../../theme.js';
 	import { cn } from '../../utils.js';
 	import MoreSheet from './MoreSheet.svelte';
+	import NavMark from './NavMark.svelte';
 	import { ACTION_ICON, MORE_ICON } from './icons.js';
 	import { navKey, navModel, type NavEntry, type NavItem } from './nav.js';
 
@@ -53,6 +54,7 @@
 	} = $props();
 
 	const model = $derived(navModel(entries ?? [], page.url.pathname));
+	const inMore = $derived(model.more.some((item) => item.current));
 	let moreOpen = $state(false);
 	let themeOpen = $state(false);
 	let chosen = $state<Theme | null>(null);
@@ -83,8 +85,12 @@
 		onSignOut();
 	}
 
+	// The current entry's border takes its pixel from the padding, so nothing in the row moves.
 	const SIDE_ENTRY =
-		'flex min-h-11 w-full items-center gap-2.5 rounded-(--radius-compact) px-2.5 text-left text-(length:--font-size-secondary) font-semibold hover:bg-accent aria-[current=page]:bg-background aria-[current=page]:text-primary';
+		'flex min-h-11 w-full items-center gap-2.5 rounded-(--radius-compact) px-2.5 text-left text-(length:--font-size-secondary) font-semibold hover:bg-accent aria-[current=page]:border aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:px-[calc(--spacing(2.5)-1px)] aria-[current=page]:text-accent-foreground';
+	const TAB =
+		'flex min-h-13 flex-col items-center justify-center gap-0.5 text-(length:--font-size-meta-sm) font-semibold';
+	const tabColour = (current: boolean) => (current ? 'text-primary' : 'text-muted-foreground');
 </script>
 
 <a
@@ -95,12 +101,11 @@
 </a>
 {#if entries}
 	{#snippet sideEntry(item: NavItem)}
-		{@const Icon = item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]}
 		{#snippet content()}
-			{#if Icon}<Icon aria-hidden="true" class="size-4.5 shrink-0" />{:else}<span
-					aria-hidden="true"
-					class="size-4.5 shrink-0"
-				></span>{/if}{item.label}
+			<NavMark
+				icon={item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]}
+				class="size-4.5"
+			/>{item.label}
 		{/snippet}
 		{#if item.kind === 'link'}
 			<a
@@ -122,6 +127,18 @@
 				</button>
 			</form>
 		{/if}
+	{/snippet}
+
+	{#snippet tabIcon(icon: NavEntry['icon'], current: boolean)}
+		<span
+			data-tab-icon
+			class={cn(
+				'grid h-7 w-14 place-items-center rounded-full',
+				current && 'border border-primary bg-accent'
+			)}
+		>
+			<NavMark {icon} class="size-5.5" />
+		</span>
 	{/snippet}
 
 	<div
@@ -189,27 +206,22 @@
 			class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t bg-card px-1.5 pt-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden"
 		>
 			{#each model.tabs as item (item.href)}
-				{@const Icon = item.icon}
 				<a
 					href={item.href}
 					aria-current={item.current ? 'page' : undefined}
-					class="flex min-h-13 flex-col items-center justify-center gap-0.5 text-(length:--font-size-meta-sm) font-semibold {item.current
-						? 'text-primary'
-						: 'text-muted-foreground'}"
+					class={cn(TAB, tabColour(item.current))}
 				>
-					{#if Icon}<Icon aria-hidden="true" class="size-5.5" />{:else}<span
-							aria-hidden="true"
-							class="size-5.5 shrink-0"
-						></span>{/if}{item.label}
+					{@render tabIcon(item.icon, item.current)}{item.label}
 				</a>
 			{/each}
 			<button
 				type="button"
 				aria-haspopup="dialog"
-				class="flex min-h-13 flex-col items-center justify-center gap-0.5 text-(length:--font-size-meta-sm) font-semibold text-muted-foreground"
+				aria-current={inMore ? 'true' : undefined}
+				class={cn(TAB, tabColour(inMore))}
 				onclick={() => (moreOpen = true)}
 			>
-				<MORE_ICON aria-hidden="true" class="size-5.5" />More
+				{@render tabIcon(MORE_ICON, inMore)}More
 			</button>
 		</nav>
 	</div>

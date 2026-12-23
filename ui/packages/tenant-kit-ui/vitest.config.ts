@@ -17,9 +17,19 @@ export default defineConfig({
 	},
 	// A cold cache re-optimizes a newly imported icon mid-run and fails the first test that renders it.
 	optimizeDeps: {
-		include: ['check', 'chevron-right', 'circle-alert', 'clock', 'log-in', 'wifi-off'].map(
-			(icon) => `@lucide/svelte/icons/${icon}`
-		)
+		include: [
+			'check',
+			'chevron-right',
+			'circle-alert',
+			'clock',
+			'house',
+			'key-round',
+			'log-in',
+			'shield-check',
+			'user-round',
+			'users',
+			'wifi-off'
+		].map((icon) => `@lucide/svelte/icons/${icon}`)
 	},
 	test: {
 		expect: { requireAssertions: true },

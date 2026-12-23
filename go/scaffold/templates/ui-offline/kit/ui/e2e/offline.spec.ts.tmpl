@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { nav } from '../src/lib/nav';
+import { createServer } from 'vite';
 import { routePattern } from '../src/lib/offline/route-pattern';
 import { origin, person, signIn } from './env';
 
@@ -15,6 +15,20 @@ function offlinePatterns(): RegExp[] {
 	return readdirSync(root, { recursive: true, encoding: 'utf8' })
 		.filter((f) => f.split(/[/\\]/).at(-1) === '+page.svelte')
 		.map((f) => routePattern(`/(offline)/${f.split(/[/\\]/).slice(0, -1).join('/')}`));
+}
+
+/** The entries of nav.ts, loaded as the app loads them: their icons are components, which plain Node cannot import. */
+async function navEntries(): Promise<{ href: string; label: string }[]> {
+	const vite = await createServer({
+		server: { middlewareMode: true, ws: false, watch: null },
+		appType: 'custom',
+		logLevel: 'error'
+	});
+	try {
+		return (await vite.ssrLoadModule('/src/lib/nav.ts')).nav;
+	} finally {
+		await vite.close();
+	}
 }
 
 /** Waits until this page's origin has an active worker. */
@@ -70,6 +84,7 @@ test.describe('with the network gone', () => {
 		await page.goto('/account');
 		await expect(page.getByRole('heading', { level: 1, name: 'You are offline' })).toBeVisible();
 		const patterns = offlinePatterns();
+		const nav = await navEntries();
 		const offline = [
 			{ href: '/offline/sync', label: 'Sync' },
 			...nav.filter((e) => {

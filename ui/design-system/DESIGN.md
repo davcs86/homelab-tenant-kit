@@ -150,17 +150,21 @@ hidden. Do not pad them.
 ### 3.1 Primary
 
 - **Phone:** bottom tab bar: up to three entries marked `primary`, then More. 22 px icons, 12 px labels (floor).
-  Current item: `aria-current="page"`, primary colour.
+  Current item: `aria-current="page"`, primary colour, its icon in a pill with the look of a chosen row; More has the
+  same mark, and `aria-current="true"`, while the current page is in its sheet _(UX audit, 2026-12-23)_.
 - **Side nav (≥ 768, including wide):** the primary entries, a hairline, then every More entry inline, so each is one
   click. "More" does not exist at ≥ 768. _(owner decision: two fewer clicks.)_
 - **One source of both lists.** A single function (`navModel`) returns the tabs, the More list and the side list from
   one entry list (`NavEntry`), so the phone sheet and the side nav cannot drift. In the kit's shell the entries are
-  the kit's (Account, Access tokens, and Users and Roles for a person who may read users), then the tenant's own from
-  `ui/src/lib/nav.ts`, then Change theme, then **Sign out** (last). An entry only some roles may use is left out for
+  the tenant's own from `ui/src/lib/nav.ts`, then the kit's (Account, Access tokens, and Users and Roles for a person
+  who may read users), then Change theme, then **Sign out** (last): what is used daily stands first _(UX audit, 2026-12-23)_.
+  Every entry has an icon, or a dot in its place, so the column has no hole _(UX audit, 2026-12-23)_. An entry only some roles may use is left out for
   the others.
 - **Module on/off.** An entry for a module that is switched off for the subject is hidden only where the owner decided
   so. A page reached directly for a switched-off module MUST show its off state (section 8.5), never an empty list.
-- **Current page.** Nested routes of a section count as the section (an item form highlights its list's entry; where
+- **Current page.** In the side nav and in More the current entry has the look of a chosen row: `--accent` fill and
+  a 1 px `--primary` border, which carries it, since the fill alone is near the card's colour; hover is the fill
+  alone _(UX audit, 2026-12-23)_. Nested routes of a section count as the section (an item form highlights its list's entry; where
   sections nest, the closest one is current).
 - **Sign out.** Last entry in More and in the side nav, note "This device". A form POST to the sign-out route that
   clears the local session even if the API cannot be reached.
