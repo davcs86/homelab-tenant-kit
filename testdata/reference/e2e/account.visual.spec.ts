@@ -1,7 +1,7 @@
 import { admin, expect, hydrated, signIn, test } from './reference';
 
-// /account: as it opens; after a password change (changed back afterwards, uncaptured); and the outcome the single
-// sign-on callback redirects to after a link (/account?sso=linked), reached at that address so no account changes.
+// /account: as it opens; after a password change (changed back afterwards, uncaptured); and linked to single sign-on,
+// from props, so no account changes.
 test('account', async ({ page, capture }) => {
 	await signIn(page, admin);
 	await hydrated(page, '/account');
@@ -24,7 +24,7 @@ test('account', async ({ page, capture }) => {
 		await change(next, admin.password);
 	}
 
-	await hydrated(page, '/account?sso=linked');
+	await hydrated(page, '/reference/account');
 	await expect(page.getByText('This account is linked to single sign-on.')).toBeVisible();
 	await capture('03-sso-linked');
 });
