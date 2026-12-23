@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { kit } from './app/kit.svelte.js';
 import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
 import DialogHarness from './fixtures/DialogHarness.svelte';
+import DrawerHarness from './fixtures/DrawerHarness.svelte';
 import QuestionOverSheetHarness from './fixtures/QuestionOverSheetHarness.svelte';
 import SheetHarness from './fixtures/SheetHarness.svelte';
-import { renderInMain, settled } from './render.js';
+import { closeAnyDrawer, renderInMain, settled } from './render.js';
 
 const style = (el: Element) => getComputedStyle(el);
 const box = (el: Element) => el.getBoundingClientRect();
@@ -12,6 +14,9 @@ const middle = (el: Element) => (box(el).top + box(el).bottom) / 2;
 const inside = (panel: Element, slot: string) => panel.querySelector(`[data-slot$="-${slot}"]`)!;
 
 afterEach(async () => {
+	await closeAnyDrawer();
+	vi.unstubAllGlobals();
+	kit.reset();
 	document.documentElement.style.fontSize = '';
 	await page.viewport(414, 896);
 });
@@ -222,6 +227,39 @@ describe('the action comes first, then Cancel (KIT-45)', () => {
 			expect(onanswer).toHaveBeenCalledTimes(1);
 		});
 	}
+
+	it("a double tap on a button of a page in the shell's sheet neither answers its question nor closes the sheet", async () => {
+		vi.stubGlobal('fetch', async () => new Response(null, { status: 401 }));
+		await renderInMain(DrawerHarness, { href: '/entries/leave' });
+		const link = page.getByRole('link', { name: 'Add user' }).element() as HTMLElement;
+		// The second tap comes while the sheet loads.
+		for (let i = 0; i < 2; i++) tap(box(link).left + 5, middle(link), link);
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await expect.element(sheet).toBeVisible();
+		await settled(sheet.element());
+		expect(kit.preloads).toEqual(['/entries/leave']);
+
+		const opener = sheet.getByRole('button', { name: 'Revoke' }).element() as HTMLElement;
+		opener.click();
+		const question = page.getByRole('alertdialog');
+		const yes = question.getByRole('button', { name: 'Revoke token' });
+		await expect.element(yes).toBeVisible();
+		const { left, top } = box(yes.element());
+		await question.getByRole('button', { name: 'Keep it' }).click();
+		await expect.element(question).not.toBeInTheDocument();
+
+		tap(left + 20, top + 20, opener);
+		await expect.element(yes).toBeVisible();
+		tap(left + 22, top + 21);
+		tap(4, 100);
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		await expect.element(question).toBeVisible();
+		tap(left + 20, top + 20);
+		await expect.element(page.getByText('Answered')).toBeVisible();
+		await question.getByRole('button', { name: 'Keep it' }).click();
+		await expect.element(question).not.toBeInTheDocument();
+		await expect.element(sheet).toBeVisible();
+	});
 
 	it('an alert dialog takes a tap at another place, and a key, at once', async () => {
 		const onconfirm = vi.fn();
