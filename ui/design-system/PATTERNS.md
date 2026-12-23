@@ -98,7 +98,7 @@ the action that fills it), never a blank area.
 ## P6. Page states (every page)
 
 Normal, empty (an invitation), module off, not found (one page for unknown/no access/wrong role), can't reach the
-server (503, or 504 for the time limit; session kept, "Try again"), loading (the shell and navigation render first; a page never blocks them).
+server (503, or 504 for no answer from it; session kept, "Try again"), loading (the shell and navigation render first; a page never blocks them).
 Pages outside the shell (sign in, set password, 404, 503) have their own copies of the states.
 
 ## P7. Authentication

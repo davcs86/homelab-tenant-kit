@@ -100,9 +100,10 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
 
    `forRequest(event)` sends the signed-in person's session, so the API checks their permission. Return plain
    objects with only the fields the page shows. `toHttpError` turns a failed call into 401, 403, 429, 503, 504 or 500
-   with a fixed message; 504 is the API's time limit, so the call may have been done all the same (a page that failed to
-   load says for it what it says for 503); the API's own text never reaches the browser. Never call the API from the browser and
-   never read `process.env`: `server()` holds the environment.
+   with a fixed message; 503 is an API that was not reached or said so itself. 504 is an answer that did not come, from
+   the time limit or a connection that broke, so the call may have been done all the same (a page that failed to load
+   says for it what it says for 503). The API's own text never reaches the browser. Never call the API from the browser
+   and never read `process.env`: `server()` holds the environment.
 
 3. **Render with the design system.** `ui/src/routes/(app)/items/+page.svelte`:
 
@@ -316,13 +317,13 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    {/if}
    ```
 
-   **A lost answer is told as one.** When no answer came, or only the time limit's 504, nobody can tell whether the save
-   is stored. `saveFailure` says so (`outcome` is `no-answer`), and the list loads when the sheet closes: `FormSheet`
-   knows of it through `once`. An action of the page itself whose success changes the list (Disable, Remove) calls
-   `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It is not awaited, so the button
-   is free with the answer; it waits for an open sheet and for a connection. Such an action shows its "No answer" itself
-   and not through `form`, which the load clears. A sheet or a form page with a list of its own calls `loadAgain(load)`,
-   with a `load` that keeps what is typed; any other form that is open as a page loads nothing.
+   **A lost answer is told as one.** When no answer came, or only a 504 (it was late, or lost on the way), nobody can
+   tell whether the save is stored. `saveFailure` says so (`outcome` is `no-answer`), and the list loads when the sheet
+   closes: `FormSheet` knows of it through `once`. An action of the page itself whose success changes the list (Disable,
+   Remove) calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It is not
+   awaited, so the button is free with the answer; it waits for an open sheet and for a connection. Such an action shows
+   its "No answer" itself and not through `form`, which the load clears. A sheet or a form page with a list of its own
+   calls `loadAgain(load)`, with a `load` that keeps what is typed; any other form that is open as a page loads nothing.
 
    **A form is sent once.** `once` drops a second tap while the first waits for its answer, and marks the button as
    busy; `savedAs` has it built in. A page with a submit function of its own around either wraps that function too:

@@ -2,6 +2,7 @@ import { Code } from '@connectrpc/connect';
 import { isHttpError, type RequestEvent } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auth, createApiClient, sessionHandle } from '../src/index.js';
+import { BROKEN, readsThen } from './lost-answer.js';
 import {
 	CLIENT_ADDRESS,
 	DOWN_URL,
@@ -165,6 +166,22 @@ describe('auth', () => {
 			expect(jar.get(COOKIE)).toBe(SESSION_TOKEN);
 		}
 	});
+
+	it.each(Object.keys(BROKEN))(
+		'currentUser throws 503 when its own answer is lost, since no action has run yet: %s',
+		async (how) => {
+			const { baseUrl } = await readsThen(BROKEN[how]);
+			const client = createApiClient({
+				baseUrl,
+				internalToken: INTERNAL_TOKEN,
+				appName: 'reports'
+			});
+			const { event, jar } = signedIn();
+			const err = await auth.currentUser(event, client).catch((e) => e);
+			expect(isHttpError(err, 503)).toBe(true);
+			expect(jar.get(COOKIE)).toBe(SESSION_TOKEN);
+		}
+	);
 
 	it('currentUser treats a malformed cookie as no session, asks nothing and clears it', async () => {
 		for (const value of [

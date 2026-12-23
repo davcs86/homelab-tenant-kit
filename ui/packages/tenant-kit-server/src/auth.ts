@@ -5,7 +5,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import type { ApiClient } from './client.js';
 import { sessionCookie } from './cookie.js';
 import { deviceLabel } from './device-label.js';
-import { toHttpError } from './errors.js';
+import { codeOf, toHttpError } from './errors.js';
 import type { User } from './gen/tenantkit/identity/v1/session_pb.js';
 
 export type { User };
@@ -78,9 +78,11 @@ export const auth = {
 				sessionCookie.clear(event.cookies, api.appName);
 				return null;
 			}
-			// Nothing has run yet: a time limit here is an API that is away, never an action without an answer.
-			const slow = err instanceof ConnectError && err.code === Code.DeadlineExceeded;
-			throw toHttpError(slow ? new ConnectError(err.rawMessage, Code.Unavailable) : err);
+			// Nothing has run yet: no answer here is an API that is away, never an action without an answer.
+			const away =
+				err instanceof ConnectError &&
+				[Code.Unavailable, Code.DeadlineExceeded].includes(codeOf(err));
+			throw toHttpError(away ? new ConnectError(err.rawMessage, Code.Unavailable) : err);
 		}
 	}
 };

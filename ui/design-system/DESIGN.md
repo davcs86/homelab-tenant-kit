@@ -360,7 +360,7 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 | Rate limited                                                                                | "Too many attempts, try again in a minute"                                                                        |
 | Offline, and nothing was being saved _(UX audit, 2026-12-23)_                               | "No connection. Try again when you're back online."                                                               |
 | Server error, and nothing was being saved _(UX audit, 2026-12-23)_                          | "Something went wrong on our side. Try again in a moment."                                                        |
-| No answer, or only the time limit (504): it may be stored _(UX audit, 2026-12-23)_          | "No answer. We can't tell whether it worked. Check before you try again."                                         |
+| No answer, or only a 504 (late, or lost): it may be stored _(UX audit, 2026-12-23)_         | "No answer. We can't tell whether it worked. Check before you try again."                                         |
 | The same for a new access token, whose text was in the lost answer _(UX audit, 2026-12-23)_ | after it: "If the token is in the list, revoke it and create another."                                            |
 | The same for Change password, which leaves nothing to check _(UX audit, 2026-12-23)_        | after it: "If your current password is refused next time, the new one is already set."                            |
 | Signed out before the save _(UX audit, 2026-12-23)_                                         | "You've been signed out, so this wasn't saved. Sign in, then save again.", with Sign in, which opens in a new tab |
@@ -407,7 +407,7 @@ person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 ### 8.3 Page states
 
 Every page defines: **normal**, **empty**, **module off**, **not found** (one page for unknown, no grant and wrong
-role, never revealing existence), **can't reach the server** (503, and 504, the time limit: session kept, "Try again"). Pages outside the shell
+role, never revealing existence), **can't reach the server** (503, and 504, no answer from it: session kept, "Try again"). Pages outside the shell
 have their own copies.
 
 ### 8.4 Authentication outcomes

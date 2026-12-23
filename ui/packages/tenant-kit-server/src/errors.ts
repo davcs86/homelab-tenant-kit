@@ -19,7 +19,7 @@ const ANSWERS: Partial<Record<Code, [number, string]>> = {
 	[Code.PermissionDenied]: [403, 'You do not have access to this'],
 	[Code.ResourceExhausted]: [429, TOO_MANY_ATTEMPTS],
 	[Code.Unavailable]: [503, SERVER_ERROR],
-	// The time limit: the API may have done it all the same.
+	// No answer, or only the time limit's: the API may have done it all the same.
 	[Code.DeadlineExceeded]: [504, NO_ANSWER],
 	// Two calls with one Idempotency-Key at once. No other code is 423: the caller makes the same call once more.
 	[Code.Aborted]: [423, SERVER_ERROR]
@@ -30,6 +30,24 @@ const OTHER: [number, string] = [500, SERVER_ERROR];
 export const codeOf = (err: ConnectError) =>
 	err.code === Code.Unknown && err.cause instanceof TypeError ? Code.Unavailable : err.code;
 
+// The codes of a connection that was never made, so the API has not read the call.
+const NOT_CONNECTED = new Set<unknown>([
+	'ECONNREFUSED',
+	'ENOTFOUND',
+	'EAI_AGAIN',
+	'EHOSTUNREACH',
+	'ENETUNREACH',
+	'UND_ERR_CONNECT_TIMEOUT'
+]);
+
+/** A connection that broke once it was made, before the whole answer was here. */
+function answerLost(err: ConnectError): boolean {
+	if (err.code !== Code.Unknown || !(err.cause instanceof TypeError)) return false;
+	// A host with several addresses fails as an AggregateError, whose own code is only that of the first.
+	const cause = err.cause.cause as { code?: unknown; errors?: { code?: unknown }[] } | undefined;
+	return ![cause, ...(cause?.errors ?? [])].some((e) => NOT_CONNECTED.has(e?.code));
+}
+
 /** The SvelteKit error to throw for `err`, a failed API call, without the API's message. */
 export function toHttpError(err: unknown): HttpError {
 	if (isHttpError(err)) return err;
@@ -39,7 +57,9 @@ export function toHttpError(err: unknown): HttpError {
 		err.rawMessage === 'idempotency_key_reused';
 	const [status, message] = keyReused
 		? [409, ALREADY_SAVED]
-		: (err instanceof ConnectError && ANSWERS[codeOf(err)]) || OTHER;
+		: (err instanceof ConnectError &&
+				ANSWERS[answerLost(err) ? Code.DeadlineExceeded : codeOf(err)]) ||
+			OTHER;
 	try {
 		error(status, message);
 	} catch (e) {
