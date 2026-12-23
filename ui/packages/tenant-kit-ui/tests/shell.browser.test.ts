@@ -513,9 +513,9 @@ describe('AppShell bare (KIT-58)', () => {
 				.element(screen.getByRole('link', { name: 'Skip to content' }))
 				.toBeInTheDocument();
 			toast('Saved');
-			await expect
-				.element(page.getByRole('listitem').filter({ hasText: 'Saved' }))
-				.toBeInTheDocument();
+			const saved = page.getByRole('listitem').filter({ hasText: 'Saved' });
+			// It fades in: its contrast counts once it is there.
+			await expect.poll(() => style(saved.element()).opacity).toBe('1');
 			await expectNoAxeViolations();
 
 			await screen.rerender({ bare: false });
