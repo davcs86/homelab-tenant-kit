@@ -92,7 +92,10 @@
 		if (open) return () => attempt?.abort();
 	});
 
-	const nameOf = (e: Entry) => names[e.method] ?? e.method;
+	// "/acme.v1.Rides/ArchiveRide" is "Archive ride" where the app gives no name.
+	const nameOf = (e: Entry) => names[e.method] ?? inWords(e.method.split('/').at(-1)!);
+	const inWords = (name: string) =>
+		name.charAt(0) + name.slice(1).replace(/[A-Z]+/g, (capitals) => ` ${capitals.toLowerCase()}`);
 
 	function age(createdAt: string): string {
 		const minutes = Math.floor((Date.now() - Date.parse(createdAt)) / 60_000);
@@ -216,7 +219,7 @@
 						{#if first.state !== 'waiting'}
 							<div class="flex flex-wrap items-center gap-2">
 								{#if first.state === 'stuck'}
-									<Button onclick={() => retry(row)}>Try again</Button>
+									<Button variant="outline" onclick={() => retry(row)}>Try again</Button>
 								{/if}
 								<Button
 									variant="outline"

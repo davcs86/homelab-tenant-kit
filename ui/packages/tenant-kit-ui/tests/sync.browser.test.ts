@@ -135,11 +135,11 @@ const names = { 'acme.v1.Rides/Add': 'Add a ride' };
 const noop = () => {};
 
 describe('SyncSheet', () => {
-	it('lists waiting entries by display name and age, and a method without a name by its procedure', async () => {
+	it('lists waiting entries by display name and age, and a method without a name by its own, in words (KIT-27)', async () => {
 		const { store, outbox } = fakes(
 			[
 				entry({ id: 'a' }),
-				entry({ id: 'b', method: 'acme.v1.Rides/Remove', createdAt: new Date().toISOString() })
+				entry({ id: 'b', method: '/acme.v1.Rides/ArchiveRide', createdAt: new Date().toISOString() })
 			],
 			status({ state: 'draining', waiting: 2 })
 		);
@@ -155,7 +155,8 @@ describe('SyncSheet', () => {
 		await expect.element(sheet).toBeVisible();
 		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
 		await expect.element(sheet.getByText('5 minutes ago')).toBeVisible();
-		await expect.element(sheet.getByText('acme.v1.Rides/Remove')).toBeVisible();
+		await expect.element(sheet.getByText('Archive ride', { exact: true })).toBeVisible();
+		await expect.element(sheet.getByText(/acme\.v1/)).not.toBeInTheDocument();
 		await expect.element(sheet.getByText('just now')).toBeVisible();
 		await expect.element(sheet.getByText('Update ready')).not.toBeInTheDocument();
 		await expect
@@ -272,6 +273,11 @@ describe('SyncSheet', () => {
 		}
 		await settled(sheet.element());
 		await expectNoAxeViolations('component');
+		// One filled button in a sheet: Done (KIT-28).
+		const filled = (name: string) =>
+			getComputedStyle(sheet.getByRole('button', { name }).element()).backgroundColor;
+		expect(filled('Try again')).toBe(filled('Discard'));
+		expect(filled('Try again')).not.toBe(filled('Done'));
 		await sheet.getByRole('button', { name: 'Try again' }).click();
 		expect(outbox.retryStuck).toHaveBeenCalledExactlyOnceWith('s1');
 	});
