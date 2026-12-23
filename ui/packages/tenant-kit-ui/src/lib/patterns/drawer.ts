@@ -1,13 +1,13 @@
 import { getContext, setContext, type Component } from 'svelte';
 import type { ActionResult, SubmitFunction } from '$app/forms';
 import { goto } from '$app/navigation';
-import { page } from '$app/state';
+import { navigating, page } from '$app/state';
 import { toast } from '../components/toaster/toast.js';
 import { once } from './once.js';
 import { loadAgain, loadNow } from './load-again.js';
 import { frontForm } from './places.js';
 import { awayFailure, saveFailure, tell, unanswered } from './save-failure.js';
-import { stillAt } from './still-at.js';
+import { arrived, stillAt } from './still-at.js';
 import { keepTyped } from './typed.js';
 
 /**
@@ -149,7 +149,7 @@ const shownPage = () => page.url.pathname + page.url.search;
 
 /**
  * Runs `open` for a tap on a link to a sheet, but not again while that sheet still opens. After its load `open` awaits
- * `latest`: false once another link was tapped or the page was left. It first waits for a sheet that still closes.
+ * `latest`, which waits for a sheet or a page still on its way: false once another link was tapped or the page was left.
  */
 export async function openOnce(
 	href: string,
@@ -160,9 +160,12 @@ export async function openOnce(
 	const from = shownPage();
 	if ((opening?.href === href && opening.from === from) || shown) return;
 	const mine = (opening = { href, from });
+	// A page tapped before the sheet: the sheet takes its place. A later one is waited for, or the sheet would stop it.
+	const before = navigating.complete;
 	try {
 		await open(async () => {
 			await closing;
+			await arrived(before);
 			return opening === mine && shownPage() === from;
 		});
 	} finally {

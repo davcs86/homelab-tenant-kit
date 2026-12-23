@@ -43,11 +43,16 @@ export const kit = {
 	loading: undefined as Promise<void> | undefined,
 	/** Runs when the page's data loads, as the page's own fields then take the stored values. */
 	loaded: () => {},
-	/** The person follows a link to pathname, whose page `arrives` puts there once `load` is over. */
+	/**
+	 * The person follows a link to pathname, whose page `arrives` puts there once `load` is over. As in SvelteKit, a
+	 * sheet that opens meanwhile, or Back, calls it off.
+	 */
 	async leave(pathname: string, arrives: () => void = () => {}, load?: Promise<void>) {
 		if (load) {
+			const since = moves;
 			underWay = load;
 			await load;
+			if (moves !== since) return;
 		}
 		const depth = ((history.state as Record<string, number> | null)?.[DEPTH] ?? 0) + 1;
 		page.state = states[depth] = {};
@@ -86,6 +91,7 @@ let moves = 0;
 
 globalThis.window?.addEventListener('popstate', (event) => {
 	moves++;
+	underWay = null;
 	const depth = (event.state as Record<string, number> | null)?.[DEPTH] ?? 0;
 	page.state = states[depth] ?? {};
 	address = addresses[depth];
@@ -105,6 +111,7 @@ export async function goto(url: string | URL, opts: GotoOptions = {}): Promise<v
 		return;
 	}
 	moves++;
+	underWay = null;
 	const current = (history.state as Record<string, number> | null)?.[DEPTH] ?? 0;
 	const depth = opts.replace ? current : current + 1;
 	states[depth] = opts.state ?? {};

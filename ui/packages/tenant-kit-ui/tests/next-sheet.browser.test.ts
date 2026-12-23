@@ -242,6 +242,51 @@ describe('a tap while a sheet still loads', () => {
 			});
 		}
 
+		/** The person's next page, whose load is held until the returned function lets it go. */
+		function follow(pathname: string): () => Promise<void> {
+			let arrive!: () => void;
+			const left = kit.leave(pathname, () => {}, new Promise((resolve) => (arrive = resolve)));
+			return async () => {
+				arrive();
+				await left;
+				await soon();
+			};
+		}
+
+		it(`${whose}: loaded before the page that was tapped after it, it lets that page come`, async () => {
+			const letGo = await holdLoads();
+			tap('Add item');
+			const arrive = follow('/elsewhere');
+			letGo('Add item');
+			await soon();
+			expect(page.getByRole('dialog').elements()).toEqual([]);
+			await arrive();
+			expect(appPage.url.pathname).toBe('/elsewhere');
+			expect(page.getByRole('dialog').elements()).toEqual([]);
+		});
+
+		it(`${whose}: opens once that link has led back to the same page`, async () => {
+			const letGo = await holdLoads();
+			tap('Add item');
+			const arrive = follow(appPage.url.pathname);
+			letGo('Add item');
+			await soon();
+			expect(page.getByRole('dialog').elements()).toEqual([]);
+			await arrive();
+			await expect.element(sheet('Add item')).toBeVisible();
+		});
+
+		it(`${whose}: tapped after a link whose page still loads, it opens, and that page does not come`, async () => {
+			const letGo = await holdLoads();
+			const arrive = follow('/elsewhere');
+			tap('Add item');
+			letGo('Add item');
+			await expect.element(sheet('Add item')).toBeVisible();
+			await arrive();
+			await expect.element(sheet('Add item')).toBeVisible();
+			expect(appPage.url.href).toBe(home);
+		});
+
 		it(`${whose}: opens when only the hash changed`, async () => {
 			const letGo = await holdLoads();
 			tap('Add item');
