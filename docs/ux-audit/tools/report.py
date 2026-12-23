@@ -27,7 +27,7 @@ def main():
         if not (docs / 'findings.json').exists(): return
     D = json.loads((docs / 'findings.json').read_text()); F = D['findings']; V = {v['id']: v for v in D['views']}; bad = []
     ids = [f['id'] for f in F]; bad += [f'duplicate id {i}' for i in set(ids) if ids.count(i) > 1]
-    shots = {v: sorted((p.stem for p in (docs / 'screens' / v / 'before').glob('*.webp')), key=lambda s: ORDER.index(s) if s in ORDER else 99) for v in V}
+    shots = {v: sorted({p.stem for p in (docs / 'screens' / v).glob('*/*.webp')}, key=lambda s: ORDER.index(s) if s in ORDER else 99) for v in V}
     for v in V:
         if not shots[v]: bad.append(f'view {v}: no screenshot')
         if not V[v].get('works'): bad.append(f'view {v}: "works" (what is right about it) is empty')
@@ -50,21 +50,21 @@ def main():
     link = lambda f, up: f"[{f['id']}]({up}README.md#{f['id'].lower()})"
     for v, meta in V.items():
         mine = sorted((f for f in F if v in f['where']), key=lambda f: SEV.index(f['severity'])); L = [f"# {meta['title']}", '', f"`{meta['route']}`" + (f" · {meta['who']}" if meta.get('who') else '') + (' · kit-owned screen' if meta.get('kit') else ''), '', f"[All findings of {D['repo']}](../../README.md)", '', f"**What works:** {meta['works']}", '']
-        if meta.get('verdict'): L += [f"**Verdict:** {meta['verdict']}", '']
+        if meta.get('verdict'): L += [f"**Verdict{' before the fixes' if (docs / 'screens' / v / 'after').is_dir() and (docs / 'screens' / v / 'before').is_dir() else ''}:** {meta['verdict']}", '']
         L += ['## Findings on this screen', '']
         if mine:
             L += ['| Severity | Finding | Status |', '|---|---|---|'] + [f"| {f['severity']} | {link(f, '../../')} {f['title']} | {f['status']} |" for f in mine]
         else: L += ['None.']
         L += ['', '## Screenshots', '']
         for c in shots[v]:
-            here = [f for f in mine if seen(f, v, c)]; after = docs / 'screens' / v / 'after' / (c + '.webp'); L += [f'### {c}', '']
+            here = [f for f in mine if seen(f, v, c)]; before, after = (docs / 'screens' / v / f / (c + '.webp') for f in ('before', 'after')); L += [f'### {c}', '']
             for s in SEV:
                 g = [f for f in here if f['severity'] == s]
                 if g: L += [f"- **{s}:** " + '; '.join(f"{link(f, '../../')} {f['title']}" for f in g)]
             if not here: L += ['No finding in this capture.']
             w = 260 if c.startswith(('phone', 'reflow')) else 420
-            if after.exists(): L += ['', '| Before | After |', '|---|---|', f'| <img src="before/{c}.webp" width="{w}" alt="{meta["title"]}, {c}, before"> | <img src="after/{c}.webp" width="{w}" alt="{meta["title"]}, {c}, after"> |', '']
-            else: L += ['', f'<img src="before/{c}.webp" width="{w if w < 300 else 720}" alt="{meta["title"]}, {c}">', '']
+            if before.exists() and after.exists(): L += ['', '| Before | After |', '|---|---|', f'| <img src="before/{c}.webp" width="{w}" alt="{meta["title"]}, {c}, before"> | <img src="after/{c}.webp" width="{w}" alt="{meta["title"]}, {c}, after"> |', '']
+            else: phase = 'before' if before.exists() else 'after'; L += ['', f'<img src="{phase}/{c}.webp" width="{w if w < 300 else 720}" alt="{meta["title"]}, {c}{", after" if phase == "after" else ""}">', '']
         (docs / 'screens' / v / 'README.md').write_text('\n'.join(L).rstrip() + '\n')
     n = lambda s, st=None: sum(1 for f in F if f['severity'] == s and (st is None or f['status'] == st))
     L = [f"# {D['title']}", '', (docs / 'summary.md').read_text().strip(), '', '## Tracker', '', '| Severity | ' + ' | '.join(STATUS) + ' | total |', '|---|' + '---|' * (len(STATUS) + 1)]

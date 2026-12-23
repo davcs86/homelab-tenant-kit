@@ -8,10 +8,9 @@ them.
 printqueue is not built on the kit and takes nothing from it; its findings are its own.
 
 Design documents: most changes also change a rule of the design system. Rule 6 of `ui/design-system/AGENTS.md` says that
-those documents change only when an owner decides a change. The owner asked for this audit and for its changes to be
-built, which is not a decision on each rule. The changed rules are therefore the first question at the end, old and new
-side by side, for one answer. They are built on the branch and not merged before that answer. No rule and no table that
-is marked as an owner decision is changed.
+those documents change only when an owner decides a change. The owner decided on 2026-12-23: yes to the rules below, and
+a release as v1.7.0. They are listed at the end, old and new side by side. No rule and no table that is marked as an
+owner decision is changed. In the documents a changed rule is marked `_(UX audit, 2026-12-23)_`.
 
 Versions: the design system goes from 1.0 to 2.0, because its README makes a changed or removed rule a major. The kit
 goes to v1.7.0: no export is removed, and an unchanged tenant must still build, which the kit's upgrade test proves.
@@ -33,7 +32,7 @@ buttons and links:
 |---|---|---|---|---|---|
 | [K1](#k1) | Lists are rows in a card | screens, component | critical | 6 | commsgun, glpbuddy, happybabytracker, trackstand |
 | [K8](#k8) | Every outcome is told | pattern, screens | critical | 7 | commsgun, glpbuddy, happybabytracker, trackstand |
-| [K13](#k13) | Offline screens that explain themselves | component, generated files | critical | 9 | trackstand |
+| [K13](#k13) | Offline screens that explain themselves | component, generated files | critical | 10 | trackstand |
 | [K2](#k2) | Error pages | component, starter files | major | 1 | commsgun, glpbuddy, happybabytracker, trackstand |
 | [K3](#k3) | Navigation that says where you are | component, generated layout | major | 5 | commsgun, glpbuddy, happybabytracker, trackstand |
 | [K4](#k4) | One page layout | component, screens | major | 4 | commsgun, glpbuddy, happybabytracker, trackstand |
@@ -119,6 +118,7 @@ A question stands above the sheet that asked it. A storage failure is told once,
 | [KIT-51](README.md#kit-51) A question asked from the More sheet opens behind it | critical | open | trackstand [TS-43](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-43) |
 | [KIT-52](README.md#kit-52) A failure of the device's storage is explained by a cause that is not true | major | open | trackstand [TS-47](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-47) |
 | [KIT-57](README.md#kit-57) Update ready reloads the page in the middle of something | major | open | trackstand [TS-67](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-67), [TS-75](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-75) |
+| [KIT-68](README.md#kit-68) Update ready can do nothing at all on a busy device | major | open | - |
 | [KIT-53](README.md#kit-53) The sync status touches the page's own button | minor | open | trackstand [TS-52](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-52) |
 | [KIT-54](README.md#kit-54) The sync status leaves the page to open a sheet over nothing | minor | open | trackstand [TS-53](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-53) |
 | [KIT-55](README.md#kit-55) "Sign in to sync" moves the page down in the middle of something | minor | open | trackstand [TS-56](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-56) |
@@ -351,7 +351,7 @@ One `DevicesSection` for the account page: every session with its device and its
 
 ### May these rules of the design system change?
 
-Recommended: yes, to all of them. One answer is enough; a rule named as an exception stays as it is, and its part of the change is taken out. None of them is marked as an owner decision. Words in quotation marks under "Today" are the document's own. Without an answer the changes are built on the branch and shown in the pull request, and the pull request is not merged.
+**Decided by the owner on 2026-12-23: yes, change these rules and release the kit as v1.7.0.** The answer covers the first table and the rules of K8 and K14 in the second one. The second table was announced to the owner by its size, about 30 rules, and written down here after the answer, so a rule in it that is not wanted is taken out on a word. No rule that is marked as an owner decision changes. Words in quotation marks under "Today" are the document's own.
 
 | Rule | | Today | New | Change |
 |---|---|---|---|---|
@@ -384,9 +384,32 @@ Recommended: yes, to all of them. One answer is enough; a rule named as an excep
 | DESIGN 2 | adds | No order of the layers | Page, sheet and dialog, question, toast | K13 |
 | PATTERNS P14; COMPONENTS 17 | adds | Account has no list of devices | It has one, with the words of happybabytracker's approved page | K16 |
 
+The rules that saving, sheets and toasts need beyond the first table:
+
+| Rule | | Today | New | Change |
+|---|---|---|---|---|
+| DESIGN 4.3, 8.1; PATTERNS P3 | changes | A toast tells a failure whenever no sheet is open | A third failure that a toast tells: a save or an action whose person has left. It offers Sign in when the session had ended | K8 |
+| PATTERNS P1 | changes | Saved without JavaScript: "303 redirect to the list with the toast text carried as a message" | The redirect carries a word from a fixed list (`?saved=added`), never the text | K8 |
+| PATTERNS P1 | changes | A list's own sheet opens with a shallow `goto`, and its `onClose` is `history.back()` | It closes with `closeDrawer`, opens in `openOnce`, and focuses the tapped link first, so that it gets the focus back | K8, K14 |
+| DESIGN 8.4; PATTERNS P7 | changes | "password cleared" after a sign-in that failed | Cleared when it was wrong; kept when it was not the problem | K8 |
+| DESIGN 8.2 | adds | No rule | After "No answer" the list shows what is stored; the load never replaces a typed value and never runs without a connection | K8 |
+| DESIGN 8.2 | adds | No rule | An answer moves nobody: whoever has left the form stays where they are, and a toast says what became of it | K8 |
+| DESIGN 8.2 | adds | No rule | A redirect to Sign in, and a 401, are never a save. The next Save first asks who is signed in, and sends nothing unless it is the same person | K8 |
+| DESIGN 8.2 | adds | No sentence | A new access token without an answer: "If the token is in the list, revoke it and create another." | K8 |
+| DESIGN 8.2 | adds | No sentence | Change password without an answer: "If your current password is refused next time, the new one is already set." | K8 |
+| DESIGN 8.2 | adds | No sentence | Refused after the person left: "What you entered was not accepted. Open the form and try again." | K8 |
+| DESIGN 8.2 | adds | No sentence | A token whose sheet was closed before the answer: "Token {name} created, but its text was not shown. Revoke it and create another." | K8 |
+| PATTERNS P1 | adds | No rule | A page's save shows its toast after the redirect | K8 |
+| PATTERNS P1 | adds | No rule | A form is sent once: a second tap while the first waits sends nothing | K14 |
+| PATTERNS P1 | adds | No rule | One tap, one sheet: a second tap on its link does nothing, a tap on another link takes its place, a sheet whose page was left while it loaded does not open, and a sheet that still closes is waited for | K14 |
+| PATTERNS P1 | adds | No rule | An Undo without an answer offers no Try again, which could undo twice | K8 |
+| PATTERNS P1 | adds | No rule | What is typed while a save runs, or while the page loads again, stays | K8 |
+| COMPONENTS 8 | adds | No rule | An alert's own step (Sign in, Reload) is an outline button under its text | K8 |
+| COMPONENTS 8 | adds | No rule | While a toast leaves, only its buttons take a tap | K8 |
+
 ### May a refusal in the sync sheet be a sentence?
 
-DESIGN 8.2 fixes "This couldn't be saved to your account: <refusal>." with the refusal's name and field, for example `title_taken (title)`, by owner decision. A person has to decide from it whether to discard their own work. Proposal: a tenant may give a sentence per refusal, as it gives display names for methods, and the code stays in Copy details. Not changed.
+DESIGN 8.2 fixes "This couldn't be saved to your account: {refusal}." with the refusal's name and field, for example `title_taken (title)`, by owner decision. A person has to decide from it whether to discard their own work. Proposal: a tenant may give a sentence per refusal, as it gives display names for methods, and the code stays in Copy details. Not changed.
 
 Findings: [KIT-47](README.md#kit-47)
 
