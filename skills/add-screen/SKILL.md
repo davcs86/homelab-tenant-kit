@@ -289,7 +289,8 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
 5. **Navigation.** Add `{ href: '/items', label: 'Items' }` to `ui/src/lib/nav.ts`. The shell shows the kit's
    entries, then yours, then Change theme and Sign out: as tabs and a More sheet on a phone, a side navigation from
    768 px (`DESIGN.md` §3.1). To make an entry one of the phone's tabs (up to three), type the list as the
-   package's `NavEntry[]` and give it `primary: true`; `note` is its line in More.
+   package's `NavEntry[]` and give it `primary: true`; `note` is its line in More. `permission: 'item:read'` leaves an
+   entry out for a person who does not hold it; the API still refuses the page's calls.
 
 6. **Test it** against the verification matrix (`VERIFICATION.md`): axe in light and dark at 390, 980 and 1280 px,
    the sheet with JavaScript and the page without. `ui/e2e/items.spec.ts`:

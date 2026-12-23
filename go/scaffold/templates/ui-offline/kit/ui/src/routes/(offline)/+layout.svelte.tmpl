@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Alert, Button, Spinner } from '@hom3lab/tenant-kit-ui';
+	import { Alert, Button, Spinner, type NavEntry } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
 	import { left, offline, type Sync } from '../../lib/offline/client.js';
@@ -13,8 +13,13 @@
 
 	let phase = $state<'loading' | 'ready' | 'no_identity' | 'unavailable'>('loading');
 	let username = $state('');
+	let permissions = $state<string[]>([]);
 	let sync = $state<Sync>();
-	const entries = [{ href: '/account', label: 'Account' }, ...nav];
+	const own: NavEntry[] = nav;
+	const entries = $derived([
+		{ href: '/account', label: 'Account' },
+		...own.filter((e) => e.permission === undefined || permissions.includes(e.permission))
+	]);
 
 	// Runs again when the store was left: the pages drawn on it go at once.
 	$effect(() => {
@@ -28,6 +33,7 @@
 				else if ('reason' in o) phase = 'no_identity';
 				else {
 					username = o.identity.username;
+					permissions = o.identity.permissions;
 					phase = 'ready';
 				}
 			},
