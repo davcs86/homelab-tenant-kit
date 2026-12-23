@@ -725,6 +725,16 @@ describe('EmptyState (KIT-18)', () => {
 		await expectNoAxeViolations('component');
 	});
 
+	it('breaks a word that is wider than the card, a file name say', async () => {
+		await renderInMain(EmptyState, {
+			title: 'src/routes/(app)/reports/+page.svelte',
+			description: 'src/routes/(app)/reports/archive/+page.svelte',
+			class: 'w-40'
+		});
+		const card = document.querySelector('[data-slot="empty-state"]')!;
+		expect(card.scrollWidth).toBe(card.clientWidth);
+	});
+
 	it('its title alone is enough', async () => {
 		const screen = await renderInMain(EmptyState, { title: 'No reports' });
 		await expect.element(screen.getByText('No reports')).toBeVisible();

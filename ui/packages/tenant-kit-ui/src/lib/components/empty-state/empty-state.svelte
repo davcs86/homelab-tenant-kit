@@ -24,9 +24,13 @@
 		className
 	)}
 >
-	<p class="text-(length:--font-size-lead) leading-tight font-(--control-weight)">{title}</p>
+	<p class="text-(length:--font-size-lead) leading-tight font-(--control-weight) wrap-anywhere">
+		{title}
+	</p>
 	{#if description}
-		<p class="text-(length:--font-size-secondary-sm) text-muted-foreground">{description}</p>
+		<p class="text-(length:--font-size-secondary-sm) wrap-anywhere text-muted-foreground">
+			{description}
+		</p>
 	{/if}
 	{@render children?.()}
 </div>
