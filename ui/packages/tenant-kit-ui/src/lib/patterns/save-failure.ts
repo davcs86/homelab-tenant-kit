@@ -71,9 +71,11 @@ export function saveFailure(result: ActionResult, online: boolean): SaveFailure 
 	if (result.type === 'success') return undefined;
 	if (result.type === 'failure' && result.status < 500 && result.status !== 429) return undefined;
 	if (signedOut(result)) return SIGNED_OUT;
-	if (result.type === 'redirect') return undefined;
+	// With an address of the app in full the browser followed it, so a proxy sent it: an action redirects with a path.
+	if (result.type === 'redirect')
+		return result.location.startsWith(`${location.origin}/`) ? SERVER_ERROR : undefined;
 	const failed = result.type === 'error' ? result.error : undefined;
-	const status = result.status ?? failed?.status;
+	const status = result.status ?? failed?.status ?? 500;
 	const message = failed?.message;
 	// A request of the browser that failed is a 500 without a status of its own.
 	if (result.status === undefined && status === 500) return online ? NO_ANSWER : OFFLINE;
@@ -81,7 +83,8 @@ export function saveFailure(result: ActionResult, online: boolean): SaveFailure 
 	if (status === 409 && message === SENTENCES.someoneElse) return SOMEONE_ELSE;
 	// The app's own sentence says why, such as that it was saved before with other values.
 	if (status === 409 && message) return { outcome: 'conflict', title, sentence: message };
-	return status === 502 || status === 504 ? NO_ANSWER : SERVER_ERROR;
+	// 423: the press before it, with the same key, still runs.
+	return [423, 502, 504].includes(status) ? NO_ANSWER : SERVER_ERROR;
 }
 
 /** Whether nobody can tell that a save was stored. */

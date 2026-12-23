@@ -82,6 +82,17 @@ describe('saveFailure (KIT-66)', () => {
 				});
 	});
 
+	it("a redirect that the browser followed is not the action's, so nothing was saved", () => {
+		// SvelteKit gives the address where it ended, in full; an action's own redirect is a path.
+		const followed = (location: string) => ({ type: 'redirect', status: 303, location }) as const;
+		expect(saveFailure(followed(`${location.origin}/gate?rd=x`), true)).toEqual({
+			outcome: 'server-error',
+			title: "Couldn't save.",
+			sentence: SENTENCES.notSavedServerError
+		});
+		expect(saveFailure(followed('https://sso.example.com/authorize'), true)).toBeUndefined();
+	});
+
 	it('without a connection as the button was pressed, nothing was saved', () => {
 		expect(saveFailure(error(undefined), false)).toEqual({
 			outcome: 'offline',
@@ -96,6 +107,9 @@ describe('saveFailure (KIT-66)', () => {
 			[error(504), true],
 			[error(504), false],
 			[error(undefined, 502), true],
+			// The press before it, with the same key, still runs and may be stored.
+			[error(423), true],
+			[error(undefined, 423), true],
 			[error(undefined, 504), false]
 		] as [ActionResult, boolean][]) {
 			const failure = saveFailure(result, online)!;

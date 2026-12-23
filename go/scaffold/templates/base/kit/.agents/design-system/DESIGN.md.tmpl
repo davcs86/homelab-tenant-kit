@@ -386,7 +386,8 @@ Nothing is being saved on Sign in, Revoke, Disable and Enable. The package expor
 screens use as `SENTENCES`; write none of them again.
 
 Offline and server error MUST be distinguishable only by cause and keep the typed values (`savedAs` words both).
-A redirect to Sign in, and a 401, are never a save: nothing was saved, and the typed values stay. A save, an Undo and
+A redirect to Sign in, a 401 and a redirect that a proxy sent are never a save: nothing was saved, and the typed values
+stay. A second press that finds the first still running, and is not answered by it, is "No answer". A save, an Undo and
 an action of the page are made only for the person the page was rendered for: once somebody else is signed in the server
 refuses them, and after Sign in the same person's next Save goes through. `saveFailure(result, online)` tells which of
 these an action's answer is, with its words and whether to offer Sign in _(UX audit, 2026-12-23)_.

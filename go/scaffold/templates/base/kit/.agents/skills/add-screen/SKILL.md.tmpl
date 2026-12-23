@@ -170,7 +170,8 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    ```
 
    A refusal returns `fail(400, …)` with every value and a message per field, in words that state the rule; a
-   failure of the API becomes an error, which keeps the sheet open with "Couldn't save." and every value. Its page,
+   failure of the API becomes an error, which keeps the sheet open with "Couldn't save." and every value. Redirect with
+   a path, never with the app's own address in full: that is how a proxy's redirect looks, which is not a save. Its page,
    `items/new/+page.svelte`, renders the same form as a page and, inside a sheet, without its header (`FormFrame`):
 
    ```svelte
