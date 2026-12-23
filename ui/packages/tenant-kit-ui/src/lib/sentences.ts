@@ -8,6 +8,8 @@ export const SENTENCES = {
 		"Something went wrong on our side and this wasn't saved. Try again in a moment.",
 	offline: "No connection. Try again when you're back online.",
 	serverError: 'Something went wrong on our side. Try again in a moment.',
+	alreadySaved:
+		'This was already saved, with the values from before your change. You can change it in the list.',
 	tooManyAttempts: 'Too many attempts, try again in a minute',
 	wrongCredentials: 'Incorrect username or password',
 	passwordsDiffer: 'The passwords do not match'

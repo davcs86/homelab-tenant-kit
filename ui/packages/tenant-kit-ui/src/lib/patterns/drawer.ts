@@ -3,6 +3,7 @@ import type { SubmitFunction } from '$app/forms';
 import { goto, refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import { toast } from 'svelte-sonner';
+import { once } from './once.js';
 
 /**
  * An open sheet's `page.state.drawer`: the form page's href, the sheet's title, the page's loaded data and, from the
@@ -241,6 +242,8 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
  * sheet open with the form reset, for the next one); `inPlace` skips the refresh of the page under the sheet (it
  * shows the change itself); `undo` puts Undo in the toast, which posts `undo.action` with `undo.data`. Without
  * JavaScript the action's redirect lands on a page that shows `UndoAlert` with the same action.
+ *
+ * A form is sent once: a second submit while the first waits for its answer is dropped (`once`).
  */
 export function savedAs(options: string | SavedOptions): SubmitFunction {
 	const {
@@ -249,31 +252,30 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 		inPlace = false,
 		undo
 	}: SavedOptions = typeof options === 'string' ? { message: options } : options;
-	return ({ formElement }) =>
-		async ({ result, update }) => {
-			// A 404 is the record gone (deleted elsewhere): no retry helps, so SvelteKit renders its error page.
-			if (result.type === 'error' && result.status === 404) {
-				await update();
-				return;
-			}
-			if (result.type === 'error') {
-				failedSave(result.status === undefined && !navigator.onLine ? OFFLINE : SERVER_ERROR);
-				return;
-			}
-			// An open sheet keeps its refusal: its address may carry a query that the action's has not.
-			if (!drawerOf(page.state) || result.type === 'failure') {
-				await update({ reset: false, navigate: openSheet === null });
-				return;
-			}
-			if (after === 'stay') {
-				formElement.reset();
-				if (!inPlace) await refreshAll();
-				savedToast(message, undo, inPlace);
-				return;
-			}
-			await closeAndWait();
-			if (after === 'follow' && result.type === 'redirect') await goto(result.location);
-			else if (!inPlace) await refreshAll();
+	return once(({ formElement }) => async ({ result, update }) => {
+		// A 404 is the record gone (deleted elsewhere): no retry helps, so SvelteKit renders its error page.
+		if (result.type === 'error' && result.status === 404) {
+			await update();
+			return;
+		}
+		if (result.type === 'error') {
+			failedSave(result.status === undefined && !navigator.onLine ? OFFLINE : SERVER_ERROR);
+			return;
+		}
+		// An open sheet keeps its refusal: its address may carry a query that the action's has not.
+		if (!drawerOf(page.state) || result.type === 'failure') {
+			await update({ reset: false, navigate: openSheet === null });
+			return;
+		}
+		if (after === 'stay') {
+			formElement.reset();
+			if (!inPlace) await refreshAll();
 			savedToast(message, undo, inPlace);
-		};
+			return;
+		}
+		await closeAndWait();
+		if (after === 'follow' && result.type === 'redirect') await goto(result.location);
+		else if (!inPlace) await refreshAll();
+		savedToast(message, undo, inPlace);
+	});
 }

@@ -22,6 +22,8 @@ export const kit = {
 	/** The status of each error result the page applied (SvelteKit renders its error page). */
 	errors: [] as number[],
 	submissions: [] as Record<string, FormDataEntryValue>[],
+	/** While it is set, a submission waits for it before its answer, as on a slow line. */
+	held: undefined as Promise<void> | undefined,
 	reset() {
 		this.preload = (href) => ({ type: 'loaded', status: 200, data: { href } });
 		this.result = { type: 'success', status: 200, location: '/' };
@@ -30,6 +32,7 @@ export const kit = {
 		this.refreshes = 0;
 		this.errors = [];
 		this.submissions = [];
+		this.held = undefined;
 		page.form = null;
 	}
 };
@@ -79,16 +82,20 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 		const action = new URL(form.action);
 		const formData = new FormData(form);
 		let cancelled = false;
+		const controller = new AbortController();
 		const callback = await submit?.({
 			action,
 			formData,
 			formElement: form,
-			controller: new AbortController(),
+			controller,
 			submitter: event.submitter,
 			cancel: () => (cancelled = true)
 		});
 		if (cancelled) return;
 		kit.submissions.push(Object.fromEntries(formData));
+		await kit.held;
+		// SvelteKit calls nothing back for an aborted request.
+		if (controller.signal.aborted) return;
 		const result = kit.result;
 		const update = async (opts: { navigate?: boolean } = {}) => {
 			// SvelteKit goes to where the action is, unless told not to, when the address is another one, query included.

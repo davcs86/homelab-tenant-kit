@@ -1,7 +1,7 @@
 import type { SubmitFunction } from '$app/forms';
 import { invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
-import { failedSave, toast } from '@hom3lab/tenant-kit-ui';
+import { failedSave, once, toast } from '@hom3lab/tenant-kit-ui';
 
 /** The record list's open sheet: the form page's href, its title and its loaded data (page.state.record). */
 export type OpenRecord = { href: string; title: string; data: Record<string, unknown> };
@@ -16,23 +16,22 @@ const SERVER_ERROR =
 /**
  * The submit function of a record form page. In the list's sheet a save closes it, refreshes the list and toasts
  * message; a refusal stays in the sheet; a failure keeps the sheet and every value, with the sheet's alert
- * (failedSave). As a page, SvelteKit applies the answer.
+ * (failedSave). As a page, SvelteKit applies the answer. A second tap sends nothing (once).
  */
 export function savedInSheet(message: string): SubmitFunction {
-	return () =>
-		async ({ result, update }) => {
-			if (result.type === 'error') {
-				failedSave(SERVER_ERROR);
-				return;
-			}
-			if (!openRecord() || result.type === 'failure') {
-				await update({ reset: false, navigate: !openRecord() });
-				return;
-			}
-			history.back();
-			for (let i = 0; i < 100 && openRecord(); i++) await new Promise((r) => setTimeout(r, 20));
-			await invalidateAll();
-			toast.dismiss();
-			toast(message);
-		};
+	return once(() => async ({ result, update }) => {
+		if (result.type === 'error') {
+			failedSave(SERVER_ERROR);
+			return;
+		}
+		if (!openRecord() || result.type === 'failure') {
+			await update({ reset: false, navigate: !openRecord() });
+			return;
+		}
+		history.back();
+		for (let i = 0; i < 100 && openRecord(); i++) await new Promise((r) => setTimeout(r, 20));
+		await invalidateAll();
+		toast.dismiss();
+		toast(message);
+	});
 }

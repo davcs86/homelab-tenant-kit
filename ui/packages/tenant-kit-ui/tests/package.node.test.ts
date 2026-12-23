@@ -84,7 +84,9 @@ const EXPORTED = [
 	'Fieldset',
 	'NativeSelect',
 	'EmptyState',
-	'SENTENCES'
+	'SENTENCES',
+	// A form is sent once.
+	'once'
 ];
 
 // The compound primitives and the parts each exposes.

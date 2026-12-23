@@ -20,7 +20,7 @@ describe('toHttpError', () => {
 			[new ConnectError('internal detail', Code.NotFound), 404],
 			[new ConnectError('internal detail', Code.AlreadyExists), 409],
 			[new ConnectError('internal detail', Code.FailedPrecondition), 409],
-			[new ConnectError('internal detail', Code.Aborted), 500],
+			[new ConnectError('internal detail', Code.Aborted), 423],
 			[new TypeError('internal detail'), 500]
 		];
 		for (const [err, status] of cases) {
@@ -38,5 +38,12 @@ describe('toHttpError', () => {
 		for (const code of [Code.Unavailable, Code.DeadlineExceeded, Code.Internal, Code.Aborted]) {
 			expect(said(code), Code[code]).toBe(SENTENCES.serverError);
 		}
+	});
+
+	it('says that a key was used with other values, and nothing else a precondition refuses (KIT-61)', () => {
+		const http = toHttpError(new ConnectError('idempotency_key_reused', Code.FailedPrecondition));
+		expect([http.status, http.body.message]).toEqual([409, SENTENCES.alreadySaved]);
+		const other = toHttpError(new ConnectError('item_archived', Code.FailedPrecondition));
+		expect(other.body.message).toBe('That is not possible for this account');
 	});
 });

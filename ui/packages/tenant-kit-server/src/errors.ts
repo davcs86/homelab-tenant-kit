@@ -5,6 +5,8 @@ import { AdminRefusal_Reason, AdminRefusalSchema } from './gen/tenantkit/identit
 // SENTENCES of tenant-kit-ui, on which this package does not depend; a test holds them equal.
 const SERVER_ERROR = 'Something went wrong on our side. Try again in a moment.';
 const TOO_MANY_ATTEMPTS = 'Too many attempts, try again in a minute';
+const ALREADY_SAVED =
+	'This was already saved, with the values from before your change. You can change it in the list.';
 
 // Fixed texts: the API's own message never reaches the browser.
 const ANSWERS: Partial<Record<Code, [number, string]>> = {
@@ -16,7 +18,9 @@ const ANSWERS: Partial<Record<Code, [number, string]>> = {
 	[Code.PermissionDenied]: [403, 'You do not have access to this'],
 	[Code.ResourceExhausted]: [429, TOO_MANY_ATTEMPTS],
 	[Code.Unavailable]: [503, SERVER_ERROR],
-	[Code.DeadlineExceeded]: [503, SERVER_ERROR]
+	[Code.DeadlineExceeded]: [503, SERVER_ERROR],
+	// Two calls with one Idempotency-Key at once. No other code is 423: the caller makes the same call once more.
+	[Code.Aborted]: [423, SERVER_ERROR]
 };
 const OTHER: [number, string] = [500, SERVER_ERROR];
 
@@ -27,7 +31,13 @@ export const codeOf = (err: ConnectError) =>
 /** The SvelteKit error to throw for `err`, a failed API call, without the API's message. */
 export function toHttpError(err: unknown): HttpError {
 	if (isHttpError(err)) return err;
-	const [status, message] = (err instanceof ConnectError && ANSWERS[codeOf(err)]) || OTHER;
+	const keyReused =
+		err instanceof ConnectError &&
+		err.code === Code.FailedPrecondition &&
+		err.rawMessage === 'idempotency_key_reused';
+	const [status, message] = keyReused
+		? [409, ALREADY_SAVED]
+		: (err instanceof ConnectError && ANSWERS[codeOf(err)]) || OTHER;
 	try {
 		error(status, message);
 	} catch (e) {

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SENTENCES } from '../src/lib/sentences.js';
 
 // The kit's design system (ui/design-system/), which the generated tenants vendor as .agents/design-system/.
 const docsDir = new URL('../../../design-system/', import.meta.url).pathname;
@@ -155,6 +156,11 @@ describe('the design docs', () => {
 		}
 		expect(exported.names.size).toBeGreaterThan(60);
 		expect(missing).toEqual([]);
+	});
+
+	it('hold every sentence of SENTENCES, letter for letter', () => {
+		const text = `${docs['DESIGN.md']}${docs['PATTERNS.md']}`.replace(/\s+/g, ' ');
+		expect(Object.values(SENTENCES).filter((s) => !text.includes(`"${s}"`))).toEqual([]);
 	});
 
 	it('the export scan follows export * and export * as, and reads type exports', () => {

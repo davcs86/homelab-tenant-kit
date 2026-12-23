@@ -54,8 +54,9 @@ stable `aria-label` and a `title`.
 
 States: hover = the fill at 90 % (primary) or `--accent` fill (outline); active = same as hover; focus = global ring;
 disabled = `opacity: .5` (on a link, `aria-disabled`), still readable (never below 3:1 for the label); busy = label
-stays, `aria-busy="true"`, `disabled`, no spinner replacing the label (the label is the name). Icons are 16-20 px,
-`aria-hidden`.
+stays, no spinner replacing it (the label is the name), and `aria-busy="true"`: with `aria-disabled` where the submit is
+guarded against a second tap (`savedAs`, `once`), so the focus stays on the button, otherwise with `disabled`, as the
+sign-in and the password forms do _(UX audit, 2026-12-23)_. Icons are 16-20 px, `aria-hidden`.
 
 ## 2. Input, Select, Textarea, Label, field message
 

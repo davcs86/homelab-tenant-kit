@@ -5,9 +5,10 @@
 
 	// The design system's buttons (COMPONENTS §1). v1.1's `default` (the default), `secondary`, `link` and `sm` are
 	// kept and drawn within the design system: `secondary` is the outline look, `link` an inline text link, and `sm`
-	// narrower at the same 48 px height. A busy button keeps its label, with `aria-busy` and `disabled`.
+	// narrower at the same 48 px height. A busy button keeps its label, with `aria-busy` and `disabled`; where the submit
+	// is guarded (`once`) it is `aria-disabled` and still takes the tap, so the focus stays on it.
 	export const buttonVariants = tv({
-		base: "inline-flex shrink-0 items-center justify-center gap-2 rounded-(--radius-control) border border-transparent px-4 text-(length:--font-size-control) font-(--control-weight) whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+		base: "inline-flex shrink-0 items-center justify-center gap-2 rounded-(--radius-control) border border-transparent px-4 text-(length:--font-size-control) font-(--control-weight) whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-busy:aria-disabled:pointer-events-auto [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 		variants: {
 			variant: {
 				default: 'bg-primary text-primary-foreground hover:bg-primary/90',

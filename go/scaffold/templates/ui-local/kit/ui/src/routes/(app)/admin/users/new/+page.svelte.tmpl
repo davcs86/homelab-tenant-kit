@@ -14,6 +14,7 @@
 		MIN_PASSWORD_LENGTH,
 		Page,
 		PageHeader,
+		once,
 		passwordProblems,
 		savedAs,
 		type FormError
@@ -33,7 +34,7 @@
 	const fieldError = (field: string) => errors.find((e) => e.field === field)?.message;
 
 	const saved = savedAs('User added');
-	const submit: SubmitFunction = (input) => {
+	const submit: SubmitFunction = once((input) => {
 		errors = passwordProblems(password, confirm);
 		if (!username) errors = [{ field: 'username', message: 'Enter a username' }, ...errors];
 		if (errors.length > 0) {
@@ -41,7 +42,7 @@
 			return;
 		}
 		return saved(input);
-	};
+	});
 </script>
 
 <FormFrame documentTitle="Add user · {appName}">

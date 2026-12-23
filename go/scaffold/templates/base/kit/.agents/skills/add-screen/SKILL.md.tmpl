@@ -223,7 +223,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    import type { SubmitFunction } from '$app/forms';
    import { invalidateAll } from '$app/navigation';
    import { page } from '$app/state';
-   import { failedSave, toast } from '@hom3lab/tenant-kit-ui';
+   import { failedSave, once, toast } from '@hom3lab/tenant-kit-ui';
 
    /** The list's open sheet: the form page's href, the sheet's title and the page's loaded data. */
    export type OpenSheet = { href: string; title: string; data: Record<string, unknown> };
@@ -235,24 +235,23 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
 
    /** In the sheet, a save closes it, refreshes the list and toasts message; a refusal stays in the sheet; a
-    * failure keeps the sheet and every value. As a page, SvelteKit applies the answer. */
+    * failure keeps the sheet and every value. As a page, SvelteKit applies the answer. A second tap sends nothing. */
    export function savedInSheet(message: string): SubmitFunction {
-   	return () =>
-   		async ({ result, update }) => {
-   			if (result.type === 'error') {
-   				failedSave(SERVER_ERROR);
-   				return;
-   			}
-   			if (!openSheet() || result.type === 'failure') {
-   				await update({ reset: false, navigate: !openSheet() });
-   				return;
-   			}
-   			history.back();
-   			for (let i = 0; i < 100 && openSheet(); i++) await new Promise((r) => setTimeout(r, 20));
-   			await invalidateAll();
-   			toast.dismiss();
-   			toast(message);
-   		};
+   	return once(() => async ({ result, update }) => {
+   		if (result.type === 'error') {
+   			failedSave(SERVER_ERROR);
+   			return;
+   		}
+   		if (!openSheet() || result.type === 'failure') {
+   			await update({ reset: false, navigate: !openSheet() });
+   			return;
+   		}
+   		history.back();
+   		for (let i = 0; i < 100 && openSheet(); i++) await new Promise((r) => setTimeout(r, 20));
+   		await invalidateAll();
+   		toast.dismiss();
+   		toast(message);
+   	});
    }
    ```
 
@@ -299,6 +298,45 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    	</FormSheet>
    {/if}
    ```
+
+   **A form is sent once.** `once` drops a second tap while the first waits for its answer, and marks the button as
+   busy; `savedAs` has it built in. A page with a submit function of its own around either wraps that function too:
+   `use:enhance={once(submit)}`. It cannot stop a double tap without JavaScript, a reload that posts again, or a second
+   Save after an answer that never arrived: there the API must know a repeated request by its `Idempotency-Key` header,
+   and no request message changes for it. The method is marked in one of two ways (`add-rpc`):
+
+   - `(tenantkit.auth.v1.replay) = {}`, with its work in `rpc.ReplayTx`: the kit does all of it, and keeps every answer
+     for 90 days.
+   - `(tenantkit.auth.v1.own_idempotency_key) = {}`: the kit only passes the header on. The method stores the key and a
+     hash of what was sent with the item, under a unique index per person, and looks them up; there is no second copy
+     of the item.
+
+   In both a repeat with the same content gets the stored item, and the same key with other content is refused
+   (`rpc.Refuse(connect.CodeFailedPrecondition, "idempotency_key_reused")`), or a correction would be lost under "Item
+   added": `toHttpError` words it. The form carries the key in a hidden field made with the page:
+
+   ```ts
+   // items/new/+page.server.ts: the kit passes the key on unread, so the action checks it
+   const KEY = /^[A-Za-z0-9_-]{22,64}$/;
+   export const load: PageServerLoad = () => ({ key: crypto.randomUUID() });
+   // in the action, with key from the form: 400 unless KEY.test(key)
+   const create = () =>
+   	server()
+   		.api.forRequest(event)
+   		.service(ReportsService)
+   		.createItem({ title }, { headers: { 'Idempotency-Key': key } });
+   // 423: two presses at the same moment, so the same call once more, with the same key
+   await create().catch((err) => (toHttpError(err).status === 423 ? create() : Promise.reject(err)));
+
+   // items/new/+page.svelte: the key outlives a load of the page's data, and a stored save ends it
+   let key = $state(untrack(() => form?.key ?? data.key));
+   // after a stored save, in a sheet that stays open for the next one
+   key = crypto.randomUUID();
+   ```
+
+   A form with typed values keeps its key until its save is stored, also when the page's data loads again, and every
+   `fail` returns the key with the values. A button that adds something at once takes `data.key` as it is: it changes
+   when the page has loaded again and shows what is stored, or a second press that is meant would be dropped.
 
    An Edit page (`items/[id]/edit/`) is the same with a load function; the list opens whichever page the link names.
    The sheet's Escape, Close and overlay return to the list and focus the link. A destructive action keeps its word

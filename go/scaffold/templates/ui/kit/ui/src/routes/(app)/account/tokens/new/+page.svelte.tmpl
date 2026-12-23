@@ -16,6 +16,7 @@
 		RadioGroup,
 		closeDrawer,
 		isEmbed,
+		once,
 		savedAs
 	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../../lib/app.js';
@@ -44,7 +45,8 @@
 	$effect(() => () => {
 		if (refreshOnClose) void refreshAll();
 	});
-	const submit: SubmitFunction = async (input) => {
+	// once: savedAs is not told of a created token, so its own guard against a second tap would not end.
+	const submit: SubmitFunction = once(async (input) => {
 		const after = await saved(input);
 		return async (opts) => {
 			if (opts.result.type === 'success' && opts.result.data?.created) {
@@ -56,7 +58,7 @@
 			}
 			if (typeof after === 'function') await after(opts);
 		};
-	};
+	});
 
 	async function copy(token: string) {
 		try {

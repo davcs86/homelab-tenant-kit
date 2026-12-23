@@ -346,16 +346,17 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 
 ### 8.2 Write outcomes (fixed wording)
 
-| Outcome                                                            | Sentence                                                                              |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Offline                                                            | "No connection, so this wasn't saved. Try again when you're back online."             |
-| Server error                                                       | "Something went wrong on our side and this wasn't saved. Try again in a moment."      |
-| Already running (another device started it)                        | "Someone else already started this on another phone. It's shown now."                 |
-| Already ended                                                      | "Someone else already ended this on another phone. It's updated now."                 |
-| Deleted by someone else                                            | "Someone deleted this entry, so it can't be saved. It's been removed from your list." |
-| Rate limited                                                       | "Too many attempts, try again in a minute"                                            |
-| Offline, and nothing was being saved _(UX audit, 2026-12-23)_      | "No connection. Try again when you're back online."                                   |
-| Server error, and nothing was being saved _(UX audit, 2026-12-23)_ | "Something went wrong on our side. Try again in a moment."                            |
+| Outcome                                                                 | Sentence                                                                                          |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Offline                                                                 | "No connection, so this wasn't saved. Try again when you're back online."                         |
+| Server error                                                            | "Something went wrong on our side and this wasn't saved. Try again in a moment."                  |
+| Already running (another device started it)                             | "Someone else already started this on another phone. It's shown now."                             |
+| Already ended                                                           | "Someone else already ended this on another phone. It's updated now."                             |
+| Deleted by someone else                                                 | "Someone deleted this entry, so it can't be saved. It's been removed from your list."             |
+| Rate limited                                                            | "Too many attempts, try again in a minute"                                                        |
+| Offline, and nothing was being saved _(UX audit, 2026-12-23)_           | "No connection. Try again when you're back online."                                               |
+| Server error, and nothing was being saved _(UX audit, 2026-12-23)_      | "Something went wrong on our side. Try again in a moment."                                        |
+| Saved before, and sent again with other values _(UX audit, 2026-12-23)_ | "This was already saved, with the values from before your change. You can change it in the list." |
 
 Nothing is being saved on Sign in, Revoke, Disable and Enable. The package exports the sentences that the kit's own
 screens use as `SENTENCES`; write none of them again.
