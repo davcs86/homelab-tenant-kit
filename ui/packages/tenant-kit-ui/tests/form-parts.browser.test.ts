@@ -87,6 +87,20 @@ describe('FormActions (KIT-07)', () => {
 			}
 			await userEvent.keyboard('{Escape}');
 		});
+		// On a phone the answer takes two lines, clear of the button's edge above and below too.
+		await at(360, '', async () => {
+			await screen.getByRole('button', { name: 'Revoke' }).click();
+			const answer = page.getByRole('button', { name: /^Sign out and keep/ });
+			await expect.element(answer).toBeVisible();
+			await settled(answer.element());
+			const label = document.createRange();
+			label.selectNodeContents(answer.element());
+			const [text, button] = [label, answer.element()].map((x) => x.getBoundingClientRect());
+			expect(text.height).toBeGreaterThan(40);
+			expect(text.top - button.top).toBeGreaterThanOrEqual(6);
+			expect(button.bottom - text.bottom).toBeGreaterThanOrEqual(6);
+			await userEvent.keyboard('{Escape}');
+		});
 	});
 });
 

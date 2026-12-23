@@ -86,7 +86,7 @@ _(UX audit, 2026-12-23)_
 
 `FormActions` _(UX audit, 2026-12-23)_ is the last row of every form, sheet and alert dialog: its buttons side by side at equal width while
 every label fits and each has 150 px, otherwise each on its own line; a label wider than the row (200 % text) wraps
-inside its button.
+inside its button, at least 6 px clear of its edge above and below.
 
 Forms use `novalidate`; the app's messages replace browser bubbles. Dates use `<input type="date">`, numbers
 `inputmode="decimal"` (keep `type="text"` so locales with commas work). Autocomplete tokens are set on auth fields
