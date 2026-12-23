@@ -1,10 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { PAGE_BLOCK } from '../components/page/block.js';
 	import { cn } from '../utils.js';
 	import { isEmbed } from './drawer.js';
 
 	// A form page's frame: as a page, its title, header and back link (`chrome`) and the form; in a FormSheet, the
-	// form alone, under the sheet's title.
+	// form alone, under the sheet's title. From 1280 px a form keeps to the left column of the block, unless it holds a
+	// two-column grid: Page.Columns, or one of its own.
 	let {
 		documentTitle,
 		chrome,
@@ -24,7 +26,12 @@
 {:else}
 	<div
 		data-slot="form-frame"
-		class={cn('w-full max-w-112 xl:mx-auto xl:w-230 xl:max-w-none', className)}
+		class={cn(
+			'max-w-112',
+			PAGE_BLOCK,
+			"xl:[&_form:not([class*='xl:grid-cols-'],:has([class*='xl:grid-cols-']))]:max-w-112",
+			className
+		)}
 	>
 		{@render chrome()}
 		{@render children()}

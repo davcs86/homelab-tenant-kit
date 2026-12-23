@@ -213,8 +213,20 @@ the one covering the longest part of the path is current, the earlier entry on a
 `drawer` (a `DrawerRoutes` for its `DrawerHost`), `theme`, `signOutAction` (where Sign out posts) and `onSignOut`. v1.1's
 `user` and `nav` (a header with an account menu) still work without `entries`. It mounts `Toaster` and `ThemeSheet`.
 
-`PageHeader` is a page's title line (DESIGN §3.3): `title` (the `h1`), `description`, `actions` (a snippet beside it),
-`back` (`{ href, label }`, the "‹ {label}" link above it) and `rule` (the hairline of an account page).
+`PageHeader` is a page's title line (DESIGN §3.3): `title` (the `h1`), `description` (under the title and the actions),
+`actions` (a snippet beside the title), `back` (`{ href, label }`, the "‹ {label}" link above it) and `rule` (the
+hairline of an account page). It gives 18 px to what follows; a screen adds no gap of its own.
+
+`Page` is a page's content and holds the widths of DESIGN §2 and §2.1 _(UX audit, 2026-12-23)_. `Page.Root` is one
+column below 1280 px, 720 px at most, or 448 with `width="form"` for a form or a settings page (`Page.PageWidth`:
+`list`, the default, or `form`), and the 920 px block from 1280 px. `Page.Main` stands in its left column, what the
+person came to do, and `Page.Aside`, after it, in the right one, what supports it. Everything else in it spans both:
+the `PageHeader`, an alert, controls. Its blocks stand 18 px apart and take no width and no margin of their own.
+
+`FormFrame` has the same block. From 1280 px a form in it keeps to the left column. One with optional fields puts
+`Page.Columns` inside the form, under its alert and its summary: `Page.Main` with the primary fields, `Page.Aside` with
+the optional ones, then `FormActions`, which stands last in the source and under the left column. In a sheet and below
+1280 px that is one column. A form with a grid of its own keeps it.
 
 ## 11. Category chip and avatar
 

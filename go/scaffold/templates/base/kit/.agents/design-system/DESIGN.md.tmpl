@@ -164,8 +164,9 @@ hidden. Do not pad them.
 
 ### 3.2 Header row
 
-One 48 px row built once and shared (`AppShell`'s `header` snippet; the app name by default). In an app with several
-subjects, left: the **subject switcher**; right: app-level icon buttons (48 px; a settings link is a link, not an inbox:
+One 48 px row built once and shared (`AppShell`'s `header` snippet; the app name by default). From 768 px, where the
+app name stands in the side nav, it is drawn only with something in it: a `header` or an `actions` snippet _(UX audit,
+2026-12-23)_. In an app with several subjects, left: the **subject switcher**; right: app-level icon buttons (48 px; a settings link is a link, not an inbox:
 no unread dot; `aria-current="page"` on its own page) and a role badge where roles differ per subject.
 
 - Subject switcher: secondary button with the subject's initial, name (one line, ellipsis) and chevron; accessible
@@ -189,7 +190,10 @@ The kit's shell draws the row with the app name and leaves a switcher to the ten
 
 ### 3.3 Title line
 
-A page's title is an `h1` (30 px, `PageHeader`). _(Owner decision, 2026-12-02: no page about a [subject] has an age
+A page's title is an `h1` (30 px, `PageHeader`). The page's action stands beside it, the two centred on each other,
+and drops under it only when both do not fit on one line; the description goes under both, over the full width. Then
+18 px to what follows, given once by the header; with a rule, 18 px above it and 18 px below _(UX audit,
+2026-12-23)_. _(Owner decision, 2026-12-02: no page about a [subject] has an age
 line any more; the header's [subject] switcher shows the age, and the corrected age for a [subject] born early. On
 Home the `h1` with the [subject]'s name is visually hidden. [One module's page] keeps the sentence "[how its ages are
 counted]".)_ The generic rule: facts about the subject live in the switcher, not under each title; a page that needs a

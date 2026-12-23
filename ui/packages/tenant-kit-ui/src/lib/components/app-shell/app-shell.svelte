@@ -10,6 +10,7 @@
 	import ThemeSheet from '../../patterns/ThemeSheet.svelte';
 	import type { DrawerRoutes } from '../../patterns/drawer.js';
 	import { getTheme, type Theme } from '../../theme.js';
+	import { cn } from '../../utils.js';
 	import MoreSheet from './MoreSheet.svelte';
 	import { ACTION_ICON, MORE_ICON } from './icons.js';
 	import { navKey, navModel, type NavEntry, type NavItem } from './nav.js';
@@ -148,7 +149,11 @@
 			tabindex="-1"
 			class="min-w-0 flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:pb-7"
 		>
-			<header data-slot="app-shell-header" class="flex min-h-12 flex-wrap items-center gap-2">
+			<!-- From 768 px the app name stands in the side nav, so the row is drawn only with something in it. -->
+			<header
+				data-slot="app-shell-header"
+				class={cn('flex min-h-12 flex-wrap items-center gap-2', !header && !actions && 'md:hidden')}
+			>
 				{#if header}
 					{@render header()}
 				{:else}

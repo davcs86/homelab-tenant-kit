@@ -99,6 +99,7 @@ const PARTS: Record<string, string[]> = {
 		'Cancel'
 	],
 	Collapsible: ['Root', 'Trigger', 'Content'],
+	Page: ['Root', 'Main', 'Aside', 'Columns'],
 	RadioGroup: ['Root', 'Item'],
 	Sheet: ['Root', 'Trigger', 'Close', 'Content', 'Header', 'Footer', 'Title', 'Description'],
 	Tabs: ['Root', 'List', 'Trigger', 'Content'],

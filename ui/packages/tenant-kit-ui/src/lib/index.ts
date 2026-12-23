@@ -17,6 +17,7 @@ export * from './components/form-error-summary/index.js';
 export * from './components/input/index.js';
 export * from './components/label/index.js';
 export * from './components/native-select/index.js';
+export * as Page from './components/page/index.js';
 export * from './components/page-header/index.js';
 export * from './components/progress/index.js';
 export * as RadioGroup from './components/radio-group/index.js';
