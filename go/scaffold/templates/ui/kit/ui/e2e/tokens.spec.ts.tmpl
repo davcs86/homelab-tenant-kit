@@ -103,3 +103,20 @@ test('Done before the list under the sheet has refreshed still shows the new tok
 	await dialog.getByRole('button', { name: 'Revoke', exact: true }).click();
 	await expect(page.getByRole('rowheader', { name, exact: true })).toHaveCount(0);
 });
+
+test('a refusal stays in a sheet that was opened with a query', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/account/tokens');
+	await page.waitForLoadState('networkidle');
+	const link = page.getByRole('link', { name: 'Create token', exact: true });
+	await link.or(page.getByText('Your roles give no access that a token could carry.')).waitFor();
+	if (await link.isVisible()) await link.evaluate((a: HTMLAnchorElement) => (a.search = '?for=reports'));
+	const skip = await tokenSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	await expect(page).toHaveURL('/account/tokens/new?for=reports');
+	const sheet = page.getByRole('dialog', { name: 'Create token' });
+	await sheet.getByRole('button', { name: 'Create token' }).click();
+	await expect(sheet.getByLabel('Name')).toHaveAccessibleDescription('Enter a name');
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveURL('/account/tokens');
+});

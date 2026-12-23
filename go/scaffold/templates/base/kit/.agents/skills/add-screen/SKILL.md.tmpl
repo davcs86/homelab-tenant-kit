@@ -244,7 +244,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    				return;
    			}
    			if (!openSheet() || result.type === 'failure') {
-   				await update({ reset: false });
+   				await update({ reset: false, navigate: !openSheet() });
    				return;
    			}
    			history.back();

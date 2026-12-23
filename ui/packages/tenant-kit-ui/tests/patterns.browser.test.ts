@@ -421,6 +421,23 @@ describe('DrawerHost and FormSheet', () => {
 		expect(kit.refreshes).toBe(0);
 	});
 
+	it('a refusal stays in a sheet that was opened with a query (KIT-65)', async () => {
+		kit.result = {
+			type: 'failure',
+			status: 400,
+			data: { message: 'Taken' },
+			location: '/users/new'
+		};
+		const screen = await renderInMain(DrawerHarness, { href: '/users/new?team=2' });
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await sheet.getByRole('textbox', { name: 'Username' }).fill('ada');
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(sheet.getByText('Answer: Taken')).toBeVisible();
+		await expect.element(sheet.getByRole('textbox', { name: 'Username' })).toHaveValue('ada');
+		expect(kit.gotos).toEqual([]);
+	});
+
 	for (const [cause, online, result, reason] of [
 		['offline', false, { type: 'error', error: { message: 'Internal Error' } }, OFFLINE],
 		[

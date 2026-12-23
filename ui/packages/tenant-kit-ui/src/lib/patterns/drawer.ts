@@ -260,8 +260,9 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 				failedSave(result.status === undefined && !navigator.onLine ? OFFLINE : SERVER_ERROR);
 				return;
 			}
+			// An open sheet keeps its refusal: its address may carry a query that the action's has not.
 			if (!drawerOf(page.state) || result.type === 'failure') {
-				await update({ reset: false });
+				await update({ reset: false, navigate: openSheet === null });
 				return;
 			}
 			if (after === 'stay') {

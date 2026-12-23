@@ -35,11 +35,15 @@ export const kit = {
 };
 
 const states: PageState[] = [{}];
+/** The address each history entry shows: a sheet's page has its own, though page.url stays the page's under it. */
+const addresses: (string | undefined)[] = [undefined];
+let address: string | undefined;
 const DEPTH = 'tenantKitFakeDepth';
 
 globalThis.window?.addEventListener('popstate', (event) => {
 	const depth = (event.state as Record<string, number> | null)?.[DEPTH] ?? 0;
 	page.state = states[depth] ?? {};
+	address = addresses[depth];
 });
 
 export async function preloadData(href: string) {
@@ -58,6 +62,7 @@ export async function goto(url: string | URL, opts: GotoOptions = {}): Promise<v
 	const current = (history.state as Record<string, number> | null)?.[DEPTH] ?? 0;
 	const depth = opts.replace ? current : current + 1;
 	states[depth] = opts.state ?? {};
+	address = addresses[depth] = String(url);
 	if (!opts.replace) history.pushState({ [DEPTH]: depth }, '');
 	page.state = states[depth];
 }
@@ -85,7 +90,15 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 		if (cancelled) return;
 		kit.submissions.push(Object.fromEntries(formData));
 		const result = kit.result;
-		const update = async () => {
+		const update = async (opts: { navigate?: boolean } = {}) => {
+			// SvelteKit goes to where the action is, unless told not to, when the address is another one, query included.
+			const lands = result.type === 'redirect' ? undefined : result.location;
+			if (opts.navigate !== false && address !== undefined && lands && lands !== address) {
+				kit.gotos.push(lands);
+				states[(history.state as Record<string, number> | null)?.[DEPTH] ?? 0] = {};
+				page.state = {};
+				address = undefined;
+			}
 			if (result.type === 'failure') page.form = result.data;
 			if (result.type === 'success') kit.refreshes++;
 			if (result.type === 'redirect') kit.gotos.push(result.location);

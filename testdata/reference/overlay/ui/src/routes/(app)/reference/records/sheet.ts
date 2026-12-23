@@ -26,7 +26,7 @@ export function savedInSheet(message: string): SubmitFunction {
 				return;
 			}
 			if (!openRecord() || result.type === 'failure') {
-				await update({ reset: false });
+				await update({ reset: false, navigate: !openRecord() });
 				return;
 			}
 			history.back();
