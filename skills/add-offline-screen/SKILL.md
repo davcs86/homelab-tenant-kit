@@ -47,8 +47,8 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
   puts in the local store.
 - **A write is one `store.write`**: the local change and `tx.enqueue(...)` of the command that carries it, so both are
   kept or neither. An entry is refused at enqueue above 48 000 bytes encoded (`OfflineError` `too_large`): split the
-  data across entries. Storage the browser refuses (full, private mode) rejects with `storage_unavailable`; say so to
-  the person, nothing was kept.
+  data across entries. Storage that does not answer (full, blocked, closed by another tab)
+  rejects with `storage_unavailable`: nothing was kept, and the page says "Couldn't save."
 - **The RPC is replay-marked**, `(tenantkit.auth.v1.replay) = {}` beside its access rule. Code generation refuses
   it on a streaming method and on one whose access is `public` or `service`.
 - **The handler does everything inside `rpc.ReplayTx`** and nothing outside the callback: no write, no message, no
@@ -214,7 +214,9 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    ```
 
    On success the page says "Saved on this phone. It will be sent when you're back online."; a rejected write
-   (`storage_unavailable`) says the device's storage is not available, and nothing was kept. The sample's page is the
+   says "Couldn't save." beside the form, at every try, and keeps what was typed. It names no cause: the shell's alert
+   does, with Reload. Only an entry that is too large (`too_large`) gets a sentence of its own, because the shell does
+   not speak for that one: "This is too long to send. Shorten it, then try again." The sample's page is the
    whole of it, with its form, its checks and `newId`. Add the page to `ui/src/lib/nav.ts`: the kit's "You are
    offline" page lists the sync page and then the group's entries there.
 

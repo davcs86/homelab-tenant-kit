@@ -54,7 +54,7 @@ export function hold(
 // handle.refused is set when the store was closed because an upload was refused as another person's.
 const lostFrom = (handle: { refused: boolean }) => (e: unknown) => {
 	if (e instanceof OfflineError && e.code === 'storage_unavailable')
-		storageLost.set(lostBy(handle.refused));
+		storageLost.set(lostBy(handle.refused, e.reason));
 	throw e;
 };
 const lost = lostFrom({ refused: false });

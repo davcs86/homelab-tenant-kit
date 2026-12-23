@@ -203,3 +203,8 @@ For a tenant with `ui.offline`. A screen under the `(offline)` route group saves
 - **Offline shell notices:** "You are offline"; "Sign in needs a connection" when no one has signed in on the device.
   A list of the screens that work offline leaves out those that the signed-in person may not open; the page kept for
   whoever uses the device lists what everyone may open _(UX audit, 2026-12-23)_.
+- **The device's storage stopped** _(UX audit, 2026-12-23)_: the shell says why, with Reload: "This app was updated in
+  another tab. Reload to keep saving on this device."; "You signed out in another tab. Reload to sign in."; "This phone
+  has no room left for this app. Free some space, then reload."; and where the browser gives no other cause, "This
+  device's storage is not available to this app." The page says "Couldn't save." beside its form at every try, and no
+  cause, since the shell's alert may be out of view.

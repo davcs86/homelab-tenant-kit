@@ -214,7 +214,7 @@ describe('package', () => {
 					'openStore',
 					'readIdentity',
 					'removeIdentity',
-				'syncRows',
+					'syncRows',
 					'writeIdentity'
 				].sort()
 			);

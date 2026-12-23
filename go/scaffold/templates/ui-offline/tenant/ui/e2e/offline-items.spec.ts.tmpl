@@ -514,26 +514,53 @@ test("a refusal whose identity record cannot be removed still opens nothing of t
 	expect((await onDevice(page)).entries).toEqual([expect.objectContaining({ state: 'waiting' })]);
 });
 
-test('a store another tab upgraded asks for a reload in its own words', async ({ page }) => {
-	await signIn(page, person);
-	await page.goto('/items/new');
-	await expect(status(page, 'Synced')).toBeVisible();
-	// Another tab running a newer build opens the database at a higher version: this page's connection closes.
-	await page.evaluate(async (prefix) => {
-		const name = (await indexedDB.databases()).find((d) => d.name?.startsWith(prefix))!;
-		await new Promise<void>((resolve, reject) => {
-			const open = indexedDB.open(name.name!, name.version! + 1);
+// Another tab's newer build opens the database at a higher version; another tab's sign-out deletes it; a full phone
+// aborts the write.
+const stops = {
+	'This app was updated in another tab. Reload to keep saving on this device.': async (name: string) =>
+		new Promise<void>((resolve, reject) => {
+			const open = indexedDB.open(name, 1_000);
 			open.onsuccess = () => (open.result.close(), resolve());
 			open.onerror = () => reject(open.error);
-		});
-	}, 'tk:[[.Name]]:u:');
-	await page.getByLabel('Title').fill(newTitle());
-	await page.getByRole('button', { name: 'Add item' }).click();
-	await expect(
-		page.getByText('This app was updated in another tab. Reload to keep saving on this device.')
-	).toBeVisible();
-	await expect(page.getByText('Someone else is signed in on this device.')).toHaveCount(0);
-});
+		}),
+	'You signed out in another tab. Reload to sign in.': async (name: string) =>
+		new Promise<void>((resolve, reject) => {
+			const gone = indexedDB.deleteDatabase(name);
+			gone.onsuccess = () => resolve();
+			gone.onerror = () => reject(gone.error);
+		}),
+	'This phone has no room left for this app. Free some space, then reload.': async () => {
+		const real = IDBDatabase.prototype.transaction;
+		IDBDatabase.prototype.transaction = function (...args) {
+			const tx = real.apply(this, args);
+			if (args[1] !== 'readwrite') return tx;
+			Object.defineProperty(tx, 'error', { value: new DOMException('full', 'QuotaExceededError') });
+			queueMicrotask(() => tx.abort());
+			return tx;
+		};
+	}
+};
+
+for (const [sentence, stop] of Object.entries(stops)) {
+	test(`a store that stopped says why, and the page that nothing was saved: ${sentence}`, async ({ page }) => {
+		await signIn(page, person);
+		await page.goto('/items/new');
+		await expect(status(page, 'Synced')).toBeVisible();
+		const name = await page.evaluate(
+			async (prefix) => (await indexedDB.databases()).find((d) => d.name?.startsWith(prefix))!.name!,
+			'tk:[[.Name]]:u:'
+		);
+		await page.evaluate(stop, name);
+		const title = newTitle();
+		await page.getByLabel('Title').fill(title);
+		await page.getByRole('button', { name: 'Add item' }).click();
+		await expect(page.getByText(sentence)).toBeVisible();
+		await expect(page.getByRole('alert').filter({ hasText: "Couldn't save." })).toBeVisible();
+		await expect(page.getByLabel('Title')).toHaveValue(title);
+		for (const other of [...Object.keys(stops), 'Someone else is signed in on this device.'])
+			await expect(page.getByText(other)).toHaveCount(other === sentence ? 1 : 0);
+	});
+}
 
 test("after such a refusal the first person's cached identity opens nothing, online or off", async ({
 	page,

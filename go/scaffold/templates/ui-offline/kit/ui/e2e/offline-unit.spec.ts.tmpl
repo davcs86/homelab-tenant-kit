@@ -92,14 +92,20 @@ test('the sign-out action counts the changes it keeps', () => {
 	expect(keepLabel(3)).toBe('Sign out and keep 3 changes on this device');
 });
 
-test('a store closed for another person says so, and an upgrade keeps its own sentence', () => {
+test('each cause of a store that stopped has its own sentence, and nothing known is blocked storage (KIT-52)', () => {
 	expect(lostBy(true)).toBe('other_user');
-	expect(lostBy(false)).toBe('updated');
-	expect(lostSentence('other_user')).toBe('Someone else is signed in on this device.');
-	expect(lostSentence('other_user')).not.toContain('updated in another tab');
-	expect(lostSentence('updated')).toBe(
-		'This app was updated in another tab. Reload to keep saving on this device.'
-	);
+	expect(lostBy(true, 'updated')).toBe('other_user');
+	expect(lostBy(false, 'updated')).toBe('updated');
+	expect(lostBy(false)).toBe('blocked');
+	const sentences = {
+		other_user: 'Someone else is signed in on this device.',
+		updated: 'This app was updated in another tab. Reload to keep saving on this device.',
+		signed_out: 'You signed out in another tab. Reload to sign in.',
+		full: 'This phone has no room left for this app. Free some space, then reload.',
+		blocked: "This device's storage is not available to this app."
+	};
+	for (const [cause, sentence] of Object.entries(sentences))
+		expect(lostSentence(cause as keyof typeof sentences)).toBe(sentence);
 });
 
 test('opening a store for the right person clears only the other-person alert', () => {
