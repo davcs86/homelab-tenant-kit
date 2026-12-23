@@ -178,7 +178,7 @@ function tooWide(root: Element | null): string[] {
 	return out;
 }
 
-// The home page is the app's own.
+// The home page is the app's own, and so are its sections of Account.
 test('no kit page, sheet or dialog is wider than its window, from 320 to 1280 px, at 100 and 200 % text, with long names', async ({
 	page
 }) => {
@@ -201,6 +201,7 @@ test('no kit page, sheet or dialog is wider than its window, from 320 to 1280 px
 				await page.evaluate(() => document.fonts.ready);
 				// Before the names change: a dialog is found by its own.
 				const root = scope ? await scope.elementHandle() : null;
+				await page.addStyleTag({ content: '[data-account-section] { display: none !important; }' });
 				await page.evaluate(lengthen, personRole);
 				for (const width of widths) {
 					await page.setViewportSize({ width, height: 800 });

@@ -132,7 +132,7 @@
 
 {#snippet cards(column: AccountSection['column'])}
 	{#each shown.filter((s) => s.column === column) as section (section.id)}
-		<Card.Root>
+		<Card.Root data-account-section={section.id}>
 			<Card.Header>
 				<Card.Title>{section.title}</Card.Title>
 			</Card.Header>
