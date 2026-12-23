@@ -192,6 +192,10 @@ test('linking asks the provider for a fresh sign-in and attaches it to the signe
 }) => {
 	await signIn(page, linker);
 	expect(await accountLinked(page)).toBe(false);
+	// The address of a link that went through says nothing about who is linked.
+	await page.goto('/account?sso=linked');
+	await expect(page.getByRole('button', { name: 'Link single sign-on' })).toBeVisible();
+	await expect(page.getByText('This account is linked to single sign-on.')).toHaveCount(0);
 	const before = await session(page);
 	const who = ssoPerson(memberGroup());
 	await atProvider(who);

@@ -422,8 +422,8 @@ person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 Every page defines: **normal**, **empty**, **module off**, **not found** (one page for unknown, no grant and wrong
 role, never revealing existence), **can't reach the server** (503, or 504 when no answer came: session kept, "Try
 again"). Pages outside the shell have their own copies. `ErrorScreen` has the words for each: 404 and 403 are one page;
-503 and 504 say that the person is still signed in; without a connection the page says so whatever the status is, and
-lists the screens that work offline. _(UX audit, 2026-12-23)_
+503 and 504 say only that the server can't be reached, since nobody could check the session; without a connection the
+page says so whatever the status is, and lists the screens that work offline. _(UX audit, 2026-12-23)_
 
 ### 8.4 Authentication outcomes
 

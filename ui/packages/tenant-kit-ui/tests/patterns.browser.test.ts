@@ -950,6 +950,26 @@ describe('SetPasswordForm', () => {
 		}
 	});
 
+	it("shows the server's refusal of each field, until the next submit has its own", async () => {
+		const screen = await renderInMain(SetPasswordForm, {
+			action: '?/password',
+			errors: passwordProblems('short', 'other'),
+			enhance: vi.fn<SubmitFunction>()
+		});
+		const [next, confirm] = [
+			screen.getByLabelText('New password'),
+			screen.getByLabelText('Repeat the password')
+		];
+		await expect.element(next).toHaveAccessibleDescription('Use at least 16 characters');
+		await expect.element(confirm).toHaveAccessibleDescription('The passwords do not match');
+		expect(screen.getByRole('alert').getByRole('link').elements()).toHaveLength(2);
+		await next.fill(chars(16));
+		await confirm.fill('other');
+		await screen.getByRole('button', { name: 'Set password' }).click();
+		await expect.element(next).toHaveAccessibleDescription('At least 16 characters');
+		await expect.element(confirm).toHaveAccessibleDescription('The passwords do not match');
+	});
+
 	it('shows a server error and a busy state', async () => {
 		const screen = await renderInMain(SetPasswordForm, {
 			action: '?/password',

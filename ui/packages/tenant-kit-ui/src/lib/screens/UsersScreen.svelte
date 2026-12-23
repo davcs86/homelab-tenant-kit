@@ -94,6 +94,7 @@
 	import * as Page from '../components/page/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
 	import * as RowList from '../components/row-list/index.js';
+	import RowListText from '../components/row-list/row-list-text.svelte';
 	import * as Sheet from '../components/sheet/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import { toast } from '../components/toaster/toast.js';
@@ -205,11 +206,16 @@
 		onResetPassword({ id: resetFor.id, password: resetPassword });
 	}
 
+	// Whether the last change was made in the Roles sheet or the unlink dialog: a lock-out is said there, and not again
+	// in the row behind it.
+	let fromSheet = $state(false);
+
 	// The users prop is the only source of truth: the click is cancelled, so a box shows a role only once the app
 	// confirms it, and the change is reported.
 	function toggleRole(event: MouseEvent, user: User, role: string) {
 		event.preventDefault();
 		if (busy) return;
+		fromSheet = true;
 		(user.roles.includes(role) ? onRevoke : onAssign)({ id: user.id, role });
 	}
 
@@ -220,6 +226,7 @@
 	let asked: Change | null = null;
 
 	async function setDisabled(user: User, disabled: boolean, undo = false) {
+		fromSheet = false;
 		const change = (asked = { id: user.id, disabled, undo });
 		const stored = await (disabled ? onDisable : onEnable)(user.id);
 		if (stored === true) toggledToast(user, disabled, undo);
@@ -279,6 +286,12 @@
 		if (!busy) unlinking = user;
 	}
 
+	function unlink(user: User) {
+		if (busy) return;
+		fromSheet = true;
+		onUnlink?.(user.id);
+	}
+
 	// Only unlinked becoming true closes the dialog: it stays true until the next unlink starts.
 	$effect(() => {
 		if (!unlinked) return;
@@ -293,7 +306,7 @@
 	const refusals = $derived([
 		disableError,
 		enableError,
-		lockedOut && rolesFor === null && unlinking === null ? LOCKED_OUT : undefined
+		lockedOut && !fromSheet && rolesFor === null && unlinking === null ? LOCKED_OUT : undefined
 	]);
 	const refusedRow = $derived(
 		refusals.some(Boolean) ? users.find((u) => u.id === refusedId)?.id : undefined
@@ -478,12 +491,12 @@
 						>
 							<Collapsible.Trigger>
 								<span class="flex flex-wrap items-center gap-2">
-									<RowList.Text title={user.username}>
+									<RowListText title={user.username}>
 										{#snippet detail()}
 											<span>{user.roles.join(', ') || 'No roles'}</span>
 											{#if user.sso}<span>Single sign-on</span>{/if}
 										{/snippet}
-									</RowList.Text>
+									</RowListText>
 									{#if user.disabled}<Badge variant="outline">Disabled</Badge>{/if}
 								</span>
 							</Collapsible.Trigger>
@@ -689,11 +702,7 @@
 			</AlertDialog.Header>
 			{@render errorAlert([unlinkError, lockedOut ? LOCKED_OUT : undefined])}
 			<AlertDialog.Footer>
-				<Button
-					variant="destructive"
-					aria-disabled={busy}
-					onclick={() => busy || onUnlink?.(user.id)}
-				>
+				<Button variant="destructive" aria-disabled={busy} onclick={() => unlink(user)}>
 					Unlink
 				</Button>
 				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>

@@ -11,13 +11,19 @@
 		...restProps
 	}: WithoutChild<AlertDialogPrimitive.ContentProps> = $props();
 
-	// It opens on Cancel, the answer that changes nothing; without scrolling the question out of a short window.
-	function focusCancel(event: Event) {
+	// It opens on Cancel, the answer that changes nothing. In a window too short to show it with the question, it opens on
+	// the title: the focus is in view, and the question is not scrolled away.
+	function focusFirst(event: Event) {
 		onOpenAutoFocus?.(event);
-		const cancel = ref?.querySelector<HTMLElement>('[data-slot="alert-dialog-cancel"]');
-		if (event.defaultPrevented || !cancel) return;
+		const part = (name: string) =>
+			ref?.querySelector<HTMLElement>(`[data-slot="alert-dialog-${name}"]`);
+		const cancel = part('cancel');
+		if (event.defaultPrevented || !ref || !cancel) return;
 		event.preventDefault();
-		cancel.focus({ preventScroll: true });
+		const title = part('title');
+		const below = cancel.getBoundingClientRect().bottom > ref.getBoundingClientRect().bottom;
+		if (below && title) title.tabIndex = -1;
+		(below && title ? title : cancel).focus({ preventScroll: true });
 	}
 </script>
 
@@ -30,7 +36,7 @@
 		bind:ref
 		data-slot="alert-dialog-content"
 		class={cn(DIALOG_BOX, className)}
-		onOpenAutoFocus={focusCancel}
+		onOpenAutoFocus={focusFirst}
 		{...restProps}
 		onclickcapture={dropSecondTap}
 	/>

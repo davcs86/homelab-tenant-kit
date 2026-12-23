@@ -245,10 +245,17 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await plain.getByRole('link', { name: `Reset password for ${second.username}`, exact: true }).click();
 	await expect(plain).toHaveURL(/\/admin\/users\/[^/]+\/password$/);
 	await expect(plain.getByRole('heading', { level: 1, name: `Reset password for ${second.username}` })).toBeVisible();
-	await plain.getByLabel('New password', { exact: true }).fill(next);
-	await plain.getByLabel('Repeat the password').fill(`${next}-x`);
+	// Every problem at once, each under its field, and the summary's link to each.
+	await plain.getByLabel('New password', { exact: true }).fill('too-short');
+	await plain.getByLabel('Repeat the password').fill('other');
 	await plain.getByRole('button', { name: 'Reset password', exact: true }).click();
-	await expect(plain.getByText('The passwords do not match')).toBeVisible();
+	for (const [label, message] of [
+		['New password', 'Use at least 16 characters'],
+		['Repeat the password', 'The passwords do not match']
+	]) {
+		await expect(plain.getByLabel(label, { exact: true })).toHaveAccessibleDescription(message);
+		await expect(plain.getByRole('alert').getByRole('link', { name: message })).toBeVisible();
+	}
 	await plain.getByLabel('New password', { exact: true }).fill(next);
 	await plain.getByLabel('Repeat the password').fill(next);
 	await plain.getByRole('button', { name: 'Reset password', exact: true }).click();

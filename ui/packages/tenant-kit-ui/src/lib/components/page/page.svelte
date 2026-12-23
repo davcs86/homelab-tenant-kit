@@ -1,8 +1,3 @@
-<script lang="ts" module>
-	/** Below 1280 px: `list` is 720 px at most (lists, detail pages), `form` 448 px (forms, settings pages). */
-	export type PageWidth = 'list' | 'form';
-</script>
-
 <script lang="ts">
 	import type { HTMLAttributes } from 'svelte/elements';
 	import { cn, type WithElementRef } from '../../utils.js';
@@ -16,7 +11,10 @@
 		class: className,
 		children,
 		...restProps
-	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & { width?: PageWidth } = $props();
+	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {
+		/** Below 1280 px: `list` is 720 px at most (lists, detail pages), `form` 448 px (forms, settings pages). */
+		width?: 'list' | 'form';
+	} = $props();
 </script>
 
 <div

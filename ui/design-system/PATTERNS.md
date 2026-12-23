@@ -109,8 +109,8 @@ Sign in (`LoginScreen`): one username field, one password field, one message for
 password cleared, and kept when it was not the problem _(UX audit, 2026-12-23)_; rate limit message fixed; no show-password toggle, no forgot-password link. Set password (invite,
 reset, or an administrator's Reset password page): new + confirm (`SetPasswordForm`), at least `MIN_PASSWORD_LENGTH`
 characters (16 in the kit; the source's 12 is below the kit's identity floor), mismatch on the confirm field
-(`passwordProblems` gives every problem, each a `PasswordProblem`, and `passwordProblem` the first, in the fixed
-sentences "Use at least 16 characters", "Use a shorter password" for more than 1024 bytes _(UX audit, 2026-12-23)_ and "The passwords do not match"); expired, used and unknown links share one message with the validity period. Sign out is
+(`passwordProblems` gives every problem, each a `PasswordProblem`, and the form's `errors` shows those that the server
+found under their fields, in the fixed sentences "Use at least 16 characters", "Use a shorter password" for more than 1024 bytes _(UX audit, 2026-12-23)_ and "The passwords do not match"); expired, used and unknown links share one message with the validity period. Sign out is
 a POST that clears the local session even when the API is unreachable.
 
 ## P8. Theme
@@ -200,3 +200,5 @@ For a tenant with `ui.offline`. A screen under the `(offline)` route group saves
 - **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else; the sync page is
   one of them.
 - **Offline shell notices:** "You are offline"; "Sign in needs a connection" when no one has signed in on the device.
+  A list of the screens that work offline leaves out those that the signed-in person may not open; the page kept for
+  whoever uses the device lists what everyone may open _(UX audit, 2026-12-23)_.

@@ -123,6 +123,25 @@ describe('the action comes first, then Cancel (KIT-45)', () => {
 		await expect.element(dialog.getByRole('button', { name: 'Keep it' })).toHaveFocus();
 	});
 
+	for (const [width, height] of [
+		[320, 480],
+		[740, 300]
+	]) {
+		it(`an alert dialog whose Cancel is below its window opens on its title, at the top: ${width} × ${height}, 200 % text`, async () => {
+			await page.viewport(width, height);
+			document.documentElement.style.fontSize = '200%';
+			const dialog = await open('alert dialog');
+			const panel = dialog.element();
+			const cancel = dialog.getByRole('button', { name: 'Keep it' });
+			expect(box(cancel.element()).bottom).toBeGreaterThan(box(panel).bottom);
+			await expect.element(dialog.getByRole('heading')).toHaveFocus();
+			expect(panel.scrollTop).toBe(0);
+			await userEvent.keyboard('{Tab}{Tab}');
+			await expect.element(cancel).toHaveFocus();
+			expect(box(cancel.element()).bottom).toBeLessThanOrEqual(box(panel).bottom);
+		});
+	}
+
 	// A tap as touch and mouse give it: a click with a place, at whatever lies there.
 	const tap = (x: number, y: number, target = document.elementFromPoint(x, y)!) =>
 		target.dispatchEvent(

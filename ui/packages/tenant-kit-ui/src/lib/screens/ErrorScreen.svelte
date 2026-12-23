@@ -1,6 +1,4 @@
 <script lang="ts" module>
-	import type { NavEntry } from '../components/app-shell/index.js';
-
 	export type ErrorScreenProps = {
 		appName: string;
 		/** The page's status and message (page.status, page.error.message), which DESIGN §8.3 puts into words. */
@@ -9,7 +7,7 @@
 		/** Loads the page's data again. Without it, and without JavaScript, Try again opens the address again. */
 		onRetry?: () => void | Promise<void>;
 		/** The screens that work with no connection, listed when there is none. */
-		entries?: NavEntry[];
+		entries?: { href: string; label: string }[];
 	};
 </script>
 
@@ -23,8 +21,9 @@
 	// The page of a failed request (DESIGN §3.4, §8.3): the standalone card of Sign in, outside the shell.
 	let { appName, status, message, onRetry, entries = [] }: ErrorScreenProps = $props();
 
-	// SvelteKit's word for an error that nobody worded.
-	const UNWORDED = 'Internal Error';
+	// SvelteKit's words for what fails or is refused before the app words it, and for an error() without a message.
+	const UNWORDED =
+		/^(Internal Error|Bad Request|Malformed URI|Method Not Allowed|Payload Too Large|Unsupported Media Type|Error: \d{3})$/;
 
 	// Looked at when the error comes and after each retry, not when the connection changes: the words then stay those
 	// of what failed.
@@ -46,11 +45,11 @@
 		if (status === 503 || status === 504)
 			return {
 				title: "Can't reach the server",
-				text: 'You are still signed in. Try again in a moment.'
+				text: 'Try again in a moment.'
 			};
 		return {
 			title: 'Something went wrong',
-			text: message && message !== UNWORDED ? message : SENTENCES.serverError
+			text: message && !UNWORDED.test(message) ? message : SENTENCES.serverError
 		};
 	});
 

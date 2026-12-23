@@ -109,7 +109,7 @@ const PARTS: Record<string, string[]> = {
 	Collapsible: ['Root', 'Trigger', 'Content'],
 	Page: ['Root', 'Main', 'Aside', 'Columns'],
 	RadioGroup: ['Root', 'Item'],
-	RowList: ['Root', 'Row', 'Text'],
+	RowList: ['Root', 'Row'],
 	Sheet: ['Root', 'Trigger', 'Close', 'Content', 'Header', 'Footer', 'Title', 'Description'],
 	Tabs: ['Root', 'List', 'Trigger', 'Content'],
 	ToggleGroup: ['Root', 'Item']

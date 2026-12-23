@@ -11,8 +11,10 @@
 	}: WithElementRef<HTMLAttributes<HTMLUListElement>> = $props();
 </script>
 
+<!-- Safari takes the list role from a list without markers. -->
 <ul
 	bind:this={ref}
+	role="list"
 	data-slot="row-list"
 	class={cn(
 		'divide-y rounded-(--radius-card-summary) border bg-card px-3.5 text-card-foreground',

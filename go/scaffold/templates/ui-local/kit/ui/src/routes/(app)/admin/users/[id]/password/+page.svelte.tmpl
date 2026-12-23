@@ -23,6 +23,7 @@
 		labels={{ submit: 'Reset password' }}
 		cancel="/admin/users"
 		error={answer?.message}
+		errors={answer?.errors}
 		enhance={savedAs(`Password reset for ${data.user.username}`)}
 	/>
 </FormFrame>

@@ -192,6 +192,24 @@ describe('UsersScreen rows (KIT-01, KIT-17, KIT-33)', () => {
 		expect(rowOf('test-viewer').open).toBe(false);
 	});
 
+	it('what the Roles sheet refused is not said again in the row when the sheet closes', async () => {
+		const screen = await renderOpen({ users, roles, refusedId: 'u1', ...callbacks() });
+		await screen.getByRole('button', { name: 'Edit roles for test-admin' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Roles for test-admin' });
+		await sheet.getByRole('checkbox', { name: 'admin' }).click();
+		await screen.rerender({ lockedOut: true });
+		await expect.element(sheet.getByRole('alert')).toHaveTextContent(LOCKED_OUT);
+		await sheet.getByRole('button', { name: 'Done' }).click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		expect(page.getByRole('alert').elements()).toEqual([]);
+
+		// A refused Disable is the row's, also in an app that leaves lockedOut true in between.
+		await screen.getByRole('button', { name: 'Disable test-admin' }).click();
+		await vi.waitFor(() =>
+			expect(rowOf('test-admin').querySelector('[role=alert]')?.textContent).toContain(LOCKED_OUT)
+		);
+	});
+
 	it('a refusal without its user, or about one who is gone, stays above the list', async () => {
 		const screen = await renderInMain(UsersScreen, {
 			users,

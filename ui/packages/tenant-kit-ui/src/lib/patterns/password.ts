@@ -26,7 +26,7 @@ export function passwordProblems(
 	return problems;
 }
 
-/** The first of `passwordProblems`, or null. */
+/** @deprecated Show every problem that `passwordProblems` gives; this is the first of them, or null. */
 export function passwordProblem(
 	password: string,
 	confirm: string,

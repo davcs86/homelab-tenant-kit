@@ -18,6 +18,7 @@
 		minLength = MIN_PASSWORD_LENGTH,
 		busy = false,
 		error,
+		errors: refusals = [],
 		labels = {},
 		cancel,
 		enhance
@@ -27,6 +28,8 @@
 		busy?: boolean;
 		/** The server's refusal, shown above the fields. */
 		error?: string;
+		/** The server's refusal of a field (`passwordProblems`), shown under it as the form's own are; a new array replaces them. */
+		errors?: PasswordProblem[];
 		labels?: { new?: string; confirm?: string; submit?: string };
 		/** Where Cancel leads (`FormCancel`); without it the submit button stands alone. */
 		cancel?: string;
@@ -37,7 +40,7 @@
 	const uid = $props.id();
 	let password = $state('');
 	let confirm = $state('');
-	let problems = $state.raw<PasswordProblem[]>([]);
+	let problems = $derived(refusals);
 
 	const refused = () => (problems = passwordProblems(password, confirm, minLength)).length > 0;
 	const message = (field: PasswordProblem['field']) =>

@@ -17,7 +17,7 @@
 		/** Shows the section that links this account to single sign-on; onLinkSso starts it. */
 		ssoLinkAvailable?: boolean;
 		ssoLinkBusy?: boolean;
-		/** The link just succeeded. */
+		/** @deprecated Give `ssoAccountLinked`, which stays true to the account; the section then says the same. */
 		ssoLinked?: boolean;
 		/** The account is linked, now or since an earlier visit: the section says so and offers no link. */
 		ssoAccountLinked?: boolean;

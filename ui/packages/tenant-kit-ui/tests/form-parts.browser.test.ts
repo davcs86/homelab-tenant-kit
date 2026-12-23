@@ -246,4 +246,15 @@ describe('FormErrorSummary (KIT-09, KIT-10, KIT-50)', () => {
 		expect(history.length).toBe(entries);
 		expect(location.hash).toBe('');
 	});
+
+	it('a link to a field that takes no focus keeps the focus, and leads nowhere', async () => {
+		const screen = await renderInMain(SummaryHarness, { errors });
+		const entries = history.length;
+		(screen.getByLabelText('phone').element() as HTMLInputElement).disabled = true;
+		const link = screen.getByRole('link', { name: 'Enter a phone number' });
+		await link.click();
+		await expect.element(link).toHaveFocus();
+		expect(history.length).toBe(entries);
+		expect(location.hash).toBe('');
+	});
 });

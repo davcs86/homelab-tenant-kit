@@ -40,14 +40,14 @@ describe('ErrorScreen (KIT-03)', () => {
 	}
 
 	for (const status of [503, 504]) {
-		it(`${status} says the session stands, and Try again loads the data again`, async () => {
+		it(`${status} says nothing of the session, which nobody could check, and Try again loads the data again`, async () => {
 			const onRetry = vi.fn();
 			const screen = await render(ErrorScreen, { appName: 'reports', status, onRetry });
 			await expect
 				.element(screen.getByRole('heading', { level: 1, name: "Can't reach the server" }))
 				.toBeVisible();
 			await expect
-				.element(screen.getByText('You are still signed in. Try again in a moment.'))
+				.element(screen.getByText('Try again in a moment.', { exact: true }))
 				.toBeVisible();
 			await screen.getByRole('link', { name: 'Try again' }).click();
 			expect(onRetry).toHaveBeenCalledOnce();
@@ -66,8 +66,17 @@ describe('ErrorScreen (KIT-03)', () => {
 			.element(screen.getByRole('heading', { level: 1, name: 'Something went wrong' }))
 			.toBeVisible();
 		await expect.element(screen.getByText('That is not possible for this account')).toBeVisible();
-		for (const message of ['Internal Error', undefined]) {
-			await screen.rerender({ status: 500, message });
+		for (const [status, message] of [
+			[500, undefined],
+			[500, 'Internal Error'],
+			// SvelteKit's words for what it refuses itself, and for an error() without a message.
+			[400, 'Malformed URI'],
+			[405, 'Method Not Allowed'],
+			[409, 'Error: 409'],
+			[413, 'Payload Too Large'],
+			[415, 'Unsupported Media Type']
+		] as const) {
+			await screen.rerender({ status, message });
 			await expect.element(screen.getByText(SENTENCES.serverError)).toBeVisible();
 		}
 		// Without onRetry the link opens the address again, past the router.

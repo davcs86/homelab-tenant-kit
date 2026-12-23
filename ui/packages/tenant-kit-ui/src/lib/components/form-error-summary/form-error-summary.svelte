@@ -32,7 +32,8 @@
 
 	// The link's own navigation would add a history entry, and Back closes the sheet a form may stand in.
 	function follow(event: MouseEvent, id: string) {
-		if (focusField(id)) event.preventDefault();
+		event.preventDefault();
+		if (!focusField(id)) (event.currentTarget as HTMLElement).focus();
 	}
 </script>
 

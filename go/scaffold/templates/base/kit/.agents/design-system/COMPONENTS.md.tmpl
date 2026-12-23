@@ -127,7 +127,7 @@ Single-choice segmented controls use `Tabs` (section 7), not ToggleGroup.
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Card.Root`                          | `--card` fill, 1 px `--border`, no shadow, padding 12-14, content gap 10-12; radius by role, `tier` (`Card.CardTier`): `item` 12 for item cards in dense lists, `summary` 14 for summary and row cards, `section` 16 (the default) for form, settings, section and empty-state cards; an emphasised card (a running timer) uses a 1.5 px `--primary` border; an empty-state card uses a 1 px **dashed** `--border`, padding 22, and holds a chip, a 17/600 line, a 13.5 muted line and the add action                                                                                                                                                                                              |
 | Card parts                           | `Card.Header`, `Card.Title` (`level` sets its heading level), `Card.Description`, `Card.Content`, `Card.Footer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Row (inside a card or a list)        | min-height 56 (60 with detail line), hairline between rows (1 px `--border`, `Separator`), tile + text left, time or action right; a list of things to act on is `RowList.Root`, a card of radius 14 named by `aria-label`, with a `RowList.Row` per thing: `title` 15/600, `detail` a muted 14 px line that wraps between its parts, and the action at the end, or under the text where both do not fit; `RowList.Text` is that title and detail on their own, for a row that opens _(UX audit, 2026-12-23)_                                                                                                                                                                                      |
+| Row (inside a card or a list)        | min-height 56 (60 with detail line), hairline between rows (1 px `--border`, `Separator`), tile + text left, time or action right; a list of things to act on is `RowList.Root`, a card of radius 14 named by `aria-label`, with a `RowList.Row` per thing: `title` 15/600, `detail` a muted 14 px line that wraps between its parts, and the action at the end, or under the text where both do not fit _(UX audit, 2026-12-23)_                                                                                                                                                                                                                                                                  |
 | `Collapsible.Root` (disclosure card) | native `details/summary`; the `details` is a card (1 px border, radius 14, padding `0 14`); `Collapsible.Trigger` is the summary, ≥ 52 px, chevron 16 px at the end rotating 180° when open (transition only when `prefers-reduced-motion: no-preference`); `Collapsible.Content` holds the rest; `open` binds, and the current group is open by default. A bare `details` with 13 px text is used for help and reference notes; with `row` it is a row of a `RowList` that opens: no border, radius or fill of its own, so no card stands in a card, the summary ≥ 60 px, and a thing with more than one action keeps them in it, as a wrapping row of `outline` buttons _(UX audit, 2026-12-23)_ |
 | Empty                                | `EmptyState` _(UX audit, 2026-12-23)_: the empty-state card above, with `title` (what is empty), an optional `description` and the add action as its content; inside a card that stands anyway, one sentence + the add action                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
@@ -228,10 +228,10 @@ the skip link, the toaster and the sheets stay; the page is not mounted again wh
 hairline of an account page). It gives 18 px to what follows; a screen adds no gap of its own.
 
 `Page` is a page's content and holds the widths of DESIGN §2 and §2.1 _(UX audit, 2026-12-23)_. `Page.Root` is one
-column below 1280 px, 720 px at most, or 448 with `width="form"` for a form or a settings page (`Page.PageWidth`:
-`list`, the default, or `form`), and the 920 px block from 1280 px. `Page.Main` stands in its left column, what the
-person came to do, and `Page.Aside`, after it, in the right one, what supports it. Everything else in it spans both:
-the `PageHeader`, an alert, controls. Its blocks stand 18 px apart and take no width and no margin of their own.
+column below 1280 px, 720 px at most, or 448 with `width="form"` for a form or a settings page, and the 920 px block
+from 1280 px. `Page.Main` stands in its left column, what the person came to do, and `Page.Aside`, after it, in the
+right one, what supports it. Everything else in it spans both: the `PageHeader`, an alert, controls. Its blocks stand
+18 px apart and take no width and no margin of their own.
 
 `FormFrame` has the same block. From 1280 px a form in it keeps to the left column. One with optional fields puts
 `Page.Columns` inside the form, under its alert and its summary: `Page.Main` with the primary fields, `Page.Aside` with
@@ -270,7 +270,8 @@ form page. Prefer a `Sheet` for forms.
 `AlertDialog.Description`, `AlertDialog.Footer`, `AlertDialog.Action` and `AlertDialog.Cancel` (each takes a Button
 `variant` and `size`; Cancel is `outline`): the confirm of an irreversible action (`PATTERNS.md` P2), named by its
 title, the consequence sentence first, the action keeping the trigger's word. It opens with the focus on
-`AlertDialog.Cancel`, and the second tap of a double tap on what opened it answers nothing _(UX audit, 2026-12-23)_.
+`AlertDialog.Cancel`, or on its title in a window too short to show Cancel with it, and the second tap of a double tap
+on what opened it answers nothing _(UX audit, 2026-12-23)_.
 
 Both are one box _(UX audit, 2026-12-23)_: `--card` over `--overlay`, 384 px at most and 16 px from the window's edges,
 padding 16, radius `--radius-card-section`, text 15 px, scrolling inside when it is taller than the window; titles and
@@ -307,8 +308,9 @@ Each screen renders from its props and reports what the person did through callb
 | `AccessTokensScreen` | `AccessTokensScreenProps` | Access tokens: a row per token with its scopes, when it expires and Revoke, which asks in an `AlertDialog`; Create token (a link to its form page, or its own form); no Create token where `canCreate` is false, and the empty state says why _(UX audit, 2026-12-23)_                                                                                                                                                                                                                                         |
 
 `SsoSection` (`SsoSectionProps`) is AccountScreen's single sign-on section: Link single sign-on, which posts to
-`ssoLinkAction` without JS. With `ssoAccountLinked`, or `ssoLinked` for a link just made, it says "This account is linked
-to single sign-on." and offers no link _(UX audit, 2026-12-23)_. `SsoOutcome` shows how linking went (`ssoLinked`, `ssoLinkError`).
+`ssoLinkAction` without JS. With `ssoAccountLinked`, which the API answers and no address does, it says "This account is
+linked to single sign-on." and offers no link _(UX audit, 2026-12-23)_. `SsoOutcome` shows how linking went
+(`ssoLinkError`). `ssoLinked` is deprecated on both.
 
 ## 18. Theme, palette and helpers
 

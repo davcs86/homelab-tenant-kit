@@ -10,6 +10,7 @@
 	import * as Page from '../components/page/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
 	import * as RowList from '../components/row-list/index.js';
+	import RowListText from '../components/row-list/row-list-text.svelte';
 
 	let { roles }: RolesScreenProps = $props();
 
@@ -28,9 +29,9 @@
 						<!-- Open at first, so the list reads at a glance. -->
 						<Collapsible.Root row open>
 							<Collapsible.Trigger>
-								<RowList.Text title={role.name}>
+								<RowListText title={role.name}>
 									{#snippet detail()}{count(role.permissions.length)}{/snippet}
-								</RowList.Text>
+								</RowListText>
 							</Collapsible.Trigger>
 							<Collapsible.Content>
 								<ul class="flex flex-wrap gap-1">
