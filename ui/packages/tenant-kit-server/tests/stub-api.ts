@@ -189,6 +189,8 @@ export async function startStubApi() {
 		current = headersOf(req);
 		handler(req, res);
 	});
+	// The client may reuse an idle connection at any time: a server that closes it by then resets the call.
+	server.keepAliveTimeout = 0;
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 	const { port } = server.address() as AddressInfo;
 	return {
