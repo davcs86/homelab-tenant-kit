@@ -8,6 +8,10 @@ import {
 [[- end]]
 [[- if .HasPassword]]
 	endSession,
+[[- end]]
+	expectHome,
+	expectSignedInAs,
+[[- if .HasPassword]]
 	ownAddress,
 [[- end]]
 	person,
@@ -33,7 +37,7 @@ test.describe(() => {
 		await page.getByLabel('Username').fill(person.username);
 		await page.getByLabel('Password').fill(`${person.password}-wrong`);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page.getByText('The username or password is not right')).toBeVisible();
+		await expect(page.getByText('Incorrect username or password')).toBeVisible();
 		await expect(page).toHaveURL('/login');
 		await expect(page.getByLabel('Username')).toHaveValue(person.username);
 		await expect(page.getByLabel('Password')).toHaveValue('');
@@ -41,8 +45,8 @@ test.describe(() => {
 
 		await page.getByLabel('Password').fill(person.password);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page).toHaveURL('/');
-		await expect(page.getByText(`Signed in as ${person.username}`)).toBeVisible();
+		await expectHome(page);
+		await expectSignedInAs(page, person.username);
 		expect(await cookieNames(page)).toContain(sessionCookie);
 	});
 });
@@ -60,23 +64,23 @@ test('the sign-in form returns to the page asked for, and never leaves the app',
 	await endSession(page);
 	await page.goto(`/login?next=${encodeURIComponent('//elsewhere.example/x')}`);
 	await signInHere();
-	await expect(page).toHaveURL('/');
+	await expectHome(page);
 });
 [[- else]]
 
-test('Sign in with SSO posts to the provider and signs the person in', async ({ page }) => {
+test('Sign in with single sign-on posts to the provider and signs the person in', async ({ page }) => {
 	await signIn(page, person);
-	await expect(page).toHaveURL('/');
-	await expect(page.getByText(`Signed in as ${person.username}`)).toBeVisible();
+	await expectHome(page);
+	await expectSignedInAs(page, person.username);
 	expect(await cookieNames(page)).toContain(sessionCookie);
 });
 [[- end]]
 [[- if .HasSSO]]
 
-test('Sign in with SSO posts to the provider: someone in none of the role groups is refused', async ({ page }) => {
+test('Sign in with single sign-on posts to the provider: someone in none of the role groups is refused', async ({ page }) => {
 	await atProvider(ssoPerson('other-[[.Name]]-x'));
 	await page.goto('/login');
-	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await page.getByRole('button', { name: 'Sign in with single sign-on' }).click();
 	await expect(page).toHaveURL('/login?sso=no_access');
 	await expect(page.getByText('This account may not sign in here')).toBeVisible();
 	expect(await cookieNames(page)).not.toContain(sessionCookie);
@@ -117,7 +121,9 @@ test.describe(() => {
 		await signIn(page, member);
 		await page.goto('/account');
 		await change(member.password, next, `${next}-x`);
-		await expect(page.getByText('The two new passwords do not match.')).toBeVisible();
+		await expect(page.getByLabel('Repeat the new password')).toHaveAccessibleDescription(
+			'The passwords do not match'
+		);
 		await change(member.password, 'too-short', 'too-short');
 		await expect(page.getByText(refused)).toBeVisible();
 		await change(`${member.password}-wrong`, next, next);

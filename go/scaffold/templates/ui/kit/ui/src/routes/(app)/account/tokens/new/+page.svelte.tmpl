@@ -6,7 +6,10 @@
 		Button,
 		Checkbox,
 		Field,
+		Fieldset,
+		FormActions,
 		FormCancel,
+		FormErrorSummary,
 		FormFrame,
 		Input,
 		PageHeader,
@@ -17,7 +20,7 @@
 	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../../lib/app.js';
 
-	// New token: in a sheet over Access tokens with JavaScript, this page without it. The created token is shown
+	// Create token: in a sheet over Access tokens with JavaScript, this page without it. The created token is shown
 	// here once, with a copy action, and held in this component only: never stored.
 	let { data, form } = $props();
 
@@ -25,6 +28,8 @@
 
 	const embed = isEmbed();
 	const answer = $derived(form?.action === 'create' ? form : undefined);
+	const errors = $derived(answer?.errors ?? []);
+	const fieldError = (field: string) => errors.find((e) => e.field === field)?.message;
 	let created = $state<Created>();
 	const shown = $derived(created ?? answer?.created);
 	let copyResult = $state('');
@@ -70,32 +75,35 @@
 	}
 </script>
 
-<FormFrame documentTitle="New access token · {appName}">
+<FormFrame documentTitle="Create token · {appName}">
 	{#snippet chrome()}
-		<PageHeader title="New access token" back={{ href: '/account/tokens', label: 'Access tokens' }} />
+		<PageHeader title="Create token" back={{ href: '/account/tokens', label: 'Access tokens' }} />
 	{/snippet}
 	{#if shown}
-		<Alert.Root>
-			<Alert.Title>Token {shown.name} created</Alert.Title>
-			<Alert.Description>Copy the token now. It is not shown again.</Alert.Description>
-		</Alert.Root>
-		<Field label="New token">
-			{#snippet children(control)}
-				<Input {...control} bind:ref={tokenInput} class="font-mono" readonly value={shown.token} />
-			{/snippet}
-		</Field>
-		<Button variant="outline" size="lg" onclick={() => copy(shown.token)}>Copy the token</Button>
-		<p aria-live="polite" class="text-(length:--font-size-secondary-sm)">{copyResult}</p>
-		{#if embed}
-			<Button size="lg" onclick={done}>Done</Button>
-		{:else}
-			<Button size="lg" href="/account/tokens">Done</Button>
-		{/if}
+		<div class="flex flex-col gap-3.5 xl:max-w-112">
+			<Alert.Root>
+				<Alert.Title>Token {shown.name} created</Alert.Title>
+				<Alert.Description>Copy the token now. It is not shown again.</Alert.Description>
+			</Alert.Root>
+			<Field label="New token">
+				{#snippet children(control)}
+					<Input {...control} bind:ref={tokenInput} class="font-mono" readonly value={shown.token} />
+				{/snippet}
+			</Field>
+			<Button variant="outline" size="lg" onclick={() => copy(shown.token)}>Copy the token</Button>
+			<p aria-live="polite" class="text-(length:--font-size-secondary-sm)">{copyResult}</p>
+			{#if embed}
+				<Button size="lg" onclick={done}>Done</Button>
+			{:else}
+				<Button size="lg" href="/account/tokens">Done</Button>
+			{/if}
+		</div>
 	{:else}
 		<form
 			method="POST"
 			action="/account/tokens/new?/create"
 			class="flex flex-col gap-3.5"
+			novalidate
 			use:enhance={submit}
 		>
 			{#if answer?.message}
@@ -103,30 +111,40 @@
 					<Alert.Description>{answer.message}</Alert.Description>
 				</Alert.Root>
 			{/if}
-			<Field label="Name">
+			<FormErrorSummary {errors} />
+			<Field label="Name" id="name" error={fieldError('name')}>
 				{#snippet children(control)}
-					<Input {...control} name="name" autocomplete="off" required value={answer?.name ?? ''} />
+					<Input {...control} name="name" autocomplete="off" value={answer?.name ?? ''} />
 				{/snippet}
 			</Field>
-			<fieldset class="flex flex-col">
-				<legend class="pb-1 text-(length:--font-size-secondary-sm) font-(--control-weight)">
-					Scopes
-				</legend>
-				{#each data.scopes as scope (scope)}
-					<Checkbox name="scopes" value={scope} checked={answer?.scopes?.includes(scope) ?? false}>
+			<!-- A group takes no focus, so the summary's link to Scopes goes to its first box. -->
+			<Fieldset legend="Scopes" error={fieldError('scopes')}>
+				{#each data.scopes as scope, i (scope)}
+					<Checkbox
+						id={i === 0 ? 'scopes' : undefined}
+						name="scopes"
+						value={scope}
+						checked={answer?.scopes?.includes(scope) ?? false}
+					>
 						{scope}
 					</Checkbox>
 				{/each}
-			</fieldset>
-			<RadioGroup.Root legend="Expires after" name="days" value={String(answer?.days ?? 30)}>
+			</Fieldset>
+			<RadioGroup.Root
+				legend="Expires after"
+				id="days"
+				name="days"
+				value={String(answer?.days ?? 30)}
+				error={fieldError('days')}
+			>
 				{#each data.lifetimes as days (days)}
 					<RadioGroup.Item value={String(days)}>{days} days</RadioGroup.Item>
 				{/each}
 			</RadioGroup.Root>
-			<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+			<FormActions>
 				<Button type="submit" size="lg">Create token</Button>
 				<FormCancel href="/account/tokens" />
-			</div>
+			</FormActions>
 		</form>
 	{/if}
 </FormFrame>

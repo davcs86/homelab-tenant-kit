@@ -52,7 +52,7 @@ func TestUISlots(t *testing.T) {
 				{layout, "+layout.svelte", "<Layout {appName} {entries}"},
 				{layout, "+layout.svelte", " user={data.user}>"},
 				{page, "account/+page.svelte", "import { sections as tenantSections } from '../../../lib/slots/account.js';"},
-				{page, "account/+page.svelte", "{#each shown as section (section.id)}"},
+				{page, "account/+page.svelte", "{#each shown.filter((s) => s.column === column) as section (section.id)}"},
 				{page, "account/+page.svelte", "<section.component data={data.sections[section.id]} form={sectionForm(form, section.id)} />"},
 				{server, "account/+page.server.ts", "import { sections as tenantSections } from '../../../lib/slots/account.js';"},
 				{server, "account/+page.server.ts", "s.load?.(event, api)"},

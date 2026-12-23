@@ -1,6 +1,5 @@
 <script lang="ts">
 	import {
-		FormCancel,
 		FormFrame,
 		PageHeader,
 		SetPasswordForm,
@@ -21,9 +20,9 @@
 	{/snippet}
 	<SetPasswordForm
 		action="/admin/users/{data.user.id}/password"
-		labels={{ new: 'New password', confirm: 'Repeat the new password' }}
+		labels={{ submit: 'Reset password' }}
+		cancel="/admin/users"
 		error={answer?.message}
 		enhance={savedAs(`Password reset for ${data.user.username}`)}
 	/>
-	<FormCancel href="/admin/users" class="w-full" />
 </FormFrame>

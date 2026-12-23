@@ -101,6 +101,12 @@ async function relinkPath(page: Page): Promise<string> {
 [[- end]]
 [[- if .TokenScreen]]
 
+/** No view of Create token where the person's roles give no scope: Access tokens then leads nowhere. */
+async function creatable(page: Page): Promise<string | undefined> {
+	await hydrated(page, '/account/tokens');
+	return tokenSkipReason(page);
+}
+
 /** The token the Revoke dialog names: made by its view's prepare, revoked by its cleanup. */
 let revocable = '';
 
@@ -125,6 +131,7 @@ export const views: View[] = [
 	{
 		title: '/account/tokens/new',
 		who: 'person',
+		prepare: creatable,
 		open: (page) => atPage(page, '/account/tokens/new')
 	},
 [[- end]]
@@ -172,14 +179,15 @@ export const views: View[] = [
 		}
 	}[[if .TokenScreen]],
 	{
-		title: 'the New access token sheet',
+		title: 'the Create token sheet',
 		who: 'person',
+		prepare: creatable,
 		open: async (page) => {
 			await hydrated(page, '/account/tokens');
 			return dialog(
 				page,
-				() => page.getByRole('link', { name: 'New token', exact: true }),
-				'New access token'
+				() => page.getByRole('link', { name: 'Create token', exact: true }),
+				'Create token'
 			);
 		}
 	},
@@ -187,11 +195,10 @@ export const views: View[] = [
 		title: 'the Revoke token dialog',
 		who: 'person',
 		prepare: async (page) => {
-			await hydrated(page, '/account/tokens');
-			const skip = await tokenSkipReason(page);
+			const skip = await creatable(page);
 			if (skip !== undefined) return skip;
 			revocable = `e2e-${randomBytes(4).toString('hex')}`;
-			const sheet = page.getByRole('dialog', { name: 'New access token' });
+			const sheet = page.getByRole('dialog', { name: 'Create token' });
 			await sheet.getByLabel('Name').fill(revocable);
 			await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
 			await sheet.getByRole('button', { name: 'Create token' }).click();

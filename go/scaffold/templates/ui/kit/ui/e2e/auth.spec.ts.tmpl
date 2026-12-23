@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { [[if .HasPassword]]endSession, nobody, ownAddress, [[end]]origin, person, secondOrigin, sessionCookie, signIn } from './env';
+import { [[if .HasPassword]]endSession, [[end]]expectHome, expectSignedInAs, [[if .HasPassword]]nobody, ownAddress, [[end]]origin, person, secondOrigin, sessionCookie, signIn } from './env';
 
 test('an anonymous visitor is sent to /login, with the page asked for as next', async ({ page }) => {
 	await page.goto('/');
@@ -8,7 +8,7 @@ test('an anonymous visitor is sent to /login, with the page asked for as next', 
 		await page.goto(path);
 		await expect(page).toHaveURL(`/login?next=${encodeURIComponent(path)}`);
 	}
-	await expect(page.getByRole('button', { name: '[[if .HasPassword]]Sign in[[else]]Sign in with SSO[[end]]', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: '[[if .HasPassword]]Sign in[[else]]Sign in with single sign-on[[end]]', exact: true })).toBeVisible();
 });
 [[- if .HasPassword]]
 
@@ -20,7 +20,7 @@ test.describe(() => {
 		await page.getByLabel('Username').fill(person.username);
 		await page.getByLabel('Password').fill(`${person.password}-wrong`);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page.getByText('The username or password is not right')).toBeVisible();
+		await expect(page.getByText('Incorrect username or password')).toBeVisible();
 		await expect(page).toHaveURL('/login');
 		await expect(page.getByLabel('Username')).toHaveValue(person.username);
 		expect((await page.context().cookies()).map((c) => c.name)).not.toContain(sessionCookie);
@@ -54,15 +54,15 @@ test('signing in returns to the page asked for, and never leaves the app', async
 		await endSession(page);
 		await page.goto(`/login?next=${encodeURIComponent(next)}`);
 		await signInHere();
-		await expect(page, next).toHaveURL('/');
+		await expectHome(page, next);
 	}
 });
 [[- end]]
 
-test('signing in lands on the home page, which names the user', async ({ page }) => {
+test('signing in lands on the home page, as the person who signed in', async ({ page }) => {
 	await signIn(page, person);
-	await expect(page).toHaveURL('/');
-	await expect(page.getByText(`Signed in as ${person.username}`)).toBeVisible();
+	await expectHome(page);
+	await expectSignedInAs(page, person.username);
 });
 
 test('signing in works on another origin, as a test that starts its own UI signs in there', async ({ browser }) => {
@@ -115,9 +115,8 @@ test.describe(() => {
 		await page.getByLabel('Username').fill(nobody());
 		await page.getByLabel('Password').fill(`${person.password}-wrong`);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page.getByText('The username or password is not right')).toBeVisible();
-		await page.goto('/');
-		await expect(page.getByText(`Signed in as ${person.username}`)).toBeVisible();
+		await expect(page.getByText('Incorrect username or password')).toBeVisible();
+		await expectSignedInAs(page, person.username);
 	});
 });
 

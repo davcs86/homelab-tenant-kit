@@ -480,7 +480,7 @@ func TestKitViewsAndVisualProjects(t *testing.T) {
 				}
 			}
 			for _, title := range []string{"/login", "/account/tokens/new", "/admin/roles", "the More sheet",
-				"the Change theme sheet", "the New access token sheet", "the Revoke token dialog"} {
+				"the Change theme sheet", "the Create token sheet", "the Revoke token dialog"} {
 				if !strings.Contains(views, "title: '"+title+"'") {
 					t.Errorf("views.ts does not list %s", title)
 				}

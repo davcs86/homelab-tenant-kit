@@ -42,7 +42,7 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await add.getByLabel('Username').fill(fresh.username);
 	await add.getByLabel('Password', { exact: true }).fill(fresh.password);
 	await add.getByLabel('Repeat the password').fill(fresh.password);
-	await add.getByRole('button', { name: 'Create user' }).click();
+	await add.getByRole('button', { name: 'Add user' }).click();
 	await expect(add).toBeHidden();
 	const user = row(page, fresh.username);
 	await expect(user).toContainText('Active');
@@ -61,7 +61,7 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await other.getByLabel('Username').fill(fresh.username);
 	await other.getByLabel('Password').fill(fresh.password);
 	await other.getByRole('button', { name: 'Sign in', exact: true }).click();
-	await expect(other.getByText('The username or password is not right')).toBeVisible();
+	await expect(other.getByText('Incorrect username or password')).toBeVisible();
 	await elsewhere.close();
 
 	await page.getByRole('button', { name: `Enable ${fresh.username}`, exact: true }).click();
@@ -89,29 +89,44 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 		await plain.getByLabel('Username').fill(second.username);
 		await plain.getByLabel('Password', { exact: true }).fill(password);
 		await plain.getByLabel('Repeat the password').fill(repeat);
-		await plain.getByRole('button', { name: 'Create user' }).click();
+		await plain.getByRole('button', { name: 'Add user' }).click();
 	};
 	await create(second.password, `${second.password}-x`);
-	await expect(plain.getByText('The passwords do not match')).toBeVisible();
+	await expect(plain.getByLabel('Repeat the password')).toHaveAccessibleDescription(
+		'The passwords do not match'
+	);
 	await expect(plain.getByLabel('Username')).toHaveValue(second.username);
 	await create('too-short', 'too-short');
-	await expect(plain.getByText('Use at least 16 characters')).toBeVisible();
+	await expect(plain.getByLabel('Password', { exact: true })).toHaveAccessibleDescription(
+		'Use at least 16 characters'
+	);
 	await create(second.password, second.password);
 	await expect(plain).toHaveURL('/admin/users');
 	const plainUser = row(plain, second.username);
 	await expect(plainUser).toContainText('Active');
+
+	// A blank form is refused in every field at once, and a username in use under Username.
+	await plain.goto('/admin/users/new');
+	await plain.getByRole('button', { name: 'Add user' }).click();
+	await expect(plain.getByLabel('Username')).toHaveAccessibleDescription('Enter a username');
+	await expect(plain.getByLabel('Password', { exact: true })).toHaveAccessibleDescription(
+		'Use at least 16 characters'
+	);
+	await create(second.password, second.password);
+	await expect(plain.getByLabel('Username')).toHaveAccessibleDescription('That username is already taken');
+	await plain.goto('/admin/users');
 
 	const next = randomBytes(16).toString('hex');
 	await plain.getByRole('link', { name: `Reset password for ${second.username}`, exact: true }).click();
 	await expect(plain).toHaveURL(/\/admin\/users\/[^/]+\/password$/);
 	await expect(plain.getByRole('heading', { level: 1, name: `Reset password for ${second.username}` })).toBeVisible();
 	await plain.getByLabel('New password', { exact: true }).fill(next);
-	await plain.getByLabel('Repeat the new password').fill(`${next}-x`);
-	await plain.getByRole('button', { name: 'Set password' }).click();
+	await plain.getByLabel('Repeat the password').fill(`${next}-x`);
+	await plain.getByRole('button', { name: 'Reset password', exact: true }).click();
 	await expect(plain.getByText('The passwords do not match')).toBeVisible();
 	await plain.getByLabel('New password', { exact: true }).fill(next);
-	await plain.getByLabel('Repeat the new password').fill(next);
-	await plain.getByRole('button', { name: 'Set password' }).click();
+	await plain.getByLabel('Repeat the password').fill(next);
+	await plain.getByRole('button', { name: 'Reset password', exact: true }).click();
 	await expect(plain).toHaveURL('/admin/users');
 	const reset = await browser.newContext({
 		baseURL: origin,
@@ -190,7 +205,9 @@ test('an administrator changes and unlinks a user\'s single sign-on, with JavaSc
 	const sheet = page.getByRole('dialog', { name: `Change single sign-on for ${linked.withJs}` });
 	await sheet.getByLabel('New subject').fill(linked.viewed.subject);
 	await sheet.getByRole('button', { name: 'Change single sign-on', exact: true }).click();
-	await expect(sheet.getByRole('alert')).toHaveText(taken);
+	const about = new RegExp(`${taken}$`);
+	await expect(sheet.getByLabel('New subject')).toHaveAccessibleDescription(about);
+	await expect(sheet.getByLabel('New subject')).toBeFocused();
 	await expect(sheet.getByLabel('New subject')).toHaveValue(linked.viewed.subject);
 	await sheet.getByLabel('New subject').fill(subject());
 	await sheet.getByRole('button', { name: 'Change single sign-on', exact: true }).click();
@@ -219,10 +236,10 @@ test('an administrator changes and unlinks a user\'s single sign-on, with JavaSc
 	).toBeVisible();
 	const change = plain.getByRole('button', { name: 'Change single sign-on', exact: true });
 	await change.click();
-	await expect(plain.getByText('Enter the new subject')).toBeVisible();
+	await expect(plain.getByLabel('New subject')).toHaveAccessibleDescription(/Enter the new subject$/);
 	await plain.getByLabel('New subject').fill(linked.viewed.subject);
 	await change.click();
-	await expect(plain.getByText(taken)).toBeVisible();
+	await expect(plain.getByLabel('New subject')).toHaveAccessibleDescription(about);
 	await expect(plain.getByLabel('New subject')).toHaveValue(linked.viewed.subject);
 	await plain.getByLabel('New subject').fill(subject());
 	await change.click();

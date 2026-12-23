@@ -1,18 +1,18 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { [[if .HasLocal]]directoryPerson as who[[else]]person as who[[end]], origin, ownAddress, sessionCookie, signIn } from './env';
+import { [[if .HasLocal]]directoryPerson as who[[else]]person as who[[end]], expectHome, expectSignedInAs, origin, ownAddress, sessionCookie, signIn } from './env';
 
 test('a person in the directory signs in with the password they have there', async ({ page, browser }) => {
 	await signIn(page, who);
-	await expect(page).toHaveURL('/');
-	await expect(page.getByText(`Signed in as ${who.username}`)).toBeVisible();
+	await expectHome(page);
+	await expectSignedInAs(page, who.username);
 
 	// The same without JavaScript: the sign-in form posts to /login.
 	const plainContext = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
 	const plain = await plainContext.newPage();
 	await signIn(plain, who);
-	await expect(plain).toHaveURL('/');
-	await expect(plain.getByText(`Signed in as ${who.username}`)).toBeVisible();
+	await expectHome(plain);
+	await expectSignedInAs(plain, who.username);
 	await plainContext.close();
 });
 
@@ -24,7 +24,7 @@ test.describe(() => {
 		await page.getByLabel('Username').fill(who.username);
 		await page.getByLabel('Password').fill(`${who.password}-wrong`);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect(page.getByText('The username or password is not right')).toBeVisible();
+		await expect(page.getByText('Incorrect username or password')).toBeVisible();
 		await expect(page).toHaveURL('/login');
 		expect((await page.context().cookies()).map((c) => c.name)).not.toContain(sessionCookie);
 		expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
