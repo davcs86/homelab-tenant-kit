@@ -11,32 +11,44 @@ import { closeAnyDrawer, renderInMain } from './render.js';
 const LOST = { type: 'error', error: { status: 500, message: 'x' } } as ActionResult;
 const STORED = { type: 'success', status: 200, location: '/' } as ActionResult;
 
-/** What GET /api/session answers, and how often it was asked; 0 is no answer. */
+/** The status of what is asked before a load (0: no answer), its body, and how often it was asked. */
 let status = 200;
+let body = '{"type":"data","nodes":[null,{"type":"data","data":[],"uses":{}}]}';
 let asked = 0;
+const good = body;
 
 const home = appPage.url.pathname;
+/** What the app answers for a page's data once the session has ended. */
+const SIGNED_OUT = '{"type":"redirect","location":"/login?next=%2Fitems"}';
+const hidden = (is: boolean) =>
+	Object.defineProperty(document, 'hidden', { configurable: true, get: () => is });
 
 beforeEach(() => {
 	kit.reset();
 	toast.dismiss();
 	status = 200;
+	body = good;
 	asked = 0;
-	vi.stubGlobal('fetch', async () => {
+	vi.stubGlobal('fetch', async (url: string) => {
 		asked++;
 		if (status === 0) throw new TypeError('Failed to fetch');
-		return new Response(status === 200 ? '{"username":"sam"}' : null, { status });
+		if (url === '/api/session') return new Response('{"username":"sam"}', { status });
+		expect(url).toBe(`${appPage.url.pathname}/__data.json`.replace('//', '/') + appPage.url.search);
+		return new Response(body, { status });
 	});
 });
 afterEach(async () => {
 	await closeAnyDrawer();
 	// Ends a question that is still asked.
-	status = 401;
+	hidden(false);
+	status = 200;
+	body = SIGNED_OUT;
+	vi.useRealTimers();
+	await soon();
 	dispatchEvent(new Event('online'));
-	await vi.waitFor(() => expect(asked).toBeGreaterThan(0)).catch(() => {});
+	await soon();
 	saved.options = 'Item added';
 	appPage.url.pathname = home;
-	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
@@ -57,7 +69,7 @@ async function openSheet() {
 const soon = () => new Promise((resolve) => setTimeout(resolve, 60));
 
 describe('loadAgain (KIT-67)', () => {
-	it('loads the page once somebody is signed in', async () => {
+	it('loads the page once its data comes', async () => {
 		loadAgain();
 		expect(kit.refreshes).toBe(0);
 		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
@@ -65,13 +77,54 @@ describe('loadAgain (KIT-67)', () => {
 	});
 
 	it('nobody signed in ends the asking', async () => {
-		status = 401;
+		body = SIGNED_OUT;
 		loadAgain();
 		await vi.waitFor(() => expect(asked).toBe(1));
 		await soon();
 		dispatchEvent(new Event('online'));
 		await soon();
 		expect([asked, kit.refreshes]).toEqual([1, 0]);
+		status = 401;
+		const own = vi.fn();
+		loadAgain(own);
+		await vi.waitFor(() => expect(asked).toBe(2));
+		await soon();
+		dispatchEvent(new Event('online'));
+		await soon();
+		expect(asked).toBe(2);
+		expect(own).not.toHaveBeenCalled();
+	});
+
+	it('an answer the app means, such as that the record is gone, is loaded and shown', async () => {
+		body = '{"type":"data","nodes":[null,{"type":"error","error":{"status":404,"message":""}}]}';
+		loadAgain();
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+	});
+
+	it('asks ever more seldom, and not while nobody sees the page', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		status = 0;
+		loadAgain();
+		await vi.waitUntil(() => asked === 1);
+		const asks: number[] = [];
+		for (let minute = 0; minute < 30; minute++) {
+			await vi.advanceTimersByTimeAsync(60_000);
+			asks.push(asked);
+		}
+		// After 5, 10, 20, 40, 80 and 160 s, then every 5 minutes.
+		expect([asks[0], asks[4], asks[29]]).toEqual([4, 6, 11]);
+		hidden(true);
+		document.dispatchEvent(new Event('visibilitychange'));
+		await vi.advanceTimersByTimeAsync(3_600_000);
+		dispatchEvent(new Event('online'));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(asked).toBe(11);
+		hidden(false);
+		document.dispatchEvent(new Event('visibilitychange'));
+		await vi.waitUntil(() => asked === 12);
+		// Somebody is there again: the next question comes soon.
+		await vi.advanceTimersByTimeAsync(5_100);
+		expect(asked).toBe(13);
 	});
 
 	it('without an answer it asks again when the connection is back, when the page is seen, and after 5 s', async () => {
@@ -79,6 +132,7 @@ describe('loadAgain (KIT-67)', () => {
 		status = 0;
 		loadAgain();
 		await vi.waitUntil(() => asked === 1);
+		await vi.advanceTimersByTimeAsync(0);
 		status = 503;
 		dispatchEvent(new Event('online'));
 		await vi.waitUntil(() => asked === 2);
@@ -190,6 +244,31 @@ describe('a save without an answer (KIT-67)', () => {
 		await soon();
 		expect([asked, kit.refreshes]).toEqual([0, 0]);
 	});
+
+	for (const [what, answer] of [
+		['without a connection', [0, '']],
+		['with a 502 of the edge', [502, '<h1>Bad Gateway</h1>']],
+		["with another site's page", [200, '<!doctype html>']],
+		[
+			'with a list that fails',
+			[200, '{"type":"data","nodes":[null,{"type":"error","error":{"status":500,"message":""}}]}']
+		]
+	] as const)
+		it(`a stored save ${what} for its list keeps the list and the toast`, async () => {
+			kit.result = STORED;
+			const { sheet, save } = await openSheet();
+			[status, body] = answer;
+			await save();
+			await expect.element(sheet).not.toBeInTheDocument();
+			await expect.element(page.getByText('Item added')).toBeVisible();
+			await vi.waitFor(() => expect(asked).toBe(1));
+			await soon();
+			expect(kit.refreshes).toBe(0);
+			[status, body] = [200, good];
+			dispatchEvent(new Event('online'));
+			await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+			await expect.element(page.getByText('Item added')).toBeVisible();
+		});
 
 	it('the toast of a stored save does not wait for the load', async () => {
 		kit.result = STORED;

@@ -356,8 +356,9 @@ test('a save whose answer is lost says so, and the list shows what is stored', a
 	await expect(row).toHaveCount(0);
 	await page.unroute(create);
 	// The connection is away when the sheet closes: the list stays, and loads once the app answers.
-	await page.route('**/api/session', (route) => route.abort());
-	const asked = page.waitForRequest('**/api/session');
+	const list = '**/account/tokens/__data.json*';
+	await page.route(list, (route) => route.abort());
+	const asked = page.waitForRequest(list);
 	await sheet.getByRole('button', { name: 'Close' }).click();
 	await asked;
 	await expect(page.getByRole('heading', { level: 1, name: 'Access tokens' })).toBeVisible();
@@ -403,7 +404,8 @@ test('a save past the time limit says that nobody can tell', async ({ page }) =>
 	);
 	const loads: string[] = [];
 	page.on('request', (request) => {
-		if (request.url().includes('/account/tokens/__data.json')) loads.push(request.url());
+		// The page asks for the data itself first.
+		if (request.url().includes('/account/tokens/__data.json?x-sveltekit-')) loads.push(request.url());
 	});
 	await sheet.getByRole('button', { name: 'Create token' }).click();
 	await expect(sheet.getByRole('alert')).toHaveText(NO_ANSWER);

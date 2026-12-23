@@ -139,6 +139,31 @@ test('an answer that comes late moves nobody, and what was typed meanwhile stays
 	await expect(page.getByLabel('Username')).toHaveValue('typed-meanwhile');
 });
 
+test('a stored save whose list cannot be loaded keeps the list and its toast', async ({ page }) => {
+	const username = `e2e-${randomBytes(4).toString('hex')}`;
+	await signIn(page, person);
+	const skip = await adminSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	await page.goto('/admin/users');
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('link', { name: 'Add user', exact: true }).click();
+	const sheet = page.getByRole('dialog', { name: 'Add user' });
+	await sheet.getByLabel('Username').fill(username);
+	await sheet.getByLabel('Password', { exact: true }).fill(fresh.password);
+	await sheet.getByLabel('Repeat the password').fill(fresh.password);
+	const list = '**/admin/users/__data.json*';
+	await page.route(list, (route) => route.fulfill({ status: 502, body: '<h1>Bad Gateway</h1>' }));
+	const asked = page.waitForResponse(list);
+	await sheet.getByRole('button', { name: 'Add user' }).click();
+	expect((await asked).status()).toBe(502);
+	await expect(sheet).toBeHidden();
+	await expect(page.getByText('User added')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
+	await expect(userRow(page, username)).toHaveCount(0);
+	await page.unroute(list);
+	await expect(userRow(page, username)).toBeVisible({ timeout: 15_000 });
+});
+
 test('a page about another user is saved for the administrator who opened it, and for nobody else', async ({ page }) => {
 	const username = `e2e-${randomBytes(4).toString('hex')}`;
 	const fillPasswords = async () => {

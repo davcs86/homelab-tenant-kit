@@ -4,7 +4,7 @@ import { goto } from '$app/navigation';
 import { navigating, page } from '$app/state';
 import { toast } from '../components/toaster/toast.js';
 import { once } from './once.js';
-import { loadAgain, loadNow } from './load-again.js';
+import { loadAgain, loadPage } from './load-again.js';
 import { frontForm } from './places.js';
 import { postAction } from './post-action.js';
 import { awayFailure, saveFailure, tell, unanswered } from './save-failure.js';
@@ -299,10 +299,12 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 				savedToast(message, undo, inPlace);
 				return;
 			}
+			// The load below also serves an earlier save that got no answer.
+			if (!inPlace) place.unanswered = false;
 			await closeDrawer();
 			// The toast does not wait for the load, which can be slow or fail.
 			if (after === 'follow' && result.type === 'redirect') void goto(result.location);
-			else if (!inPlace) void loadNow();
+			else if (!inPlace) void loadPage();
 			savedToast(message, undo, inPlace);
 		};
 	});

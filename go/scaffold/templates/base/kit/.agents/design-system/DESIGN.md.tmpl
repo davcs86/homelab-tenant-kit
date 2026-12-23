@@ -391,8 +391,11 @@ these an action's answer is, with its words and whether to offer Sign in _(UX au
 
 After "No answer" the list shows what is stored: a lost answer loads what a stored one would have loaded, and never
 replaces a typed value. The page under a sheet loads when the sheet closes; an action of the page itself (Disable,
-Revoke) calls `loadAgain()`. The load starts once the app says that somebody is signed in, never without a connection,
-and neither the button nor a toast waits for it _(UX audit, 2026-12-23)_.
+Revoke) calls `loadAgain()`. After a save, stored or not answered, the old list and its toast stay until the new list
+has come: a load that fails puts no error page in their place. It is tried again when the connection is back or the
+page is seen again, else ever more seldom (after 5 s, then twice as long each time, at most 5 minutes), never while the
+page is hidden, and not once the session has ended. Neither the button nor a toast waits for it
+_(UX audit, 2026-12-23)_.
 
 An answer moves nobody. Somebody who has left the form or the page before it came (another page, another record, the
 sheet closed) stays where they are, also when the action redirects, and a toast says what became of it: the message of
