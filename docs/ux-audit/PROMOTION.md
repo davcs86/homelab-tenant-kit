@@ -9,8 +9,8 @@ printqueue is not built on the kit and takes nothing from it; its findings are i
 
 Design documents: most changes also change a rule of the design system. Rule 6 of `ui/design-system/AGENTS.md` says that
 those documents change only when an owner decides a change. The owner decided on 2026-12-23: yes to the rules below, and
-a release as v1.7.0. They are listed at the end, old and new side by side. No rule and no table that is marked as an
-owner decision is changed. In the documents a changed rule is marked `_(UX audit, 2026-12-23)_`.
+a release as v1.7.0. They are listed at the end, old and new side by side. Of what is marked as an owner decision
+only DESIGN 2.1 changes, by a new decision of the owner (the third table). In the documents a changed rule is marked `_(UX audit, 2026-12-23)_`.
 
 Versions: the design system goes from 1.0 to 2.0, because its README makes a changed or removed rule a major. The kit
 goes to v1.7.0: no export is removed, and an unchanged tenant must still build, which the kit's upgrade test proves.
@@ -351,7 +351,7 @@ One `DevicesSection` for the account page: every session with its device and its
 
 ### May these rules of the design system change?
 
-**Decided by the owner on 2026-12-23: yes, change these rules and release the kit as v1.7.0.** The answer covers the first table and the rules of K8 and K14 in the second one. The second table was announced to the owner by its size, about 30 rules, and written down here after the answer, so a rule in it that is not wanted is taken out on a word. No rule that is marked as an owner decision changes. Words in quotation marks under "Today" are the document's own.
+**Decided by the owner on 2026-12-23: yes, change these rules and release the kit as v1.7.0.** The answer covers the first table and the rules of K8 and K14 in the second one. The second table was announced to the owner by its size, about 30 rules, and written down here after the answer, so a rule in it that is not wanted is taken out on a word. Of the rules that are marked as an owner decision only one changes, DESIGN 2.1 in the third table, by a new decision of the owner. Words in quotation marks under "Today" are the document's own.
 
 | Rule | | Today | New | Change |
 |---|---|---|---|---|
@@ -390,11 +390,11 @@ The rules that saving, sheets and toasts need beyond the first table:
 |---|---|---|---|---|
 | DESIGN 4.3, 8.1; PATTERNS P3 | changes | A toast tells a failure whenever no sheet is open | A third failure that a toast tells: a save or an action whose person has left. It offers Sign in when the session had ended | K8 |
 | PATTERNS P1 | changes | Saved without JavaScript: "303 redirect to the list with the toast text carried as a message" | The redirect carries a word from a fixed list (`?saved=added`), never the text | K8 |
-| PATTERNS P1 | changes | A list's own sheet opens with a shallow `goto`, and its `onClose` is `history.back()` | It closes with `closeDrawer`, opens in `openOnce`, and focuses the tapped link first, so that it gets the focus back | K8, K14 |
+| PATTERNS P1 | changes | A list's own sheet opens with a shallow `goto`, and its `onClose` is `history.back()` | It opens in a `DrawerHost` of its own, the package's one helper for sheets, closes with `closeDrawer`, and gives the focus back to the tapped link | K8, K14 |
 | DESIGN 8.4; PATTERNS P7 | changes | "password cleared" after a sign-in that failed | Cleared when it was wrong; kept when it was not the problem | K8 |
 | DESIGN 8.2 | adds | No rule | After "No answer" the list shows what is stored; the load never replaces a typed value and never runs without a connection | K8 |
 | DESIGN 8.2 | adds | No rule | An answer moves nobody: whoever has left the form stays where they are, and a toast says what became of it | K8 |
-| DESIGN 8.2 | adds | No rule | A redirect to Sign in, and a 401, are never a save. The next Save first asks who is signed in, and sends nothing unless it is the same person | K8 |
+| DESIGN 8.2 | adds | No rule | A redirect to Sign in, and a 401, are never a save. A save, an Undo and an action of the page are made only for the person the page was rendered for: once somebody else is signed in the server refuses them | K8 |
 | DESIGN 8.2 | adds | No sentence | A new access token without an answer: "If the token is in the list, revoke it and create another." | K8 |
 | DESIGN 8.2 | adds | No sentence | Change password without an answer: "If your current password is refused next time, the new one is already set." | K8 |
 | DESIGN 8.2 | adds | No sentence | Refused after the person left: "What you entered was not accepted. Open the form and try again." | K8 |
@@ -406,6 +406,21 @@ The rules that saving, sheets and toasts need beyond the first table:
 | PATTERNS P1 | adds | No rule | What is typed while a save runs, or while the page loads again, stays | K8 |
 | COMPONENTS 8 | adds | No rule | An alert's own step (Sign in, Reload) is an outline button under its text | K8 |
 | COMPONENTS 8 | adds | No rule | While a toast leaves, only its buttons take a tap | K8 |
+
+**Decided by the owner on 2026-12-23, later that day: yes to these too.** They came up while the changes were built and reviewed. The answer was given on their description in a message; this table is the record of it. A further small rule that directly fixes a fault is listed in the release notes.
+
+| Rule | | Today | New | Change |
+|---|---|---|---|---|
+| DESIGN 2.1, an owner decision | adds | Two columns of 448 px from 1280 px, whatever the text size | Enlarged text widens the side nav; both columns then narrow alike, so the page never scrolls sideways | K13 |
+| COMPONENTS 14 | adds | No size; the two dialogs differ in width, padding and text size | One box for both: 384 px at most, 16 px from the edges of the window, padding 16 | K13 |
+| COMPONENTS 14; PATTERNS P2 | adds | No rule | A question opens with the focus on Cancel, and the second tap of a double tap answers nothing | K13 |
+| COMPONENTS 9 | adds | No rule for the place of Close | Close is level with the title, and a long name wraps | K13 |
+| COMPONENTS 2 | adds | The hint and the message of a password field stand together | The hint is left out while the message says the same rule | K5 |
+| DESIGN 8.4 | adds | No sentence for a password over 1024 bytes | "Use a shorter password" | K10 |
+| DESIGN 8.4 | adds | Account offers to link single sign-on, linked or not | It says "This account is linked to single sign-on." with no button, or offers the link | K10 |
+| PATTERNS P15 | adds | No limit for "Update ready" | It reloads within 3 seconds, and only after a tap | K13 |
+| DESIGN 8.2 | adds | A list that cannot load again after a save gives way to an error page | The old list stays, and the load is tried again | K8 |
+| PATTERNS P1 | adds | No rule | A form shows one alert at a time, the newest | K8 |
 
 ### May a refusal in the sync sheet be a sentence?
 
