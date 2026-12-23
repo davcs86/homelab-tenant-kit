@@ -250,7 +250,9 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
   (`FormErrorSummary`).
 - A **failed save** (offline/server) keeps the form, in a sheet or as a page, with every value, and shows an alert
   "Couldn't save. {reason}" above it (`failedSave`, `FormSheet`, `FormFrame`), which goes at the next submit. Retry is
-  the same button. Of the failures, a toast tells only an Undo that failed and a sheet that could not open: they have no
+  the same button. The alert sticks to the top of what scrolls, the sheet or the page, so it is seen from a Save at the
+  end of a long form; Save stays where it was pressed, the focus does not move, and a focused field is never under the
+  alert _(UX audit, 2026-12-23)_. Of the failures, a toast tells only an Undo that failed and a sheet that could not open: they have no
   place on the page, and the toast offers Try again, or Sign in when the session had ended (`toast.failure`) _(UX audit, 2026-12-23)_.
 - **Conflicts** (another device changed the thing) show the fixed sentences in 8.2 and refresh the list in place.
 - Dates: never in the future beyond a 5-minute tolerance; never before the subject's start date; error words state the

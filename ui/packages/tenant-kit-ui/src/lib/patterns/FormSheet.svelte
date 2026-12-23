@@ -2,9 +2,9 @@
 	import type { Snippet } from 'svelte';
 	import * as Sheet from '../components/sheet/index.js';
 	import { provideEmbed } from './drawer.js';
-	import FailureAlert from './FailureAlert.svelte';
+	import FormFailure from './FormFailure.svelte';
 	import { loadAgain } from './load-again.js';
-	import { registerForm, type FormPlace, type Told } from './places.js';
+	import { registerForm, type FormPlace } from './places.js';
 
 	// A form page in a bottom sheet (DESIGN §4.1): the page inside renders in embed mode, and a failed save shows
 	// here, above the page, with every value kept.
@@ -34,14 +34,13 @@
 		field.focus();
 	}
 
-	let failure = $state<Told | null>(null);
+	let failure = $state<ReturnType<typeof FormFailure>>();
 
 	provideEmbed();
 
 	$effect(() => {
 		if (!open) return;
-		failure = null;
-		const place: FormPlace = { sheet: true, fail: (told) => (failure = told) };
+		const place: FormPlace = { sheet: true, fail: (told) => failure?.show(told) };
 		const letGo = registerForm(place);
 		return () => {
 			letGo();
@@ -61,13 +60,14 @@
 	<Sheet.Content
 		bind:ref={content}
 		onOpenAutoFocus={focusField}
-		onsubmitcapture={() => (failure = null)}
+		onsubmitcapture={(event: SubmitEvent) => failure?.submitted(event)}
 	>
 		<Sheet.Header>
 			<Sheet.Title>{title}</Sheet.Title>
 			<Sheet.Description class="sr-only">Fill in the form, then save.</Sheet.Description>
 		</Sheet.Header>
-		{#if failure}<FailureAlert {failure} />{/if}
+		<!-- -top-2.5: the sheet's own padding, or the form shows in a gap above the alert. -->
+		<FormFailure bind:this={failure} scroller={content} class="-top-2.5" />
 		{@render children()}
 	</Sheet.Content>
 </Sheet.Root>
