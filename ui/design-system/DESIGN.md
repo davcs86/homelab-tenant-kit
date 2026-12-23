@@ -1,6 +1,6 @@
 # Design system: core rules
 
-Version 1.0 of the kit's design system, adapted from the core layer of the source design system named in `SOURCE`
+Version 2.0 of the kit's design system, adapted from the core layer of the source design system named in `SOURCE`
 (its version 1.0, 2026-11-24). This file holds the structure, interaction, accessibility, state and copy rules that
 every tenant UI built on `@hom3lab/tenant-kit-ui` follows. The only per-tenant visual input is the palette
 (`PALETTE.md`); every other token, size and component look is the kit's.
