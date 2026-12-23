@@ -188,7 +188,6 @@ const NOT_UNDONE = { title: "Couldn't save.", sentence: SENTENCES.notSavedServer
 
 /** The toast of a save, with Undo when undo is given: Undo posts it, refreshes unless inPlace, and toasts again. */
 function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boolean): void {
-	toast.dismiss();
 	if (!undo) {
 		toast(message);
 		return;
@@ -205,7 +204,6 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
 			toastFailure(failure, lost ? undefined : () => void undoIt());
 			return;
 		}
-		toast.dismiss();
 		toast(undo.message ?? 'Undone');
 	};
 	toast(message, { action: { label: undo.label ?? 'Undo', onClick: () => void undoIt() } });

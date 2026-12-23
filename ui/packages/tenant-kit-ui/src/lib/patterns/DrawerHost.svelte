@@ -35,7 +35,6 @@
 		const result = await preloadData(href);
 		// No answer, or none from a working server: the page stays. After a deploy its files are gone, so it is visited.
 		if (result.type === 'error' && result.status >= 500 && !(await updated.check())) {
-			toast.dismiss();
 			toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, {
 				retry: () => void show(href, title, focus)
 			});

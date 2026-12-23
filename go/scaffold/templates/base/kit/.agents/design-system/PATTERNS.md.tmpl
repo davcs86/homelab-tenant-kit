@@ -69,7 +69,8 @@ the form was open) shows the Not found page, in a sheet or not: retrying cannot 
 
 ## P3. Toast outcomes
 
-One toast at a time, bottom, above the tab bar; a new toast replaces the old one. Success 6 s; failure with "Try again"
+One toast at a time, bottom, above the tab bar; a new toast replaces the old one (`toast` clears it). A toast of one phrase has no full stop
+("Item added"); a fixed failure sentence keeps its own _(UX audit, 2026-12-23)_. Success 6 s; failure with "Try again"
 9 s (`role="alert"`, `toast.failure`), used for two things only: an Undo that failed and a sheet that could not open; any
 other failure is told where it happened _(UX audit, 2026-12-23)_. Verbs are the same as the button that caused it. A toast never carries the only
 copy of an error that needs reading in a sheet (that is the Alert).

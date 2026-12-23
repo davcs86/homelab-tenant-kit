@@ -114,7 +114,6 @@
 			if (!revoking) return;
 			const { name } = revoking;
 			revoking = null;
-			toast.dismiss();
 			toast(revokedSaid(name));
 		});
 	});

@@ -67,15 +67,12 @@
 	let toggles = $state<string[]>(['read']);
 
 	function toastWithUndo() {
-		toast.dismiss();
-		toast('Item archived.', { action: { label: 'Undo', onClick: () => {} } });
+		toast('Item archived', { action: { label: 'Undo', onClick: () => {} } });
 	}
 	function plainToast() {
-		toast.dismiss();
-		toast('Item saved.');
+		toast('Item saved');
 	}
 	function failureToast() {
-		toast.dismiss();
 		toast.failure("No connection, so this wasn't saved. Try again when you're back online.", {
 			retry: () => {}
 		});

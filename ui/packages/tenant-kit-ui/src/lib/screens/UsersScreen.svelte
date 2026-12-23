@@ -219,7 +219,6 @@
 	}
 
 	function toggledToast(user: User, disabled: boolean, undo: boolean) {
-		toast.dismiss();
 		if (undo) toast(said(user.username, disabled));
 		else
 			toast(said(user.username, disabled), {
@@ -228,7 +227,7 @@
 	}
 
 	const said = (username: string, disabled: boolean) =>
-		`${username} ${disabled ? 'disabled' : 'enabled'}.`;
+		`${username} ${disabled ? 'disabled' : 'enabled'}`;
 
 	$effect(() => {
 		if (!pending) return;
@@ -258,7 +257,7 @@
 	const UNLINK_CONSEQUENCE =
 		'They are signed out and can no longer sign in with single sign-on. If it was their only single sign-on or directory sign-in, they also lose their roles.';
 	const unlinkTitle = (username: string) => `Unlink single sign-on for ${username}?`;
-	const unlinkSaid = (username: string) => `Single sign-on unlinked for ${username}.`;
+	const unlinkSaid = (username: string) => `Single sign-on unlinked for ${username}`;
 
 	function askUnlink(event: SubmitEvent, user: User) {
 		event.preventDefault();
@@ -272,7 +271,6 @@
 			if (!unlinking) return;
 			const username = unlinking.username;
 			unlinking = null;
-			toast.dismiss();
 			toast(unlinkSaid(username));
 		});
 	});

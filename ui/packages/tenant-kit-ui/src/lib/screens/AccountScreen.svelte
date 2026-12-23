@@ -95,7 +95,6 @@
 		current = next = confirm = '';
 		untrack(() => {
 			if (savedLine) return;
-			toast.dismiss();
 			toast('Password changed');
 		});
 	});

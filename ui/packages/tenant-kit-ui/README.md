@@ -172,7 +172,7 @@ tests; the functions that need a page take its `document`.
 | `Badge`                    | Variants `default`, `secondary`, `outline`, `destructive`                                                                                   |
 | `Alert.*`                  | `Root` (`default` is a status, `destructive` an alert), `Title`, `Description`                                                              |
 | `Spinner`                  | A labelled status                                                                                                                           |
-| `Toaster`, `toast`         | svelte-sonner, styled with the tokens                                                                                                       |
+| `Toaster`, `toast`         | svelte-sonner, styled with the tokens; `toast` clears the toast before it                                                                   |
 | `PageHeader`               | `title`, `description?` (under both), `actions?` snippet (beside the title), `back?`, `rule?`; the page's `h1`                              |
 | `AppShell`                 | `appName`, `homeHref?`, `user?`, `nav?` and `actions?` snippets, `onSignOut?`; the skip link and `<main>`                                   |
 | `cn`                       | Class-name merging for Tailwind                                                                                                             |
@@ -240,13 +240,14 @@ props. These optional props say where each form posts and carry what comes back:
 | `UsersScreen`        | `addUserHref?` and `resetPasswordHref?(id)` (Add user and Reset password become links, marked `data-drawer`, to the app's own form pages, which `AppShell`'s drawer opens in a FormSheet; without them the screen's own sheets call `onCreate` and `onResetPassword`), `formActions? { disable?, enable?, unlink? }` (default `?/disable`, `?/enable`, `?/unlink`; each posts `id`, and unlink `username` and `confirmed=yes` once confirmed), `toggled? { id, disabled }` (a disable or enable that went through, shown with Undo), `confirmUnlink? { id, username }` (asks on the page), `unlinkedUsername?` (an unlink that went through) |
 | `AccessTokensScreen` | `newTokenHref?` (Create token becomes a `data-drawer` link to the app's form page; without it the screen's own form calls `onCreate`), `createAction?` (default `?/create`; posts `name`, `scopes`, `ttl`), `revokeAction?` (default `?/revoke`; posts `id`, `name`, and `confirmed=yes` once confirmed), `confirmRevoke? { id, name }` (asks on the page)                                                                                                                                                                                                                                                                                   |
 
-Disable and Enable are direct (no confirm): once the `users` prop shows the change, a toast says so with Undo. Revoking
-a token and unlinking a user's single sign-on cannot be undone, so each asks first, in an alert dialog with JavaScript
-and on the page without.
+Disable and Enable are direct (no confirm): once the callback's promise answers `true` (the change is stored), or else
+the `users` prop shows it, a toast says so with Undo. Revoking a token and unlinking a user's single sign-on cannot be
+undone, so each asks first, in an alert dialog with JavaScript and on the page without.
 
 ### How screens learn the outcome
 
-A screen never treats a callback's return as success. A form, sheet or dialog that submits through a callback keeps
+A screen never treats a callback's return as success, but for a promise of `true` from `onDisable` and `onEnable`
+(Users). A form, sheet or dialog that submits through a callback keeps
 its input, and the sheet or dialog stays open, until the app reports the outcome through props:
 
 - `busy`: a call is in flight; submit buttons are disabled.

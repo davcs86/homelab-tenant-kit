@@ -252,7 +252,6 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    			history.back();
    			for (let i = 0; i < 100 && openSheet(); i++) await new Promise((r) => setTimeout(r, 20));
    			void refreshAll();
-   			toast.dismiss();
    			toast(message);
    		};
    	});
@@ -282,7 +281,6 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    		const result = await preloadData(a.href);
    		// No answer, or none from a working server: the list stays. After a deploy the page's files are gone: go there.
    		if (result.type === 'error' && result.status >= 500 && !(await updated.check())) {
-   			toast.dismiss();
    			const retry = () => a.click();
    			toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, { retry });
    			return;

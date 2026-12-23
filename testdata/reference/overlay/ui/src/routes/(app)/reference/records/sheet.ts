@@ -32,7 +32,6 @@ export function savedInSheet(message: string): SubmitFunction {
 			history.back();
 			for (let i = 0; i < 100 && openRecord(); i++) await new Promise((r) => setTimeout(r, 20));
 			void refreshAll();
-			toast.dismiss();
 			toast(message);
 		};
 	});

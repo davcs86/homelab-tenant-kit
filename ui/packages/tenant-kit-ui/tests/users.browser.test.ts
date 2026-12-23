@@ -421,7 +421,7 @@ describe('UsersScreen without JavaScript', () => {
 		});
 		await expect
 			.element(screen.getByRole('status'))
-			.toMatchTextContent(/^test-admin disabled\. Undo$/);
+			.toMatchTextContent(/^test-admin disabled Undo$/);
 		const undo = screen.getByRole('button', { name: 'Undo' });
 		const form = undo.element().closest('form')!;
 		expect(form.getAttribute('action')).toBe('?/enable');
@@ -446,7 +446,7 @@ describe('UsersScreen disable and enable', () => {
 		await (await screen).getByRole('button', { name: 'Disable test-admin' }).click();
 		expect(cb.onDisable).toHaveBeenCalledExactlyOnceWith('u1');
 		expect(cb.onEnable).not.toHaveBeenCalled();
-		const disabled = page.getByRole('listitem').filter({ hasText: 'test-admin disabled.' });
+		const disabled = page.getByRole('listitem').filter({ hasText: /test-admin disabled(?!\.)/ });
 		await expect.element(disabled).not.toBeInTheDocument();
 
 		await (await screen).rerender({ users: [{ ...users[0], disabled: true }, users[1]] });
@@ -455,7 +455,7 @@ describe('UsersScreen disable and enable', () => {
 		expect(cb.onEnable).toHaveBeenCalledExactlyOnceWith('u1');
 
 		await (await screen).rerender({ users });
-		const enabled = page.getByRole('listitem').filter({ hasText: 'test-admin enabled.' });
+		const enabled = page.getByRole('listitem').filter({ hasText: /test-admin enabled(?!\.)/ });
 		await expect.element(enabled).toBeVisible();
 		// An undo's toast offers no further Undo.
 		expect(enabled.getByRole('button', { name: 'Undo' }).elements()).toHaveLength(0);
@@ -675,7 +675,9 @@ describe('UsersScreen single sign-on', () => {
 		await expect.element(dialog).not.toBeInTheDocument();
 		await expect
 			.element(
-				page.getByRole('listitem').filter({ hasText: 'Single sign-on unlinked for test-admin.' })
+				page
+					.getByRole('listitem')
+					.filter({ hasText: /Single sign-on unlinked for test-admin(?!\.)/ })
 			)
 			.toBeVisible();
 
@@ -733,7 +735,7 @@ describe('UsersScreen single sign-on', () => {
 		});
 		await expect
 			.element(screen.getByRole('status'))
-			.toHaveTextContent('Single sign-on unlinked for test-admin.');
+			.toHaveTextContent('Single sign-on unlinked for test-admin');
 		await expectNoAxeViolations();
 	});
 

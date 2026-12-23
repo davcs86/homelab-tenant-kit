@@ -149,14 +149,14 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 
 	await plain.getByRole('button', { name: `Disable ${second.username}`, exact: true }).click();
 	await expect(plainUser).toContainText('Disabled');
-	await expect(plain.getByRole('status').filter({ hasText: `${second.username} disabled.` })).toBeVisible();
+	await expect(plain.getByRole('status').filter({ hasText: `${second.username} disabled` })).toBeVisible();
 	await plain.getByRole('button', { name: 'Undo', exact: true }).click();
 	await expect(plainUser).toContainText('Active');
 	await plain.getByRole('button', { name: `Disable ${second.username}`, exact: true }).click();
 	await expect(plainUser).toContainText('Disabled');
 	await plain.getByRole('button', { name: `Enable ${second.username}`, exact: true }).click();
 	await expect(plainUser).toContainText('Active');
-	await expect(plain.getByRole('status').filter({ hasText: `${second.username} enabled.` })).toBeVisible();
+	await expect(plain.getByRole('status').filter({ hasText: `${second.username} enabled` })).toBeVisible();
 	await plainContext.close();
 });
 [[- end]]
@@ -232,7 +232,7 @@ test('an administrator changes and unlinks a user\'s single sign-on, with JavaSc
 	await expect(confirm).toContainText('can no longer sign in with single sign-on');
 	await confirm.getByRole('button', { name: 'Unlink', exact: true }).click();
 	await expect(confirm).toBeHidden();
-	await expect(page.getByText(`Single sign-on unlinked for ${linked.withJs}.`)).toBeVisible();
+	await expect(page.getByText(`Single sign-on unlinked for ${linked.withJs}`)).toBeVisible();
 	await expect(user.getByRole('button', { name: /^Unlink single sign-on/ })).toHaveCount(0);
 	await expect(user.getByRole('link', { name: /^Change single sign-on/ })).toHaveCount(0);
 
@@ -264,7 +264,7 @@ test('an administrator changes and unlinks a user\'s single sign-on, with JavaSc
 	await expect(ask).toContainText('can no longer sign in with single sign-on');
 	await ask.getByRole('button', { name: 'Unlink', exact: true }).click();
 	await expect(
-		plain.getByRole('status').filter({ hasText: `Single sign-on unlinked for ${linked.withoutJs}.` })
+		plain.getByRole('status').filter({ hasText: `Single sign-on unlinked for ${linked.withoutJs}` })
 	).toBeVisible();
 	await expect(plainUser.getByRole('button', { name: /^Unlink single sign-on/ })).toHaveCount(0);
 	await plainContext.close();

@@ -34,7 +34,6 @@
 		const result = await preloadData(a.href);
 		// No answer, or none from a working server: the list stays. After a deploy the page's files are gone: go there.
 		if (result.type === 'error' && result.status >= 500 && !(await updated.check())) {
-			toast.dismiss();
 			const retry = () => a.click();
 			toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, { retry });
 			return;

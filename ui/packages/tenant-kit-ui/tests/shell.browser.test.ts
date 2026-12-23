@@ -421,6 +421,39 @@ describe('Toaster', () => {
 		await expectNoAxeViolations('component');
 	});
 
+	it('is at least 48 px high, with an action or without (KIT-40)', async () => {
+		await render(ToasterHarness);
+		toast('Saved');
+		const item = page.getByRole('listitem').filter({ hasText: 'Saved' });
+		await expect.element(item).toBeVisible();
+		await vi.waitFor(() => expect(item.element().getBoundingClientRect().height).toBe(48));
+		toast.failure('It did not work.');
+		const failed = page.getByRole('listitem').filter({ hasText: 'It did not work.' });
+		await vi.waitFor(() => expect(failed.element().getBoundingClientRect().height).toBe(48));
+	});
+
+	it('a new toast clears the one before, whichever way it is made (KIT-40)', async () => {
+		await render(ToasterHarness);
+		const shown = () => toast.getActiveToasts().length;
+		for (const show of [
+			() => toast('Item added'),
+			() => toast.success('Item saved'),
+			() => toast.failure('It did not work.'),
+			() => toast.message('Item moved'),
+			() => toast.promise(Promise.resolve(), { loading: 'Sending', success: 'Sent' })
+		]) {
+			show();
+			expect(shown()).toBe(1);
+		}
+		const sent = page.getByRole('listitem').filter({ hasText: 'Sent' });
+		await expect.element(sent).toBeVisible();
+		await vi.waitFor(() => expect(page.getByRole('listitem').elements()).toHaveLength(1));
+		// One that is given an id is updated in its place.
+		toast('Sending', { id: 'one' });
+		toast('Sent', { id: 'one' });
+		expect(toast.getActiveToasts().map(({ id, title }) => [id, title])).toEqual([['one', 'Sent']]);
+	});
+
 	it('a toast is polite and leaves after 6 s', async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
 		await render(ToasterHarness);

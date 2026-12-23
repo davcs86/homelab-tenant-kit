@@ -95,7 +95,6 @@ export function tell(place: FormPlace | undefined, told: Told): void {
 
 /** Tells a failure that has no place on the page, with Try again when `retry` is given, or the Sign in it offers. */
 export function toastFailure({ title, sentence, offer }: Told, retry?: () => void): void {
-	toast.dismiss();
 	toast.failure(`${title} ${sentence}`, offer === 'sign-in' ? { signIn: true } : { retry });
 }
 
