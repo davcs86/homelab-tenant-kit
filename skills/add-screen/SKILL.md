@@ -266,13 +266,13 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
 
    In both a repeat with the same content gets the stored item, and the same key with other content is refused
    (`rpc.Refuse(connect.CodeFailedPrecondition, "idempotency_key_reused")`), or a correction would be lost under "Item
-   added": `toHttpError` words it. The form carries the key in a hidden field made with the page:
+   added": `toHttpError` words it. The form asks for a key with a hidden field named `idempotency-key`:
 
    ```ts
    // items/new/+page.server.ts: the kit passes the key on unread, so the action checks it
    const KEY = /^[A-Za-z0-9_-]{22,64}$/;
    export const load: PageServerLoad = () => ({ key: crypto.randomUUID() });
-   // in the action, with key from the form: 400 unless KEY.test(key)
+   // in the action, with key from the form's idempotency-key: 400 unless KEY.test(key)
    const create = () =>
    	server()
    		.api.forRequest(event)
@@ -280,16 +280,18 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    		.createItem({ title }, { headers: { 'Idempotency-Key': key } });
    // 423: two presses at the same moment, so the same call once more, with the same key
    await create().catch((err) => (toHttpError(err).status === 423 ? create() : Promise.reject(err)));
-
-   // items/new/+page.svelte: the key outlives a load of the page's data, and a stored save ends it
-   let key = $state(untrack(() => form?.key ?? data.key));
-   // after a stored save, in a sheet that stays open for the next one
-   key = crypto.randomUUID();
    ```
 
-   A form with typed values keeps its key until its save is stored, also when the page's data loads again, and every
-   `fail` returns the key with the values. A button that adds something at once takes `data.key` as it is: it changes
-   when the page has loaded again and shows what is stored, or a second press that is meant would be dropped.
+   ```svelte
+   <!-- items/new/+page.svelte, in the form -->
+   <input type="hidden" name="idempotency-key" value={form?.key ?? data.key} />
+   ```
+
+   That value is for the page without JavaScript, where every `fail` returns the key with the values. With JavaScript
+   `once` puts a key of its own in its place, since the page's data can be an earlier sheet's: one for each opening of
+   the form, until its save is stored. So a retry after "No answer" repeats the key, and the next item has another. A
+   form that is only a button (it adds something at once) also gets a new key when the page has loaded again and shows
+   what is stored, or a second press that is meant would be dropped.
 
    An Edit page (`items/[id]/edit/`) is the same with a load function; the list opens whichever page the link names.
    The sheet's Escape, Close and overlay return to the list and focus the link. A destructive action keeps its word

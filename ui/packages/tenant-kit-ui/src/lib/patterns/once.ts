@@ -2,6 +2,7 @@ import type { SubmitFunction } from '$app/forms';
 import { page } from '$app/state';
 import { toast } from '../components/toaster/toast.js';
 import { SENTENCES } from '../sentences.js';
+import { giveKey, keySpent } from './idempotency-key.js';
 import { loadAgain } from './load-again.js';
 import { frontForm, sheetsClosed } from './places.js';
 import { awayFailure, signedOut, tell, unanswered, whoIsBack } from './save-failure.js';
@@ -20,6 +21,8 @@ const username = () => (page.data as { user?: { username?: string } }).user?.use
  * in; a helper of your own, or a page's submit function around `savedAs`, is wrapped in it:
  * `use:enhance={once(submit)}`. After an answer that the session had ended, the next submit first asks who is signed in
  * now (GET /api/session), and sends nothing unless the same person is back.
+ *
+ * A form with a hidden field `idempotency-key` sends a key of its own in it: one per opening, until its save is stored.
  *
  * The `update` it hands on moves nobody: when the person has left the form before the answer, the page they are on now
  * loads again, or a toast says what did not work; under a sheet it waits for the sheet. It never replaces what was
@@ -60,6 +63,7 @@ export function once(submit: SubmitFunction): SubmitFunction {
 			}
 			left.delete(formElement);
 		}
+		giveKey(formElement, input.formData);
 		let cancelled = false;
 		let after: Awaited<ReturnType<SubmitFunction>>;
 		try {
@@ -81,7 +85,10 @@ export function once(submit: SubmitFunction): SubmitFunction {
 		return async (opts) => {
 			const failure = awayFailure(opts.result, online);
 			if (signedOut(opts.result)) left.set(formElement, username());
-			if (!failure) isStored(formElement, since);
+			if (!failure) {
+				isStored(formElement, since);
+				keySpent(formElement);
+			}
 			if (unanswered(opts.result, online)) {
 				if (!(await here())) loadAgain();
 				else if (place) place.unanswered = true;
