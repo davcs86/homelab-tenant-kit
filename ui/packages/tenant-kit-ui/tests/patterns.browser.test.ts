@@ -41,13 +41,15 @@ const NO_REQUEST = {
 	error: { status: 500, message: 'Internal Error' }
 } as ActionResult;
 
+/** What a page's data answer: loadAgain asks for them before it loads the page. */
+const LOADED = () => Response.json({ type: 'data', nodes: [] });
+
 const style = (el: Element) => getComputedStyle(el);
 
 beforeEach(() => {
 	kit.reset();
 	toast.dismiss();
-	// loadAgain asks GET /api/session; nobody there ends it.
-	vi.stubGlobal('fetch', async () => new Response(null, { status: 401 }));
+	vi.stubGlobal('fetch', async () => LOADED());
 });
 afterEach(closeAnyDrawer);
 
@@ -292,7 +294,7 @@ describe('DrawerHost and FormSheet', () => {
 		await expect.element(page.getByText('User added')).toBeVisible();
 		expect(kit.submissions).toEqual([{ username: 'ada', note: '' }]);
 		expect(appPage.state.drawer).toBeUndefined();
-		expect(kit.refreshes).toBe(1);
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
 	});
 
 	// Kit v1.4.2: a 404 is the record gone (deleted elsewhere under an open form); retrying cannot help, so the page
@@ -370,9 +372,12 @@ describe('DrawerHost and FormSheet', () => {
 		await userEvent.keyboard('{Escape}');
 		await expect.element(sheet).not.toBeInTheDocument();
 		answer();
-		await expect.element(screen.getByRole('alert')).toBeVisible();
+		const failed = page.getByRole('listitem').filter({ hasText: "Couldn't save." });
+		await expect.element(failed).toBeVisible();
 		expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
 		expect(document.querySelector('[data-sonner-toast] [role="alert"]')).not.toBeNull();
+		// The alert is the one region that reads the words, not the toast around it as well.
+		await expect.element(failed).toHaveAttribute('aria-live', 'off');
 	});
 
 	describe('savedAs options (kit v1.4.2)', () => {
@@ -381,10 +386,10 @@ describe('DrawerHost and FormSheet', () => {
 			vi.unstubAllGlobals();
 		});
 
-		/** Answers GET /api/session, which loadAgain asks before a load, and the actions as `action` does. */
+		/** Answers a page's data, and the actions as `action` does. */
 		function answers(action: (url: string, init: RequestInit) => Response | Promise<Response>) {
 			vi.stubGlobal('fetch', async (url: string, init: RequestInit) =>
-				url === '/api/session' ? Response.json({ username: 'sam' }) : action(url, init)
+				init === undefined ? LOADED() : action(url, init)
 			);
 		}
 
@@ -403,7 +408,7 @@ describe('DrawerHost and FormSheet', () => {
 			const sheet = await save({ message: 'Item added', after: 'close' });
 			await expect.element(sheet).not.toBeInTheDocument();
 			await expect.element(page.getByText('Item added')).toBeVisible();
-			expect(kit.refreshes).toBe(1);
+			await vi.waitFor(() => expect(kit.refreshes).toBe(1));
 			expect(kit.gotos).toEqual([]);
 		});
 
@@ -534,7 +539,7 @@ describe('DrawerHost and FormSheet', () => {
 		it("a toast's Undo is clickable while a sheet is open, and the page behind it is not", async () => {
 			kit.result = { type: 'success', status: 200, data: {}, location: '/' };
 			const posts: string[] = [];
-			vi.stubGlobal('fetch', async (url: string) => {
+			answers((url) => {
 				posts.push(url);
 				return new Response(JSON.stringify({ type: 'success', status: 200 }));
 			});

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
-		Alert,
 		Button,
 		Checkbox,
 		Field,
@@ -45,7 +44,7 @@
 	});
 </script>
 
-<FormFrame documentTitle="Add user · {appName}">
+<FormFrame documentTitle="Add user · {appName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader title="Add user" back={{ href: '/admin/users', label: 'Users' }} />
 	{/snippet}
@@ -56,11 +55,6 @@
 		novalidate
 		use:enhance={submit}
 	>
-		{#if answer?.message}
-			<Alert.Root variant="destructive">
-				<Alert.Description>{answer.message}</Alert.Description>
-			</Alert.Root>
-		{/if}
 		<FormErrorSummary {errors} />
 		<Page.Columns>
 			<Page.Main>

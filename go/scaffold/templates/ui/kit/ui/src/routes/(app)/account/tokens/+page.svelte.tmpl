@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { applyAction, deserialize, type ActionResult } from '$app/forms';
-	import { AccessTokensScreen, SENTENCES, loadAgain, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
+	import { applyAction } from '$app/forms';
+	import { AccessTokensScreen, SENTENCES, loadAgain, postAction, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
 	// With JavaScript, Revoke posts the action after its dialog; without it, the forms post and the answer comes back
@@ -23,40 +23,21 @@
 		const name = data.tokens.find((t) => t.id === id)?.name;
 		const online = navigator.onLine;
 		const here = stillAt();
-		let status = 500;
-		let result: ActionResult<{ revoked?: string }, { message?: string }>;
-		try {
-			const body = new FormData();
-			body.set('id', id);
-			body.set('confirmed', 'yes');
-			const res = await fetch('/account/tokens?/revoke', {
-				method: 'POST',
-				body,
-				headers: { 'x-sveltekit-action': 'true' }
-			});
-			status = res.status;
-			result = deserialize(await res.text());
-			if (result.type === 'error' || result.type === 'failure') result.status = status;
-		} catch {
-			// No answer, or not the app's: as enhance reports it.
-			result = { type: 'error', error: { status, message: '' } };
-		}
+		const result = await postAction<{ revoked?: string }, { message?: string }>(
+			'/account/tokens?/revoke',
+			{ id, confirmed: 'yes' }
+		);
 		try {
 			const failure = saveFailure(result, online);
-			if (failure?.offer || failure?.outcome === 'no-answer') revokeError = failure;
-			else if (failure)
-				// Nothing is being saved here.
-				revokeError = failure.outcome === 'offline' ? SENTENCES.offline : SENTENCES.serverError;
+			// Nothing is being saved here.
+			if (failure?.outcome === 'offline') revokeError = SENTENCES.offline;
+			else if (failure?.outcome === 'server-error') revokeError = SENTENCES.serverError;
+			else if (failure) revokeError = failure.offer || failure.outcome === 'no-answer' ? failure : failure.sentence;
 			else if (result.type === 'failure') revokeError = result.data?.message ?? 'The change failed';
 			// Somebody who has left stays where they are, and a toast says what became of it.
 			const away = !(await here()) || left;
-			// Without an answer, a refusal with 504 included, the list shows what is stored.
-			if (
-				result.type === 'success' ||
-				failure?.outcome === 'no-answer' ||
-				(result.type === 'failure' && result.status === 504)
-			)
-				loadAgain();
+			// Without an answer the list shows what is stored.
+			if (result.type === 'success' || failure?.outcome === 'no-answer') loadAgain();
 			if (away) {
 				if (revokeError) toast.failure(revokeError);
 				else toast(`${name} revoked`);

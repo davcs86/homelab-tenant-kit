@@ -938,6 +938,34 @@ func TestUpgradeOfAnOlderRoleSetPrintsANotice(t *testing.T) {
 	}
 }
 
+// A list with the sheet code of an older add-screen skill is told what the package does in its place.
+func TestNoticeOfACopiedSheet(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-ui-local-sso.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := newRepo(t, string(b))
+	if n := Notices(dir); len(n) != 0 {
+		t.Fatalf("notices of a new tenant: %v", n)
+	}
+	copied := filepath.Join(dir, "ui", "src", "routes", "(app)", "items", "sheet.ts")
+	if err := os.MkdirAll(filepath.Dir(copied), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(copied, []byte("const result = await preloadData(href);\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	n := Notices(dir)
+	if len(n) != 1 {
+		t.Fatalf("notices %v, want one", n)
+	}
+	for _, want := range []string{"ui/src/routes/(app)/items/sheet.ts", "DrawerHost", ".agents/tenantkit.md"} {
+		if !strings.Contains(n[0], want) {
+			t.Errorf("the notice names no %q: %s", want, n[0])
+		}
+	}
+}
+
 // image.repositories replaces <registry>/<name>-<key> in every place the repository is written (spec 2026-12-09 G7).
 func TestRepositoryOverrideReachesManifestAndCI(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-ui-local-repos.yaml"))

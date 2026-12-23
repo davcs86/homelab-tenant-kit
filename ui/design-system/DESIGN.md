@@ -263,7 +263,9 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
   "Couldn't save. {reason}" above it (`failedSave`, `FormSheet`, `FormFrame`), which goes at the next submit. Retry is
   the same button. The alert sticks to the top of what scrolls, the sheet or the page, so it is seen from a Save at the
   end of a long form; Save stays where it was pressed, the focus does not move, and a focused field is never under the
-  alert _(UX audit, 2026-12-23)_. Of the failures, a toast tells only an Undo that failed, a sheet that could not open, and a save or an
+  alert. A refusal about no field (`FormFrame`'s `answer`) and too many attempts are told there too, with their own
+  words. A form shows one alert at a time, the newest: it takes the place of an earlier submit's summary. Change
+  password, a section of its page, does all of this _(UX audit, 2026-12-23)_. Of the failures, a toast tells only an Undo that failed, a sheet that could not open, and a save or an
   action whose person has left (8.2): they have no place on the page. The toast offers Try again for the first two, and Sign in when
   the session had ended (`toast.failure`) _(UX audit, 2026-12-23)_.
 - **Conflicts** (another device changed the thing) show the fixed sentences in 8.2 and refresh the list in place.
@@ -379,21 +381,26 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 | Refused after the person left the form _(UX audit, 2026-12-23)_                             | "Couldn't save." and "What you entered was not accepted. Open the form and try again."                            |
 | A new access token whose sheet was closed before the answer _(UX audit, 2026-12-23)_        | "Token <name> created, but its text was not shown. Revoke it and create another."                                 |
 | Signed out before the save _(UX audit, 2026-12-23)_                                         | "You've been signed out, so this wasn't saved. Sign in, then save again.", with Sign in, which opens in a new tab |
-| Signed out before the save, and somebody else signed in since _(UX audit, 2026-12-23)_      | "Someone else is signed in on this device.", with Reload                                                          |
+| Somebody else has signed in since the page was opened _(UX audit, 2026-12-23)_              | "Someone else is signed in on this device.", with Reload                                                          |
 | Saved before, and sent again with other values _(UX audit, 2026-12-23)_                     | "This was already saved, with the values from before your change. You can change it in the list."                 |
 
 Nothing is being saved on Sign in, Revoke, Disable and Enable. The package exports the sentences that the kit's own
 screens use as `SENTENCES`; write none of them again.
 
 Offline and server error MUST be distinguishable only by cause and keep the typed values (`savedAs` words both).
-A redirect to Sign in, and a 401, are never a save: nothing was saved, and the typed values stay. The next Save first
-asks who is signed in (GET /api/session) and sends nothing unless it is the same person. `saveFailure(result, online)`
-tells which of these an action's answer is, with its words and whether to offer Sign in _(UX audit, 2026-12-23)_.
+A redirect to Sign in, a 401 and a redirect that a proxy sent are never a save: nothing was saved, and the typed values
+stay. A second press that finds the first still running, and is not answered by it, is "No answer". A save, an Undo and
+an action of the page are made only for the person the page was rendered for: once somebody else is signed in the server
+refuses them, and after Sign in the same person's next Save goes through. `saveFailure(result, online)` tells which of
+these an action's answer is, with its words and whether to offer Sign in _(UX audit, 2026-12-23)_.
 
 After "No answer" the list shows what is stored: a lost answer loads what a stored one would have loaded, and never
 replaces a typed value. The page under a sheet loads when the sheet closes; an action of the page itself (Disable,
-Revoke) calls `loadAgain()`. The load starts once the app says that somebody is signed in, never without a connection,
-and neither the button nor a toast waits for it _(UX audit, 2026-12-23)_.
+Revoke) calls `loadAgain()`. After a save, stored or not answered, the old list and its toast stay until the new list
+has come: a load that fails puts no error page in their place. It is tried again when the connection is back or the
+page is seen again, else ever more seldom (after 5 s, then twice as long each time, at most 5 minutes), never while the
+page is hidden, and not once the session has ended. Neither the button nor a toast waits for it
+_(UX audit, 2026-12-23)_.
 
 An answer moves nobody. Somebody who has left the form or the page before it came (another page, another record, the
 sheet closed) stays where they are, also when the action redirects, and a toast says what became of it: the message of
@@ -490,7 +497,8 @@ a connection" and, where the device's storage does not open, "This screen can't 
 - **Focus** is one rule: `:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }` (the source names
   `--primary`; the kit's `--ring` is the palette token for it, 3:1 against every surface); form controls instead
   turn the border `--primary` and add a 3 px ring (section 4.3). Focus moves into a sheet on open and returns to the
-  trigger on close.
+  trigger on close. When a list comes back without what had it, such as the row of a revoked token, it goes to the
+  page's title, and a new token's field takes it from the form that it replaces _(UX audit, 2026-12-23)_.
 - **Landmarks** `main`, `role="navigation"` named "Primary", one `h1` per page, headings in order, no duplicate ids.
 - **Colour** is never the only signal; contrast per section 7.
 - **State exposure:** toggles use `aria-pressed`; the current item `aria-current`; disclosures use native

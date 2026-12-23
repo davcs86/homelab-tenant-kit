@@ -283,7 +283,7 @@
 						<Button
 							type="submit"
 							class="max-w-full self-start text-center whitespace-normal"
-							disabled={busy}
+							aria-disabled={busy}
 						>
 							Create token
 						</Button>
@@ -330,7 +330,7 @@
 								type="submit"
 								variant="outline"
 								size="sm"
-								disabled={busy}
+								aria-disabled={busy}
 								aria-label="Revoke {token.name}"
 								aria-haspopup="dialog"
 							>

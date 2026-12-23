@@ -51,7 +51,7 @@
 
 	function enhanced(form: HTMLFormElement, submit: SubmitFunction | undefined) {
 		if (!submit) return;
-		return enhanceForm(form, (input) => (refused() ? input.cancel() : submit(input)));
+		return enhanceForm(form, (input) => (busy || refused() ? input.cancel() : submit(input)));
 	}
 </script>
 
@@ -62,7 +62,7 @@
 	aria-busy={busy}
 	class="flex flex-col gap-3.5"
 	onsubmit={(e) => {
-		if (refused()) e.preventDefault();
+		if (busy || refused()) e.preventDefault();
 	}}
 	use:enhanced={enhance}
 >
@@ -105,7 +105,7 @@
 		{/snippet}
 	</Field>
 	<FormActions>
-		<Button type="submit" size={cancel ? 'lg' : 'xl'} disabled={busy}>
+		<Button type="submit" size={cancel ? 'lg' : 'xl'} aria-disabled={busy}>
 			{#if busy}<Spinner label="Saving" />{/if}
 			{labels.submit ?? 'Set password'}
 		</Button>

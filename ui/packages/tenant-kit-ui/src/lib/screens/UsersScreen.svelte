@@ -358,10 +358,10 @@
 		<Button
 			variant="outline"
 			size="sm"
-			disabled={busy}
+			aria-disabled={busy}
 			aria-label="Edit roles for {user.username}"
 			aria-haspopup="dialog"
-			onclick={() => (rolesForId = user.id)}
+			onclick={() => busy || (rolesForId = user.id)}
 		>
 			Roles
 		</Button>
@@ -380,9 +380,9 @@
 			<Button
 				variant="outline"
 				size="sm"
-				disabled={busy}
+				aria-disabled={busy}
 				aria-label="Reset password for {user.username}"
-				onclick={() => openReset(user)}
+				onclick={() => busy || openReset(user)}
 			>
 				Reset password
 			</Button>
@@ -408,7 +408,7 @@
 				type="submit"
 				variant="outline"
 				size="sm"
-				disabled={busy}
+				aria-disabled={busy}
 				aria-label="Unlink single sign-on for {user.username}"
 				aria-haspopup="dialog"
 			>
@@ -425,7 +425,7 @@
 	{#if addUserHref}
 		<Button href={addUserHref} data-drawer="Add user" disabled={busy}>Add user</Button>
 	{:else}
-		<Button disabled={busy} onclick={openCreate}>Add user</Button>
+		<Button aria-disabled={busy} onclick={() => busy || openCreate()}>Add user</Button>
 	{/if}
 {/snippet}
 
@@ -583,7 +583,7 @@
 				{/each}
 			</Fieldset>
 			<Sheet.Footer>
-				<Button type="submit" size="lg" disabled={busy}>Add user</Button>
+				<Button type="submit" size="lg" aria-disabled={busy}>Add user</Button>
 				<Sheet.Close>
 					{#snippet child({ props })}
 						<Button variant="outline" size="lg" {...props}>Cancel</Button>
@@ -675,7 +675,7 @@
 					{/snippet}
 				</Field>
 				<Sheet.Footer>
-					<Button type="submit" size="lg" disabled={busy}>Reset password</Button>
+					<Button type="submit" size="lg" aria-disabled={busy}>Reset password</Button>
 					<Sheet.Close>
 						{#snippet child({ props })}
 							<Button variant="outline" size="lg" {...props}>Cancel</Button>

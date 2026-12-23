@@ -2,6 +2,7 @@ package scaffold
 
 import (
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -17,9 +18,9 @@ import (
 const RolesFile = "api/acl/roles.yaml"
 
 // Notices returns advice that never fails check or upgrade: that RolesFile grants neither user-administration
-// permission to any role, and that a tenant with a directory source (sso, ldap) lacks keys of platform-tenant.yml the
-// platform schema supports. An
-// unreadable file is check's concern, not a notice.
+// permission to any role, that a tenant with a directory source (sso, ldap) lacks keys of platform-tenant.yml the
+// platform schema supports, and that files of the tenant open sheets with code of their own. An unreadable file is
+// check's concern, not a notice.
 func Notices(dir string) []string {
 	roles, err := readRoles(dir)
 	if err != nil {
@@ -37,7 +38,33 @@ func Notices(dir string) []string {
 	if n := roleGroupNotice(dir, groupRoles(dir, roles)); n != "" {
 		out = append(out, n)
 	}
+	if n := copiedSheetNotice(dir); n != "" {
+		out = append(out, n)
+	}
 	return out
+}
+
+// copiedSheetNotice names the tenant's files that call preloadData, as the code did that the add-screen skill had a
+// list copy for its own sheet before the package's DrawerHost did it.
+func copiedSheetNotice(dir string) string {
+	var files []string
+	_ = filepath.WalkDir(filepath.Join(dir, "ui", "src"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !slices.Contains([]string{".ts", ".svelte"}, filepath.Ext(path)) {
+			return nil
+		}
+		if b, err := os.ReadFile(path); err == nil && strings.Contains(string(b), "preloadData(") {
+			if rel, err := filepath.Rel(dir, path); err == nil {
+				files = append(files, filepath.ToSlash(rel))
+			}
+		}
+		return nil
+	})
+	if len(files) == 0 {
+		return ""
+	}
+	return "these files open or load a sheet with code of their own, which misses the fixes of the kit's package. Its " +
+		"DrawerHost opens a list's form pages; .agents/tenantkit.md says what replaces a copy (\"A list's own " +
+		"sheet\"):\n    " + strings.Join(files, "\n    ")
 }
 
 // grantOnlyRoles are the roles RolesFile's grant_only lists, sorted; none when it cannot be read.

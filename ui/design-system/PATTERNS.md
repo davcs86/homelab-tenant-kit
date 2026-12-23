@@ -12,7 +12,7 @@ of `DESIGN.md` §0.1.
 | Open                                 | click `a[data-drawer]` → a `FormSheet` with the same page in embed mode                                                                                                                                                  | the link navigates to the page                                                                          |
 | Cannot open _(UX audit, 2026-12-23)_ | no answer, or a server error: the page stays and a toast says why, with Try again; a redirect, a 403 and a 404 are followed                                                                                              | the browser's or the app's error page                                                                   |
 | Fill                                 | fields validate on submit (never while typing); first refused field gets focus                                                                                                                                           | same, server-rendered messages                                                                          |
-| Refused                              | field messages + a form summary "Check the fields with a message."                                                                                                                                                       | same, on the re-rendered page                                                                           |
+| Refused                              | field messages + a form summary "Check the fields with a message."; one about no field stands where a failure does _(UX audit, 2026-12-23)_                                                                              | same, on the re-rendered page                                                                           |
 | Failed (offline/server)              | sheet or page stays, values kept, Alert "Couldn't save. {reason}" above the form until the next submit, in view at the top of what scrolls _(UX audit, 2026-12-23)_; same button retries, and stays where it was pressed | page re-renders with the Alert and the values                                                           |
 | Saved                                | sheet closes, list refreshes in place, toast that names the result in the action's own words ("Item added", "Item deleted"; Undo where reversible)                                                                       | 303 redirect to the list, which says the same: `?saved=added`, a word from a fixed list, never the text |
 | Cancel                               | closes, no toast, focus returns to the trigger                                                                                                                                                                           | link back to the list                                                                                   |
@@ -37,16 +37,16 @@ The kit's parts:
   (it carries the header `x-sveltekit-action`) gets the plain redirect, so nothing is said twice. A form is sent once: a
   second tap while the first waits for its answer sends nothing. `once(submit)` is that part of `savedAs`, for a submit
   function of your own, also one around `savedAs` _(UX audit, 2026-12-23)_. After the session has ended, a save keeps the
-  sheet, says so and offers Sign in; the next one is sent only when the same person is back (DESIGN 8.2). A submit
+  sheet, says so and offers Sign in; the next one is made only for the same person (DESIGN 8.2). A submit
   function of your own hands `saveFailure(result, online)` (a `SaveFailure`: `outcome`, `title`, `sentence`, `offer`; or
   undefined for a save and a refusal) to `failedSave` for the same _(UX audit, 2026-12-23)_. After a save without an
   answer the page under the sheet loads when the sheet closes, and so it does after a save that keeps the sheet open:
   what is typed there stays. `once` and `savedAs` leave somebody who has gone from the form where they are, and tell
   the outcome in a toast (DESIGN 8.2); a submit function of your own asks `stillAt(formElement)`, called as the form is
   sent, once the answer is there, and leaves the rest to `update()`. What is typed while the save runs stays, in a
-  sheet kept open for the next one as well _(UX audit, 2026-12-23)_. An action of the page itself calls `loadAgain()`
-  after a stored change and after no answer, and a sheet or form page with a list of its own `loadAgain(load)`
-  _(UX audit, 2026-12-23)_.
+  sheet kept open for the next one as well _(UX audit, 2026-12-23)_. An action of the page itself
+  posts with `postAction(action, data)`, whose result `saveFailure` words, and calls `loadAgain()` after a stored change
+  and after no answer, and a sheet or form page with a list of its own `loadAgain(load)` _(UX audit, 2026-12-23)_.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
   title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment

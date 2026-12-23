@@ -1,4 +1,4 @@
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '$app/forms';
 import {
@@ -6,6 +6,7 @@ import {
 	AccountScreen,
 	SENTENCES,
 	UsersScreen,
+	postAction,
 	saveFailure,
 	toast
 } from '../src/lib/index.js';
@@ -18,20 +19,23 @@ import { closeAnyDrawer, renderInMain } from './render.js';
 
 const LOGIN = { type: 'redirect', status: 303, location: '/login' } as ActionResult;
 const SAVED = { type: 'redirect', status: 303, location: '/items' } as ActionResult;
+/** As the kit's sessionHandle answers. */
+const SOMEONE_ELSE = {
+	type: 'error',
+	status: 409,
+	error: { status: 409, message: SENTENCES.someoneElse }
+} as ActionResult;
 const SIGNED_OUT = `Couldn't save. ${SENTENCES.signedOut}`;
 
-/** Answers GET /api/session, in turn, and counts the questions. */
-function session(...answers: (Response | Error)[]) {
+/** Gives every request the same answer, and keeps the addresses of the posts. */
+function session(answer: Response) {
 	const asked: string[] = [];
-	vi.stubGlobal('fetch', async (url: string) => {
-		asked.push(url);
-		const answer = answers.length > 1 ? answers.shift()! : answers[0];
-		if (answer instanceof Error) throw answer;
+	vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+		if (init?.method === 'POST') asked.push(url);
 		return answer.clone();
 	});
 	return asked;
 }
-const as = (username: string) => Response.json({ username });
 
 beforeEach(() => {
 	kit.reset();
@@ -53,6 +57,8 @@ describe('saveFailure (KIT-66)', () => {
 		for (const result of [
 			{ type: 'success', status: 200, location: '/' },
 			{ type: 'failure', status: 400, location: '/' },
+			{ type: 'failure', status: 401, location: '/' },
+			{ type: 'failure', status: 409, location: '/' },
 			SAVED,
 			{ type: 'redirect', status: 303, location: '/items?next=/login' }
 		] as ActionResult[])
@@ -76,6 +82,17 @@ describe('saveFailure (KIT-66)', () => {
 				});
 	});
 
+	it("a redirect that the browser followed is not the action's, so nothing was saved", () => {
+		// SvelteKit gives the address where it ended, in full; an action's own redirect is a path.
+		const followed = (location: string) => ({ type: 'redirect', status: 303, location }) as const;
+		expect(saveFailure(followed(`${location.origin}/gate?rd=x`), true)).toEqual({
+			outcome: 'server-error',
+			title: "Couldn't save.",
+			sentence: SENTENCES.notSavedServerError
+		});
+		expect(saveFailure(followed('https://sso.example.com/authorize'), true)).toBeUndefined();
+	});
+
 	it('without a connection as the button was pressed, nothing was saved', () => {
 		expect(saveFailure(error(undefined), false)).toEqual({
 			outcome: 'offline',
@@ -90,6 +107,9 @@ describe('saveFailure (KIT-66)', () => {
 			[error(504), true],
 			[error(504), false],
 			[error(undefined, 502), true],
+			// The press before it, with the same key, still runs and may be stored.
+			[error(423), true],
+			[error(undefined, 423), true],
 			[error(undefined, 504), false]
 		] as [ActionResult, boolean][]) {
 			const failure = saveFailure(result, online)!;
@@ -108,6 +128,20 @@ describe('saveFailure (KIT-66)', () => {
 				sentence
 			});
 		}
+	});
+
+	const refusal = (status: number) => ({ type: 'failure', status, location: '/' }) as ActionResult;
+
+	it('a refusal (fail) with a status of the server is a failure like any other', () => {
+		expect(saveFailure(refusal(500), true)?.outcome).toBe('server-error');
+		expect(saveFailure(refusal(503), true)?.outcome).toBe('server-error');
+		expect(saveFailure(refusal(504), true)?.outcome).toBe('no-answer');
+		for (const result of [refusal(429), error(429)])
+			expect(saveFailure(result, true)).toEqual({
+				outcome: 'too-many-attempts',
+				title: "Couldn't save.",
+				sentence: SENTENCES.tooManyAttempts
+			});
 	});
 
 	it('an answer that nothing was saved says so', () => {
@@ -145,71 +179,39 @@ describe('a save after the session ended (KIT-66)', () => {
 		await expectNoAxeViolations('component');
 	});
 
-	it('the next Save asks first: nobody is the same alert, the same person goes on', async () => {
+	it('the next Save goes out as the same person, whose sign-in the server checks', async () => {
+		appPage.data = { user: { username: 'sam' }, tenantkitPerson: 'mark-1' };
 		kit.result = LOGIN;
-		const asked = session(new Response(null, { status: 401 }), as('sam'));
 		const { sheet, save } = await openSheet();
 		await save();
 		const alert = sheet.getByRole('alert');
-		await expect.element(alert).toBeVisible();
-		expect(asked).toEqual([]);
-		kit.result = SAVED;
-		await save();
-		await vi.waitFor(() => expect(asked).toEqual(['/api/session']));
 		await expect.element(alert).toHaveTextContent(`${SIGNED_OUT} Sign in`);
-		expect(kit.submissions).toHaveLength(1);
+		kit.result = SAVED;
 		await save();
 		await expect.element(sheet).not.toBeInTheDocument();
 		await expect.element(page.getByText('Item added')).toBeVisible();
-		expect(asked).toHaveLength(2);
 		expect(kit.submissions).toEqual([{ name: 'lamp' }, { name: 'lamp' }]);
+		expect(kit.queries).toEqual(Array(2).fill('?/create&tk-person=mark-1'));
 	});
 
-	it('somebody else: nothing is sent, and the alert offers Reload', async () => {
-		kit.result = LOGIN;
-		session(as('robin'));
+	it("somebody else: the server's refusal is told with Reload, and every value stays", async () => {
+		kit.result = SOMEONE_ELSE;
 		const { sheet, save } = await openSheet();
 		await save();
 		const alert = sheet.getByRole('alert');
-		await expect.element(alert).toBeVisible();
-		kit.result = SAVED;
-		await save();
 		await expect
 			.element(alert)
 			.toHaveTextContent("Couldn't save. Someone else is signed in on this device. Reload");
 		await expect.element(alert.getByRole('button', { name: 'Reload' })).toBeVisible();
 		await expect.element(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('lamp');
-		expect(kit.submissions).toHaveLength(1);
 		await expectNoAxeViolations('component');
 	});
 
-	it('a question without an answer sends nothing, and says why', async () => {
-		kit.result = LOGIN;
-		session(
-			new TypeError('Failed to fetch'),
-			new TypeError('x'),
-			new Response('', { status: 503 })
-		);
-		const online = vi.spyOn(navigator, 'onLine', 'get');
-		const { sheet, save } = await openSheet();
+	it("the page's own data does not replace the mark, and without one nothing is added", async () => {
+		appPage.data = { user: { username: 'riley' } };
+		const { save } = await openSheet();
 		await save();
-		const alert = sheet.getByRole('alert');
-		await expect.element(alert).toHaveTextContent(`${SIGNED_OUT} Sign in`);
-		kit.result = SAVED;
-		online.mockReturnValue(false);
-		await save();
-		await expect.element(alert).toHaveTextContent(`Couldn't save. ${SENTENCES.notSavedOffline}`);
-		online.mockReturnValue(true);
-		for (let i = 0; i < 2; i++) {
-			await save();
-			await expect
-				.element(alert)
-				.toHaveTextContent(`Couldn't save. ${SENTENCES.notSavedServerError}`);
-		}
-		expect(kit.submissions).toHaveLength(1);
-		await expect
-			.element(sheet.getByRole('button', { name: 'Add item' }))
-			.not.toHaveAttribute('aria-busy');
+		await vi.waitFor(() => expect(kit.queries).toEqual(['?/create']));
 	});
 
 	it('a form open as a page tells it above the form', async () => {
@@ -236,22 +238,24 @@ describe('a save after the session ended (KIT-66)', () => {
 			.toHaveAttribute('target', '_blank');
 		await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 		await expect.element(page.getByText('Undone')).not.toBeInTheDocument();
-		expect(kit.refreshes).toBe(1);
+		// Nor does the page load, whose data would be the Sign in page.
+		expect(kit.refreshes).toBe(0);
 	});
 
-	it('closing the sheet while the question waits leaves no busy form behind', async () => {
-		kit.result = LOGIN;
-		let answer!: (r: Response) => void;
-		const { sheet, save } = await openSheet();
+	it("an Undo and a page's own action carry the mark too; somebody else gets no Try again", async () => {
+		appPage.data = { tenantkitPerson: 'mark-1' };
+		kit.result = SAVED;
+		saved.options = { message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } };
+		const asked = session(Response.json(SOMEONE_ELSE, { status: 409 }));
+		const { save } = await openSheet();
 		await save();
-		await expect.element(sheet.getByRole('alert')).toBeVisible();
-		vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
-		await save();
-		await userEvent.keyboard('{Escape}');
-		await expect.element(sheet).not.toBeInTheDocument();
-		answer(new Response(null, { status: 401 }));
-		await expect.element(page.getByRole('alert')).toHaveTextContent(`${SIGNED_OUT} Sign in`);
-		expect(kit.submissions).toHaveLength(1);
+		await page.getByRole('button', { name: 'Undo' }).click();
+		const failed = page.getByRole('alert').filter({ hasText: SENTENCES.someoneElse });
+		await expect.element(failed).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+		const result = await postAction('/account', { id: 'i-7' });
+		expect(saveFailure(result, true)?.outcome).toBe('someone-else');
+		expect(asked).toEqual(['?/remove&tk-person=mark-1', '/account?tk-person=mark-1']);
 	});
 });
 

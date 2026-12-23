@@ -76,9 +76,8 @@
 	}
 
 	function sso(event: SubmitEvent) {
-		if (!onSso) return;
-		event.preventDefault();
-		if (!busy) onSso();
+		if (onSso || busy) event.preventDefault();
+		if (!busy) onSso?.();
 	}
 </script>
 
@@ -88,8 +87,8 @@
 		size="xl"
 		variant={passwordAvailable ? 'outline' : 'default'}
 		class="w-full text-center whitespace-normal"
-		disabled={busy}
-		onclick={ssoAction ? undefined : () => onSso?.()}
+		aria-disabled={busy}
+		onclick={ssoAction ? undefined : () => busy || onSso?.()}
 	>
 		{#if busy && !passwordAvailable}<Spinner label="Signing in" />{/if}
 		Sign in with single sign-on
@@ -142,7 +141,7 @@
 							/>
 						{/snippet}
 					</Field>
-					<Button type="submit" size="xl" class="w-full" disabled={busy}>
+					<Button type="submit" size="xl" class="w-full" aria-disabled={busy}>
 						{#if busy}<Spinner label="Signing in" />{/if}
 						Sign in
 					</Button>

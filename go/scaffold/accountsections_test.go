@@ -54,7 +54,7 @@ func TestAccountSectionsAPI(t *testing.T) {
 			if strings.HasPrefix(name, "local") {
 				has(accountServer, "return { saved: true, section: 'password' };", "section: 'password' });")
 				has(accountPage, "const passwordAction = namedActions(sections) ? '?/password' : undefined;",
-					"fetch(`/account${passwordAction ?? ''}`", "passwordForm(form)?.saved === true",
+					"await postAction<", "`/account${passwordAction ?? ''}`,", "passwordForm(form)?.saved === true",
 					"passwordForm(form)?.message", "action={passwordAction}")
 			}
 		})

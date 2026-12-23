@@ -1,7 +1,10 @@
 import { Code } from '@connectrpc/connect';
 import { isHttpError, type RequestEvent } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PERSON_PARAM as UI_PARAM } from '../../tenant-kit-ui/src/lib/patterns/person-param.js';
+import { SENTENCES } from '../../tenant-kit-ui/src/lib/sentences.js';
 import { auth, createApiClient, sessionHandle } from '../src/index.js';
+import { PERSON_PARAM } from '../src/person.js';
 import { BROKEN, readsThen } from './lost-answer.js';
 import {
 	CLIENT_ADDRESS,
@@ -217,5 +220,65 @@ describe('sessionHandle', () => {
 		};
 		await sessionHandle(api)({ event, resolve });
 		expect(stub.state.seen.length).toBe(before + 1);
+	});
+});
+
+describe('the mark of the person a page was rendered for', () => {
+	const post = async (query: string, cookies = { [COOKIE]: SESSION_TOKEN }) => {
+		const { event } = fakeEvent({
+			method: 'POST',
+			url: `https://app.example.test/x${query}`,
+			cookies
+		});
+		const ran: string[] = [];
+		const resolve = async (e: RequestEvent) => {
+			ran.push(e.url.href);
+			return new Response('ok');
+		};
+		return { response: await sessionHandle(api)({ event, resolve }), ran };
+	};
+	const markOf = (id: string) => `${PERSON_PARAM}=${api.person.mark(id)}`;
+
+	it("lets that person's action run, which does not see the mark", async () => {
+		const { response, ran } = await post(`?/remove&q=1&${markOf(USER.id)}`);
+		expect(await response.text()).toBe('ok');
+		expect(ran).toEqual(['https://app.example.test/x?%2Fremove=&q=1']);
+	});
+
+	it("refuses another person's before the action runs, as an action's error in the words of tenant-kit-ui", async () => {
+		for (const mark of [markOf('someone-else'), `${PERSON_PARAM}=`, `${PERSON_PARAM}=${USER.id}`]) {
+			const { response, ran } = await post(`?/remove&${mark}`);
+			expect(ran).toEqual([]);
+			expect(response.status).toBe(409);
+			expect(await response.json()).toEqual({
+				type: 'error',
+				error: { status: 409, message: SENTENCES.someoneElse }
+			});
+		}
+	});
+
+	it('without a mark, and with nobody signed in, the request goes on as before', async () => {
+		const before = stub.state.seen.length;
+		expect((await post('?/remove')).ran).toEqual(['https://app.example.test/x?/remove']);
+		expect(stub.state.seen.length).toBe(before);
+		expect((await post(`?${markOf(USER.id)}`, {} as never)).ran).toEqual([
+			'https://app.example.test/x'
+		]);
+	});
+
+	it('says nothing outside the app: each is another one, and none holds the id', () => {
+		const marks = [api.person.mark(USER.id), api.person.mark(USER.id)];
+		expect(marks[0]).not.toBe(marks[1]);
+		for (const mark of marks) {
+			expect(mark).toMatch(/^[\w-]{38}$/);
+			expect(Buffer.from(mark, 'base64url').includes(USER.id)).toBe(false);
+			expect(api.person.is(mark, USER.id)).toBe(true);
+		}
+		const other = createApiClient({ baseUrl: DOWN_URL, internalToken: 'x', appName: 'reports' });
+		expect(other.person.is(marks[0], USER.id)).toBe(false);
+	});
+
+	it('is sent under the name that tenant-kit-ui gives it', () => {
+		expect(PERSON_PARAM).toBe(UI_PARAM);
 	});
 });

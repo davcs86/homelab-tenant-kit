@@ -5,6 +5,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { sessionCookie } from './cookie.js';
 import { AccessTokenService, AdminService } from './gen/tenantkit/identity/v1/admin_pb.js';
 import { SessionService } from './gen/tenantkit/identity/v1/session_pb.js';
+import { personMarks, type PersonMarks } from './person.js';
 
 // A call that takes longer fails as deadline_exceeded, which toHttpError answers with 504, as any lost answer.
 const API_TIMEOUT_MS = 5000;
@@ -27,6 +28,8 @@ export type Clients = {
 
 export type ApiClient = Clients & {
 	readonly appName: string;
+	/** The marks with which `sessionHandle` knows whose page an action was sent from. */
+	readonly person: PersonMarks;
 	/** Clients that also carry the signed-in user's session and the browser's address. */
 	forRequest(event: RequestEvent): Clients;
 	/** Clients that carry the browser's address but never a session: for the service-only SignIn and SignOut. */
@@ -70,6 +73,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 	return {
 		...clients({}),
 		appName,
+		person: personMarks(options.internalToken),
 		forRequest(event) {
 			const token = sessionCookie.read(event.cookies, appName);
 			return clients({

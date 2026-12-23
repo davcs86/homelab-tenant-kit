@@ -8,7 +8,14 @@ import { frontForm, isOpen, type FormPlace, type Told } from './places.js';
  * the step it offers, if there is one. After `no-answer` nobody can tell whether it was stored.
  */
 export type SaveFailure = {
-	outcome: 'offline' | 'server-error' | 'no-answer' | 'conflict' | 'signed-out' | 'someone-else';
+	outcome:
+		| 'offline'
+		| 'server-error'
+		| 'no-answer'
+		| 'too-many-attempts'
+		| 'conflict'
+		| 'signed-out'
+		| 'someone-else';
 	title: string;
 	sentence: string;
 	offer?: 'sign-in' | 'reload';
@@ -31,6 +38,11 @@ const NO_ANSWER: SaveFailure = {
 	title: 'No answer.',
 	sentence: "We can't tell whether it worked. Check before you try again."
 };
+const TOO_MANY_ATTEMPTS: SaveFailure = {
+	outcome: 'too-many-attempts',
+	title,
+	sentence: SENTENCES.tooManyAttempts
+};
 const SIGNED_OUT: SaveFailure = {
 	outcome: 'signed-out',
 	title,
@@ -45,60 +57,46 @@ const SOMEONE_ELSE: SaveFailure = {
 };
 
 /** Whether the session had ended when the app answered: a redirect to Sign in, or a 401. Nothing was saved then. */
-export function signedOut(result: ActionResult): boolean {
+function signedOut(result: ActionResult): boolean {
 	if (result.type === 'redirect')
 		return new URL(result.location, location.href).pathname === '/login';
 	return (result.type === 'error' ? (result.status ?? result.error.status) : result.status) === 401;
 }
 
 /**
- * What to tell the person of an action's `result`, or undefined for a save or a refusal (`fail`), which the page words
- * itself. `online` is `navigator.onLine` as the button was pressed.
+ * What to tell the person of an action's `result`, or undefined for a save or a refusal, which the page words itself: a
+ * `fail` below 500, but for a 429. `online` is `navigator.onLine` as the button was pressed.
  */
 export function saveFailure(result: ActionResult, online: boolean): SaveFailure | undefined {
-	if (result.type === 'success' || result.type === 'failure') return undefined;
+	if (result.type === 'success') return undefined;
+	if (result.type === 'failure' && result.status < 500 && result.status !== 429) return undefined;
 	if (signedOut(result)) return SIGNED_OUT;
-	if (result.type === 'redirect') return undefined;
-	const status = result.status ?? result.error.status;
+	// With an address of the app in full the browser followed it, so a proxy sent it: an action redirects with a path.
+	if (result.type === 'redirect')
+		return result.location.startsWith(`${location.origin}/`) ? SERVER_ERROR : undefined;
+	const failed = result.type === 'error' ? result.error : undefined;
+	const status = result.status ?? failed?.status ?? 500;
+	const message = failed?.message;
 	// A request of the browser that failed is a 500 without a status of its own.
 	if (result.status === undefined && status === 500) return online ? NO_ANSWER : OFFLINE;
+	if (status === 429) return TOO_MANY_ATTEMPTS;
+	if (status === 409 && message === SENTENCES.someoneElse) return SOMEONE_ELSE;
 	// The app's own sentence says why, such as that it was saved before with other values.
-	if (status === 409 && result.error.message)
-		return { outcome: 'conflict', title, sentence: result.error.message };
-	return status === 502 || status === 504 ? NO_ANSWER : SERVER_ERROR;
+	if (status === 409 && message) return { outcome: 'conflict', title, sentence: message };
+	// 423: the press before it, with the same key, still runs.
+	return [423, 502, 504].includes(status) ? NO_ANSWER : SERVER_ERROR;
 }
 
-/** Whether nobody can tell that a save was stored: no answer, or a refusal (`fail`) that says so itself. */
-export function unanswered(result: ActionResult, online: boolean): boolean {
-	return result.type === 'failure'
-		? result.status === 504
-		: saveFailure(result, online)?.outcome === 'no-answer';
-}
+/** Whether nobody can tell that a save was stored. */
+export const unanswered = (result: ActionResult, online: boolean): boolean =>
+	saveFailure(result, online)?.outcome === 'no-answer';
 
 /**
  * What a toast says of an answer whose form the person has left: undefined for a save. A refusal's own words need the
  * form they are about.
  */
 export function awayFailure(result: ActionResult, online: boolean): Told | undefined {
-	if (unanswered(result, online)) return NO_ANSWER;
-	if (result.type !== 'failure') return saveFailure(result, online);
-	return result.status < 500 ? NOT_ACCEPTED : SERVER_ERROR;
-}
-
-/** Asks who is signed in now, before a save goes on after the session ended: undefined when `username` is back. */
-export async function whoIsBack(
-	username: string | undefined,
-	online: boolean
-): Promise<SaveFailure | undefined> {
-	try {
-		const res = await fetch('/api/session');
-		if (res.status === 401) return SIGNED_OUT;
-		if (!res.ok) return SERVER_ERROR;
-		const now = (await res.json()) as { username?: string };
-		return now.username !== undefined && now.username === username ? undefined : SOMEONE_ELSE;
-	} catch {
-		return online ? SERVER_ERROR : OFFLINE;
-	}
+	return saveFailure(result, online) ?? (result.type === 'failure' ? NOT_ACCEPTED : undefined);
 }
 
 /** Tells a failure at the form that was sent, or in a toast once that form is gone. */

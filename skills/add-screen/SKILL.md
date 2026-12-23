@@ -173,7 +173,8 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    ```
 
    A refusal returns `fail(400, …)` with every value and a message per field, in words that state the rule; a
-   failure of the API becomes an error, which keeps the sheet open with "Couldn't save." and every value. Its page,
+   failure of the API becomes an error, which keeps the sheet open with "Couldn't save." and every value. Redirect with
+   a path, never with the app's own address in full: that is how a proxy's redirect looks, which is not a save. Its page,
    `items/new/+page.svelte`, renders the same form as a page and, inside a sheet, without its header (`FormFrame`):
 
    ```svelte
@@ -222,6 +223,10 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    the redirect. Somebody who has left the form before the answer stays where they are, and a toast says what became of
    it. Its options (`after`, `inPlace`, `undo`) are in P1.
 
+   A refusal about no field, such as an item that somebody else has locked, returns its sentence as `message`
+   (`fail(409, { title, message: '…' })`), and the page hands the answer to its frame: `<FormFrame documentTitle="Add
+   item" answer={form}>` shows it where a failure is shown. Draw no alert of your own for either.
+
    The shell's own sheet opens the kit's form pages only. The list opens yours with a `DrawerHost` of its own, given
    those pages. A link to one of them is marked `data-drawer` with the sheet's title: a plain click opens the sheet, and
    any other click, and every click without JavaScript, follows the link:
@@ -250,7 +255,7 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    **A lost answer is told as one.** When no answer came, or only a 504 (it was late, or lost on the way), nobody can
    tell whether the save is stored. `saveFailure` says so (`outcome` is `no-answer`), and the list loads when the sheet
    closes: `FormSheet` knows of it through `once`. An action of the page itself whose success changes the list (Disable,
-   Remove) calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It is not
+   Remove) posts with `postAction('?/remove', { id })` and calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It is not
    awaited, so the button is free with the answer; it waits for an open sheet and for a connection. Such an action shows
    its "No answer" itself and not through `form`, which the load clears. A sheet or a form page with a list of its own
    calls `loadAgain(load)`, with a `load` that keeps what is typed; any other form that is open as a page loads nothing.

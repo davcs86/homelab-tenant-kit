@@ -46,7 +46,7 @@
 	import { PageHeader } from '../components/page-header/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import { toast } from '../components/toaster/toast.js';
-	import FailureAlert from '../patterns/FailureAlert.svelte';
+	import FormFailure from '../patterns/FormFailure.svelte';
 	import { MIN_PASSWORD_LENGTH, passwordProblems } from '../patterns/password.js';
 	import SsoSection from '../patterns/SsoSection.svelte';
 
@@ -101,9 +101,21 @@
 		});
 	});
 
+	// The failure sticks to the top of the page, seen from the button at the end of the form.
+	let failure = $state<ReturnType<typeof FormFailure>>();
+	let scroller = $state<HTMLElement | null>(null);
+	const firstError = untrack(() => error);
+	$effect(() => {
+		scroller = document.documentElement;
+		const next = error;
+		// The alert is drawn at once, which an effect must not do.
+		if (next !== firstError) queueMicrotask(() => failure?.show(next ?? null));
+	});
+
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (busy) return;
+		failure?.submitted(event);
 		const problems = passwordProblems(next, confirm);
 		errors = {
 			current: current ? undefined : 'Enter your password',
@@ -152,13 +164,7 @@
 							<Alert.Description>Your password has been changed.</Alert.Description>
 						</Alert.Root>
 					{/if}
-					{#if typeof error === 'object'}
-						<FailureAlert failure={error} />
-					{:else if error}
-						<Alert.Root variant="destructive">
-							<Alert.Description>{error}</Alert.Description>
-						</Alert.Root>
-					{/if}
+					<FormFailure bind:this={failure} {scroller} first={firstError} class="top-0" />
 					<form
 						method="POST"
 						{action}
@@ -219,7 +225,7 @@
 						<Button
 							type="submit"
 							class="max-w-full self-start text-center whitespace-normal"
-							disabled={busy}
+							aria-disabled={busy}
 						>
 							{#if busy}<Spinner label="Saving" />{/if}
 							Change password
