@@ -2,6 +2,7 @@
 	import { AlertDialog as AlertDialogPrimitive } from 'bits-ui';
 	import { cn, type WithoutChild } from '../../utils.js';
 	import { DIALOG_BOX } from '../dialog/box.js';
+	import { dropSecondTap } from './double-tap.js';
 
 	let {
 		ref = $bindable(null),
@@ -31,5 +32,6 @@
 		class={cn(DIALOG_BOX, className)}
 		onOpenAutoFocus={focusCancel}
 		{...restProps}
+		onclickcapture={dropSecondTap}
 	/>
 </AlertDialogPrimitive.Portal>

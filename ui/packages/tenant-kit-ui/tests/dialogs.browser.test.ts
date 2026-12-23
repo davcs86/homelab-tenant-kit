@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
 import DialogHarness from './fixtures/DialogHarness.svelte';
@@ -121,6 +121,68 @@ describe('the action comes first, then Cancel (KIT-45)', () => {
 	it('an alert dialog opens with the focus on its Cancel', async () => {
 		const dialog = await open('alert dialog');
 		await expect.element(dialog.getByRole('button', { name: 'Keep it' })).toHaveFocus();
+	});
+
+	// A tap as touch and mouse give it: a click with a place, at whatever lies there.
+	const tap = (x: number, y: number, target = document.elementFromPoint(x, y)!) =>
+		target.dispatchEvent(
+			new MouseEvent('click', {
+				bubbles: true,
+				cancelable: true,
+				detail: 1,
+				clientX: x,
+				clientY: y
+			})
+		);
+
+	for (const [name, answer] of [
+		['the action', 'Revoke token'],
+		['Cancel', 'Keep it']
+	]) {
+		it(`a double tap on what opens an alert dialog does not answer it, where ${name} comes to lie`, async () => {
+			const onconfirm = vi.fn();
+			const screen = await renderInMain(AlertDialogHarness, { onconfirm });
+			const trigger = screen.getByRole('button').element() as HTMLElement;
+			trigger.click();
+			const dialog = page.getByRole('alertdialog');
+			const button = dialog.getByRole('button', { name: answer });
+			await expect.element(button).toBeVisible();
+			const { left, top } = box(button.element());
+			await userEvent.keyboard('{Escape}');
+			await expect.element(dialog).not.toBeInTheDocument();
+
+			tap(left + 20, top + 20, trigger);
+			await expect.element(button).toBeVisible();
+			tap(left + 24, top + 22);
+			tap(left + 20, top + 20);
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			await expect.element(dialog).toBeVisible();
+			expect(onconfirm).not.toHaveBeenCalled();
+
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			tap(left + 20, top + 20);
+			if (answer === 'Keep it') await expect.element(dialog).not.toBeInTheDocument();
+			else expect(onconfirm).toHaveBeenCalledTimes(1);
+		});
+	}
+
+	it('an alert dialog takes a tap at another place, and a key, at once', async () => {
+		const onconfirm = vi.fn();
+		const screen = await renderInMain(AlertDialogHarness, { onconfirm });
+		const trigger = screen.getByRole('button').element() as HTMLElement;
+		const action = page.getByRole('button', { name: 'Revoke token' });
+		tap(0, 0, trigger);
+		await expect.element(action).toBeVisible();
+		const { left, top } = box(action.element());
+		tap(left + 20, top + 20);
+		expect(onconfirm).toHaveBeenCalledTimes(1);
+		await userEvent.keyboard('{Escape}');
+		await expect.element(action).not.toBeInTheDocument();
+
+		tap(left + 20, top + 20, trigger);
+		await expect.element(page.getByRole('button', { name: 'Keep it' })).toHaveFocus();
+		await userEvent.keyboard('{Enter}');
+		await expect.element(action).not.toBeInTheDocument();
 	});
 });
 

@@ -270,7 +270,7 @@ form page. Prefer a `Sheet` for forms.
 `AlertDialog.Description`, `AlertDialog.Footer`, `AlertDialog.Action` and `AlertDialog.Cancel` (each takes a Button
 `variant` and `size`; Cancel is `outline`): the confirm of an irreversible action (`PATTERNS.md` P2), named by its
 title, the consequence sentence first, the action keeping the trigger's word. It opens with the focus on
-`AlertDialog.Cancel` _(UX audit, 2026-12-23)_.
+`AlertDialog.Cancel`, and the second tap of a double tap on what opened it answers nothing _(UX audit, 2026-12-23)_.
 
 Both are one box _(UX audit, 2026-12-23)_: `--card` over `--overlay`, 384 px at most and 16 px from the window's edges,
 padding 16, radius `--radius-card-section`, text 15 px, scrolling inside when it is taller than the window; titles and
