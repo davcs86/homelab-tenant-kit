@@ -109,7 +109,7 @@ test('Link single sign-on posts to the provider, and its outcome shows on /accou
 test.describe(() => {
 	test.use({ extraHTTPHeaders: ownAddress('nojs: change password') });
 
-	test('changing the password refuses a mismatch, a short and a wrong current one, then saves', async ({ page }) => {
+	test('changing the password refuses a mismatch, a short, a long and a wrong current one, then saves', async ({ page }) => {
 		const next = `${member.password}-nojs`;
 		const change = async (current: string, password: string, repeat: string) => {
 			await page.getByLabel('Current password').fill(current);
@@ -126,6 +126,10 @@ test.describe(() => {
 		await change(member.password, 'too-short', 'too-short');
 		await expect(page.getByLabel('New password', { exact: true })).toHaveAccessibleDescription(
 			'Use at least 16 characters'
+		);
+		await change(member.password, 'a'.repeat(1025), 'a'.repeat(1025));
+		await expect(page.getByLabel('New password', { exact: true })).toHaveAccessibleDescription(
+			'Use a shorter password'
 		);
 		await change(`${member.password}-wrong`, next, next);
 		await expect(page.getByLabel('Current password')).toHaveAccessibleDescription(

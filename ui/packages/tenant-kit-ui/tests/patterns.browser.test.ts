@@ -775,6 +775,15 @@ describe('ThemeSheet', () => {
 });
 
 describe('passwordProblems', () => {
+	it('refuses what the API would refuse as too long: 1024 bytes are the most', () => {
+		for (const most of ['a'.repeat(1024), 'é'.repeat(512)]) {
+			expect(passwordProblems(most, most)).toEqual([]);
+			expect(passwordProblems(`${most}a`, `${most}a`)).toEqual([
+				{ field: 'password', message: 'Use a shorter password' }
+			]);
+		}
+	});
+
 	it('names every problem, the first being that of passwordProblem', () => {
 		const long = 'p'.repeat(16);
 		expect(passwordProblems(long, long)).toEqual([]);

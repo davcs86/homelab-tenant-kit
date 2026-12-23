@@ -2,6 +2,8 @@ import { SENTENCES } from '../sentences.js';
 
 /** The local identity source's floor (go/identity/local MinPasswordLen); a Go test holds the two equal. */
 export const MIN_PASSWORD_LENGTH = 16;
+/** Its most (MaxPasswordLen), which counts bytes. */
+const MAX_PASSWORD_BYTES = 1024;
 
 export type PasswordProblem = { field: 'password' | 'confirm'; message: string };
 
@@ -15,6 +17,8 @@ export function passwordProblems(
 	// Characters (code points), as the API counts them; String.length counts an emoji twice.
 	if ([...password].length < minLength) {
 		problems.push({ field: 'password', message: `Use at least ${minLength} characters` });
+	} else if (new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES) {
+		problems.push({ field: 'password', message: 'Use a shorter password' });
 	}
 	if (password !== confirm) {
 		problems.push({ field: 'confirm', message: SENTENCES.passwordsDiffer });

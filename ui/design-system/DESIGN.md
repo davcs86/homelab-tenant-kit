@@ -268,7 +268,8 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
 - Dates: never in the future beyond a 5-minute tolerance; never before the subject's start date; error words state the
   rule ("The date can't be in the future.").
 - Passwords: at least `MIN_PASSWORD_LENGTH` characters (16, the kit's identity floor; the source product's 12 is below
-  it); mismatch is refused on the confirm field (`passwordProblem`).
+  it) and at most 1024 bytes, more than anybody types _(UX audit, 2026-12-23)_; mismatch is refused on the confirm field
+  (`passwordProblem`).
 - `novalidate` on forms so only the app's messages show, never the browser's bubbles.
 - Inputs, selects and textareas: 16 px text (prevents iOS focus zoom), 48 px high (44 px for narrow inline fields),
   radius 8, `0 12px` padding, 1 px `--input` border, `--background` fill, shadow `0 1px 2px rgb(0 0 0 / .05)`. Focus:

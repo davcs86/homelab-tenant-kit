@@ -103,6 +103,19 @@ describe('AccountScreen', () => {
 		await expectNoAxeViolations();
 	});
 
+	it('says at the new password that it is too long: the API would refuse it as it does a wrong current one', async () => {
+		const onChangePassword = vi.fn();
+		const screen = await renderInMain(AccountScreen, { user, onChangePassword });
+		await fillPasswords(screen, 'old-pass', 'a'.repeat(1025), 'a'.repeat(1025));
+		expect(onChangePassword).not.toHaveBeenCalled();
+		await expect
+			.element(screen.getByLabelText('New password'))
+			.toHaveAccessibleDescription('Use a shorter password');
+		await expect
+			.element(screen.getByLabelText('Current password'))
+			.not.toHaveAttribute('aria-invalid', 'true');
+	});
+
 	it('says at its field that the current password is wrong, and keeps the others', async () => {
 		const screen = await renderInMain(AccountScreen, { user, onChangePassword: () => {} });
 		await fillPasswords(screen, 'old-pass', 'a-new-password-1', 'a-new-password-1');

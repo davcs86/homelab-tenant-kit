@@ -113,7 +113,7 @@ password cleared, and kept when it was not the problem _(UX audit, 2026-12-23)_;
 reset, or an administrator's Reset password page): new + confirm (`SetPasswordForm`), at least `MIN_PASSWORD_LENGTH`
 characters (16 in the kit; the source's 12 is below the kit's identity floor), mismatch on the confirm field
 (`passwordProblems` gives every problem, each a `PasswordProblem`, and `passwordProblem` the first, in the fixed
-sentences "Use at least 16 characters" and "The passwords do not match"); expired, used and unknown links share one message with the validity period. Sign out is
+sentences "Use at least 16 characters", "Use a shorter password" for more than 1024 bytes _(UX audit, 2026-12-23)_ and "The passwords do not match"); expired, used and unknown links share one message with the validity period. Sign out is
 a POST that clears the local session even when the API is unreachable.
 
 ## P8. Theme
