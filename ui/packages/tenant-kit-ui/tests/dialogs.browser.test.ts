@@ -186,6 +186,43 @@ describe('the action comes first, then Cancel (KIT-45)', () => {
 		});
 	}
 
+	for (const from of ['a sheet', 'a toast'] as const) {
+		it(`a double tap on a button of ${from} does not answer the question that it opens, nor closes what lies under it`, async () => {
+			const onanswer = vi.fn();
+			await renderInMain(QuestionOverSheetHarness, { onanswer, inToast: from === 'a toast' });
+			const sheet = page.getByRole('dialog', { name: 'More' });
+			if (from === 'a sheet') {
+				await page.getByRole('button', { name: 'More' }).click();
+				await expect.element(sheet).toBeVisible();
+				await settled(sheet.element());
+			}
+			const leave = page.getByRole('button', { name: 'Leave' });
+			await expect.element(leave).toBeVisible();
+			const opener = leave.element() as HTMLElement;
+			opener.click();
+			const question = page.getByRole('alertdialog');
+			const yes = question.getByRole('button', { name: 'Sign out' });
+			await expect.element(yes).toBeVisible();
+			const { left, top } = box(yes.element());
+			await question.getByRole('button', { name: 'Stay' }).click();
+			await expect.element(question).not.toBeInTheDocument();
+
+			// The button lies where the answer comes to lie.
+			tap(left + 20, top + 20, opener);
+			await expect.element(yes).toBeVisible();
+			tap(left + 22, top + 21);
+			// Beside the question, over the sheet or the page.
+			tap(4, 200);
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			await expect.element(question).toBeVisible();
+			expect(onanswer).not.toHaveBeenCalled();
+			if (from === 'a sheet')
+				expect(document.querySelector('[data-slot="sheet-content"]')).not.toBeNull();
+			tap(left + 20, top + 20);
+			expect(onanswer).toHaveBeenCalledTimes(1);
+		});
+	}
+
 	it('an alert dialog takes a tap at another place, and a key, at once', async () => {
 		const onconfirm = vi.fn();
 		const screen = await renderInMain(AlertDialogHarness, { onconfirm });
