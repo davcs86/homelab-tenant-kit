@@ -101,7 +101,7 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
 - **Fixed block.** At ≥ 1280 the content block beside the 225 px side nav is **920 px** wide (448 + 24 gap + 448),
   centred in the main area. It does not grow above 1280; extra width is empty margin. Columns are 448 px; row gap 18,
   column gap 24. `main` padding is unchanged. Enlarged text widens the side nav; the two columns then narrow alike, so
-  the page never scrolls sideways at 200 % text _(UX audit, 2026-12-23)_.
+  the page never scrolls sideways at 200 % text _(owner decision, 2026-12-23)_.
 - **Left = the task, right = context.** The left column holds what the person came to do (the form, the list, the
   current state); the right column holds what supports it (optional fields, history, people, help). **Source order =
   reading order = tab order:** the left column is always earlier in the DOM; the layout never reorders with `order`
