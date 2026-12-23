@@ -55,7 +55,8 @@ The kit's parts:
   `DrawerMatcher`); rest and optional parameters, and a matcher not passed, are refused by name. In a tenant the kit-owned layout lists the kit's own form pages only.
 - **One tap, one sheet:** a second tap on a link whose sheet still opens does nothing, a tap on another link takes its
   place, and a sheet that still closes is waited for. The shell does it for its links; a list of its own opens in
-  `openOnce(href, open)`, whose `open` goes on only while `await latest()` is true _(UX audit, 2026-12-23)_.
+  `openOnce(href, open)`, whose `open` awaits `latest()` after its load and goes on only when it is true
+  _(UX audit, 2026-12-23)_.
 - **A tenant's own list** opens its own form pages in its own `FormSheet`: a click on the Add or Edit link calls
   `preloadData` in `openOnce`, then focuses the link, which gets the focus back _(UX audit, 2026-12-23)_, and calls a
   shallow `goto` that keeps the page's data in `page.state` under the list's own key; while it is set the list renders

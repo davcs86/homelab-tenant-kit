@@ -52,7 +52,7 @@ export const kit = {
 		const depth = ((history.state as Record<string, number> | null)?.[DEPTH] ?? 0) + 1;
 		page.state = states[depth] = {};
 		address = addresses[depth] = undefined;
-		history.pushState({ [DEPTH]: depth }, '');
+		history.pushState({ [DEPTH]: depth }, '', pathname);
 		page.url.pathname = pathname;
 		arrives();
 		await tick();
