@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import { keepTyped } from './typed.js';
@@ -30,11 +31,22 @@ export function loadAgain(load?: () => unknown): void {
 	else if (!pageIsForm()) void loadPage();
 }
 
+function focusTitle(): void {
+	const title = document.querySelector('h1');
+	if (!title) return;
+	title.tabIndex = -1;
+	title.focus({ preventScroll: true });
+}
+
 /** Loads the page's data and keeps what is typed: false when SvelteKit dropped the load, as a sheet opened over it. */
 async function refreshed(): Promise<boolean> {
 	const { state } = page;
 	const opened = sheetsOpened();
+	const focused = document.activeElement;
 	await keepTyped(refreshAll);
+	await tick();
+	// It went with the old list, such as the row of a revoked token.
+	if (focused !== document.body && document.activeElement === document.body) focusTitle();
 	return page.state === state && opened === sheetsOpened();
 }
 

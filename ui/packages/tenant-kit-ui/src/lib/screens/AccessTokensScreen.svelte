@@ -279,7 +279,7 @@
 								</NativeSelect>
 							{/snippet}
 						</Field>
-						<Button type="submit" class="self-start" disabled={busy}>Create token</Button>
+						<Button type="submit" class="self-start" aria-disabled={busy}>Create token</Button>
 					</form>
 				</Card.Content>
 			</Card.Root>
@@ -323,7 +323,7 @@
 								type="submit"
 								variant="outline"
 								size="sm"
-								disabled={busy}
+								aria-disabled={busy}
 								aria-label="Revoke {token.name}"
 								aria-haspopup="dialog"
 							>

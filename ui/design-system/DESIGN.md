@@ -493,7 +493,8 @@ offline" and "Sign in needs a connection".
 - **Focus** is one rule: `:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }` (the source names
   `--primary`; the kit's `--ring` is the palette token for it, 3:1 against every surface); form controls instead
   turn the border `--primary` and add a 3 px ring (section 4.3). Focus moves into a sheet on open and returns to the
-  trigger on close.
+  trigger on close. When a list comes back without what had it, such as the row of a revoked token, it goes to the
+  page's title, and a new token's field takes it from the form that it replaces _(UX audit, 2026-12-23)_.
 - **Landmarks** `main`, `role="navigation"` named "Primary", one `h1` per page, headings in order, no duplicate ids.
 - **Colour** is never the only signal; contrast per section 7.
 - **State exposure:** toggles use `aria-pressed`; the current item `aria-current`; disclosures use native

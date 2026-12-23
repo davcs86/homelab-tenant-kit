@@ -34,9 +34,8 @@
 	const linked = $derived(ssoAccountLinked || ssoLinked);
 
 	function link(event: SubmitEvent) {
-		if (!onLinkSso) return;
-		event.preventDefault();
-		if (!ssoLinkBusy) onLinkSso();
+		if (onLinkSso || ssoLinkBusy) event.preventDefault();
+		if (!ssoLinkBusy) onLinkSso?.();
 	}
 </script>
 
@@ -45,8 +44,8 @@
 		{type}
 		variant="outline"
 		class="max-w-full self-start text-center whitespace-normal"
-		disabled={ssoLinkBusy}
-		onclick={type === 'button' ? () => onLinkSso?.() : undefined}
+		aria-disabled={ssoLinkBusy}
+		onclick={type === 'button' ? () => ssoLinkBusy || onLinkSso?.() : undefined}
 	>
 		{#if ssoLinkBusy}<Spinner label="Linking" />{/if}
 		Link single sign-on

@@ -285,7 +285,18 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await expect(other.getByText('Incorrect username or password')).toBeVisible();
 	await elsewhere.close();
 
-	await page.getByRole('button', { name: `Enable ${fresh.username}`, exact: true }).click();
+	const enable = page.getByRole('button', { name: `Enable ${fresh.username}`, exact: true });
+	const disable = page.getByRole('button', { name: `Disable ${fresh.username}`, exact: true });
+	await expect(enable).toBeFocused();
+	await enable.click();
+	await expect(disabled(user)).toHaveCount(0);
+	await expect(disable).toBeFocused();
+	// The toast before it can still be leaving.
+	const toast = page.getByRole('listitem').filter({ hasText: `${fresh.username} enabled` });
+	await toast.getByRole('button', { name: 'Undo' }).click();
+	await expect(disabled(user)).toBeVisible();
+	await expect(enable).toBeFocused();
+	await enable.click();
 	await expect(disabled(user)).toHaveCount(0);
 	await editRole(page, fresh.username, false);
 	await expect(user.getByText(personRole, { exact: true })).toHaveCount(0);
@@ -506,6 +517,7 @@ test('disabling the last administrator shows the lock-out and changes nothing', 
 	await page.getByRole('button', { name: `Disable ${person.username}`, exact: true }).click();
 	await expect(user.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
 	await expect(user.getByRole('alert')).toBeInViewport({ ratio: 1 });
+	await expect(page.getByRole('button', { name: `Disable ${person.username}`, exact: true })).toBeFocused();
 	await page.reload();
 	await expect(disabled(userRow(page, person.username))).toHaveCount(0);
 

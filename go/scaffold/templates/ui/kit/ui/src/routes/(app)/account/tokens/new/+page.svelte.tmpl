@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import {
 		Alert,
 		Button,
@@ -69,6 +69,9 @@
 				copyResult = '';
 				created = made;
 				loadAgain();
+				// The pressed button went with the form.
+				await tick();
+				tokenInput?.focus();
 				return;
 			}
 			const failure = saveFailure(opts.result, online);
