@@ -394,7 +394,8 @@ test('an answer that comes after the sheet was closed touches no other sheet', a
 	await page.getByRole('link', { name: 'Create token', exact: true }).click();
 	await sheet.getByLabel('Name').fill('the next one');
 	release();
-	await expect(page.getByText('Token created')).toBeVisible();
+	const told = `Token ${name} created, but its text was not shown. Revoke it and create another.`;
+	await expect(page.getByRole('alert').filter({ hasText: told })).toBeVisible();
 	await expect(sheet.getByLabel('Name')).toHaveValue('the next one');
 	await sheet.getByRole('button', { name: 'Close' }).click();
 	await expect(sheet).toBeHidden();

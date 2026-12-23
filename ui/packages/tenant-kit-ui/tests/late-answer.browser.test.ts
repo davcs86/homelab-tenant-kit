@@ -16,6 +16,7 @@ const REFUSED = {
 	data: { message: 'Taken' },
 	location: '/users/new'
 } as ActionResult;
+const refusal = (status: number) => ({ ...REFUSED, status }) as ActionResult;
 const GONE = { type: 'error', status: 404, error: { status: 404, message: 'x' } } as ActionResult;
 const DOWN = { type: 'error', status: 500, error: { status: 500, message: 'x' } } as ActionResult;
 const LOST = { type: 'error', error: { status: 500, message: 'x' } } as ActionResult;
@@ -63,7 +64,9 @@ describe('an answer that comes after the person has left', () => {
 	for (const [what, result, words] of [
 		['a save', STORED, 'User added'],
 		['a save that redirects', TO_LIST, 'User added'],
-		['a refusal', REFUSED, `Couldn't save. ${SENTENCES.notSavedServerError}`],
+		['a refusal', REFUSED, `Couldn't save. ${SENTENCES.notAccepted}`],
+		['a refusal with 503', refusal(503), `Couldn't save. ${SENTENCES.notSavedServerError}`],
+		['a refusal with 504', refusal(504), SENTENCES.noAnswer],
 		['a record that is gone', GONE, SENTENCES.deletedElsewhere],
 		['a server error', DOWN, `Couldn't save. ${SENTENCES.notSavedServerError}`],
 		['a lost answer', LOST, SENTENCES.noAnswer]
@@ -78,8 +81,8 @@ describe('an answer that comes after the person has left', () => {
 			expect(appPage.form).toBeNull();
 			await expect.element(page.getByRole('heading', { name: 'Users' })).toBeVisible();
 			// The page they are on now may be the list that shows it.
-			const loads = result === DOWN || result === REFUSED ? 0 : 1;
-			expect(kit.refreshes).toBe(loads);
+			const nothingNew = words.startsWith("Couldn't save.");
+			expect(kit.refreshes).toBe(nothingNew ? 0 : 1);
 		});
 	}
 

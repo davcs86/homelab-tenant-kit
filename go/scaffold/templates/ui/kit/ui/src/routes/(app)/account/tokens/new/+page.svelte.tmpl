@@ -51,9 +51,18 @@
 		const after = await saved(input);
 		return async (opts) => {
 			const away = !(await here());
-			if (!away && opts.result.type === 'success' && opts.result.data?.created) {
+			const made =
+				opts.result.type === 'success' ? (opts.result.data?.created as Created | undefined) : undefined;
+			if (made && away) {
+				toast.failure(
+					`Token ${made.name} created, but its text was not shown. Revoke it and create another.`
+				);
+				await opts.update();
+				return;
+			}
+			if (made) {
 				copyResult = '';
-				created = opts.result.data.created as Created;
+				created = made;
 				loadAgain();
 				return;
 			}

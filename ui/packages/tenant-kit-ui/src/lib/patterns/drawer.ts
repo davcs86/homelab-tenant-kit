@@ -165,7 +165,10 @@ async function closeAndWait(): Promise<void> {
 	}
 }
 
-/** Posts undo's action with its data, as SvelteKit's enhance posts a form action, and returns the answer as it does. */
+/**
+ * Posts undo's action with its data, as SvelteKit's enhance posts a form action, and returns the answer as it does,
+ * but for a refusal: an Undo has no form to open again, so that is an error.
+ */
 async function postUndo(undo: SavedUndo): Promise<ActionResult> {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(undo.data ?? {})) body.set(name, value);
@@ -178,7 +181,8 @@ async function postUndo(undo: SavedUndo): Promise<ActionResult> {
 		});
 		status = res.status;
 		const answer = (await res.json()) as ActionResult;
-		return answer.type === 'error' || answer.type === 'failure' ? { ...answer, status } : answer;
+		if (answer.type === 'failure') return { type: 'error', status, error: { status, message: '' } };
+		return answer.type === 'error' ? { ...answer, status } : answer;
 	} catch {
 		return { type: 'error', error: { status, message: '' } };
 	}

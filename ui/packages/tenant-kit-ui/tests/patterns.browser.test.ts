@@ -484,6 +484,14 @@ describe('DrawerHost and FormSheet', () => {
 			await vi.waitFor(() => expect(kit.refreshes).toBe(2));
 		});
 
+		it('a refused undo has no form to open again', async () => {
+			kit.result = { type: 'redirect', status: 303, location: '/items' };
+			answers(() => Response.json({ type: 'failure', status: 409 }, { status: 409 }));
+			await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect.element(page.getByText(`Couldn't save. ${SERVER_ERROR}`)).toBeVisible();
+		});
+
 		for (const [what, lost] of [
 			['no answer', () => Promise.reject(new TypeError('Failed to fetch'))],
 			['a proxy answered', async () => new Response('<h1>Bad Gateway</h1>', { status: 502 })],

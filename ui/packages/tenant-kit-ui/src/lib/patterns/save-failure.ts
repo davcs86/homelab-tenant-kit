@@ -25,6 +25,7 @@ const SERVER_ERROR: SaveFailure = {
 	title,
 	sentence: SENTENCES.notSavedServerError
 };
+const NOT_ACCEPTED: Told = { title, sentence: SENTENCES.notAccepted };
 const NO_ANSWER: SaveFailure = {
 	outcome: 'no-answer',
 	title: 'No answer.',
@@ -72,12 +73,13 @@ export function unanswered(result: ActionResult, online: boolean): boolean {
 }
 
 /**
- * What a toast says of an answer whose form is not on the page: undefined for a save. A refusal's own words have no
- * place in a toast.
+ * What a toast says of an answer whose form the person has left: undefined for a save. A refusal's own words need the
+ * form they are about.
  */
 export function awayFailure(result: ActionResult, online: boolean): Told | undefined {
 	if (unanswered(result, online)) return NO_ANSWER;
-	return result.type === 'failure' ? SERVER_ERROR : saveFailure(result, online);
+	if (result.type !== 'failure') return saveFailure(result, online);
+	return result.status < 500 ? NOT_ACCEPTED : SERVER_ERROR;
 }
 
 /** Asks who is signed in now, before a save goes on after the session ended: undefined when `username` is back. */
