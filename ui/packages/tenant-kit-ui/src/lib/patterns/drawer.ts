@@ -144,11 +144,12 @@ export function closeDrawer(): Promise<void> {
 	return (closing ??= goBack().finally(() => (closing = undefined)));
 }
 
-let opening: { href: string } | undefined;
+let opening: { href: string; from: string } | undefined;
+const shownPage = () => page.url.pathname + page.url.search;
 
 /**
- * Runs `open` for a tap on a link to a sheet; a tap while the same link's sheet still opens does nothing. After its load
- * `open` awaits `latest`: false once another link was tapped. It waits for a sheet on its way out, whose Back would take this one.
+ * Runs `open` for a tap on a link to a sheet, but not again while that sheet still opens. After its load `open` awaits
+ * `latest`: false once another link was tapped or the page was left. It first waits for a sheet that still closes.
  */
 export async function openOnce(
 	href: string,
@@ -156,12 +157,13 @@ export async function openOnce(
 ): Promise<void> {
 	// The address is the sheet's before the sheet lies over its link, and until a sheet on its way out has gone.
 	const shown = !closing && new URL(href, location.href).href === location.href;
-	if (opening?.href === href || shown) return;
-	const mine = (opening = { href });
+	const from = shownPage();
+	if ((opening?.href === href && opening.from === from) || shown) return;
+	const mine = (opening = { href, from });
 	try {
 		await open(async () => {
 			await closing;
-			return opening === mine;
+			return opening === mine && shownPage() === from;
 		});
 	} finally {
 		if (opening === mine) opening = undefined;

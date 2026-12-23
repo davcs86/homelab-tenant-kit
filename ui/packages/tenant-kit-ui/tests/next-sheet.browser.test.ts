@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import type { ActionResult } from '$app/forms';
 import { SENTENCES, toast } from '../src/lib/index.js';
-import { kit } from './app/kit.svelte.js';
+import { kit, page as appPage } from './app/kit.svelte.js';
 import LateAnswerHarness from './fixtures/LateAnswerHarness.svelte';
 import OwnListHarness from './fixtures/OwnListHarness.svelte';
 import { late } from './fixtures/late.svelte.js';
 import { closeAnyDrawer, renderInMain } from './render.js';
 
 const STORED: ActionResult = { type: 'redirect', status: 303, location: '/items' };
+const home = appPage.url.href;
 const soon = () => new Promise((resolve) => setTimeout(resolve, 100));
 const sheet = (name: string) => page.getByRole('dialog', { name });
 
@@ -44,6 +45,7 @@ const openIn = async (list: Component) => {
 afterEach(async () => {
 	vi.restoreAllMocks();
 	await closeAnyDrawer();
+	appPage.url.href = home;
 	vi.unstubAllGlobals();
 });
 
@@ -208,6 +210,44 @@ describe('a tap while a sheet still loads', () => {
 			await userEvent.keyboard('{Escape}');
 			await soon();
 			expect(page.getByRole('dialog').elements()).toEqual([]);
+		});
+
+		for (const [where, go] of [
+			['another page', () => kit.leave('/elsewhere')],
+			['the same page with another search', () => (appPage.url.search = '?q=b')]
+		] as const) {
+			it(`${whose}: does not open over ${where}, where its next tap is a new one`, async () => {
+				const letGo = await holdLoads();
+				tap('Add item');
+				await go();
+				letGo('Add item');
+				await soon();
+				expect(page.getByRole('dialog').elements()).toEqual([]);
+				tap('Add item');
+				letGo('Add item');
+				await expect.element(sheet('Add item')).toBeVisible();
+			});
+
+			it(`${whose}: tapped again on ${where} while it still loads, it opens once`, async () => {
+				const letGo = await holdLoads();
+				tap('Add item');
+				await go();
+				tap('Add item');
+				expect(kit.preloads).toHaveLength(2);
+				letGo('Add item');
+				await expect.element(sheet('Add item')).toBeVisible();
+				await userEvent.keyboard('{Escape}');
+				await soon();
+				expect(page.getByRole('dialog').elements()).toEqual([]);
+			});
+		}
+
+		it(`${whose}: opens when only the hash changed`, async () => {
+			const letGo = await holdLoads();
+			tap('Add item');
+			appPage.url.hash = '#more';
+			letGo('Add item');
+			await expect.element(sheet('Add item')).toBeVisible();
 		});
 	}
 
