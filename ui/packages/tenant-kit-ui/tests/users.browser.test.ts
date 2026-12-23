@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import type { ComponentProps } from 'svelte';
 import { render } from 'vitest-browser-svelte';
-import { toast } from '../src/lib/index.js';
+import { SENTENCES, saveFailure, toast } from '../src/lib/index.js';
 import UsersScreen from '../src/lib/screens/UsersScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
@@ -12,6 +13,8 @@ const users = [
 	{ id: 'u2', username: 'test-viewer', roles: ['viewer'], disabled: true }
 ];
 const roles = ['admin', 'viewer'];
+
+type Props = ComponentProps<typeof UsersScreen>;
 
 function callbacks() {
 	return {
@@ -24,30 +27,197 @@ function callbacks() {
 	};
 }
 
+/** Opens every user's row: the actions are in it (KIT-01). */
+const openRows = () => {
+	for (const summary of document.querySelectorAll<HTMLElement>('li summary')) summary.click();
+};
+
+async function renderOpen(props: Props) {
+	const screen = await renderInMain(UsersScreen, props);
+	openRows();
+	return screen;
+}
+
+const LOCKED_OUT =
+	'That change would leave no one able to manage users. Give another user that permission first.';
+
+describe('UsersScreen rows (KIT-01, KIT-17, KIT-33)', () => {
+	const summaryOf = (username: string) =>
+		[...document.querySelectorAll<HTMLElement>('li summary')].find((el) =>
+			el.textContent!.includes(username)
+		)!;
+	const rowOf = (username: string) => summaryOf(username).closest('details')!;
+
+	it('a closed row says who, with which roles, and only Disabled as a status; the list is one card in the left column', async () => {
+		const screen = await renderInMain(UsersScreen, {
+			users: [
+				{ ...users[0], roles: ['admin', 'viewer'], sso: true },
+				users[1],
+				{ id: 'u3', username: 'test-none', roles: [], disabled: false }
+			],
+			roles,
+			...callbacks()
+		});
+		const list = screen.getByRole('list', { name: 'Users' });
+		expect(list.element().closest('[data-slot="page-main"]')).not.toBeNull();
+		const text = (username: string) => summaryOf(username).textContent!.replace(/\s+/g, ' ').trim();
+		expect(text('test-admin')).toBe('test-admin admin, viewer Single sign-on');
+		expect(text('test-viewer')).toBe('test-viewer viewer Disabled');
+		expect(text('test-none')).toBe('test-none No roles');
+		expect(summaryOf('test-none').getBoundingClientRect().height).toBeGreaterThanOrEqual(60);
+		await expect
+			.element(screen.getByRole('button', { name: 'Disable test-admin' }))
+			.not.toBeInTheDocument();
+		// No card stands in the card.
+		expect(getComputedStyle(rowOf('test-none')).borderWidth).toBe('0px');
+		await expectNoAxeViolations();
+	});
+
+	for (const [width, size] of [
+		[360, ''],
+		[390, '200%'],
+		[1280, '']
+	] as const) {
+		it(`an open row holds that user's actions, all in view, at ${width} px ${size}`, async () => {
+			await page.viewport(width, 800);
+			document.documentElement.style.fontSize = size;
+			try {
+				const screen = await renderInMain(UsersScreen, {
+					users: [
+						{ ...users[0], username: 'a-user-with-a-long-name-of-its-own', sso: true },
+						users[1]
+					],
+					roles,
+					onUnlink: vi.fn(),
+					relinkHref: () => '/relink',
+					...callbacks()
+				});
+				summaryOf('a-user-with').click();
+				const disable = screen.getByRole('button', { name: /^Disable a-user-with/ });
+				await expect.element(disable).toBeVisible();
+				const card = screen.getByRole('list', { name: 'Users' }).element().getBoundingClientRect();
+				const actions = [...rowOf('a-user-with').querySelectorAll<HTMLElement>('button, a')];
+				expect(actions.map((el) => el.textContent!.trim())).toEqual([
+					'Roles',
+					'Reset password',
+					'Change single sign-on',
+					'Unlink single sign-on',
+					'Disable'
+				]);
+				for (const el of actions) {
+					const box = el.getBoundingClientRect();
+					expect(box.height).toBeGreaterThanOrEqual(48);
+					expect(box.left).toBeGreaterThanOrEqual(card.left);
+					expect(box.right).toBeLessThanOrEqual(card.right);
+				}
+				expect(document.documentElement.scrollWidth).toBe(width);
+				await expectNoAxeViolations();
+			} finally {
+				document.documentElement.style.fontSize = '';
+				await page.viewport(414, 896);
+			}
+		});
+	}
+
+	it('a refused Disable is said in its row, above the buttons, and the row comes into view', async () => {
+		const many = Array.from({ length: 30 }, (_, i) => ({
+			id: `m${i}`,
+			username: `test-${i}-user`,
+			roles: [],
+			disabled: false
+		}));
+		const screen = await renderInMain(UsersScreen, { users: many, roles, ...callbacks() });
+		for (const refusal of [
+			{ refusedId: 'm25', lockedOut: true, said: LOCKED_OUT },
+			{
+				refusedId: 'm2',
+				disableError: 'Could not reach the app.',
+				said: 'Could not reach the app.'
+			},
+			{ refusedId: 'm28', enableError: 'The change failed', said: 'The change failed' },
+			// What saveFailure returned, with the step it offers.
+			{
+				refusedId: 'm9',
+				disableError: saveFailure(
+					{ type: 'error', status: 401, error: { status: 401, message: '' } },
+					true
+				),
+				said: `Couldn't save. ${SENTENCES.signedOut} Sign in`
+			}
+		]) {
+			const { said, ...props } = refusal;
+			await screen.rerender({ lockedOut: false, disableError: undefined, enableError: undefined });
+			await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+			await screen.rerender(props);
+			const alert = screen.getByRole('alert');
+			await expect.element(alert).toHaveTextContent(said);
+			const row = rowOf(many[Number(refusal.refusedId.slice(1))].username);
+			expect(row.contains(alert.element())).toBe(true);
+			expect(alert.element().compareDocumentPosition(row.querySelector('button')!)).toBe(
+				Node.DOCUMENT_POSITION_FOLLOWING
+			);
+			await expect.element(alert).toBeInViewport({ ratio: 1 });
+		}
+		await expect
+			.element(screen.getByRole('alert').getByRole('link', { name: 'Sign in' }))
+			.toBeVisible();
+	});
+
+	it('an open row stays open when the list is loaded again, and one that was closed stays closed', async () => {
+		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+		// The browser tells of a toggle a task after the click.
+		const toggle = () =>
+			new Promise((told) => {
+				rowOf('test-admin').addEventListener('toggle', told, { once: true });
+				summaryOf('test-admin').click();
+			});
+		await toggle();
+		await screen.rerender({ users: users.map((u) => ({ ...u, disabled: true })) });
+		await expect.element(screen.getByRole('button', { name: 'Enable test-admin' })).toBeVisible();
+		expect(rowOf('test-viewer').open).toBe(false);
+		await toggle();
+		await screen.rerender({ users: users.map((u) => ({ ...u })) });
+		expect(rowOf('test-admin').open).toBe(false);
+	});
+
+	it('the answer to a post without JavaScript arrives with that row open', async () => {
+		await renderInMain(UsersScreen, {
+			users,
+			roles,
+			refusedId: 'u1',
+			lockedOut: true,
+			...callbacks()
+		});
+		expect(rowOf('test-admin').open).toBe(true);
+		expect(rowOf('test-viewer').open).toBe(false);
+	});
+
+	it('a refusal without its user, or about one who is gone, stays above the list', async () => {
+		const screen = await renderInMain(UsersScreen, {
+			users,
+			roles,
+			lockedOut: true,
+			...callbacks()
+		});
+		const alert = screen.getByRole('alert');
+		await expect.element(alert).toHaveTextContent(LOCKED_OUT);
+		expect(alert.element().closest('li')).toBeNull();
+		await screen.rerender({ refusedId: 'gone' });
+		await expect.element(alert).toHaveTextContent(LOCKED_OUT);
+	});
+});
+
 describe('UsersScreen', () => {
 	it('renders the users from props and passes axe', async () => {
-		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+		const screen = await renderOpen({ users, roles, ...callbacks() });
 		await expect.element(screen.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
-		const rows = screen.getByRole('row');
-		expect(rows.elements()).toHaveLength(3);
-		const cells = (username: string) =>
-			[
-				...screen
-					.getByRole('rowheader', { name: username, exact: true })
-					.element()
-					.closest('tr')!
-					.querySelectorAll('td')
-			]
-				.slice(0, 2)
-				.map((el) => el.textContent?.trim());
-		expect(cells('test-admin')).toEqual(['admin', 'Active']);
-		expect(cells('test-viewer')).toEqual(['viewer', 'Disabled']);
+		expect(document.querySelectorAll('li details')).toHaveLength(2);
 		await expectNoAxeViolations();
 	});
 
 	it('without local accounts offers only enabling and disabling', async () => {
 		const cb = callbacks();
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users,
 			roles,
 			localAccounts: false,
@@ -63,7 +233,7 @@ describe('UsersScreen', () => {
 	// Kit v1.5.4: with no Add user, the screen says where people are added instead.
 	it('says where people are added only when it cannot add them', async () => {
 		const note = 'People are added in the directory.';
-		const without = await renderInMain(UsersScreen, {
+		const without = await renderOpen({
 			users,
 			roles,
 			localAccounts: false,
@@ -76,7 +246,7 @@ describe('UsersScreen', () => {
 		await expectNoAxeViolations();
 		without.unmount();
 
-		const local = await renderInMain(UsersScreen, {
+		const local = await renderOpen({
 			users,
 			roles,
 			directoryNote: note,
@@ -88,7 +258,7 @@ describe('UsersScreen', () => {
 
 	it('disables an active user and enables a disabled one', async () => {
 		const cb = callbacks();
-		const screen = await renderInMain(UsersScreen, { users, roles, ...cb });
+		const screen = await renderOpen({ users, roles, ...cb });
 		await screen.getByRole('button', { name: 'Disable test-admin' }).click();
 		await screen.getByRole('button', { name: 'Enable test-viewer' }).click();
 		expect(cb.onDisable).toHaveBeenCalledExactlyOnceWith('u1');
@@ -97,7 +267,7 @@ describe('UsersScreen', () => {
 
 	it('assigns and revokes roles from the roles dialog, by keyboard', async () => {
 		const cb = callbacks();
-		const screen = await renderInMain(UsersScreen, { users, roles, ...cb });
+		const screen = await renderOpen({ users, roles, ...cb });
 		await screen.getByRole('button', { name: 'Edit roles for test-admin' }).click();
 		const dialog = screen.getByRole('dialog', { name: 'Roles for test-admin' });
 		await expect.element(dialog).toBeVisible();
@@ -113,7 +283,7 @@ describe('UsersScreen', () => {
 
 	it('creates a user with a password entered twice', async () => {
 		const cb = callbacks();
-		const screen = await renderInMain(UsersScreen, { users, roles, ...cb });
+		const screen = await renderOpen({ users, roles, ...cb });
 		await screen.getByRole('button', { name: 'Add user' }).click();
 		const dialog = screen.getByRole('dialog', { name: 'Add user' });
 		await expect
@@ -145,7 +315,7 @@ describe('UsersScreen', () => {
 
 	it('resets a password', async () => {
 		const cb = callbacks();
-		const screen = await renderInMain(UsersScreen, { users, roles, ...cb });
+		const screen = await renderOpen({ users, roles, ...cb });
 		await screen.getByRole('button', { name: 'Reset password for test-viewer' }).click();
 		const dialog = screen.getByRole('dialog', { name: 'Reset password for test-viewer' });
 		await expect
@@ -160,7 +330,7 @@ describe('UsersScreen', () => {
 
 	it('shows the error and the busy state', async () => {
 		const cb = callbacks();
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users,
 			roles,
 			disableError: 'The user could not be disabled.',
@@ -179,7 +349,7 @@ describe('UsersScreen', () => {
 	});
 
 	it('shows each error with its own action only', async () => {
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users,
 			roles,
 			disableError: 'Disable failed.',
@@ -214,7 +384,7 @@ describe('UsersScreen', () => {
 	});
 
 	it('shows the lock-out refusal as its own message, where the change was made', async () => {
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users,
 			roles,
 			lockedOut: true,
@@ -234,7 +404,7 @@ describe('UsersScreen', () => {
 
 	it('a failed create keeps the dialog open with every field; success closes and clears it', async () => {
 		const cb = callbacks();
-		const screen = await renderInMain(UsersScreen, { users, roles, ...cb });
+		const screen = await renderOpen({ users, roles, ...cb });
 		await screen.getByRole('button', { name: 'Add user' }).click();
 		const dialog = screen.getByRole('dialog', { name: 'Add user' });
 		await dialog.getByLabelText('Username').fill('test-new');
@@ -267,7 +437,7 @@ describe('UsersScreen', () => {
 
 	it('a failed reset keeps the dialog open with both passwords; success closes it', async () => {
 		const cb = callbacks();
-		const screen = await renderInMain(UsersScreen, { users, roles, ...cb });
+		const screen = await renderOpen({ users, roles, ...cb });
 		await screen.getByRole('button', { name: 'Reset password for test-viewer' }).click();
 		const dialog = screen.getByRole('dialog', { name: 'Reset password for test-viewer' });
 		await dialog.getByLabelText('New password').fill('pass-3');
@@ -287,7 +457,7 @@ describe('UsersScreen', () => {
 
 	it('a role checkbox follows the users prop, not the click', async () => {
 		const cb = callbacks();
-		const screen = await renderInMain(UsersScreen, { users, roles, ...cb });
+		const screen = await renderOpen({ users, roles, ...cb });
 		await screen.getByRole('button', { name: 'Edit roles for test-admin' }).click();
 		const dialog = screen.getByRole('dialog', { name: 'Roles for test-admin' });
 		const viewer = dialog.getByRole('checkbox', { name: 'viewer' });
@@ -305,9 +475,9 @@ describe('UsersScreen', () => {
 	});
 
 	it('with no users, an empty state holds the one Add user (KIT-18)', async () => {
-		const screen = await renderInMain(UsersScreen, { users: [], roles, ...callbacks() });
+		const screen = await renderOpen({ users: [], roles, ...callbacks() });
 		await expect.element(screen.getByText('No users yet')).toBeVisible();
-		await expect.element(screen.getByRole('table')).not.toBeInTheDocument();
+		await expect.element(screen.getByRole('list', { name: 'Users' })).not.toBeInTheDocument();
 		const add = screen.getByRole('button', { name: 'Add user' });
 		expect(add.elements()).toHaveLength(1);
 		expect(add.element().closest('[data-slot="empty-state"]')).not.toBeNull();
@@ -326,7 +496,7 @@ describe('UsersScreen', () => {
 	});
 
 	it('passwords leave the reset dialog when it closes on success', async () => {
-		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+		const screen = await renderOpen({ users, roles, ...callbacks() });
 		const open = () =>
 			screen.getByRole('button', { name: 'Reset password for test-viewer' }).click();
 		await open();
@@ -345,7 +515,7 @@ describe('UsersScreen', () => {
 
 	for (const how of ['Escape', 'the close button']) {
 		it(`passwords leave the add user dialog when it is dismissed with ${how}`, async () => {
-			const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+			const screen = await renderOpen({ users, roles, ...callbacks() });
 			await screen.getByRole('button', { name: 'Add user' }).click();
 			const dialog = screen.getByRole('dialog', { name: 'Add user' });
 			await dialog.getByLabelText('Password', { exact: true }).fill('pass-4');
@@ -367,7 +537,7 @@ describe('UsersScreen with its pages', () => {
 	};
 
 	it('Add user and Reset password are links that open their pages in a sheet', async () => {
-		const screen = await renderInMain(UsersScreen, { users, roles, ...pages, ...callbacks() });
+		const screen = await renderOpen({ users, roles, ...pages, ...callbacks() });
 		const add = screen.getByRole('link', { name: 'Add user' });
 		await expect.element(add).toHaveAttribute('href', '/admin/users/new');
 		await expect.element(add).toHaveAttribute('data-drawer', 'Add user');
@@ -383,7 +553,7 @@ describe('UsersScreen with its pages', () => {
 	});
 
 	it('without local accounts there is no Add user and no Reset password link', async () => {
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users,
 			roles,
 			localAccounts: false,
@@ -399,7 +569,7 @@ describe('UsersScreen with its pages', () => {
 
 describe('UsersScreen without JavaScript', () => {
 	it('Disable and Enable are forms that post the user to their actions', async () => {
-		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+		const screen = await renderOpen({ users, roles, ...callbacks() });
 		const form = (name: string) => screen.getByRole('button', { name }).element().closest('form')!;
 		const disable = form('Disable test-admin');
 		expect(disable.method).toBe('post');
@@ -413,7 +583,7 @@ describe('UsersScreen without JavaScript', () => {
 	});
 
 	it('a disable that went through shows with Undo, a form that enables the user', async () => {
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users: [{ ...users[0], disabled: true }, users[1]],
 			roles,
 			toggled: { id: 'u1', disabled: true },
@@ -443,6 +613,8 @@ describe('UsersScreen disable and enable', () => {
 		await render(ToasterHarness);
 		const cb = callbacks();
 		const screen = render(UsersScreen, { users, roles, ...cb });
+		await screen;
+		openRows();
 		await (await screen).getByRole('button', { name: 'Disable test-admin' }).click();
 		expect(cb.onDisable).toHaveBeenCalledExactlyOnceWith('u1');
 		expect(cb.onEnable).not.toHaveBeenCalled();
@@ -470,8 +642,9 @@ describe('UsersScreen disable and enable', () => {
 			onEnable: vi.fn().mockResolvedValue(true)
 		};
 		const screen = await render(UsersScreen, { users: [last], roles, ...cb });
+		openRows();
 		const disable = screen.getByRole('button', { name: 'Disable test-told' });
-		const said = page.getByRole('listitem').filter({ hasText: 'test-told' });
+		const said = page.getByRole('listitem').filter({ hasText: /test-told (dis|en)abled/ });
 		// Not stored: no toast, also not when the list shows it later.
 		await disable.click();
 		await screen.rerender({ users: [{ ...last, disabled: true }] });
@@ -488,19 +661,22 @@ describe('UsersScreen disable and enable', () => {
 		// A user no other test disables, so no earlier toast can stand in for this one.
 		const last = { id: 'u9', username: 'test-last', roles: ['admin'], disabled: false };
 		const screen = await render(UsersScreen, { users: [last], roles, ...callbacks() });
+		openRows();
 		await screen.getByRole('button', { name: 'Disable test-last' }).click();
 		await screen.rerender({ lockedOut: true });
 		await screen.rerender({ users: [{ ...last, disabled: true }] });
 		await expect.element(screen.getByRole('alert')).toMatchTextContent(/would leave no one/);
 		toast('Settled');
 		await expect.element(page.getByRole('listitem').filter({ hasText: 'Settled' })).toBeVisible();
-		expect(page.getByRole('listitem').filter({ hasText: 'test-last' }).elements()).toHaveLength(0);
+		expect(
+			page.getByRole('listitem').filter({ hasText: 'test-last disabled' }).elements()
+		).toHaveLength(0);
 	});
 });
 
 describe('UsersScreen sheets', () => {
 	it('the roles sheet: 44 px rows, a 56 px Done, and focus back on Edit roles when it closes', async () => {
-		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+		const screen = await renderOpen({ users, roles, ...callbacks() });
 		const edit = screen.getByRole('button', { name: 'Edit roles for test-admin' });
 		await edit.click();
 		const sheet = screen.getByRole('dialog', { name: 'Roles for test-admin' });
@@ -524,7 +700,7 @@ describe('UsersScreen sheets', () => {
 	});
 
 	it('Add user is a sheet with 56 px Add user and Cancel; Cancel closes it and returns focus', async () => {
-		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
+		const screen = await renderOpen({ users, roles, ...callbacks() });
 		const add = screen.getByRole('button', { name: 'Add user' });
 		await add.click();
 		const sheet = screen.getByRole('dialog', { name: 'Add user' });
@@ -551,7 +727,7 @@ describe('UsersScreen single sign-on', () => {
 	});
 
 	it('offers Unlink and Change single sign-on only for a user who signs in with it', async () => {
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users: ssoUsers,
 			roles,
 			relinkHref,
@@ -583,7 +759,7 @@ describe('UsersScreen single sign-on', () => {
 	});
 
 	it('without onUnlink and relinkHref there is neither action', async () => {
-		const screen = await renderInMain(UsersScreen, { users: ssoUsers, roles, ...callbacks() });
+		const screen = await renderOpen({ users: ssoUsers, roles, ...callbacks() });
 		await expect.element(screen.getByRole('button', { name: 'Disable test-admin' })).toBeVisible();
 		expect(
 			screen.getByRole('button', { name: 'Unlink single sign-on for test-admin' }).elements()
@@ -595,7 +771,7 @@ describe('UsersScreen single sign-on', () => {
 
 	it('Unlink is an alert dialog, the consequence first; Cancel closes it and returns focus', async () => {
 		const onUnlink = vi.fn();
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users: ssoUsers,
 			roles,
 			...callbacks(),
@@ -641,7 +817,7 @@ describe('UsersScreen single sign-on', () => {
 	}
 
 	it('a refused unlink stays in its dialog, with its error or the lock-out', async () => {
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users: ssoUsers,
 			roles,
 			...callbacks(),
@@ -670,6 +846,7 @@ describe('UsersScreen single sign-on', () => {
 			...callbacks(),
 			onUnlink: vi.fn()
 		});
+		openRows();
 		const dialog = await openUnlink(screen);
 		await screen.rerender({ unlinked: true });
 		await expect.element(dialog).not.toBeInTheDocument();
@@ -687,7 +864,7 @@ describe('UsersScreen single sign-on', () => {
 	});
 
 	it('without JavaScript Unlink posts the user, and confirmUnlink asks on the page', async () => {
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users: ssoUsers,
 			roles,
 			...callbacks(),
@@ -726,7 +903,7 @@ describe('UsersScreen single sign-on', () => {
 	});
 
 	it('an unlink that went through without JavaScript is said on the page', async () => {
-		const screen = await renderInMain(UsersScreen, {
+		const screen = await renderOpen({
 			users: [{ ...ssoUsers[0], sso: false }, users[1]],
 			roles,
 			...callbacks(),

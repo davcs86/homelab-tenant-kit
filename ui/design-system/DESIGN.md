@@ -76,7 +76,9 @@ apply.
   nav is 225 px wide (200 content + 12 px padding each side + 1 px border); the main area takes the rest. At ≥ 1280
   the content becomes a fixed two-column block (§2.1); there are no fluid multi-column dashboards.
 - **Frame.** `main` is the scroll container (`role="main"`); the tab bar or side nav is `role="navigation"` named
-  "Primary"; only one of the two is in the accessibility tree at a time. `AppShell` draws both.
+  "Primary"; only one of the two is in the accessibility tree at a time. `AppShell` draws both. The exception is
+  `bare`: no side nav, tab bar or header row, only while one timed activity runs and is used at a glance (a ride, a
+  round); the screen then shows its own way out and the sync status itself _(UX audit, 2026-12-23)_.
 - **Safe areas.** The tab bar has 10 px bottom padding plus the platform inset; sheets use `padding: 10px 16px 20px`
   plus the platform inset.
 - **Page padding.** `main` has padding `16 16 28` on phone and wide. Vertical rhythm: 18 px between sections on every
@@ -96,7 +98,8 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
   wide (≥ 1280, designed at 1280). Nothing changes below 1280.
 - **Fixed block.** At ≥ 1280 the content block beside the 225 px side nav is **920 px** wide (448 + 24 gap + 448),
   centred in the main area. It does not grow above 1280; extra width is empty margin. Columns are 448 px; row gap 18,
-  column gap 24. `main` padding is unchanged.
+  column gap 24. `main` padding is unchanged. Enlarged text widens the side nav; the two columns then narrow alike, so
+  the page never scrolls sideways at 200 % text _(UX audit, 2026-12-23)_.
 - **Left = the task, right = context.** The left column holds what the person came to do (the form, the list, the
   current state); the right column holds what supports it (optional fields, history, people, help). **Source order =
   reading order = tab order:** the left column is always earlier in the DOM; the layout never reorders with `order`
@@ -111,7 +114,7 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
 - **Sheets** keep their width (480 max); they are not split.
 - **Pages outside the shell** (sign in, set password, errors) stay one centred card.
 - **Implementation.** `@media (min-width: 1280px)` (Tailwind 4's `xl:`; token `--bp-wide`). Wrap the content in a
-  `class="grid xl:grid-cols-[448px_448px] xl:gap-x-6 xl:gap-y-[18px] xl:w-[920px] xl:mx-auto"` container; mark column
+  `class="grid xl:grid-cols-[repeat(2,minmax(0,448px))] xl:gap-x-6 xl:gap-y-[18px] xl:w-[920px] xl:max-w-full xl:mx-auto"` container; mark column
   wrappers `display: contents` below 1280 so the DOM is one flat column there. Forms use `xl:grid-rows-[auto_1fr]`
   with the optional group spanning two rows. Never use a container-width media query that depends on the side nav
   being present.
@@ -149,17 +152,21 @@ hidden. Do not pad them.
 ### 3.1 Primary
 
 - **Phone:** bottom tab bar: up to three entries marked `primary`, then More. 22 px icons, 12 px labels (floor).
-  Current item: `aria-current="page"`, primary colour.
+  Current item: `aria-current="page"`, primary colour, its icon in a pill with the look of a chosen row; More has the
+  same mark, and `aria-current="true"`, while the current page is in its sheet _(UX audit, 2026-12-23)_.
 - **Side nav (≥ 768, including wide):** the primary entries, a hairline, then every More entry inline, so each is one
   click. "More" does not exist at ≥ 768. _(owner decision: two fewer clicks.)_
 - **One source of both lists.** A single function (`navModel`) returns the tabs, the More list and the side list from
   one entry list (`NavEntry`), so the phone sheet and the side nav cannot drift. In the kit's shell the entries are
-  the kit's (Account, Access tokens, and Users and Roles for a person who may read users), then the tenant's own from
-  `ui/src/lib/nav.ts`, then Change theme, then **Sign out** (last). An entry only some roles may use is left out for
+  the tenant's own from `ui/src/lib/nav.ts`, then the kit's (Account, Access tokens, and Users and Roles for a person
+  who may read users), then Change theme, then **Sign out** (last): what is used daily stands first _(UX audit, 2026-12-23)_.
+  Every entry has an icon, or a dot in its place, so the column has no hole _(UX audit, 2026-12-23)_. An entry only some roles may use is left out for
   the others.
 - **Module on/off.** An entry for a module that is switched off for the subject is hidden only where the owner decided
   so. A page reached directly for a switched-off module MUST show its off state (section 8.5), never an empty list.
-- **Current page.** Nested routes of a section count as the section (an item form highlights its list's entry; where
+- **Current page.** In the side nav and in More the current entry has the look of a chosen row: `--accent` fill and
+  a 1 px `--primary` border, which carries it, since the fill alone is near the card's colour; hover is the fill
+  alone _(UX audit, 2026-12-23)_. Nested routes of a section count as the section (an item form highlights its list's entry; where
   sections nest, the closest one is current).
 - **Sign out.** Last entry in More and in the side nav, note "This device". A form POST to the sign-out route that
   clears the local session even if the API cannot be reached.
@@ -205,10 +212,12 @@ administration list): `h1` then a 1 px hairline instead of a subject line (`Page
 
 ### 3.4 Pages outside the shell
 
-Sign in, set password (invite and reset), 404 and 503 render with no tabs, header or switcher, so a failing API cannot
-break them. An administration surface separate from the app has its own sign-in and no app navigation. The kit renders
-sign in (`LoginScreen`) outside the shell; it renders no 404 or 503 page of its own yet (they arrive with the tenant
-slots of a later kit version).
+Sign in, set password (invite and reset), 404, 503 and 504 render with no tabs, header or switcher, so a failing API
+cannot break them. An administration surface separate from the app has its own sign-in and no app navigation. The kit renders
+sign in (`LoginScreen`) and the page of a failed request (`ErrorScreen`) outside the shell. A new tenant gets two error
+pages that are its own from then on: `src/routes/+error.svelte` draws `ErrorScreen`; `src/error.html` is what is left when
+the session check itself fails, before a page is chosen: the same card, in the device's own colours, with words that hold
+for every status. _(UX audit, 2026-12-23)_
 
 ## 4. Forms and sheets
 
@@ -410,8 +419,10 @@ person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 ### 8.3 Page states
 
 Every page defines: **normal**, **empty**, **module off**, **not found** (one page for unknown, no grant and wrong
-role, never revealing existence), **can't reach the server** (503, and 504, no answer from it _(UX audit, 2026-12-23)_: session kept, "Try again"). Pages outside the shell
-have their own copies.
+role, never revealing existence), **can't reach the server** (503, or 504 when no answer came: session kept, "Try
+again"). Pages outside the shell have their own copies. `ErrorScreen` has the words for each: 404 and 403 are one page;
+503 and 504 say that the person is still signed in; without a connection the page says so whatever the status is, and
+lists the screens that work offline. _(UX audit, 2026-12-23)_
 
 ### 8.4 Authentication outcomes
 
@@ -421,6 +432,11 @@ Blank fields are refused on the field. Used, expired and unknown links are one m
 valid. Ask the person who sent it for a new one.") with how long that kind of link lasts. No "show password" toggle,
 no "forgot password" link (a manager or an administrator issues reset links). The kit's `LoginScreen` follows the
 sign-in rule; the kit sends no links: an administrator sets a new password on the Reset password page.
+
+Change password states the rule for the new password as its hint and checks it before anything is sent, so the API's
+refusal is about the current one: "The current password is wrong", at that field _(UX audit, 2026-12-23)_. Where an account can be linked to
+single sign-on, Account says which it is: "This account is linked to single sign-on." with nothing to press, or what
+linking does and the button _(UX audit, 2026-12-23)_.
 
 ### 8.5 Module off
 

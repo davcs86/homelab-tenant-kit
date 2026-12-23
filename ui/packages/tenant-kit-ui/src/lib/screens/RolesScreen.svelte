@@ -9,7 +9,7 @@
 	import { EmptyState } from '../components/empty-state/index.js';
 	import * as Page from '../components/page/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
-	import * as Table from '../components/table/index.js';
+	import * as RowList from '../components/row-list/index.js';
 
 	let { roles }: RolesScreenProps = $props();
 
@@ -22,38 +22,27 @@
 		{#if roles.length === 0}
 			<EmptyState title="No roles are defined" />
 		{:else}
-			<Table.Root label="Roles">
-				<Table.Caption class="sr-only">Roles and their permissions</Table.Caption>
-				<Table.Header>
-					<Table.Row>
-						<Table.Head>Role</Table.Head>
-						<Table.Head>Permissions</Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each roles as role (role.name)}
-						<Table.Row>
-							<Table.Head scope="row" class="align-top font-medium text-foreground">
-								{role.name}
-							</Table.Head>
-							<Table.Cell>
-								<!-- One collapsible per role (COMPONENTS §5), open at first so the list reads at a glance; a
-							 native details element, so it folds without JavaScript. -->
-								<Collapsible.Root open class="min-w-48">
-									<Collapsible.Trigger>{count(role.permissions.length)}</Collapsible.Trigger>
-									<Collapsible.Content>
-										<ul class="flex flex-wrap gap-1">
-											{#each role.permissions as permission (permission)}
-												<li><Badge variant="outline">{permission}</Badge></li>
-											{/each}
-										</ul>
-									</Collapsible.Content>
-								</Collapsible.Root>
-							</Table.Cell>
-						</Table.Row>
-					{/each}
-				</Table.Body>
-			</Table.Root>
+			<RowList.Root aria-label="Roles">
+				{#each roles as role (role.name)}
+					<li>
+						<!-- Open at first, so the list reads at a glance. -->
+						<Collapsible.Root row open>
+							<Collapsible.Trigger>
+								<RowList.Text title={role.name}>
+									{#snippet detail()}{count(role.permissions.length)}{/snippet}
+								</RowList.Text>
+							</Collapsible.Trigger>
+							<Collapsible.Content>
+								<ul class="flex flex-wrap gap-1">
+									{#each role.permissions as permission (permission)}
+										<li><Badge variant="outline">{permission}</Badge></li>
+									{/each}
+								</ul>
+							</Collapsible.Content>
+						</Collapsible.Root>
+					</li>
+				{/each}
+			</RowList.Root>
 		{/if}
 	</Page.Main>
 	<Page.Aside>

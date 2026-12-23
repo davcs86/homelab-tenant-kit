@@ -365,6 +365,49 @@ describe('SyncSheet', () => {
 			.not.toBeInTheDocument();
 	});
 
+	it('"Update ready" is busy from the tap until onUpdate has settled, and is asked once', async () => {
+		const { store, outbox } = fakes([], idle);
+		let settle = () => {};
+		const onUpdate = vi.fn(() => new Promise<void>((resolve) => (settle = resolve)));
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: true,
+			onUpdate
+		});
+		const update = page
+			.getByRole('dialog', { name: 'Sync' })
+			.getByRole('button', { name: 'Update ready' });
+		await update.click();
+		await expect.element(update).toBeDisabled();
+		await expect.element(update).toHaveAttribute('aria-busy', 'true');
+		expect(onUpdate).toHaveBeenCalledOnce();
+		settle();
+		await expect.element(update).toBeEnabled();
+		await expect.element(update).toHaveAttribute('aria-busy', 'false');
+	});
+
+	it('says why an update waits instead of offering it while something holds the page', async () => {
+		const { store, outbox } = fakes([], idle);
+		const props = { open: true, outbox, store, names, onUpdate: vi.fn() };
+		const updateHeld = 'An update is ready. Finish your ride first.';
+		const screen = await renderInMain(SyncSheet, { ...props, updateReady: true, updateHeld });
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		const update = sheet.getByRole('button', { name: 'Update ready' });
+		await expect.element(sheet.getByText(updateHeld)).toBeVisible();
+		await expect.element(update).not.toBeInTheDocument();
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+		await screen.rerender({ updateHeld: undefined });
+		await expect.element(update).toBeVisible();
+		// Nothing waits: a hold alone says nothing.
+		await screen.rerender({ updateReady: false, updateHeld });
+		await expect.element(update).not.toBeInTheDocument();
+		await expect.element(sheet.getByText(updateHeld)).not.toBeInTheDocument();
+	});
+
 	it('warns that the browser may remove unsent changes only when storage is not persisted', async () => {
 		const { store, outbox } = fakes([entry({ id: 'a' })], status({ waiting: 1, persisted: false }));
 		await renderInMain(SyncSheet, {

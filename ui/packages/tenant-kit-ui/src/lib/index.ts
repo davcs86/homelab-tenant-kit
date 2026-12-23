@@ -22,6 +22,7 @@ export * as Page from './components/page/index.js';
 export * from './components/page-header/index.js';
 export * from './components/progress/index.js';
 export * as RadioGroup from './components/radio-group/index.js';
+export * as RowList from './components/row-list/index.js';
 export * from './components/separator/index.js';
 export * as Sheet from './components/sheet/index.js';
 export * from './components/spinner/index.js';
@@ -68,6 +69,7 @@ export {
 export { default as SetPasswordForm } from './patterns/SetPasswordForm.svelte';
 export { default as SsoSection, type SsoSectionProps } from './patterns/SsoSection.svelte';
 export { default as SsoOutcome } from './patterns/SsoOutcome.svelte';
+export { default as ErrorScreen, type ErrorScreenProps } from './screens/ErrorScreen.svelte';
 export { default as LoginScreen, type LoginScreenProps } from './screens/LoginScreen.svelte';
 export { default as AccountScreen, type AccountScreenProps } from './screens/AccountScreen.svelte';
 export { default as UsersScreen, type UsersScreenProps } from './screens/UsersScreen.svelte';

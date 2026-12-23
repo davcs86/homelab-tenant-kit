@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Alert, Button, Spinner, type NavEntry } from '@hom3lab/tenant-kit-ui';
+	import { Alert, Button, navIcons, Spinner, type NavEntry } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
 	import { left, offline, type Sync } from '../../lib/offline/client.js';
@@ -17,8 +17,8 @@
 	let sync = $state<Sync>();
 	const own: NavEntry[] = nav;
 	const entries = $derived([
-		{ href: '/account', label: 'Account' },
-		...own.filter((e) => e.permission === undefined || permissions.includes(e.permission))
+		...own.filter((e) => e.permission === undefined || permissions.includes(e.permission)),
+		{ href: '/account', label: 'Account', icon: navIcons.account }
 	]);
 
 	// Runs again when the store was left: the pages drawn on it go at once.

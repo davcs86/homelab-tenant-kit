@@ -2,6 +2,7 @@
 	import * as Sheet from '../sheet/index.js';
 	import { navKey, type NavItem } from './nav.js';
 	import { ACTION_ICON } from './icons.js';
+	import NavMark from './NavMark.svelte';
 
 	// The phone's More sheet: every entry that is not a tab, then Change theme and Sign out (COMPONENTS §9).
 	let {
@@ -20,16 +21,13 @@
 		onsignout: (e: MouseEvent) => void;
 	} = $props();
 
+	// The current row's border takes its pixel from the padding, so nothing in the row moves.
 	const ROW =
-		'flex min-h-14 w-full items-center gap-3 rounded-(--radius-control) px-3 text-left hover:bg-accent aria-[current=page]:text-primary';
+		'flex min-h-14 w-full items-center gap-3 rounded-(--radius-control) px-3 text-left hover:bg-accent aria-[current=page]:border aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:px-[calc(--spacing(3)-1px)] aria-[current=page]:text-accent-foreground';
 </script>
 
 {#snippet row(item: NavItem, note: string | undefined)}
-	{@const Icon = item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]}
-	{#if Icon}<Icon aria-hidden="true" class="size-5 shrink-0" />{:else}<span
-			aria-hidden="true"
-			class="size-5 shrink-0"
-		></span>{/if}
+	<NavMark icon={item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]} class="size-5" />
 	<span data-label class="flex-1 font-semibold">{item.label}</span>
 	{#if note}
 		<span class="text-(length:--font-size-secondary-sm) text-muted-foreground">{note}</span>

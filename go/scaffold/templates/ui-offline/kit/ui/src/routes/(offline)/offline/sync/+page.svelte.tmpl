@@ -6,6 +6,7 @@
 	import {
 		applyUpdate,
 		offline,
+		updateHeld,
 		updateReady,
 		type Offline
 	} from '../../../../lib/offline/client.js';
@@ -50,6 +51,7 @@
 		store={opened.store}
 		{names}
 		updateReady={$updateReady || reloadNeeded}
+		updateHeld={$updateHeld}
 		onUpdate={applyUpdate}
 	/>
 {/if}

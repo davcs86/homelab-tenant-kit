@@ -23,6 +23,9 @@
 	let busy = $state(false);
 	let saved = $state(false);
 	let error = $state<string[[if .HasLocal]] | SaveFailure[[end]]>();
+[[- if .HasLocal]]
+	let fieldErrors = $state.raw<{ current?: string; next?: string; confirm?: string }>();
+[[- end]]
 [[- if .HasSSO]]
 	let linking = $state(false);
 
@@ -43,11 +46,11 @@
 	async function changePassword(change: { current: string; next: string }) {
 		busy = true;
 		saved = false;
-		error = undefined;
+		error = fieldErrors = undefined;
 		const online = navigator.onLine;
 		const here = stillAt();
 		let status = 500;
-		let result: ActionResult<{ saved: boolean }, { message?: string }>;
+		let result: ActionResult<{ saved: boolean }, { message?: string; errors?: typeof fieldErrors }>;
 		try {
 			const body = new FormData();
 			body.set('current', change.current);
@@ -68,15 +71,18 @@
 		}
 		try {
 			const failure = saveFailure(result, online);
+			const refused = result.type === 'failure' ? result.data?.errors : undefined;
 			if (failure?.outcome === 'no-answer')
 				error = { ...failure, sentence: `${failure.sentence} ${SENTENCES.noAnswerPassword}` };
 			else if (failure) error = failure.offer ? failure : failure.sentence;
-			else if (result.type === 'failure') error = result.data?.message ?? 'The change failed';
+			else if (result.type === 'failure' && !refused) error = result.data?.message ?? 'The change failed';
 			// Somebody who has left stays where they are, and a toast says what became of it.
 			if (!(await here()) || left) {
-				if (error) toast.failure(error);
+				if (refused) toast.failure({ title: "Couldn't save.", sentence: SENTENCES.notAccepted });
+				else if (error) toast.failure(error);
 				else toast('Password changed');
 			} else if (result.type === 'success') saved = true;
+			else if (refused) fieldErrors = refused;
 			else if (!error) await applyAction(result);
 		} finally {
 			busy = false;
@@ -93,13 +99,14 @@
 	{busy}
 	saved={saved[[if .HasLocal]] || passwordForm(form)?.saved === true[[end]]}
 	error={error[[if .HasLocal]] ?? passwordForm(form)?.message[[end]]}[[if .HasLocal]]
-	fieldErrors={passwordForm(form)?.errors}[[end]]
+	fieldErrors={fieldErrors ?? passwordForm(form)?.errors}[[end]]
 	onChangePassword={[[if .HasLocal]]changePassword[[else]]() => {}[[end]]}[[if .HasLocal]]
 	action={passwordAction}[[end]]
 	passwordChange={data.passwordChange}
 	ssoLinkAvailable={data.ssoLink}
 	ssoLinkBusy={linking}
 	ssoLinked={data.ssoLinked}
+	ssoAccountLinked={data.ssoAccountLinked}
 	ssoLinkError={data.ssoLinkError}
 	onLinkSso={linkSso}
 	ssoLinkAction="/auth/link"
@@ -110,7 +117,7 @@
 	{busy}
 	saved={saved || passwordForm(form)?.saved === true}
 	error={error ?? passwordForm(form)?.message}
-	fieldErrors={passwordForm(form)?.errors}
+	fieldErrors={fieldErrors ?? passwordForm(form)?.errors}
 	onChangePassword={changePassword}
 	action={passwordAction}
 >

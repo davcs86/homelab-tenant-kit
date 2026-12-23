@@ -3,6 +3,7 @@ package scaffold
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -285,6 +286,49 @@ func TestUpgradeAddsRoleLossHookOnce(t *testing.T) {
 	}
 	if exists(t, dir, roleLossHook) {
 		t.Fatal("upgrade from v1.3.0 re-created the hook the tenant moved")
+	}
+}
+
+// errorPages are the tenant-owned error pages v1.7.0 added (UX audit 2026-12-23, KIT-03).
+var errorPages = []string{"ui/src/routes/+error.svelte", "ui/src/error.html"}
+
+// TestUpgradeAddsTheErrorPagesUnlessTheTenantHasThem: a tenant from before v1.7.0 gains the two pages, the bytes a new
+// tenant gets; one that has pages of its own keeps them, both or either.
+func TestUpgradeAddsTheErrorPagesUnlessTheTenantHasThem(t *testing.T) {
+	config := strings.Replace(baseConfig, "parts: [api]", "parts: [api, ui]", 1)
+	fresh := newRepo(t, config)
+	for _, own := range [][]string{nil, errorPages, errorPages[:1], errorPages[1:]} {
+		t.Run(fmt.Sprintf("own %v", own), func(t *testing.T) {
+			dir := newRepo(t, strings.Replace(config, "kit: v0.0.0", "kit: v1.6.0", 1))
+			for _, p := range errorPages { // not yet written by v1.6.0
+				if err := os.Remove(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
+					t.Fatal(err)
+				}
+			}
+			const mine = "<p>the tenant's own</p>\n"
+			for _, p := range own {
+				if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(p)), []byte(mine), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := Upgrade(context.Background(), dir, "v1.7.0"); err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range errorPages {
+				want := mine
+				if !slices.Contains(own, p) {
+					b, err := os.ReadFile(filepath.Join(fresh, filepath.FromSlash(p)))
+					if err != nil {
+						t.Fatal(err)
+					}
+					want = string(b)
+				}
+				got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
+				if err != nil || string(got) != want {
+					t.Errorf("after the upgrade %s: %v\n%s", p, err, got)
+				}
+			}
+		})
 	}
 }
 

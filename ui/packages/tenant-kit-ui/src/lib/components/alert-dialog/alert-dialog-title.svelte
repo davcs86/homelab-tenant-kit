@@ -12,6 +12,9 @@
 <AlertDialogPrimitive.Title
 	bind:ref
 	data-slot="alert-dialog-title"
-	class={cn('text-(length:--font-size-section) leading-tight font-heading', className)}
+	class={cn(
+		'text-(length:--font-size-section) leading-tight font-heading wrap-anywhere',
+		className
+	)}
 	{...restProps}
 />

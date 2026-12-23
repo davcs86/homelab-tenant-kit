@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import { onMount } from 'svelte';
 	import {
 		Alert,
 		Button,
@@ -40,6 +41,10 @@
 	const shown = $derived(created ?? answer?.created);
 	let copyResult = $state('');
 	let tokenInput = $state<HTMLInputElement | null>(null);
+	// Copy leads until it was used, since Done closes the only view of the token. The server draws Done filled.
+	let running = $state(false);
+	onMount(() => (running = true));
+	const copyLeads = $derived(running && !copyResult);
 
 	// A refusal or a failure is handled as on any sheet (savedAs); a created token stays in view, and the list under
 	// the sheet loads again when it closes.
@@ -110,12 +115,20 @@
 					<Input {...control} bind:ref={tokenInput} class="font-mono" readonly value={shown.token} />
 				{/snippet}
 			</Field>
-			<Button variant="outline" size="lg" onclick={() => copy(shown.token)}>Copy the token</Button>
+			<Button
+				variant={copyLeads ? 'default' : 'outline'}
+				size="lg"
+				onclick={() => copy(shown.token)}
+			>
+				Copy the token
+			</Button>
 			<p aria-live="polite" class="text-(length:--font-size-secondary-sm)">{copyResult}</p>
 			{#if embed}
-				<Button size="lg" onclick={done}>Done</Button>
+				<Button variant={copyLeads ? 'outline' : 'default'} size="lg" onclick={done}>Done</Button>
 			{:else}
-				<Button size="lg" href="/account/tokens">Done</Button>
+				<Button variant={copyLeads ? 'outline' : 'default'} size="lg" href="/account/tokens">
+					Done
+				</Button>
 			{/if}
 		</div>
 	{:else}

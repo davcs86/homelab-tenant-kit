@@ -42,10 +42,9 @@
 </script>
 
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import * as Alert from '../components/alert/index.js';
 	import * as AlertDialog from '../components/alert-dialog/index.js';
-	import { Badge } from '../components/badge/index.js';
 	import { Button } from '../components/button/index.js';
 	import * as Card from '../components/card/index.js';
 	import { Checkbox } from '../components/checkbox/index.js';
@@ -57,8 +56,8 @@
 	import { NativeSelect } from '../components/native-select/index.js';
 	import * as Page from '../components/page/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
+	import * as RowList from '../components/row-list/index.js';
 	import { Spinner } from '../components/spinner/index.js';
-	import * as Table from '../components/table/index.js';
 	import { toast } from '../components/toaster/toast.js';
 	import FailureAlert from '../patterns/FailureAlert.svelte';
 
@@ -95,6 +94,10 @@
 	let ttl = $state(30 * DAY);
 	let copyResult = $state('');
 	let tokenInput = $state<HTMLInputElement | null>(null);
+	// Copy leads until it was used, since Done closes the only view of the token. The server draws Done filled.
+	let running = $state(false);
+	onMount(() => (running = true));
+	const copyLeads = $derived(running && !copyResult);
 	let revoking = $state<Token | null>(null);
 
 	$effect(() => {
@@ -150,6 +153,9 @@
 	const CONSEQUENCE = 'Anything using this token loses access at once.';
 	const uid = $props.id();
 	const confirmTitle = `${uid}-confirm-revoke`;
+
+	/** The screen's own form, for an app without a Create token page. */
+	const ownForm = $derived(!newTokenHref && canCreate);
 </script>
 
 {#snippet errorAlert(message: string | SaveFailure | undefined)}
@@ -193,12 +199,23 @@
 								readonly
 								value={created.token}
 							/>
-							<Button variant="outline" onclick={() => copy(created.token)}>Copy the token</Button>
+							<Button
+								variant={copyLeads ? 'default' : 'outline'}
+								onclick={() => copy(created.token)}
+							>
+								Copy the token
+							</Button>
 						</div>
 					{/snippet}
 				</Field>
 				<p aria-live="polite" class="text-(length:--font-size-secondary-sm)">{copyResult}</p>
-				<Button class="self-start" onclick={() => onDismissCreated()}>Done</Button>
+				<Button
+					variant={copyLeads ? 'outline' : 'default'}
+					class="self-start"
+					onclick={() => onDismissCreated()}
+				>
+					Done
+				</Button>
 			</Alert.Description>
 		</Alert.Root>
 	{/if}
@@ -223,7 +240,7 @@
 				</Card.Content>
 			</Card.Root>
 		{/if}
-		{#if !newTokenHref && canCreate}
+		{#if ownForm}
 			<Card.Root>
 				<Card.Header>
 					<Card.Title>Create token</Card.Title>
@@ -282,57 +299,40 @@
 				/>
 			{/if}
 		{:else}
-			<Table.Root label="Access tokens">
-				<Table.Caption class="sr-only">Access tokens</Table.Caption>
-				<Table.Header>
-					<Table.Row>
-						<Table.Head>Name</Table.Head>
-						<Table.Head>Scopes</Table.Head>
-						<Table.Head>Expires</Table.Head>
-						<Table.Head><span class="sr-only">Actions</span></Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each tokens as token (token.id)}
-						<Table.Row>
-							<Table.Head scope="row" class="font-medium text-foreground">{token.name}</Table.Head>
-							<Table.Cell>
-								<ul class="flex flex-wrap gap-1">
-									{#each token.scopes as scope (scope)}
-										<li><Badge variant="outline">{scope}</Badge></li>
-									{/each}
-								</ul>
-							</Table.Cell>
-							<Table.Cell>
+			<RowList.Root aria-label="Access tokens">
+				{#each tokens as token (token.id)}
+					<RowList.Row title={token.name}>
+						{#snippet detail()}
+							<span>{token.scopes.join(', ')}</span>
+							<span>
+								Expires
 								<time datetime={token.expiresAt}>
 									{dateFormat.format(new Date(token.expiresAt))}
 								</time>
-							</Table.Cell>
-							<Table.Cell class="text-right">
-								<form
-									method="POST"
-									action={revokeAction}
-									class="contents"
-									onsubmit={(e) => askRevoke(e, token)}
-								>
-									<input type="hidden" name="id" value={token.id} />
-									<input type="hidden" name="name" value={token.name} />
-									<Button
-										type="submit"
-										variant="outline"
-										size="sm"
-										disabled={busy}
-										aria-label="Revoke {token.name}"
-										aria-haspopup="dialog"
-									>
-										Revoke
-									</Button>
-								</form>
-							</Table.Cell>
-						</Table.Row>
-					{/each}
-				</Table.Body>
-			</Table.Root>
+							</span>
+						{/snippet}
+						<form
+							method="POST"
+							action={revokeAction}
+							class="contents"
+							onsubmit={(e) => askRevoke(e, token)}
+						>
+							<input type="hidden" name="id" value={token.id} />
+							<input type="hidden" name="name" value={token.name} />
+							<Button
+								type="submit"
+								variant="outline"
+								size="sm"
+								disabled={busy}
+								aria-label="Revoke {token.name}"
+								aria-haspopup="dialog"
+							>
+								Revoke
+							</Button>
+						</form>
+					</RowList.Row>
+				{/each}
+			</RowList.Root>
 		{/if}
 	</Page.Main>
 </Page.Root>
@@ -351,8 +351,8 @@
 			</AlertDialog.Header>
 			{@render errorAlert(revokeError)}
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 				<Button variant="destructive" disabled={busy} onclick={revoke}>Revoke</Button>
+				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 			</AlertDialog.Footer>
 		</AlertDialog.Content>
 	{/if}

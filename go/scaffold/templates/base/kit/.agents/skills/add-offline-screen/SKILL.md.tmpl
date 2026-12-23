@@ -63,6 +63,10 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
   call. Keys are kept 90 days; the upload route refuses an entry created more than 89 days ago (`refused: expired`).
 - An upload is at most 50 entries and 56 000 bytes, so the UI's route in `platform-tenant.yml` keeps `body_limit:
   64KB` or more (the `platform-manifest` skill).
+- **A screen that runs something a reload would end** (a recording, a timer) calls `hold(sentence)` of
+  `lib/offline/client.ts` when it starts, and the release it returns when it stops. Until then the sync sheet says the
+  sentence in place of "Update ready", and no update reloads this tab. Name what runs: "An update is ready. Finish
+  your ride first." Without a sentence it is "An update is ready. You can apply it when you are done here."
 - An entry the API refuses stays on the device, shown in the sync sheet until the person discards it; one that fails
   on the server 5 times in a row is stuck and blocks the entries behind it. Network failures, timeouts and
   `unavailable` never count: an outage of any length loses nothing. The words are fixed (`PATTERNS.md` P15,

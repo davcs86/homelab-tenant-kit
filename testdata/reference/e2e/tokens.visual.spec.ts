@@ -6,6 +6,9 @@ import { admin, dialog, expect, hydrated, serverDatesAtFixedNow, signIn, test } 
 const KEPT = 'ci-deploy';
 const MADE = 'reports-export';
 
+const token = (page: Page, name: string) =>
+	page.getByRole('list', { name: 'Access tokens' }).getByText(name, { exact: true });
+
 async function revokeAll(page: Page) {
 	await hydrated(page, '/account/tokens');
 	const revoke = page.getByRole('button', { name: /^Revoke / });
@@ -13,7 +16,7 @@ async function revokeAll(page: Page) {
 		const name = (await revoke.first().getAttribute('aria-label'))!.slice('Revoke '.length);
 		const confirm = await dialog(page, () => revoke.first(), `Revoke ${name}?`, 'alertdialog');
 		await confirm.getByRole('button', { name: 'Revoke', exact: true }).click();
-		await expect(page.getByRole('rowheader', { name, exact: true })).toHaveCount(0);
+		await expect(token(page, name)).toHaveCount(0);
 	}
 }
 
@@ -39,7 +42,7 @@ test('tokens', async ({ page, capture }) => {
 			.getByRole('button', { name: 'Done' })
 			.click();
 		await hydrated(page, '/account/tokens');
-		await expect(page.getByRole('rowheader', { name: KEPT, exact: true })).toBeVisible();
+		await expect(token(page, KEPT)).toBeVisible();
 		await serverDatesAtFixedNow(page);
 		await capture('01-list');
 

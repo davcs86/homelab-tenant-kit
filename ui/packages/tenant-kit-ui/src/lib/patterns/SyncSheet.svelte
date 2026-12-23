@@ -15,6 +15,7 @@
 		store,
 		names,
 		updateReady,
+		updateHeld,
 		onUpdate
 	}: {
 		open?: boolean;
@@ -22,7 +23,10 @@
 		store: Store;
 		names: Record<string, string>;
 		updateReady: boolean;
-		onUpdate: () => void;
+		/** What to say in place of "Update ready", while the page runs something that a reload would end. */
+		updateHeld?: string;
+		/** The button is busy until what it returns has settled. */
+		onUpdate: () => void | Promise<void>;
 	} = $props();
 
 	// Entries that share a group, a state and a refusal are one row; the row's actions act on exactly the entries it shows.
@@ -36,6 +40,7 @@
 	let note = $state<{ key: string; text: string }>();
 	let title = $state<HTMLElement | null>(null);
 	let loads = 0;
+	let updating = $state(false);
 
 	const rows = $derived.by(() => {
 		const out: Row[] = [];
@@ -67,6 +72,15 @@
 			void load();
 		});
 	});
+
+	async function update(): Promise<void> {
+		updating = true;
+		try {
+			await onUpdate();
+		} finally {
+			updating = false;
+		}
+	}
 
 	const nameOf = (e: Entry) => names[e.method] ?? e.method;
 
@@ -145,8 +159,12 @@
 				<Alert.Description>The browser may remove unsent changes</Alert.Description>
 			</Alert.Root>
 		{/if}
-		{#if updateReady}
-			<Button variant="outline" onclick={onUpdate}>Update ready</Button>
+		{#if updateReady && updateHeld}
+			<p class="text-(length:--font-size-body) text-muted-foreground">{updateHeld}</p>
+		{:else if updateReady}
+			<Button variant="outline" disabled={updating} aria-busy={updating} onclick={update}>
+				Update ready
+			</Button>
 		{/if}
 		{#if phase === 'loading'}
 			<Spinner />
@@ -234,10 +252,10 @@
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 			<AlertDialog.Action variant="destructive" onclick={() => confirming && discard(confirming)}>
 				Discard
 			</AlertDialog.Action>
+			<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>

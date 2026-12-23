@@ -11,11 +11,48 @@ const tokens = [
 ];
 const scopes = ['report:read', 'report:write'];
 const DAY = 24 * 60 * 60;
+const token = (name: string) =>
+	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 describe('AccessTokensScreen', () => {
+	for (const width of [360, 390, 1280]) {
+		it(`a token is a row with Revoke in view, in one card, at ${width} px (KIT-02)`, async () => {
+			await page.viewport(width, 800);
+			try {
+				const screen = await renderInMain(AccessTokensScreen, {
+					tokens: [
+						...tokens,
+						{ ...tokens[0], id: 't2', name: 'a-token-with-a-long-name-of-its-own', scopes }
+					],
+					scopes,
+					onCreate: () => {},
+					onRevoke: () => {},
+					onDismissCreated: () => {}
+				});
+				const list = screen.getByRole('list', { name: 'Access tokens' });
+				expect(list.element().closest('[data-slot="page-main"]')).not.toBeNull();
+				const card = list.element().getBoundingClientRect();
+				const rows = list.getByRole('listitem').elements();
+				expect(rows).toHaveLength(2);
+				for (const row of rows) {
+					const revoke = row.querySelector('button')!.getBoundingClientRect();
+					const text = row.querySelector('[data-slot="row-list-text"]')!.getBoundingClientRect();
+					expect(revoke.height).toBe(48);
+					expect(revoke.right).toBeLessThanOrEqual(card.right);
+					// At the end of the row, beside the text.
+					expect(revoke.left).toBeGreaterThanOrEqual(text.right);
+					expect(revoke.top).toBeLessThan(text.bottom);
+				}
+				expect(document.documentElement.scrollWidth).toBe(width);
+			} finally {
+				await page.viewport(414, 896);
+			}
+		});
+	}
+
 	it('renders the tokens from props and passes axe', async () => {
 		const screen = await renderInMain(AccessTokensScreen, {
-			tokens,
+			tokens: [{ ...tokens[0], scopes }],
 			scopes,
 			onCreate: () => {},
 			onRevoke: () => {},
@@ -24,10 +61,11 @@ describe('AccessTokensScreen', () => {
 		await expect
 			.element(screen.getByRole('heading', { level: 1, name: 'Access tokens' }))
 			.toBeVisible();
-		const row = screen.getByRole('row', { name: /ci/ });
-		await expect.element(row.getByRole('listitem')).toHaveTextContent('report:read');
+		const row = screen.getByRole('listitem').filter({ hasText: 'ci' });
+		await expect.element(row.getByText('report:read, report:write')).toBeVisible();
+		await expect.element(row.getByText('Expires Jan 31, 2027')).toBeVisible();
 		await expect
-			.element(row.getByText('Jan 31, 2027'))
+			.element(row.getByText('Jan 31, 2027', { exact: true }))
 			.toHaveAttribute('datetime', '2027-01-31T00:00:00Z');
 		await expectNoAxeViolations();
 	});
@@ -86,8 +124,16 @@ describe('AccessTokensScreen', () => {
 		await expect.element(screen.getByLabelText('New token')).toHaveValue('tok-secret-value');
 		await expect.element(screen.getByText(/not shown again/)).toBeVisible();
 		await expectNoAxeViolations();
+		const fill = (name: string) =>
+			getComputedStyle(screen.getByRole('button', { name }).element()).backgroundColor;
+		// Copy is the filled button until it was used, then Done is (KIT-39).
+		const [filled, plain] = [fill('Copy the token'), fill('Done')];
+		expect(filled).toBe(token('--primary'));
+		expect(plain).not.toBe(filled);
 		await screen.getByRole('button', { name: 'Copy the token' }).click();
 		expect(writeText).toHaveBeenCalledExactlyOnceWith('tok-secret-value');
+		await expect.poll(() => fill('Done')).toBe(filled);
+		expect(fill('Copy the token')).not.toBe(filled);
 		await expect.element(screen.getByText('Copied')).toBeVisible();
 		expect(localStorage.length).toBe(0);
 		expect(sessionStorage.length).toBe(0);
@@ -114,6 +160,9 @@ describe('AccessTokensScreen', () => {
 			.toBeVisible();
 		const input = screen.getByLabelText('New token').element() as HTMLInputElement;
 		await expect.element(input).toHaveFocus();
+		expect(
+			getComputedStyle(screen.getByRole('button', { name: 'Done' }).element()).backgroundColor
+		).toBe(token('--primary'));
 		expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe('tok-secret-value');
 	});
 

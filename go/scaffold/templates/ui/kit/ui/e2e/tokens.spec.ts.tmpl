@@ -1,6 +1,16 @@
 import { randomBytes } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
-import { endSession, expectSignedInAs, member, origin, ownAddress, person, signIn, tokenSkipReason } from './env';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+	endSession,
+	expectSignedInAs,
+	member,
+	origin,
+	ownAddress,
+	person,
+	signIn,
+	tokenRow,
+	tokenSkipReason
+} from './env';
 
 test('a person creates an access token, sees it once, and revokes it', async ({ page, browser }) => {
 	const name = `e2e-${randomBytes(4).toString('hex')}`;
@@ -19,10 +29,19 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	await expect(shown).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
 	const token = await shown.inputValue();
 	expect(JSON.stringify(await page.context().storageState())).not.toContain(token);
+	// Copy the token is the filled button until it was used (a refused copy counts), then Done is.
+	const copy = sheet.getByRole('button', { name: 'Copy the token' });
+	const close = sheet.getByRole('button', { name: 'Done' });
+	const fill = (button: Locator) => button.evaluate((el) => getComputedStyle(el).backgroundColor);
+	const [filled, plainFill] = [await fill(copy), await fill(close)];
+	expect(filled).not.toBe(plainFill);
+	await copy.click();
+	await expect.poll(() => fill(close)).toBe(filled);
+	expect(await fill(copy)).not.toBe(filled);
 	// The token is shown in the sheet; Done closes it onto the list.
-	await sheet.getByRole('button', { name: 'Done' }).click();
+	await close.click();
 	await expect(sheet).toBeHidden();
-	await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
+	await expect(tokenRow(page, name)).toBeVisible();
 
 	await page.reload();
 	await expect(page.getByLabel('New token')).toHaveCount(0);
@@ -32,7 +51,7 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	const dialog = page.getByRole('alertdialog', { name: `Revoke ${name}?` });
 	await dialog.getByRole('button', { name: 'Revoke', exact: true }).click();
 	await expect(dialog).toBeHidden();
-	await expect(page.getByRole('rowheader', { name, exact: true })).toHaveCount(0);
+	await expect(tokenRow(page, name)).toHaveCount(0);
 	await expect(page.getByText(`${name} revoked`)).toBeVisible();
 
 	// The same without JavaScript: Create token is its page, and Revoke asks on the page before it revokes.
@@ -59,19 +78,21 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	await plain.getByRole('button', { name: 'Create token' }).click();
 	const plainShown = plain.getByLabel('New token');
 	await expect(plainShown).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
+	// Copy needs JavaScript, so without it Done is the filled button.
+	expect(await fill(plain.getByRole('link', { name: 'Done' }))).toBe(filled);
 	const plainToken = await plainShown.inputValue();
 	expect(JSON.stringify(await plainContext.storageState())).not.toContain(plainToken);
 	await plain.getByRole('link', { name: 'Done' }).click();
 	await expect(plain).toHaveURL('/account/tokens');
 	expect(await plain.content()).not.toContain(plainToken);
-	await expect(plain.getByRole('rowheader', { name: again, exact: true })).toBeVisible();
+	await expect(tokenRow(plain, again)).toBeVisible();
 
 	await plain.getByRole('button', { name: `Revoke ${again}`, exact: true }).click();
 	const ask = plain.getByRole('group', { name: `Revoke ${again}?` });
 	await expect(ask).toContainText('Anything using this token loses access at once.');
-	await expect(plain.getByRole('rowheader', { name: again, exact: true })).toBeVisible();
+	await expect(tokenRow(plain, again)).toBeVisible();
 	await ask.getByRole('button', { name: 'Revoke', exact: true }).click();
-	await expect(plain.getByRole('rowheader', { name: again, exact: true })).toHaveCount(0);
+	await expect(tokenRow(plain, again)).toHaveCount(0);
 	await expect(plain.getByRole('status')).toHaveText(`${again} revoked`);
 	await plainContext.close();
 });
@@ -98,12 +119,12 @@ test('Done before the list under the sheet has refreshed still shows the new tok
 	await sheet.getByRole('button', { name: 'Done' }).click();
 	clicked();
 	await expect(sheet).toBeHidden();
-	await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
+	await expect(tokenRow(page, name)).toBeVisible();
 
 	await page.getByRole('button', { name: `Revoke ${name}`, exact: true }).click();
 	const dialog = page.getByRole('alertdialog', { name: `Revoke ${name}?` });
 	await dialog.getByRole('button', { name: 'Revoke', exact: true }).click();
-	await expect(page.getByRole('rowheader', { name, exact: true })).toHaveCount(0);
+	await expect(tokenRow(page, name)).toHaveCount(0);
 });
 
 test('a refusal stays in a sheet that was opened with a query', async ({ page }) => {
@@ -159,7 +180,7 @@ test('a second tap on Create token while the first waits makes one token', async
 	await revoke.click();
 	const dialog = page.getByRole('alertdialog', { name: `Revoke ${name}?` });
 	await dialog.getByRole('button', { name: 'Revoke', exact: true }).click();
-	await expect(page.getByRole('rowheader', { name, exact: true })).toHaveCount(0);
+	await expect(tokenRow(page, name)).toHaveCount(0);
 });
 
 test('a sheet that cannot open keeps the page and says so, and Try again opens it', async ({ page }) => {
@@ -231,7 +252,7 @@ test('a save after the session ended keeps the sheet, and goes on when the same 
 	await save.click();
 	await expect(sheet.getByLabel('New token')).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
 	await sheet.getByRole('button', { name: 'Done' }).click();
-	const row = page.getByRole('rowheader', { name, exact: true });
+	const row = tokenRow(page, name);
 	await expect(row).toHaveCount(1);
 
 	// An action of the page says it too, in its dialog.
@@ -284,7 +305,8 @@ test('a save whose answer is lost says so, and the list shows what is stored', a
 		`${NO_ANSWER} If the token is in the list, revoke it and create another.`
 	);
 	await expect(sheet.getByLabel('Name')).toHaveValue(name);
-	const row = page.getByRole('rowheader', { name, exact: true, includeHidden: true });
+	// By its text: the list behind an open sheet has no roles.
+	const row = page.getByText(name, { exact: true });
 	await expect(row).toHaveCount(0);
 	await page.unroute(create);
 	// The connection is away when the sheet closes: the list stays, and loads once the app answers.
@@ -367,7 +389,7 @@ test('without a connection as the button is pressed, nothing was saved', async (
 	await expect(sheet.getByLabel('New token')).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
 	// Closing at once, by Back as Done does: the list shows the new token.
 	await sheet.getByRole('button', { name: 'Done' }).click();
-	await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
+	await expect(tokenRow(page, name)).toBeVisible();
 });
 
 test('an answer that comes after the sheet was closed touches no other sheet', async ({ page }) => {
@@ -400,5 +422,5 @@ test('an answer that comes after the sheet was closed touches no other sheet', a
 	await sheet.getByRole('button', { name: 'Close' }).click();
 	await expect(sheet).toBeHidden();
 	await expect(page).toHaveURL('/account/tokens');
-	await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
+	await expect(tokenRow(page, name)).toBeVisible();
 });

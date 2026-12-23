@@ -4,6 +4,7 @@ import type { Component } from 'svelte';
 export type NavEntry = {
 	href: string;
 	label: string;
+	/** A Lucide icon, or one of `navIcons`; without it the entry shows a dot. */
 	icon?: Component;
 	primary?: boolean;
 	note?: string;

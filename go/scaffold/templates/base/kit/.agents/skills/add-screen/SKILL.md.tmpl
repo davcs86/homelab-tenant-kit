@@ -42,8 +42,8 @@ there when it is a path of this app; v1.4.2), and the `(app)` layout gives each 
 Three files under `ui/src/lib/slots/` are yours, written once with a default that changes nothing (by
 `tenantkit upgrade` too, when absent); the kit's own files call them:
 
-- `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName`, `entries` (the
-  kit's, then `lib/nav.ts`), `drawer` (the kit's pages a drawer link opens in a sheet), the signed-in `user` and
+- `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName`, `entries`
+  (`lib/nav.ts`, then the kit's), `drawer` (the kit's pages a drawer link opens in a sheet), the signed-in `user` and
   `children`. The default draws the kit's `AppShell`; draw your own there, following the design system.
 - `account.ts` exports `sections`, drawn in order after the kit's own on the account page, each in a card titled
   `title`: `{id, title, component, column?, load?}`. From 1280 px a section stands in the right column, or in the left
@@ -109,7 +109,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
 
    ```svelte
    <script lang="ts">
-   	import { EmptyState, Page, PageHeader, Table } from '@hom3lab/tenant-kit-ui';
+   	import { EmptyState, Page, PageHeader, RowList } from '@hom3lab/tenant-kit-ui';
 
    	let { data } = $props();
    </script>
@@ -122,30 +122,26 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    		{#if data.items.length === 0}
    			<EmptyState title="No items yet" description="What an item is for, in one sentence." />
    		{:else}
-   			<Table.Root label="Items">
-   				<Table.Header>
-   					<Table.Row><Table.Head>Title</Table.Head></Table.Row>
-   				</Table.Header>
-   				<Table.Body>
-   					{#each data.items as item (item.id)}
-   						<Table.Row><Table.Cell>{item.title}</Table.Cell></Table.Row>
-   					{/each}
-   				</Table.Body>
-   			</Table.Root>
+   			<RowList.Root aria-label="Items">
+   				{#each data.items as item (item.id)}
+   					<RowList.Row title={item.title} />
+   				{/each}
+   			</RowList.Root>
    		{/if}
    	</Page.Main>
    </Page.Root>
    ```
 
    Use the package's components (`COMPONENTS.md` lists every one with its sizes: `Page.*`, `PageHeader`, `Card.*`,
-   `Table.*`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
+   `RowList.*`, `Table.*`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
    `AlertDialog.*`, `Sheet.*`, `Badge`, `Progress`, `FormActions`, `FormErrorSummary`, `EmptyState`) and Tailwind classes that read its tokens
    (`bg-card`, `text-muted-foreground`). Never a raw colour, a `dark:` utility or an arbitrary size; restyle only by
    the palette in `ui/src/routes/layout.css` (`PALETTE.md`). Exactly one `h1` per page: `PageHeader` renders it. Every
    page's content stands in `Page.Root`, which holds its width: 720 px at most, or 448 px with `width="form"`; from
    1280 px it is the fixed two-column block, the task in `Page.Main` on the left and its context in `Page.Aside` on
-   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). An empty
-   list is an invitation: `EmptyState`, one sentence and the action that fills it (P4, P6).
+   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). A list of
+   things to act on is a `RowList`; a comparison of records is a `Table`. An empty list is an invitation:
+   `EmptyState`, one sentence and the action that fills it (P4, P6).
 
 4. **Forms are sheets over their own pages** (`DESIGN.md` §4.1, `PATTERNS.md` P1). Each Add or Edit of a record is a
    page with a form action; with JavaScript the list opens that page in a `FormSheet` over itself, and without it
@@ -394,11 +390,13 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    names the result in the action's own words (P3). Filters are `ToggleGroup` chips, or checkboxes in a GET form
    without JavaScript (P4).
 
-5. **Navigation.** Add `{ href: '/items', label: 'Items' }` to `ui/src/lib/nav.ts`. The shell shows the kit's
-   entries, then yours, then Change theme and Sign out: as tabs and a More sheet on a phone, a side navigation from
-   768 px (`DESIGN.md` §3.1). To make an entry one of the phone's tabs (up to three), type the list as the
-   package's `NavEntry[]` and give it `primary: true`; `note` is its line in More. `permission: 'item:read'` leaves an
-   entry out for a person who does not hold it; the API still refuses the page's calls.
+5. **Navigation.** Add `{ href: '/items', label: 'Items' }` to `ui/src/lib/nav.ts`. The shell shows your entries,
+   then the kit's, then Change theme and Sign out: as tabs and a More sheet on a phone, a side navigation from 768 px
+   (`DESIGN.md` §3.1). The list is typed as the package's `NavEntry[]`: `primary: true` makes an entry one of the
+   phone's tabs (up to three); `icon` is a Lucide icon, the default export of `@lucide/svelte/icons/<name>` (add
+   `@lucide/svelte` to `ui/package.json` at the version the kit's package uses), and an entry without one gets a dot;
+   `note` is its line in More. `permission: 'item:read'` leaves an entry out for a person who does not hold it; the
+   API still refuses the page's calls.
 
 6. **Test it** against the verification matrix (`VERIFICATION.md`): axe in light and dark at 390, 980 and 1280 px,
    the sheet with JavaScript and the page without. `ui/e2e/items.spec.ts`:
