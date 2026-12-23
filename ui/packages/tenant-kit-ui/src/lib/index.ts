@@ -10,6 +10,7 @@ export * as Card from './components/card/index.js';
 export * from './components/checkbox/index.js';
 export * as Collapsible from './components/collapsible/index.js';
 export * as Dialog from './components/dialog/index.js';
+export * from './components/empty-state/index.js';
 export * from './components/field/index.js';
 export * from './components/fieldset/index.js';
 export * from './components/form-actions/index.js';
@@ -32,6 +33,7 @@ export * from './components/textarea/index.js';
 export * from './components/toaster/index.js';
 export * from './components/toggle/index.js';
 export * as ToggleGroup from './components/toggle-group/index.js';
+export { SENTENCES } from './sentences.js';
 export {
 	drawerRoutes,
 	isEmbed,

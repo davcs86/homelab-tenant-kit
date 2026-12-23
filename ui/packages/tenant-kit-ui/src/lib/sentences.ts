@@ -1,0 +1,14 @@
+/**
+ * The design system's fixed sentences (DESIGN §8.2 and §8.4, PATTERNS P7), one per event, so an app words an event one
+ * way wherever it happens. `notSaved*` are for a write; `offline` and `serverError` for what saves nothing.
+ */
+export const SENTENCES = {
+	notSavedOffline: "No connection, so this wasn't saved. Try again when you're back online.",
+	notSavedServerError:
+		"Something went wrong on our side and this wasn't saved. Try again in a moment.",
+	offline: "No connection. Try again when you're back online.",
+	serverError: 'Something went wrong on our side. Try again in a moment.',
+	tooManyAttempts: 'Too many attempts, try again in a minute',
+	wrongCredentials: 'Incorrect username or password',
+	passwordsDiffer: 'The passwords do not match'
+} as const;

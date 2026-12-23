@@ -1,3 +1,5 @@
+import { SENTENCES } from '../sentences.js';
+
 /** The local identity source's floor (go/identity/local MinPasswordLen); a Go test holds the two equal. */
 export const MIN_PASSWORD_LENGTH = 16;
 
@@ -15,7 +17,7 @@ export function passwordProblems(
 		problems.push({ field: 'password', message: `Use at least ${minLength} characters` });
 	}
 	if (password !== confirm) {
-		problems.push({ field: 'confirm', message: 'The passwords do not match' });
+		problems.push({ field: 'confirm', message: SENTENCES.passwordsDiffer });
 	}
 	return problems;
 }

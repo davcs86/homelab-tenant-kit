@@ -82,7 +82,9 @@ const EXPORTED = [
 	// The form parts of the UX audit.
 	'FormActions',
 	'Fieldset',
-	'NativeSelect'
+	'NativeSelect',
+	'EmptyState',
+	'SENTENCES'
 ];
 
 // The compound primitives and the parts each exposes.

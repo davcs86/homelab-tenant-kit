@@ -21,13 +21,14 @@
 </script>
 
 {#snippet box()}
-	<span class="relative inline-grid size-5 shrink-0 place-items-center">
+	<span class="peer relative inline-grid size-5 shrink-0 place-items-center">
 		<input
 			bind:this={ref}
 			type="checkbox"
 			data-slot="checkbox"
 			class={cn(
-				'peer size-5 appearance-none rounded-(--radius-xs) border border-input bg-background checked:border-primary checked:bg-primary indeterminate:border-primary indeterminate:bg-primary disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive',
+				'peer size-5 appearance-none rounded-(--radius-xs) border border-input bg-background checked:border-primary checked:bg-primary indeterminate:border-primary indeterminate:bg-primary disabled:cursor-not-allowed aria-invalid:border-destructive',
+				!children && 'disabled:opacity-50',
 				className
 			)}
 			bind:checked
@@ -46,7 +47,10 @@
 {/snippet}
 
 {#if children}
-	<label data-slot="checkbox-row" class="flex min-h-(--target-min) items-center gap-3">
+	<label
+		data-slot="checkbox-row"
+		class="flex min-h-(--target-min) items-center gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50"
+	>
 		{@render box()}
 		<span class="min-w-0">{@render children()}</span>
 	</label>

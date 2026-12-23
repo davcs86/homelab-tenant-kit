@@ -105,6 +105,7 @@ fixed token to this package's value.
 | `--control-height`, `--control-height-lg`, `--control-height-xl`        | 48 px; 56 for a sheet's actions; 52 for a standalone page's primary action   |
 | `--font-body`, `--font-code`                                            | Geist and Geist Mono, then the system fonts                                  |
 | `--font-size-title`, `--font-size-section`                              | 30 and 18 px, at `--heading-weight` (600)                                    |
+| `--font-size-lead`                                                      | 17 px at 600, the line of an empty state                                     |
 | `--font-size-body`, `--line-height-body`                                | 15 px at 1.5                                                                 |
 | `--font-size-control`, `--control-weight`                               | 15 px at 600                                                                 |
 | `--font-size-input`                                                     | 16 px                                                                        |

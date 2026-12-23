@@ -17,7 +17,7 @@
 	bind:checked
 	data-slot="switch"
 	class={cn(
-		'group/switch inline-flex size-(--target-min) shrink-0 items-center justify-center rounded-(--radius-pill) disabled:cursor-not-allowed disabled:opacity-50',
+		'peer group/switch inline-flex size-(--target-min) shrink-0 items-center justify-center rounded-(--radius-pill) disabled:cursor-not-allowed disabled:opacity-50',
 		className
 	)}
 	{...restProps}

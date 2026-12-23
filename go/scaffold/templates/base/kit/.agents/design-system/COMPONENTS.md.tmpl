@@ -97,7 +97,8 @@ page.
 - **`Checkbox`**: a native `input[type=checkbox]`: 20 × 20 box, radius 4, 1 px `--input` border, `--background` fill;
   checked = `--primary` fill and border with a 14 px check. Given content, it renders the whole ≥ 44 px row as its
   label, the label being part of the hit area; without, the bare box for a row the caller draws. `indeterminate`
-  binds.
+  binds. Disabled, the row dims whole, box and label, as a radio row does; so does a `Label` right after a bare box or
+  a `Switch` _(UX audit, 2026-12-23)_.
 - **`RadioGroup`** (single choice in a sheet: theme, role, source): `RadioGroup.Root` is a `fieldset` with a
   `legend` (13.5/600, the look of a `Label`: it is a `Fieldset`, with its `hint` and `error`; _(UX audit, 2026-12-23)_) and the radios' `name`; each `RadioGroup.Item` is a `label` row, min-height 60, radius 12,
   padding `8 12`, gap 12, 1 px `--border` on `--card`; radio 20 px (border as the checkbox, checked = `--primary`
@@ -127,7 +128,7 @@ Single-choice segmented controls use `Tabs` (section 7), not ToggleGroup.
 | Card parts                           | `Card.Header`, `Card.Title` (`level` sets its heading level), `Card.Description`, `Card.Content`, `Card.Footer`                                                                                                                                                                                                                                                                                                                                                                                       |
 | Row (inside a card or a list)        | min-height 56 (60 with detail line), hairline between rows (1 px `--border`, `Separator`), tile + text left, time or action right                                                                                                                                                                                                                                                                                                                                                                     |
 | `Collapsible.Root` (disclosure card) | native `details/summary`; the `details` is a card (1 px border, radius 14, padding `0 14`); `Collapsible.Trigger` is the summary, ≥ 52 px, chevron 16 px at the end rotating 180° when open (transition only when `prefers-reduced-motion: no-preference`); `Collapsible.Content` holds the rest; `open` binds, and the current group is open by default. A bare `details` with 13 px text is used for help and reference notes                                                                       |
-| Empty                                | one sentence + the add action inside the same card                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Empty                                | `EmptyState` _(UX audit, 2026-12-23)_: the empty-state card above, with `title` (what is empty), an optional `description` and the add action as its content; inside a card that stands anyway, one sentence + the add action                                                                                                                                                                                                                                                                         |
 
 `Separator` is the hairline: 1 px `--border`, horizontal or vertical, decorative unless told otherwise.
 
@@ -307,6 +308,7 @@ Each screen renders from its props and reports what the person did through callb
 | `ThemeSheet`                                     | Change theme: a `RadioGroup` of Light, Dark and Auto in a sheet (`open` binds; `PATTERNS.md` P8) |
 | `PALETTE_TOKENS`, `PaletteToken`, `FIXED_TOKENS` | the tokens a tenant may override, and those it may not (`PALETTE.md`)                            |
 | `CONTRAST_PAIRS`, `contrastRatio`, `Srgb`        | the pairs a palette keeps, and WCAG 2's ratio of two sRGB colours                                |
+| `SENTENCES`                                      | the fixed sentences of DESIGN §8.2 and §8.4 and PATTERNS P7, by event, for the app's own screens |
 | `cn`                                             | class-name merging for Tailwind                                                                  |
 
 ## 19. SyncStatus
