@@ -154,7 +154,9 @@ export async function openOnce(
 	href: string,
 	open: (latest: () => Promise<boolean>) => Promise<void>
 ): Promise<void> {
-	if (opening?.href === href) return;
+	// The address is the sheet's before the sheet lies over its link, and until a sheet on its way out has gone.
+	const shown = !closing && new URL(href, location.href).href === location.href;
+	if (opening?.href === href || shown) return;
 	const mine = (opening = { href });
 	try {
 		await open(async () => {

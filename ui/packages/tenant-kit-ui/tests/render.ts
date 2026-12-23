@@ -20,10 +20,11 @@ export async function settled(element: Element) {
 
 /** Leaves no sheet's history entry behind: Back closes an open sheet, as it does in the browser. */
 export async function closeAnyDrawer(): Promise<void> {
-	const open = () => Object.keys(page.state).length > 0;
-	if (!open()) return;
-	history.back();
-	await vi.waitFor(() => expect(open()).toBe(false));
+	while (Object.keys(page.state).length > 0) {
+		const { state } = page;
+		history.back();
+		await vi.waitFor(() => expect(page.state).not.toBe(state));
+	}
 }
 
 /** Renders a screen inside a `<main>`, where an app shell puts it. */

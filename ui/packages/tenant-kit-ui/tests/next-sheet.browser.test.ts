@@ -150,6 +150,22 @@ describe('a tap while a sheet still loads', () => {
 			await expect.element(sheet('Add item')).toBeVisible();
 		});
 
+		it(`${whose}: taps until the sheet lies over its link open one`, async () => {
+			await renderInMain(list as Component, {});
+			const pushed = vi.spyOn(history, 'pushState');
+			do {
+				tap('Add item');
+				await new Promise((resolve) => setTimeout(resolve));
+			} while (page.getByRole('dialog').elements().length === 0);
+			await soon();
+			expect(pushed).toHaveBeenCalledOnce();
+			await userEvent.keyboard('{Escape}');
+			await soon();
+			expect(page.getByRole('dialog').elements()).toEqual([]);
+			await userEvent.keyboard('{Enter}');
+			await expect.element(sheet('Add item')).toBeVisible();
+		});
+
 		it(`${whose}: two taps and a save, which closes it`, async () => {
 			const letGo = await holdLoads();
 			tap('Add item');

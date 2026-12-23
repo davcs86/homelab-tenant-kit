@@ -109,7 +109,7 @@ export async function goto(url: string | URL, opts: GotoOptions = {}): Promise<v
 	const depth = opts.replace ? current : current + 1;
 	states[depth] = opts.state ?? {};
 	address = addresses[depth] = String(url);
-	if (!opts.replace) history.pushState({ [DEPTH]: depth }, '');
+	if (!opts.replace) history.pushState({ [DEPTH]: depth }, '', url);
 	page.state = states[depth];
 }
 
