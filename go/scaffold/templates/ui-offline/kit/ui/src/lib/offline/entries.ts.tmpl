@@ -1,0 +1,14 @@
+import type { NavEntry } from '@hom3lab/tenant-kit-ui';
+import { nav } from '../nav.js';
+import { isOfflineRoute } from './routes.js';
+
+const SYNC = '/offline/sync';
+
+/** The pages that work with no connection: the kit's sync page, then the app's entries under the (offline) group. */
+export const offlineEntries: NavEntry[] = [
+	{ href: SYNC, label: 'Sync' },
+	...nav.filter((e) => {
+		const path = new URL(e.href, 'http://app.invalid').pathname;
+		return path !== SYNC && isOfflineRoute(path);
+	})
+];

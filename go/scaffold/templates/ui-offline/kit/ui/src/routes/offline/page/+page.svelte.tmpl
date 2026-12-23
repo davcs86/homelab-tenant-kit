@@ -1,16 +1,5 @@
 <script lang="ts">
-	import { nav } from '../../../lib/nav.js';
-	import { isOfflineRoute } from '../../../lib/offline/routes.js';
-
-	// The pages that work with no connection: the kit's sync page, then the app's entries under the (offline) group.
-	const SYNC = '/offline/sync';
-	const entries = [
-		{ href: SYNC, label: 'Sync' },
-		...nav.filter((e) => {
-			const path = new URL(e.href, 'http://app.invalid').pathname;
-			return path !== SYNC && isOfflineRoute(path);
-		})
-	];
+	import { offlineEntries as entries } from '../../../lib/offline/entries.js';
 </script>
 
 <svelte:head>

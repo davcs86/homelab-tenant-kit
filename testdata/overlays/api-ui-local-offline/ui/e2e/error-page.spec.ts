@@ -1,0 +1,43 @@
+import { expect, test, type Page } from '@playwright/test';
+import { member, person, signIn } from './env';
+
+// The generated ui/src/routes/+error.svelte (KIT-03). It is the tenant's own, so the kit's specs do not read it.
+
+const heading = (page: Page, name: string) =>
+	page.getByRole('main').getByRole('heading', { level: 1, name });
+
+test('an unknown address and a page without permission are one Not found page, which leads home', async ({ page }) => {
+	await signIn(page, member);
+	for (const [path, status] of [
+		['/no-such-page', 404],
+		['/admin/users', 403]
+	] as const) {
+		expect((await page.goto(path))?.status()).toBe(status);
+		await expect(heading(page, 'Page not found')).toBeVisible();
+		await expect(page).toHaveTitle(/^Page not found · /);
+		await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
+	}
+	await page.getByRole('link', { name: 'Go to the home page' }).click();
+	await expect(heading(page, 'Page not found')).toHaveCount(0);
+	await expect(page).toHaveURL('/');
+});
+
+test('a page opened without a connection says so, lists what still works, and Try again loads it', async ({ page, context }) => {
+	await signIn(page, person);
+	await page.goto('/account');
+	await page.evaluate(() => Object.assign(window, { mark: 'kept' }));
+	await context.setOffline(true);
+	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Users' }).click();
+	await expect(heading(page, 'No connection')).toBeVisible();
+	await expect(page.getByText("Try again when you're back online.")).toBeVisible();
+	const list = page.getByRole('navigation', { name: 'Available offline' });
+	// The sample's screen under (offline); its list under (app) needs the server.
+	await expect(list.getByRole('link', { name: 'Add item' })).toBeVisible();
+	await expect(list.getByRole('link', { name: 'Items' })).toHaveCount(0);
+	await context.setOffline(false);
+	await page.getByRole('link', { name: 'Try again' }).click();
+	await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
+	await expect(page).toHaveURL('/admin/users');
+	// The data was loaded again, not the page.
+	expect(await page.evaluate(() => (window as { mark?: string }).mark)).toBe('kept');
+});

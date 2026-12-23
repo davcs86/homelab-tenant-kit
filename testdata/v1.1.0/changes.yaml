@@ -283,3 +283,9 @@
 - path: ui/src/routes/(app)/+page.svelte
   change: modified
   reason: "UX audit 2026-12-23: the home page is titled Home and its empty state names the file to edit; who is signed in stays on /account (KIT-23; auth.spec.ts, a11y.spec.ts, targets.spec.ts)"
+- path: ui/src/routes/+error.svelte
+  change: added
+  reason: "UX audit 2026-12-23: the tenant-owned page of a failed request, written once (tenantFilesSince v1.7.0) and never rewritten; it draws the package's ErrorScreen (KIT-03; TestUpgradeAddsTheErrorPagesUnlessTheTenantHasThem, the api-ui-local-offline overlay's error-page.spec.ts)"
+- path: ui/src/error.html
+  change: added
+  reason: "UX audit 2026-12-23: the tenant-owned static page SvelteKit answers with when the session check itself fails, written once (tenantFilesSince v1.7.0) and never rewritten (KIT-03; TestUpgradeAddsTheErrorPagesUnlessTheTenantHasThem, the api-ui-local-offline overlay's errors/api-down.spec.ts)"

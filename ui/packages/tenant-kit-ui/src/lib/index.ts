@@ -64,6 +64,7 @@ export {
 export { default as SetPasswordForm } from './patterns/SetPasswordForm.svelte';
 export { default as SsoSection, type SsoSectionProps } from './patterns/SsoSection.svelte';
 export { default as SsoOutcome } from './patterns/SsoOutcome.svelte';
+export { default as ErrorScreen, type ErrorScreenProps } from './screens/ErrorScreen.svelte';
 export { default as LoginScreen, type LoginScreenProps } from './screens/LoginScreen.svelte';
 export { default as AccountScreen, type AccountScreenProps } from './screens/AccountScreen.svelte';
 export { default as UsersScreen, type UsersScreenProps } from './screens/UsersScreen.svelte';

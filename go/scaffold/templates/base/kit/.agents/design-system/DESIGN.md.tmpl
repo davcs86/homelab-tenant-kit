@@ -208,8 +208,10 @@ administration list): `h1` then a 1 px hairline instead of a subject line (`Page
 
 Sign in, set password (invite and reset), 404 and 503 render with no tabs, header or switcher, so a failing API cannot
 break them. An administration surface separate from the app has its own sign-in and no app navigation. The kit renders
-sign in (`LoginScreen`) outside the shell; it renders no 404 or 503 page of its own yet (they arrive with the tenant
-slots of a later kit version).
+sign in (`LoginScreen`) and the page of a failed request (`ErrorScreen`) outside the shell. A new tenant gets two error
+pages that are its own from then on: `src/routes/+error.svelte` draws `ErrorScreen`; `src/error.html` is what is left when
+the session check itself fails, before a page is chosen: the same card, in the device's own colours, with words that hold
+for every status. _(UX audit, 2026-12-23)_
 
 ## 4. Forms and sheets
 
@@ -383,7 +385,9 @@ person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 
 Every page defines: **normal**, **empty**, **module off**, **not found** (one page for unknown, no grant and wrong
 role, never revealing existence), **can't reach the server** (503: session kept, "Try again"). Pages outside the shell
-have their own copies.
+have their own copies. `ErrorScreen` has the words for each: 404 and 403 are one page; 503 says that the person is still
+signed in; without a connection the page says so whatever the status is, and lists the screens that work offline. _(UX
+audit, 2026-12-23)_
 
 ### 8.4 Authentication outcomes
 
