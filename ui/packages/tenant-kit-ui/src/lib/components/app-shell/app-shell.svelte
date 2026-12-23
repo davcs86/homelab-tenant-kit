@@ -28,6 +28,7 @@
 		drawer,
 		theme,
 		signOutAction = '/logout',
+		bare = false,
 		children
 	}: {
 		appName: string;
@@ -50,6 +51,8 @@
 		theme?: Theme;
 		/** Where the Sign out form posts. */
 		signOutAction?: string;
+		/** With `entries`: no side nav, tab bar or header row, while one timed activity runs (DESIGN 2). */
+		bare?: boolean;
 		children: Snippet;
 	} = $props();
 
@@ -90,6 +93,10 @@
 		'flex min-h-11 w-full items-center gap-2.5 rounded-(--radius-compact) px-2.5 text-left text-(length:--font-size-secondary) font-semibold hover:bg-accent aria-[current=page]:border aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:px-[calc(--spacing(2.5)-1px)] aria-[current=page]:text-accent-foreground';
 	const TAB =
 		'flex min-h-13 flex-col items-center justify-center gap-0.5 text-(length:--font-size-meta-sm) font-semibold';
+	// From 768 px a toast stands over the main column, half the side nav to the right; a sheet or a dialog stands in the
+	// middle of the window, and so does a toast over it. Important: svelte-sonner's own `left` is not in a layer.
+	const TOAST_COLUMN =
+		'md:[:root:not(:has([role=dialog][data-state=open],[role=alertdialog][data-state=open]))_&]:left-[calc(50%+--spacing(28.125))]!';
 	const tabColour = (current: boolean) => (current ? 'text-primary' : 'text-muted-foreground');
 </script>
 
@@ -145,46 +152,58 @@
 		data-slot="app-shell"
 		class="flex min-h-dvh flex-col bg-background text-foreground md:flex-row"
 	>
-		<nav
-			aria-label="Primary"
-			class="sticky top-0 hidden h-dvh w-56.25 shrink-0 flex-col gap-1 overflow-y-auto border-r bg-card px-3 py-5 md:flex"
-		>
-			<a href={homeHref} class="flex min-h-11 items-center px-2.5 pb-3.5 text-base font-bold">
-				{appName}
-			</a>
-			{#each model.tabs as item (navKey(item))}
-				{@render sideEntry(item)}
-			{/each}
-			{#if model.tabs.length > 0}<hr class="my-1.5 border-border" />{/if}
-			{#each model.more as item (navKey(item))}
-				{@render sideEntry(item)}
-			{/each}
-		</nav>
+		{#if !bare}
+			<nav
+				aria-label="Primary"
+				class="sticky top-0 hidden h-dvh w-56.25 shrink-0 flex-col gap-1 overflow-y-auto border-r bg-card px-3 py-5 md:flex"
+			>
+				<a href={homeHref} class="flex min-h-11 items-center px-2.5 pb-3.5 text-base font-bold">
+					{appName}
+				</a>
+				{#each model.tabs as item (navKey(item))}
+					{@render sideEntry(item)}
+				{/each}
+				{#if model.tabs.length > 0}<hr class="my-1.5 border-border" />{/if}
+				{#each model.more as item (navKey(item))}
+					{@render sideEntry(item)}
+				{/each}
+			</nav>
+		{/if}
 
 		<main
 			id="main"
 			tabindex="-1"
-			class="min-w-0 flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:pb-7"
+			class={cn(
+				'min-w-0 flex-1 px-4 pt-4 outline-none',
+				bare
+					? 'pb-[calc(1rem+env(safe-area-inset-bottom))]'
+					: 'pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-7'
+			)}
 		>
-			<!-- From 768 px the app name stands in the side nav, so the row is drawn only with something in it. -->
-			<header
-				data-slot="app-shell-header"
-				class={cn('flex min-h-12 flex-wrap items-center gap-2', !header && !actions && 'md:hidden')}
-			>
-				{#if header}
-					{@render header()}
-				{:else}
-					<a
-						href={homeHref}
-						class="flex min-h-11 min-w-0 items-center text-base font-bold wrap-anywhere md:hidden"
-					>
-						{appName}
-					</a>
-				{/if}
-				{#if actions}<div class="ml-auto flex min-w-0 items-center gap-2">
-						{@render actions()}
-					</div>{/if}
-			</header>
+			{#if !bare}
+				<!-- From 768 px the app name stands in the side nav, so the row is drawn only with something in it. -->
+				<header
+					data-slot="app-shell-header"
+					class={cn(
+						'flex min-h-12 flex-wrap items-center gap-2',
+						!header && !actions && 'md:hidden'
+					)}
+				>
+					{#if header}
+						{@render header()}
+					{:else}
+						<a
+							href={homeHref}
+							class="flex min-h-11 min-w-0 items-center text-base font-bold wrap-anywhere md:hidden"
+						>
+							{appName}
+						</a>
+					{/if}
+					{#if actions}<div class="ml-auto flex min-w-0 items-center gap-2">
+							{@render actions()}
+						</div>{/if}
+				</header>
+			{/if}
 			{@render children()}
 			<noscript>
 				<nav aria-label="More" class="mt-6 grid gap-1 border-t pt-4 md:hidden">
@@ -201,29 +220,31 @@
 			</noscript>
 		</main>
 
-		<nav
-			aria-label="Primary"
-			class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t bg-card px-1.5 pt-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden"
-		>
-			{#each model.tabs as item (item.href)}
-				<a
-					href={item.href}
-					aria-current={item.current ? 'page' : undefined}
-					class={cn(TAB, tabColour(item.current))}
-				>
-					{@render tabIcon(item.icon, item.current)}{item.label}
-				</a>
-			{/each}
-			<button
-				type="button"
-				aria-haspopup="dialog"
-				aria-current={inMore ? 'true' : undefined}
-				class={cn(TAB, tabColour(inMore))}
-				onclick={() => (moreOpen = true)}
+		{#if !bare}
+			<nav
+				aria-label="Primary"
+				class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t bg-card px-1.5 pt-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden"
 			>
-				{@render tabIcon(MORE_ICON, inMore)}More
-			</button>
-		</nav>
+				{#each model.tabs as item (item.href)}
+					<a
+						href={item.href}
+						aria-current={item.current ? 'page' : undefined}
+						class={cn(TAB, tabColour(item.current))}
+					>
+						{@render tabIcon(item.icon, item.current)}{item.label}
+					</a>
+				{/each}
+				<button
+					type="button"
+					aria-haspopup="dialog"
+					aria-current={inMore ? 'true' : undefined}
+					class={cn(TAB, tabColour(inMore))}
+					onclick={() => (moreOpen = true)}
+				>
+					{@render tabIcon(MORE_ICON, inMore)}More
+				</button>
+			</nav>
+		{/if}
 	</div>
 
 	<MoreSheet
@@ -236,7 +257,7 @@
 	/>
 	<ThemeSheet bind:open={themeOpen} />
 	{#if drawer}<DrawerHost routes={drawer} />{/if}
-	<Toaster />
+	<Toaster class={cn('toaster group', !bare && TOAST_COLUMN)} />
 {:else}
 	<div data-slot="app-shell" class="flex min-h-screen flex-col bg-background text-foreground">
 		<header class="flex flex-wrap items-center gap-2 border-b px-4 py-2">

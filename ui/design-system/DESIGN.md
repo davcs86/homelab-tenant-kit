@@ -76,7 +76,9 @@ apply.
   nav is 225 px wide (200 content + 12 px padding each side + 1 px border); the main area takes the rest. At ≥ 1280
   the content becomes a fixed two-column block (§2.1); there are no fluid multi-column dashboards.
 - **Frame.** `main` is the scroll container (`role="main"`); the tab bar or side nav is `role="navigation"` named
-  "Primary"; only one of the two is in the accessibility tree at a time. `AppShell` draws both.
+  "Primary"; only one of the two is in the accessibility tree at a time. `AppShell` draws both. The exception is
+  `bare`: no side nav, tab bar or header row, only while one timed activity runs and is used at a glance (a ride, a
+  round); the screen then shows its own way out and the sync status itself _(UX audit, 2026-12-23)_.
 - **Safe areas.** The tab bar has 10 px bottom padding plus the platform inset; sheets use `padding: 10px 16px 20px`
   plus the platform inset.
 - **Page padding.** `main` has padding `16 16 28` on phone and wide. Vertical rhythm: 18 px between sections on every

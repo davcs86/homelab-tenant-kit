@@ -8,6 +8,7 @@ import { kit, page as appPage } from './app/kit.svelte.js';
 import { expectNoAxeViolations } from './axe.js';
 import AppShellHarness from './fixtures/AppShellHarness.svelte';
 import PageHeaderBackHarness from './fixtures/PageHeaderBackHarness.svelte';
+import ShellBareHarness from './fixtures/ShellBareHarness.svelte';
 import ShellHarness from './fixtures/ShellHarness.svelte';
 import ShellStatusHarness from './fixtures/ShellStatusHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
@@ -482,6 +483,48 @@ describe('AppShell with entries', () => {
 	}
 });
 
+describe('AppShell bare (KIT-58)', () => {
+	for (const [width, height] of [
+		[844, 390],
+		[390, 844]
+	]) {
+		it(`at ${width} by ${height} px the frame is gone and back without mounting the page again`, async () => {
+			await page.viewport(width, height);
+			const screen = await render(ShellBareHarness, { entries: ENTRIES });
+			const lap = screen.getByRole('textbox', { name: 'Lap' });
+			await lap.fill('12');
+			const input = lap.element();
+			const primary = screen.getByRole('navigation', { name: 'Primary' });
+			await expect.element(primary).toBeVisible();
+			await expect.element(screen.getByText('Online')).toBeVisible();
+
+			await screen.rerender({ bare: true });
+			await expect.element(primary).not.toBeInTheDocument();
+			await expect.element(screen.getByText('Online')).not.toBeInTheDocument();
+			expect(lap.element()).toBe(input);
+			await expect.element(lap).toHaveValue('12');
+			await expect.element(lap).toHaveFocus();
+			const main = screen.getByRole('main').element();
+			expect(main.getBoundingClientRect().left).toBe(0);
+			// No room kept for a tab bar that is not there.
+			expect(style(main).paddingBottom).toBe('16px');
+			// What stays: the skip link, the toaster and the sheets.
+			await expect
+				.element(screen.getByRole('link', { name: 'Skip to content' }))
+				.toBeInTheDocument();
+			toast('Saved');
+			await expect
+				.element(page.getByRole('listitem').filter({ hasText: 'Saved' }))
+				.toBeInTheDocument();
+			await expectNoAxeViolations();
+
+			await screen.rerender({ bare: false });
+			await expect.element(primary).toBeVisible();
+			expect(lap.element()).toBe(input);
+		});
+	}
+});
+
 describe('AppShell with the v1.1 props alone', () => {
 	it("renders v1.1's header: the Main navigation and the user menu, no Primary navigation", async () => {
 		const screen = await render(AppShellHarness, { user: { username: 'test-user' } });
@@ -532,6 +575,35 @@ describe('Toaster', () => {
 		expect(style(undo).color).toBe(token('--toast-link'));
 		expect(undo.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 		await expectNoAxeViolations('component');
+	});
+
+	// KIT-62: over the page's column, not across the edge of the side nav.
+	it('from 768 px a toast stands in the middle of the main column, and of the window over a sheet', async () => {
+		const middle = async (text = 'Saved') => {
+			const item = page.getByRole('listitem').filter({ hasText: text });
+			await expect.element(item).toBeVisible();
+			const { left, right } = item.element().getBoundingClientRect();
+			return (left + right) / 2;
+		};
+		await page.viewport(768, 1024);
+		const screen = await render(ShellHarness, { entries: ENTRIES });
+		toast('Saved');
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo((225 + 768) / 2, 0));
+		await page.viewport(1280, 800);
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo((225 + 1280) / 2, 0));
+		await screen.getByRole('button', { name: 'Change theme' }).click();
+		await expect.element(page.getByRole('dialog', { name: 'Change theme' })).toBeVisible();
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo(640, 0));
+		await userEvent.keyboard('{Escape}');
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo((225 + 1280) / 2, 0));
+		await page.viewport(390, 844);
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo(195, 0));
+		await screen.unmount();
+
+		await page.viewport(844, 390);
+		await render(ShellBareHarness, { entries: ENTRIES, bare: true });
+		toast('Lap 12');
+		await vi.waitFor(async () => expect(await middle('Lap 12')).toBeCloseTo(422, 0));
 	});
 
 	it('a toast is polite and leaves after 6 s', async () => {
