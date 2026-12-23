@@ -18,11 +18,12 @@ export async function settled(element: Element) {
 	);
 }
 
-/** Leaves no sheet's history entry behind: Back closes an open drawer, as it does in the browser. */
+/** Leaves no sheet's history entry behind: Back closes an open sheet, as it does in the browser. */
 export async function closeAnyDrawer(): Promise<void> {
-	if (!page.state.drawer) return;
+	const open = () => Object.keys(page.state).length > 0;
+	if (!open()) return;
 	history.back();
-	await vi.waitFor(() => expect(page.state.drawer).toBeUndefined());
+	await vi.waitFor(() => expect(open()).toBe(false));
 }
 
 /** Renders a screen inside a `<main>`, where an app shell puts it. */

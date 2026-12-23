@@ -139,9 +139,9 @@ export function isEmbed(): boolean {
 
 let closing: Promise<void> | undefined;
 
-/** Closes the open sheet: Back, so the history entry it pushed goes with it. */
-export function closeDrawer(): void {
-	void closeAndWait();
+/** Closes the open sheet: Back, so the history entry it pushed goes with it. Resolves once the sheet has gone. */
+export function closeDrawer(): Promise<void> {
+	return (closing ??= goBack().finally(() => (closing = undefined)));
 }
 
 /** Resolves once no sheet is on its way out: Back takes effect later, and would take a sheet opened meanwhile. */
@@ -162,10 +162,6 @@ export type SavedOptions = {
 	inPlace?: boolean;
 	undo?: SavedUndo;
 };
-
-function closeAndWait(): Promise<void> {
-	return (closing ??= goBack().finally(() => (closing = undefined)));
-}
 
 async function goBack(): Promise<void> {
 	const { state } = page;
@@ -284,7 +280,7 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 				savedToast(message, undo, inPlace);
 				return;
 			}
-			await closeAndWait();
+			await closeDrawer();
 			// The toast does not wait for the load, which can be slow or fail.
 			if (after === 'follow' && result.type === 'redirect') void goto(result.location);
 			else if (!inPlace) void loadNow();

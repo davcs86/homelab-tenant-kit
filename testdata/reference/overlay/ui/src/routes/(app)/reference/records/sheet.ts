@@ -1,6 +1,14 @@
 import type { SubmitFunction } from '$app/forms';
 import { page } from '$app/state';
-import { failedSave, loadAgain, once, saveFailure, stillAt, toast } from '@hom3lab/tenant-kit-ui';
+import {
+	closeDrawer,
+	failedSave,
+	loadAgain,
+	once,
+	saveFailure,
+	stillAt,
+	toast
+} from '@hom3lab/tenant-kit-ui';
 
 /** The record list's open sheet: the form page's href, its title and its loaded data (page.state.record). */
 export type OpenRecord = { href: string; title: string; data: Record<string, unknown> };
@@ -36,8 +44,7 @@ export function savedInSheet(message: string): SubmitFunction {
 				if (result.type === 'redirect') toast(message);
 				return;
 			}
-			history.back();
-			for (let i = 0; i < 100 && openRecord(); i++) await new Promise((r) => setTimeout(r, 20));
+			await closeDrawer();
 			loadAgain();
 			toast(message);
 		};

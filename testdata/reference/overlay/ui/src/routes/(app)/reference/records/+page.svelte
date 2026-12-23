@@ -4,6 +4,8 @@
 	import {
 		Badge,
 		Button,
+		closeDrawer,
+		drawerClosed,
 		EmptyState,
 		FormSheet,
 		Page,
@@ -43,6 +45,8 @@
 			return;
 		}
 		const record: OpenRecord = { href: a.pathname, title, data: result.data };
+		// A tap may come while the last sheet still closes, and that Back would take this one.
+		await drawerClosed();
 		await goto(a.href, { state: { record } as App.PageState, shallow: true });
 	}
 </script>
@@ -111,7 +115,7 @@
 </Page.Root>
 
 {#if open}
-	<FormSheet title={open.title} open onClose={() => history.back()}>
+	<FormSheet title={open.title} open onClose={closeDrawer}>
 		{#if open.href.endsWith('/new')}
 			<NewItem data={open.data as never} form={page.form as never} />
 		{:else}

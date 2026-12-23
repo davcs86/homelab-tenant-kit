@@ -224,7 +224,15 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    ```ts
    import type { SubmitFunction } from '$app/forms';
    import { page } from '$app/state';
-   import { failedSave, loadAgain, once, saveFailure, stillAt, toast } from '@hom3lab/tenant-kit-ui';
+   import {
+   	closeDrawer,
+   	failedSave,
+   	loadAgain,
+   	once,
+   	saveFailure,
+   	stillAt,
+   	toast
+   } from '@hom3lab/tenant-kit-ui';
 
    /** The list's open sheet: the form page's href, the sheet's title and the page's loaded data. */
    export type OpenSheet = { href: string; title: string; data: Record<string, unknown> };
@@ -257,8 +265,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    				if (result.type === 'redirect') toast(message);
    				return;
    			}
-   			history.back();
-   			for (let i = 0; i < 100 && openSheet(); i++) await new Promise((r) => setTimeout(r, 20));
+   			await closeDrawer();
    			loadAgain();
    			toast(message);
    		};
@@ -273,7 +280,16 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    <script lang="ts">
    	import { goto, preloadData } from '$app/navigation';
    	import { page, updated } from '$app/state';
-   	import { Button, FormSheet, Page, PageHeader, SENTENCES, toast } from '@hom3lab/tenant-kit-ui';
+   	import {
+   		Button,
+   		closeDrawer,
+   		drawerClosed,
+   		FormSheet,
+   		Page,
+   		PageHeader,
+   		SENTENCES,
+   		toast
+   	} from '@hom3lab/tenant-kit-ui';
    	import NewItem from './new/+page.svelte';
    	import { openSheet, type OpenSheet } from './sheet.js';
 
@@ -295,6 +311,8 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    		}
    		if (result.type !== 'loaded' || result.status !== 200) return goto(a.href);
    		const items: OpenSheet = { href: a.pathname, title, data: result.data };
+   		// A tap may come while the last sheet still closes, and that Back would take this one.
+   		await drawerClosed();
    		await goto(a.href, { state: { items } as App.PageState, shallow: true });
    	}
    </script>
@@ -311,7 +329,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    </Page.Root>
 
    {#if open}
-   	<FormSheet title={open.title} open onClose={() => history.back()}>
+   	<FormSheet title={open.title} open onClose={closeDrawer}>
    		<NewItem data={open.data as never} form={page.form as never} />
    	</FormSheet>
    {/if}

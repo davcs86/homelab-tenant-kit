@@ -38,6 +38,7 @@ export {
 	drawerRoutes,
 	isEmbed,
 	closeDrawer,
+	drawerClosed,
 	savedAs,
 	type DrawerLoader,
 	type DrawerMatcher,

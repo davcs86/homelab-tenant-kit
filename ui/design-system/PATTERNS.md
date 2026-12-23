@@ -27,7 +27,7 @@ The kit's parts:
   submits with `use:enhance={savedAs('Item added')}`: in a sheet a saved result closes it, refreshes the page under it
   and toasts the message, as a page it toasts it after the redirect _(UX audit, 2026-12-23)_; a refusal stays with the
   page's answer; a failure keeps every value (`failedSave`). `isEmbed`
-  says whether the page is in a sheet; `closeDrawer` closes it (Back). `savedAs` also takes `SavedOptions`:
+  says whether the page is in a sheet; `closeDrawer` closes it (Back), and is done once it has gone. `savedAs` also takes `SavedOptions`:
   `{ message, after, inPlace, undo }`. `after` is `'close'` (the default, as with a string), `'follow'` (close and go
   where the action redirected, a fresh page) or `'stay'` (keep the sheet open with the form reset, to add another);
   `inPlace: true` skips the refresh of the page under the sheet, which shows the change itself; `undo` (`SavedUndo`:
@@ -54,8 +54,9 @@ The kit's parts:
   `drawerRoutes(pages, { matchers: { name: match } })` from `src/params/<name>.ts` (`DrawerRoutesOptions`,
   `DrawerMatcher`); rest and optional parameters, and a matcher not passed, are refused by name. In a tenant the kit-owned layout lists the kit's own form pages only.
 - **A tenant's own list** opens its own form pages in its own `FormSheet`: a click on the Add or Edit link calls
-  `preloadData`, then a shallow `goto` that keeps the page's data in `page.state` under the list's own key; while it
-  is set the list renders `FormSheet` (`title`, `open`, `onClose={() => history.back()}`) with the form page
+  `preloadData`, waits for a sheet that still closes (`drawerClosed()`: its Back would take the new one)
+  _(UX audit, 2026-12-23)_, then calls a shallow `goto` that keeps the page's data in `page.state` under the list's own
+  key; while it is set the list renders `FormSheet` (`title`, `open`, `onClose={closeDrawer}`) with the form page
   component inside, given that data and `page.form`. Without JS the links go to the pages. The `add-screen` skill
   shows it.
 

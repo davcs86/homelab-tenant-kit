@@ -61,6 +61,7 @@ const EXPORTED = [
 	'drawerRoutes',
 	'isEmbed',
 	'closeDrawer',
+	'drawerClosed',
 	'savedAs',
 	'failedSave',
 	'saveFailure',
