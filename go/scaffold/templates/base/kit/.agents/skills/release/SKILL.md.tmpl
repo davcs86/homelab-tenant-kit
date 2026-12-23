@@ -52,7 +52,7 @@ is not part of the gate. `go tool tenantkit check` refuses a `tenant.yml` that i
    registry entry and the first pins. A bad release is rolled back on the platform by reverting that bump, never by
    pushing over a digest.
 
-5. **Moving to a newer kit** is its own pull request: `go get github.com/davcs86/homelab-tenant-kit/go@<version>`, then `go mod tidy`,
+5. **Moving to a newer kit** is its own pull request: `go get [[.KitModule]]@<version>`, then `go mod tidy`,
    then `go tool tenantkit upgrade`. Without the tidy, the tool stops at a missing `go.sum` entry when the kit moved one
    of its dependencies. The upgrade changes `kit:` and `codegen_digest:` in `tenantkit.yaml` (the codegen image's digest at
    that version, which it reads from the registry so CI runs that image and no later one under the tag), `go.mod`, the kit packages in
