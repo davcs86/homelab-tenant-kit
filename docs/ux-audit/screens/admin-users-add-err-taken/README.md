@@ -1,0 +1,47 @@
+# Add user sheet, the username is taken
+
+`/admin/users` · admin · kit-owned screen
+
+[All findings of homelab-tenant-kit](../../README.md)
+
+**What works:** Every value stays, passwords included.
+
+**Verdict:** The message is not at the field it is about.
+
+## Findings on this screen
+
+| Severity | Finding | Status |
+|---|---|---|
+| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
+| minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | open |
+| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | open |
+| minor | [KIT-35](../../README.md#kit-35) A refusal that belongs to a field is shown at the top of the form | open |
+
+## Screenshots
+
+### phone-390-light
+
+- **minor:** [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form; [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line; [KIT-35](../../README.md#kit-35) A refusal that belongs to a field is shown at the top of the form
+
+<img src="before/phone-390-light.webp" width="260" alt="Add user sheet, the username is taken, phone-390-light">
+
+### phone-390-dark
+
+- **minor:** [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form; [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line; [KIT-35](../../README.md#kit-35) A refusal that belongs to a field is shown at the top of the form
+
+<img src="before/phone-390-dark.webp" width="260" alt="Add user sheet, the username is taken, phone-390-dark">
+
+### tablet-768-light
+
+- **major:** [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation; [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes
+- **minor:** [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form; [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line; [KIT-35](../../README.md#kit-35) A refusal that belongs to a field is shown at the top of the form
+
+<img src="before/tablet-768-light.webp" width="720" alt="Add user sheet, the username is taken, tablet-768-light">
+
+### desktop-1280-light
+
+- **major:** [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation; [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes
+- **minor:** [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form; [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line; [KIT-35](../../README.md#kit-35) A refusal that belongs to a field is shown at the top of the form
+
+<img src="before/desktop-1280-light.webp" width="720" alt="Add user sheet, the username is taken, desktop-1280-light">

@@ -1,0 +1,50 @@
+# Toast: password reset (answer simulated)
+
+`/admin/users` · admin · kit-owned screen
+
+[All findings of homelab-tenant-kit](../../README.md)
+
+**What works:** It names the person and never the password.
+
+**Verdict:** Good.
+
+## Findings on this screen
+
+| Severity | Finding | Status |
+|---|---|---|
+| critical | [KIT-01](../../README.md#kit-01) On a phone the actions of a user are off screen, and scrolling to them hides whose they are | open |
+| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
+| major | [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | open |
+| polish | [KIT-40](../../README.md#kit-40) Toasts end with and without a full stop, and differ in height | open |
+
+## Screenshots
+
+### phone-390-light
+
+- **critical:** [KIT-01](../../README.md#kit-01) On a phone the actions of a user are off screen, and scrolling to them hides whose they are
+- **polish:** [KIT-40](../../README.md#kit-40) Toasts end with and without a full stop, and differ in height
+
+<img src="before/phone-390-light.webp" width="260" alt="Toast: password reset (answer simulated), phone-390-light">
+
+### phone-390-dark
+
+- **critical:** [KIT-01](../../README.md#kit-01) On a phone the actions of a user are off screen, and scrolling to them hides whose they are
+- **polish:** [KIT-40](../../README.md#kit-40) Toasts end with and without a full stop, and differ in height
+
+<img src="before/phone-390-dark.webp" width="260" alt="Toast: password reset (answer simulated), phone-390-dark">
+
+### tablet-768-light
+
+- **critical:** [KIT-01](../../README.md#kit-01) On a phone the actions of a user are off screen, and scrolling to them hides whose they are
+- **major:** [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation; [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes
+- **polish:** [KIT-40](../../README.md#kit-40) Toasts end with and without a full stop, and differ in height
+
+<img src="before/tablet-768-light.webp" width="720" alt="Toast: password reset (answer simulated), tablet-768-light">
+
+### desktop-1280-light
+
+- **major:** [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation; [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes; [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap
+- **polish:** [KIT-40](../../README.md#kit-40) Toasts end with and without a full stop, and differ in height
+
+<img src="before/desktop-1280-light.webp" width="720" alt="Toast: password reset (answer simulated), desktop-1280-light">

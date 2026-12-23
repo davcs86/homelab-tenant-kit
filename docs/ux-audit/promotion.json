@@ -1,0 +1,302 @@
+{
+ "intro": "This report turns the audits of the kit and its tenants into changes to the kit. A change is here because its cause\nis in `@hom3lab/tenant-kit-ui`, in `@hom3lab/tenant-kit-server`, in a generated file or in the design system, so that\nfixing it in one tenant would leave it in the others. Each change lists the findings it closes and the tenants that show\nthem.\n\nprintqueue is not built on the kit and takes nothing from it; its findings are its own.\n\nDesign documents: most changes also change a rule of the design system. Rule 6 of `ui/design-system/AGENTS.md` says that\nthose documents change only when an owner decides a change. The owner asked for this audit and for its changes to be\nbuilt, which is not a decision on each rule. The changed rules are therefore the first question at the end, old and new\nside by side, for one answer. They are built on the branch and not merged before that answer. No rule and no table that\nis marked as an owner decision is changed.\n\nVersions: the design system goes from 1.0 to 2.0, because its README makes a changed or removed rule a major. The kit\ngoes to v1.7.0: no export is removed, and an unchanged tenant must still build, which the kit's upgrade test proves.\nThese exports behave differently, though, and a tenant has to know it. The release notes list them beside the renamed\nbuttons and links:\n\n- `toHttpError` answers 504 and no longer 503 when the API ran out of time. A tenant that tests for 503 adds 504.\n- `savedAs` sends a form once, shows its toast after a redirect too, and no longer takes a redirect to `/login` for a\n  save. A submit of the tenant's own around it goes into `once`.\n- `failedSave` on a page in `FormFrame` shows an alert above the form and no longer a toast.\n- `FormErrorSummary` moves the focus to the first field that its errors name, and takes it itself only when none does.\n- `Dialog.Footer` and `AlertDialog.Footer` show their buttons in the order of the source, so the action has to come\n  first there.\n- `Toggle` draws its own check. A tenant that draws one in it removes that one.",
+ "pieces": [
+  {
+   "id": "K1",
+   "name": "Lists are rows in a card",
+   "kind": "screens, component",
+   "what": "Users, Access tokens, Roles and the sample record list stop being tables. `Collapsible` gets a row form; a user is a row that opens to its actions, an access token a row with Revoke, a role a row that opens to its permissions. A refused Disable is said in the row it is about.",
+   "closes": [
+    "KIT-01",
+    "KIT-02",
+    "KIT-17",
+    "KIT-19",
+    "KIT-26",
+    "KIT-33"
+   ],
+   "design": "COMPONENTS 5 (row form, `RowList`) and 17 (Roles). Rows for Users and Access tokens are what COMPONENTS 15 asks for today.",
+   "tenants": "gets the new screens without a change. End-to-end specs that open a user's action first open the row."
+  },
+  {
+   "id": "K2",
+   "name": "Error pages",
+   "kind": "component, starter files",
+   "what": "`ErrorScreen` in the package; `+error.svelte` and `error.html` as starter files that belong to the tenant.",
+   "closes": [
+    "KIT-03"
+   ],
+   "design": "DESIGN 3.4 and 8.3 (the pages exist now); COMPONENTS gets `ErrorScreen`.",
+   "tenants": "gets both files on upgrade, unless it has its own, which stay."
+  },
+  {
+   "id": "K3",
+   "name": "Navigation that says where you are",
+   "kind": "component, generated layout",
+   "what": "The current entry is marked in the side navigation, in More and in the tabs; every entry has an icon or a dot; the app's entries come before the kit's; `nav.ts` can give an icon and mark an entry primary.",
+   "closes": [
+    "KIT-04",
+    "KIT-05",
+    "KIT-24",
+    "KIT-25",
+    "KIT-31"
+   ],
+   "design": "DESIGN 3.1 (order), COMPONENTS 10 (the mark, the dot of an entry without an icon).",
+   "tenants": "can type `nav.ts` as `NavEntry[]`, give icons, mark a primary entry and name the permission an entry needs. commsgun, glpbuddy and trackstand add `@lucide/svelte` at the kit's version for icons of their own. `nav.ts` and the home page are the tenant's files: what KIT-24 changes in them for a new tenant, each existing one does itself (GB-65, HB-42, TS-07)."
+  },
+  {
+   "id": "K4",
+   "name": "One page layout",
+   "kind": "component, screens",
+   "what": "`Page` with `Page.Main` and `Page.Aside` holds the widths of DESIGN 2 and 2.1, the title row and the space under it. The kit's screens and `FormFrame` use it.",
+   "closes": [
+    "KIT-06",
+    "KIT-14",
+    "KIT-15",
+    "KIT-16"
+   ],
+   "design": "DESIGN 2.1 is applied, not changed; 3.2 and 3.3 (header row and title line); COMPONENTS gets `Page`.",
+   "tenants": "can replace its own width classes by `Page`, and may name the column of its own Account section (`column`); without it the section stands right."
+  },
+  {
+   "id": "K5",
+   "name": "Form parts",
+   "kind": "components, generated pages",
+   "what": "`FormActions` (the button row), `Fieldset` (a group with a legend, a hint and a message), `NativeSelect`, and `FormErrorSummary` with the design's words and large links, which moves the focus to the first field its errors name, or to itself when none does. The kit's forms check every field at once, say each refusal at its field, and leave out a hint that the refusal repeats.",
+   "closes": [
+    "KIT-07",
+    "KIT-09",
+    "KIT-10",
+    "KIT-20",
+    "KIT-21",
+    "KIT-22",
+    "KIT-35",
+    "KIT-43",
+    "KIT-44",
+    "KIT-48",
+    "KIT-50"
+   ],
+   "design": "COMPONENTS 2 (summary, the select that the kit did not have), 3 (legend) and 9 (button row).",
+   "tenants": "names the `field` of each error it gives to `FormErrorSummary`, or the focus goes to the summary: glpbuddy in eight files. trackstand does it already, but gives the first checkbox of \"Readout says\" the id `readout_metric`. It can use `FormActions`, `Fieldset` and `NativeSelect` for its own forms."
+  },
+  {
+   "id": "K6",
+   "name": "One wording for one event",
+   "kind": "sentences, generated pages",
+   "what": "The fixed sentences of DESIGN 8 are exported once and used by the screens, the generated pages and `errors.ts`. Actions keep one name from the button to the submit. Code words leave the screens.",
+   "closes": [
+    "KIT-11",
+    "KIT-12",
+    "KIT-37",
+    "KIT-46"
+   ],
+   "design": "DESIGN 8.2 (two sentences where nothing was being saved); the new names of buttons in DESIGN 2.1 and COMPONENTS 17.",
+   "tenants": "updates end-to-end specs that click \"Create user\", \"New token\" or \"Sign in with SSO\", or \"Set password\" on the Reset password page of Users, or read the old sentences. \"Set password\" stays on happybabytracker's invite and reset pages; those pass `labels.confirm` until its question 13 is answered."
+  },
+  {
+   "id": "K7",
+   "name": "Dialogs and sheets",
+   "kind": "components",
+   "what": "Names wrap at 200 % text, the header does not shrink, title and Close are on one line, `Dialog` and `AlertDialog` share one box, and the action comes first with the focus on Cancel. A sheet that shows a token once leads to Copy. A refusal never leaves the sheet it was made in.",
+   "closes": [
+    "KIT-13",
+    "KIT-30",
+    "KIT-39",
+    "KIT-42",
+    "KIT-45",
+    "KIT-65"
+   ],
+   "design": "COMPONENTS 9 and 14.",
+   "tenants": "with a helper of its own (happybabytracker, glpbuddy) passes `navigate: false` in it. trackstand puts the action first in its own two dialogs (TS-95), or Cancel comes first there."
+  },
+  {
+   "id": "K8",
+   "name": "Every outcome is told",
+   "kind": "pattern, screens",
+   "what": "A save on a page is told as in a sheet, a failed one above its form; Revoke and Change password raise a toast; toasts share one height and one style; a lost connection does not clear a password. A failed save stays in view in a long sheet, and Save stays under the finger. One function, `saveFailure`, tells what an answer means: signed out (nothing was saved, and the next Save checks that the same person is back), no answer (it may be saved), offline, or a failing server. After a lost answer, `loadAgain` loads what a stored save would have loaded, and never replaces a typed value.",
+   "closes": [
+    "KIT-34",
+    "KIT-38",
+    "KIT-40",
+    "KIT-49",
+    "KIT-64",
+    "KIT-66",
+    "KIT-67"
+   ],
+   "design": "DESIGN 4.3 and 8.1; 8.2 gets three sentences, for an ended session, for somebody else signed in and for no answer; 8.3 and PATTERNS P6 name 504 beside 503; PATTERNS P1 (the alert that stays in view, a sheet that cannot open) and P3 (which failures are a toast).",
+   "tenants": "with a helper or a submit of its own calls `saveFailure` in it, or the fault stays: happybabytracker, glpbuddy, commsgun's probe (CG-40, CG-76, CG-77) and trackstand's forms (TS-12). An action that refreshes its page calls `loadAgain`. One that maps the API's codes itself gives the time limit its own answer: happybabytracker in `hbt-api.ts`, `outcome.ts` and its `+error.svelte`, commsgun in `probe.ts`. One whose `slots/handle.ts` sends people away by path lets `/api/session` through (happybabytracker, for the admin)."
+  },
+  {
+   "id": "K9",
+   "name": "Empty and first screens",
+   "kind": "component, starter files",
+   "what": "`EmptyState`, used where a list is empty and where a person has no access to give; a home page that offers something. The generated specs prove a session on Account and no longer on the home page, which is the tenant's.",
+   "closes": [
+    "KIT-08",
+    "KIT-18",
+    "KIT-23"
+   ],
+   "tenants": "can use `EmptyState` for its own lists, and can change its home page for the first time without breaking a generated spec: each does it itself (CG-22, GB-83, HB-69, TS-08).",
+   "design": "COMPONENTS gets `EmptyState`; the look is the one that COMPONENTS 5 has for an empty-state card."
+  },
+  {
+   "id": "K10",
+   "name": "Account knows the account",
+   "kind": "contract, screen",
+   "what": "`tenantkit.identity.v1.User` gets `sso_linked`; Account shows the state it is in. Change password states its rule and says which password was wrong.",
+   "closes": [
+    "KIT-36",
+    "KIT-41"
+   ],
+   "design": "DESIGN 8.4.",
+   "tenants": "regenerates its clients on upgrade; the field is additive."
+  },
+  {
+   "id": "K11",
+   "name": "Sync sheet",
+   "kind": "pattern",
+   "what": "A method without a display name is shown in words, and the sheet has one filled button.",
+   "closes": [
+    "KIT-27",
+    "KIT-28"
+   ]
+  },
+  {
+   "id": "K12",
+   "name": "Pressed and disabled controls",
+   "kind": "components",
+   "what": "`Toggle` draws its check; a disabled `Checkbox` and `Switch` dim whole.",
+   "closes": [
+    "KIT-29"
+   ],
+   "design": "COMPONENTS 3 (a disabled Checkbox or Switch). COMPONENTS 4 stays: the code follows it.",
+   "tenants": "with a check of its own in a `Toggle` removes it, or two show: trackstand in \"Mute cues\" (`ride/+page.svelte:268`)."
+  },
+  {
+   "id": "K13",
+   "name": "Offline screens that explain themselves",
+   "kind": "component, generated files",
+   "what": "A question stands above the sheet that asked it. A storage failure is told once, with its real cause. The sync status is quiet while it says Synced, keeps its place, and opens the sheet over the page. The offline pages use `ErrorScreen`. An update waits while a screen says that something is running. The status counts the rows of the sheet, not the parts they are sent in. The app on the home screen can start at an offline screen.",
+   "closes": [
+    "KIT-51",
+    "KIT-52",
+    "KIT-53",
+    "KIT-54",
+    "KIT-55",
+    "KIT-56",
+    "KIT-57",
+    "KIT-59",
+    "KIT-60"
+   ],
+   "design": "DESIGN 2 (the layers) and 8.7 (a third title), COMPONENTS 19 (the quiet status, what N counts, `onopen`, where the deferSignIn sentence goes), PATTERNS P15 (the storage sentences, the group row, Discard, an update that waits).",
+   "tenants": "with `ui.offline` get it on upgrade. To open the sheet in place, their Layout slot passes the new value to `SyncStatus`; a screen that cannot save says \"Couldn't save.\" beside its form and never a cause, which the shell gives. A tenant with offline screens calls `hold()` around a running activity and exports `startUrl`; without them nothing changes."
+  },
+  {
+   "id": "K14",
+   "name": "A form is sent once",
+   "kind": "pattern, skill",
+   "what": "`savedAs` sends a form once and marks its button as busy until the server answers. The part that does it is exported as `once(submit)` for forms with a helper of their own. The add-screen skill says how a form carries a key, and what the API does with it: `replay` (the kit does it all, and keeps each answer for 90 days) or `own_idempotency_key` (the tenant stores the key with the entry).",
+   "closes": [
+    "KIT-61"
+   ],
+   "design": "DESIGN 8.2 is applied and gets one sentence, for a second save with other values; COMPONENTS 1 says when a busy button is aria-disabled and when it is disabled.",
+   "tenants": "gets the guard with the package where `savedAs` is used, and wraps a helper of its own, such as the one copied from the add-screen skill, in `once`. The upgrade does not stop a second Save after a lost answer: glpbuddy marks four methods and adds a migration (GB-01), and happybabytracker waits for its owner (HB-60, question 15)."
+  },
+  {
+   "id": "K15",
+   "name": "The shell steps back when asked",
+   "kind": "component",
+   "what": "`AppShell` takes `bare` for a screen that needs the whole window while one timed activity runs. A toast is centred on the page's column, not on the window.",
+   "closes": [
+    "KIT-58",
+    "KIT-62"
+   ],
+   "design": "DESIGN 2 (the exception under Frame), COMPONENTS 8 and 10.",
+   "tenants": "with such a screen sets `bare` in its Layout slot and shows its own way out."
+  },
+  {
+   "id": "K16",
+   "name": "Signed-in devices",
+   "kind": "component, generated file",
+   "what": "One `DevicesSection` for the account page: every session with its device and its time, Sign out for each, and Sign out all other devices.",
+   "closes": [
+    "KIT-63"
+   ],
+   "design": "PATTERNS P14 and COMPONENTS 17 (the parts of Account) get the section.",
+   "tenants": "adds one line to `slots/account.ts`; glpbuddy and happybabytracker replace their own list with it, and for commsgun and trackstand it is their choice."
+  }
+ ],
+ "questions": [
+  {
+   "title": "May these rules of the design system change?",
+   "text": "Recommended: yes, to all of them. One answer is enough; a rule named as an exception stays as it is, and its part of the change is taken out. None of them is marked as an owner decision. Words in quotation marks under \"Today\" are the document's own. Without an answer the changes are built on the branch and shown in the pull request, and the pull request is not merged.\n\n| Rule | | Today | New | Change |\n|---|---|---|---|---|\n| DESIGN 3.1 | reverses | \"the entries are the kit's (Account, Access tokens, and Users and Roles …), then the tenant's own …, then Change theme, then Sign out\" | The tenant's own first, then the kit's, Change theme, Sign out | K3 |\n| DESIGN 4.3, 8.1; PATTERNS P1, P3 | reverses | \"A toast is used only when no sheet is open\" | A failed save is told in an alert above the form, in a sheet and on a page. The alert stays in view and Save stays under the finger. Of the failures, a toast tells only an Undo that failed and a sheet that could not open. A success is told as today | K8 |\n| COMPONENTS 2 | reverses | The summary is an alert \"that takes focus\". PATTERNS P1 says \"first refused field gets focus\" | P1 holds; the summary takes the focus only when none of its errors names a field | K5 |\n| COMPONENTS 1 | removes | \"busy = label stays, `aria-busy=\"true\"`, `disabled`\" | `disabled` goes where the submit is guarded against a second tap, and `aria-disabled` takes its place, so the focus stays. Other buttons keep `disabled` | K14 |\n| COMPONENTS 9 | exception | Footer: \"Done/Save (56, primary)\" | In a sheet that shows something once, Copy is the filled button until it was used | K7 |\n| DESIGN 2; COMPONENTS 10 | exception | The shell always draws its navigation and its header row | A screen may ask for the whole window while one timed activity runs, and then shows its own way out | K15 |\n| COMPONENTS 9 | changes | Footer: \"side by side, equal width, while each has 150 px …; stacked below that\" | Side by side while both labels fit, each at least 150 px; otherwise on two lines | K5 |\n| DESIGN 3.1; COMPONENTS 10 | changes | Current entry: \"`aria-current=\"page\"`, primary colour\", in the side navigation with \"`--background` fill\" | The look of a chosen row: `--accent` fill and a 1 px `--primary` border, in the tab bar around the icon. More is marked when the current page is in its sheet | K3 |\n| DESIGN 3.2, 3.3 | changes | \"One 48 px row built once and shared\" | From 768 px it is drawn only with something in it. The action stands beside the title, the description under both, then 18 px | K4 |\n| DESIGN 3.4 | changes | \"it renders no 404 or 503 page of its own yet\" | It does | K2 |\n| COMPONENTS 2 | changes | \"The kit ships no select component (its first user brings one)\" | It ships `NativeSelect`, with the look described there | K5 |\n| COMPONENTS 3 | changes | A radio group's legend is \"13.5 px muted\" | Every legend has the label style (13.5 / 600) | K5 |\n| COMPONENTS 5, 17 | changes | `Collapsible` is a card; Roles is \"a `Collapsible` per role\" | It also has a row form without a border; Roles is one card with a row per role. (Users and Access tokens as rows is what COMPONENTS 15 asks for today) | K1 |\n| COMPONENTS 8 | changes | Toast: \"inset 12 px left and right, `bottom: 84px` in both layouts\" | From 768 px centred on the page's column; at least 48 px high; no full stop after a phrase | K8, K15 |\n| COMPONENTS 19 | changes | \"a link, drawn as the outline `Button`\"; \"N entries wait\" | No border while it says Synced, 18 px under the header row; opens the sheet over the page; N counts the rows of the sheet | K13 |\n| COMPONENTS 19 | changes | With `deferSignIn`: \"that sentence under it and no link\" | A button that opens the sheet, with the sentence inside it | K13 |\n| PATTERNS P15 | changes | A group row has a `Badge` \"N changes\", and the title of Discard has the same count; \"Update ready\" is offered whenever an update is ready | The Badge goes; Discard names the thing and says below how many parts it has; a screen can hold an update back while something runs; \"The browser may remove unsent changes\" gets \"Open the app with a connection to send them.\" | K13 |\n| COMPONENTS 17; DESIGN 2.1 in passing | renames | \"New token\" | \"Create token\". Three buttons that the documents do not name change too: \"Create user\" becomes \"Add user\", \"Set password\" on the Reset password page becomes \"Reset password\", and the button for single sign-on on the sign-in page becomes \"Sign in with single sign-on\". The decision in 2.1 about the two columns is not touched | K6 |\n| COMPONENTS 10 | adds | No rule for an entry without an icon | A small dot stands in its place | K3 |\n| COMPONENTS 3 | adds | No rule for a disabled Checkbox or Switch | The label dims too | K12 |\n| COMPONENTS 14 | adds | No rule for the focus. (The action before Cancel is what PATTERNS P2 has today) | In a destructive dialog the focus starts on Cancel | K7 |\n| PATTERNS P15; DESIGN 8.7 | adds | Two notices of the offline shell | A third title, \"This screen can't open here\", and a sentence per cause: signed out in another tab, no room left, storage not available | K13 |\n| DESIGN 8.2, first table | adds | Six rows | Six more: \"No connection. Try again when you're back online.\" and \"Something went wrong on our side. Try again in a moment.\" where nothing was being saved; \"You've been signed out, so this wasn't saved. Sign in, then save again.\"; \"Someone else is signed in on this device.\"; \"No answer. We can't tell whether it worked. Check before you try again.\"; \"This was already saved, with the values from before your change. You can change it in the list.\" | K6, K8, K14 |\n| PATTERNS P1 | adds | No rule for a sheet whose page cannot be loaded | The page stays, and a toast says why, with Try again | K8 |\n| DESIGN 8.3; PATTERNS P6 | adds | 503 | 504 is treated like it | K8 |\n| DESIGN 8.4 | adds | No rule for Change password | The rule for a password as its hint, and \"The current password is wrong\" at its field | K10 |\n| DESIGN 2 | adds | No order of the layers | Page, sheet and dialog, question, toast | K13 |\n| PATTERNS P14; COMPONENTS 17 | adds | Account has no list of devices | It has one, with the words of happybabytracker's approved page | K16 |",
+   "closes": []
+  },
+  {
+   "title": "May a refusal in the sync sheet be a sentence?",
+   "text": "DESIGN 8.2 fixes \"This couldn't be saved to your account: <refusal>.\" with the refusal's name and field, for example `title_taken (title)`, by owner decision. A person has to decide from it whether to discard their own work. Proposal: a tenant may give a sentence per refusal, as it gives display names for methods, and the code stays in Copy details. Not changed.",
+   "closes": [
+    "KIT-47"
+   ]
+  },
+  {
+   "title": "Should a role say what it allows?",
+   "text": "The Roles sheet and Add user list only names. Proposal: one line per role in `api/acl/roles.yaml`, an additive `description` on `tenantkit.identity.v1.Role`, shown under the name. It is a new input that every tenant has to write, so it is not built.",
+   "closes": [
+    "KIT-32"
+   ]
+  },
+  {
+   "title": "One format for dates in every app?",
+   "text": "Four tenants write dates in four ways, and some in several (CG-02, CG-17, GB-21, HB-20, TS-18). The design has no rule. Proposal: \"09:37\" today, \"22 Dec, 09:37\" this year, \"22 Dec 2026\" before that, \"Today\" and \"Yesterday\" as headings, and one line that names the time zone where it is not the reader's. Not built in the kit without an answer; each tenant settles its own format as its findings say.",
+   "closes": []
+  },
+  {
+   "title": "Which apostrophe?",
+   "text": "DESIGN 9 (6) asks for a curved apostrophe, and the fixed sentences of DESIGN 8.2 are written with a straight one (GB-47, TS-42). Proposal: curved everywhere, in one change of the exported sentences. End-to-end specs that read a sentence change with it. Without an answer the fixed sentences stay as they are written.",
+   "closes": []
+  }
+ ],
+ "order": "What depends on what. A step needs the ones above it; changes in one step can be built side by side.\n\n1. K4 `Page`, K5 form parts, K6 the sentences, K9 `EmptyState`.\n2. K2 `ErrorScreen` (K13 uses it), K7 dialogs and sheets, K12.\n3. K1 rows, K3 navigation, K10, K15.\n4. K14 `once`, then K8 (it needs K6's sentences, the row message of KIT-33 and the summary of KIT-50).\n5. K16 (needs `Page` and K8's outcomes), K13, K11.\n\n`patterns/drawer.ts` is changed by KIT-65 (K7), KIT-61 (K14) and KIT-34, 38, 66 and 67 (K8): one person builds those, in\nthis order.\n\nEvery tenant, after the upgrade: regenerate its visual baselines and look at each changed picture; update its own\nend-to-end specs for renamed buttons and links (\"New token\", \"Create user\", \"Sign in with SSO\") and for the new\nsentences.",
+ "shared": [
+  [
+   "A native select, styled by hand in all four tenants",
+   "HB-63 is a fault of one copy; COMPONENTS 2 says that the first user brings the component",
+   "K5, `NativeSelect`"
+  ],
+  [
+   "Menu entries that a person may not use",
+   "TS-09, and glpbuddy's own filter",
+   "K3, `permission` on `NavEntry` (KIT-25)"
+  ],
+  [
+   "A new toast while the old one stands",
+   "GB-37, HB-30",
+   "K8, the exported toast (KIT-40)"
+  ],
+  [
+   "A sheet that cannot open replaces the page with an error",
+   "GB-04; the same line is in the kit's `DrawerHost`, in the add-screen skill and in commsgun",
+   "K8 (KIT-34)"
+  ],
+  [
+   "A form on a page that keeps its values and says the failure beside its button",
+   "GB-02, TS-12, HB-04",
+   "K8 gives the outcome and the sentence. A component for it is left out: the three places look different"
+  ],
+  [
+   "Groups in the menu",
+   "GB-11",
+   "Left out: one tenant only"
+  ],
+  [
+   "Dates in four formats",
+   "CG-02, CG-17, GB-21, HB-20, TS-18",
+   "A question for the owner, below"
+  ],
+  [
+   "Straight and curved apostrophes",
+   "GB-47, TS-42",
+   "A question for the owner, below"
+  ]
+ ]
+}
