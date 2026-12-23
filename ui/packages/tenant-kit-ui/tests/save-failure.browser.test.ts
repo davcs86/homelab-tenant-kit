@@ -76,18 +76,37 @@ describe('saveFailure (KIT-66)', () => {
 				});
 	});
 
-	it('tells no connection from a failing server by what was true as the button was pressed', () => {
+	it('without a connection as the button was pressed, nothing was saved', () => {
 		expect(saveFailure(error(undefined), false)).toEqual({
 			outcome: 'offline',
 			title: "Couldn't save.",
 			sentence: SENTENCES.notSavedOffline
 		});
-		for (const online of [true, false])
-			expect(saveFailure(error(500), online)).toEqual({
-				outcome: 'server-error',
-				title: "Couldn't save.",
-				sentence: SENTENCES.notSavedServerError
-			});
+	});
+
+	it('a lost answer says that nobody can tell (KIT-67)', () => {
+		for (const [result, online] of [
+			[error(undefined), true],
+			[error(504), true],
+			[error(504), false],
+			[error(undefined, 502), true],
+			[error(undefined, 504), false]
+		] as [ActionResult, boolean][]) {
+			const failure = saveFailure(result, online)!;
+			expect(failure.outcome).toBe('no-answer');
+			expect(`${failure.title} ${failure.sentence}`).toBe(SENTENCES.noAnswer);
+			expect(failure.offer).toBeUndefined();
+		}
+	});
+
+	it('an answer that nothing was saved says so', () => {
+		for (const result of [error(500), error(503), error(undefined, 503), error(403)])
+			for (const online of [true, false])
+				expect(saveFailure(result, online)).toEqual({
+					outcome: 'server-error',
+					title: "Couldn't save.",
+					sentence: SENTENCES.notSavedServerError
+				});
 	});
 });
 

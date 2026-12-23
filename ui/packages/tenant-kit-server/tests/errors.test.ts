@@ -11,7 +11,7 @@ describe('toHttpError', () => {
 			[new ConnectError('internal detail', Code.ResourceExhausted), 429],
 			[new ConnectError('internal detail', Code.InvalidArgument), 400],
 			[new ConnectError('internal detail', Code.Unavailable), 503],
-			[new ConnectError('internal detail', Code.DeadlineExceeded), 503],
+			[new ConnectError('internal detail', Code.DeadlineExceeded), 504],
 			[
 				new ConnectError('internal detail', Code.Unknown, undefined, undefined, new TypeError('x')),
 				503
@@ -35,7 +35,9 @@ describe('toHttpError', () => {
 		const said = (code: Code) =>
 			toHttpError(new ConnectError('internal detail', code)).body.message;
 		expect(said(Code.ResourceExhausted)).toBe(SENTENCES.tooManyAttempts);
-		for (const code of [Code.Unavailable, Code.DeadlineExceeded, Code.Internal, Code.Aborted]) {
+		// A time limit: the API may have done it all the same (KIT-67).
+		expect(said(Code.DeadlineExceeded)).toBe(SENTENCES.noAnswer);
+		for (const code of [Code.Unavailable, Code.Internal, Code.Aborted]) {
 			expect(said(code), Code[code]).toBe(SENTENCES.serverError);
 		}
 	});

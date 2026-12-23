@@ -1,6 +1,7 @@
 import type { SubmitFunction } from '$app/forms';
 import { page } from '$app/state';
-import { frontForm, signedOut, tell, whoIsBack } from './save-failure.js';
+import { frontForm } from './places.js';
+import { signedOut, tell, unanswered, whoIsBack } from './save-failure.js';
 
 /** The submission each form waits for, by the controller SvelteKit gave it. */
 const waiting = new WeakMap<HTMLFormElement, AbortController>();
@@ -35,9 +36,10 @@ export function once(submit: SubmitFunction): SubmitFunction {
 		};
 		// SvelteKit calls nothing back for a submit that was cancelled or aborted.
 		controller.signal.addEventListener('abort', end, { once: true });
+		const place = frontForm();
+		const online = navigator.onLine;
 		if (left.has(formElement)) {
-			const place = frontForm();
-			const failure = await whoIsBack(left.get(formElement), navigator.onLine);
+			const failure = await whoIsBack(left.get(formElement), online);
 			if (failure) {
 				tell(place, failure);
 				input.cancel();
@@ -66,6 +68,7 @@ export function once(submit: SubmitFunction): SubmitFunction {
 		}
 		return async (opts) => {
 			if (signedOut(opts.result)) left.set(formElement, username());
+			if (place && unanswered(opts.result, online)) place.unanswered = true;
 			try {
 				await (after ? after(opts) : opts.update());
 			} finally {

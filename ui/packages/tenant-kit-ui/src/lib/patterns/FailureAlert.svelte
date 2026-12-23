@@ -1,10 +1,10 @@
 <script lang="ts">
 	import * as Alert from '../components/alert/index.js';
 	import { Button } from '../components/button/index.js';
-	import type { SaveFailure } from './save-failure.js';
+	import type { Told } from './places.js';
 
 	// A failed save, above its form or with its action (DESIGN §4.3, §8.2).
-	let { failure }: { failure: Omit<SaveFailure, 'outcome'> } = $props();
+	let { failure }: { failure: Told } = $props();
 </script>
 
 <Alert.Root variant="destructive">

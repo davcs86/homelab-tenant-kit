@@ -78,7 +78,9 @@ export const auth = {
 				sessionCookie.clear(event.cookies, api.appName);
 				return null;
 			}
-			throw toHttpError(err);
+			// Nothing has run yet: a time limit here is an API that is away, never an action without an answer.
+			const slow = err instanceof ConnectError && err.code === Code.DeadlineExceeded;
+			throw toHttpError(slow ? new ConnectError(err.rawMessage, Code.Unavailable) : err);
 		}
 	}
 };

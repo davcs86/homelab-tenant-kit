@@ -28,8 +28,12 @@
 		/** Set false when a reset starts and true when it succeeds; true closes and clears the form. */
 		passwordReset?: boolean;
 		onCreate: (user: { username: string; password: string; roles: string[] }) => void;
-		onDisable: (id: string) => void;
-		onEnable: (id: string) => void;
+		/**
+		 * Disable and Enable. Each may return a promise of whether the change is stored: the toast then follows the answer
+		 * at once, and not the changed `users`.
+		 */
+		onDisable: (id: string) => unknown;
+		onEnable: (id: string) => unknown;
 		onAssign: (grant: { id: string; role: string }) => void;
 		onRevoke: (grant: { id: string; role: string }) => void;
 		onResetPassword: (reset: { id: string; password: string }) => void;
@@ -202,13 +206,25 @@
 		(user.roles.includes(role) ? onRevoke : onAssign)({ id: user.id, role });
 	}
 
-	// Disable and Enable are direct (P2): no confirm; once the users prop shows the change, a toast says so with
-	// Undo, which makes the opposite change. An undo's own toast offers no further Undo.
-	let pending = $state<{ id: string; disabled: boolean; undo: boolean } | null>(null);
+	// Disable and Enable are direct (P2): no confirm; once the callback says the change is stored, or else the users
+	// prop shows it, a toast says so with Undo, the opposite change. An undo's own toast offers no further Undo.
+	let pending = $state.raw<{ id: string; disabled: boolean; undo: boolean } | null>(null);
 
-	function setDisabled(user: User, disabled: boolean, undo = false) {
-		pending = { id: user.id, disabled, undo };
-		(disabled ? onDisable : onEnable)(user.id);
+	async function setDisabled(user: User, disabled: boolean, undo = false) {
+		const change = (pending = { id: user.id, disabled, undo });
+		const stored = await (disabled ? onDisable : onEnable)(user.id);
+		if (typeof stored !== 'boolean') return;
+		if (pending === change) pending = null;
+		if (stored) toggledToast(user, disabled, undo);
+	}
+
+	function toggledToast(user: User, disabled: boolean, undo: boolean) {
+		toast.dismiss();
+		if (undo) toast(said(user.username, disabled));
+		else
+			toast(said(user.username, disabled), {
+				action: { label: 'Undo', onClick: () => setDisabled(user, !disabled, true) }
+			});
 	}
 
 	const said = (username: string, disabled: boolean) =>
@@ -220,12 +236,7 @@
 		const user = users.find((u) => u.id === p.id);
 		if (!user || user.disabled !== p.disabled) return;
 		pending = null;
-		toast.dismiss();
-		if (p.undo) toast(said(user.username, p.disabled));
-		else
-			toast(said(user.username, p.disabled), {
-				action: { label: 'Undo', onClick: () => setDisabled(user, !p.disabled, true) }
-			});
+		toggledToast(user, p.disabled, p.undo);
 	});
 
 	// A refused change makes no toast.

@@ -1,6 +1,6 @@
 <script lang="ts">
 	[[if .HasLocal]]import { applyAction, deserialize, type ActionResult } from '$app/forms';
-	[[end]]import { AccountScreen, Card[[if .HasLocal]], saveFailure, type SaveFailure[[end]] } from '@hom3lab/tenant-kit-ui';
+	[[end]]import { AccountScreen, Card[[if .HasLocal]], SENTENCES, saveFailure, type SaveFailure[[end]] } from '@hom3lab/tenant-kit-ui';
 	import {
 		[[if .HasLocal]]namedActions,
 		passwordForm,
@@ -57,14 +57,16 @@
 			});
 			status = res.status;
 			result = deserialize(await res.text());
-			if (result.type === 'error') result.status = status;
+			if (result.type === 'error' || result.type === 'failure') result.status = status;
 		} catch {
 			// No answer, or not the app's: as enhance reports it.
 			result = { type: 'error', error: { status, message: '' } };
 		}
 		try {
 			const failure = saveFailure(result, online);
-			if (failure) error = failure.offer ? failure : failure.sentence;
+			if (failure?.outcome === 'no-answer')
+				error = { ...failure, sentence: `${failure.sentence} ${SENTENCES.noAnswerPassword}` };
+			else if (failure) error = failure.offer ? failure : failure.sentence;
 			else if (result.type === 'success') saved = true;
 			else if (result.type === 'failure') error = result.data?.message ?? 'The change failed';
 			else await applyAction(result);

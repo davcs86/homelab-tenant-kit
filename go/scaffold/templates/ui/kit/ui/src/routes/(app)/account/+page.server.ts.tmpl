@@ -83,7 +83,9 @@ async function changePassword(event: RequestEvent) {
 		const message =
 			err.status === 400
 				? 'The current password is wrong, or the new one is not allowed'
-				: err.body.message;
+				: err.status === 504
+					? `${err.body.message} ${SENTENCES.noAnswerPassword}`
+					: err.body.message;
 		return fail(err.status, { message, section: 'password' });
 	}
 	return { saved: true, section: 'password' };

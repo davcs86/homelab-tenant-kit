@@ -461,6 +461,28 @@ describe('UsersScreen disable and enable', () => {
 		expect(enabled.getByRole('button', { name: 'Undo' }).elements()).toHaveLength(0);
 	});
 
+	it('a callback that tells the outcome makes the toast itself, before the list has loaded (KIT-67)', async () => {
+		await render(ToasterHarness);
+		const last = { id: 'u8', username: 'test-told', roles: ['admin'], disabled: false };
+		const cb = {
+			...callbacks(),
+			onDisable: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true),
+			onEnable: vi.fn().mockResolvedValue(true)
+		};
+		const screen = await render(UsersScreen, { users: [last], roles, ...cb });
+		const disable = screen.getByRole('button', { name: 'Disable test-told' });
+		const said = page.getByRole('listitem').filter({ hasText: 'test-told' });
+		// Not stored: no toast, also not when the list shows it later.
+		await disable.click();
+		await screen.rerender({ users: [{ ...last, disabled: true }] });
+		await screen.rerender({ users: [last] });
+		expect(said.elements()).toHaveLength(0);
+		await disable.click();
+		await expect.element(said).toMatchTextContent(/^test-told disabled/);
+		await said.getByRole('button', { name: 'Undo' }).click();
+		expect(cb.onEnable).toHaveBeenCalledExactlyOnceWith('u8');
+		await expect.element(said.filter({ hasText: 'enabled' })).toBeVisible();
+	});
 	it('a refused disable makes no toast', async () => {
 		await render(ToasterHarness);
 		// A user no other test disables, so no earlier toast can stand in for this one.

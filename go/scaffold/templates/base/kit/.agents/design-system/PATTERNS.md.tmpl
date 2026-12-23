@@ -32,14 +32,17 @@ The kit's parts:
   where the action redirected, a fresh page) or `'stay'` (keep the sheet open with the form reset, to add another);
   `inPlace: true` skips the refresh of the page under the sheet, which shows the change itself; `undo` (`SavedUndo`:
   `action`, `data`, `label`, `message`) puts Undo in the toast (P2), which posts that action with that data, then
-  refreshes and toasts `message` ("Undone"). Without JavaScript the action redirects to a page that shows `UndoAlert`
+  refreshes and toasts `message` ("Undone"); an Undo without an answer has no Try again, which could undo twice. Without JavaScript the action redirects to a page that shows `UndoAlert`
   (`message`, `action`, `data`): the saved sentence and an Undo form posting the same action. A post with JavaScript
   (it carries the header `x-sveltekit-action`) gets the plain redirect, so nothing is said twice. A form is sent once: a
   second tap while the first waits for its answer sends nothing. `once(submit)` is that part of `savedAs`, for a submit
   function of your own, also one around `savedAs` _(UX audit, 2026-12-23)_. After the session has ended, a save keeps the
   sheet, says so and offers Sign in; the next one is sent only when the same person is back (DESIGN 8.2). A submit
   function of your own hands `saveFailure(result, online)` (a `SaveFailure`: `outcome`, `title`, `sentence`, `offer`; or
-  undefined for a save and a refusal) to `failedSave` for the same _(UX audit, 2026-12-23)_.
+  undefined for a save and a refusal) to `failedSave` for the same _(UX audit, 2026-12-23)_. After a save without an
+  answer the page under the sheet loads when the sheet closes, and so it does after a save that keeps the sheet open:
+  what is typed there stays. An action of the page itself calls `loadAgain()` after a stored change and after no answer,
+  and a sheet or form page with a list of its own `loadAgain(load)` _(UX audit, 2026-12-23)_.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
   title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment
@@ -89,7 +92,7 @@ the action that fills it), never a blank area.
 ## P6. Page states (every page)
 
 Normal, empty (an invitation), module off, not found (one page for unknown/no access/wrong role), can't reach the
-server (503, session kept, "Try again"), loading (the shell and navigation render first; a page never blocks them).
+server (503, or 504 for the time limit; session kept, "Try again"), loading (the shell and navigation render first; a page never blocks them).
 Pages outside the shell (sign in, set password, 404, 503) have their own copies of the states.
 
 ## P7. Authentication

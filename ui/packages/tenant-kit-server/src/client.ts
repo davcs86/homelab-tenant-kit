@@ -6,7 +6,7 @@ import { sessionCookie } from './cookie.js';
 import { AccessTokenService, AdminService } from './gen/tenantkit/identity/v1/admin_pb.js';
 import { SessionService } from './gen/tenantkit/identity/v1/session_pb.js';
 
-// A call that takes longer fails as deadline_exceeded, which toHttpError answers with 503.
+// A call that takes longer fails as deadline_exceeded, which toHttpError answers with 504.
 const API_TIMEOUT_MS = 5000;
 
 export type ApiClientOptions = {

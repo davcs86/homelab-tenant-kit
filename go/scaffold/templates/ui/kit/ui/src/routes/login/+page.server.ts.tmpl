@@ -44,8 +44,7 @@ export const load: PageServerLoad = ({ url }) => {
 // What a refused sign-in through the directory tells the person, by the API's answer; 401 is a wrong password.
 const DIRECTORY_ANSWERS: Record<number, string> = {
 	403: 'This account may not sign in here: it holds no role here, or it is disabled.',
-	409: 'An account with this username already exists. Ask an administrator to link your directory account to it.',
-	503: 'Sign-in is unavailable right now, try again later'
+	409: 'An account with this username already exists. Ask an administrator to link your directory account to it.'
 };
 [[- end]]
 [[- if .HasPassword]]
@@ -76,7 +75,9 @@ export const actions: Actions = {
 			const message =
 				err.status === 401
 					? SENTENCES.wrongCredentials
-					: [[if .HasLDAP]](DIRECTORY_ANSWERS[err.status] ?? err.body.message)[[else]]err.body.message[[end]];
+					: err.status === 503 || err.status === 504
+						? SENTENCES.serverError
+						: [[if .HasLDAP]](DIRECTORY_ANSWERS[err.status] ?? err.body.message)[[else]]err.body.message[[end]];
 			return fail(err.status, { message, username });
 		}
 		// Only a successful sign-in replaces the browser's session; ending the old one is best effort.

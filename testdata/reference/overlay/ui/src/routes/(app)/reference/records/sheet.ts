@@ -1,5 +1,5 @@
 import type { SubmitFunction } from '$app/forms';
-import { invalidateAll } from '$app/navigation';
+import { refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import { failedSave, once, saveFailure, toast } from '@hom3lab/tenant-kit-ui';
 
@@ -31,7 +31,7 @@ export function savedInSheet(message: string): SubmitFunction {
 			}
 			history.back();
 			for (let i = 0; i < 100 && openRecord(); i++) await new Promise((r) => setTimeout(r, 20));
-			await invalidateAll();
+			void refreshAll();
 			toast.dismiss();
 			toast(message);
 		};

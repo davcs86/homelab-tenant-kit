@@ -260,3 +260,112 @@ test('a save after somebody else signed in sends nothing', async ({ page }) => {
 	await alert.getByRole('button', { name: 'Reload' }).click();
 	await expectSignedInAs(page, member.username);
 });
+
+const NO_ANSWER = "No answer. We can't tell whether it worked. Check before you try again.";
+
+test('a save whose answer is lost says so, and the list shows what is stored', async ({ page }) => {
+	const name = `e2e-${randomBytes(4).toString('hex')}`;
+	await signIn(page, person);
+	await page.goto('/account/tokens');
+	await page.waitForLoadState('networkidle');
+	const skip = await tokenSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	const sheet = page.getByRole('dialog', { name: 'Create token' });
+	await sheet.getByLabel('Name').fill(name);
+	await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
+	// The server stores the token, and the connection drops before its answer arrives.
+	const create = '**/account/tokens/new?/create';
+	await page.route(create, async (route) => {
+		await route.fetch();
+		await route.abort();
+	});
+	await sheet.getByRole('button', { name: 'Create token' }).click();
+	await expect(sheet.getByRole('alert')).toHaveText(
+		`${NO_ANSWER} If the token is in the list, revoke it and create another.`
+	);
+	await expect(sheet.getByLabel('Name')).toHaveValue(name);
+	const row = page.getByRole('rowheader', { name, exact: true, includeHidden: true });
+	await expect(row).toHaveCount(0);
+	await page.unroute(create);
+	// The connection is away when the sheet closes: the list stays, and loads once the app answers.
+	await page.route('**/api/session', (route) => route.abort());
+	const asked = page.waitForRequest('**/api/session');
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await asked;
+	await expect(page.getByRole('heading', { level: 1, name: 'Access tokens' })).toBeVisible();
+	await expect(row).toHaveCount(0);
+	await page.unroute('**/api/session');
+	await expect(row).toBeVisible({ timeout: 15_000 });
+
+	// The answer to Revoke is lost too: the dialog says it, and the list behind it loads.
+	await page.route('**/account/tokens?/revoke', async (route) => {
+		await route.fetch();
+		await route.abort();
+	});
+	await page.getByRole('button', { name: `Revoke ${name}`, exact: true }).click();
+	const dialog = page.getByRole('alertdialog', { name: `Revoke ${name}?` });
+	await dialog.getByRole('button', { name: 'Revoke', exact: true }).click();
+	await expect(dialog.getByRole('alert')).toHaveText(NO_ANSWER);
+	await expect(row).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+});
+
+test('a save past the time limit says that nobody can tell', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/account/tokens');
+	await page.waitForLoadState('networkidle');
+	const skip = await tokenSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	const sheet = page.getByRole('dialog', { name: 'Create token' });
+	await sheet.getByLabel('Name').fill('slow');
+	await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
+	// What the page's action answers for a call that the API held too long, as fail(504, …) sends it.
+	await page.route('**/account/tokens/new?/create', (route) =>
+		route.fulfill({
+			status: 504,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				type: 'failure',
+				status: 504,
+				location: '/account/tokens/new',
+				data: JSON.stringify([{ action: 1, message: 2 }, 'create', NO_ANSWER])
+			})
+		})
+	);
+	const loads: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().includes('/account/tokens/__data.json')) loads.push(request.url());
+	});
+	await sheet.getByRole('button', { name: 'Create token' }).click();
+	await expect(sheet.getByRole('alert')).toHaveText(NO_ANSWER);
+	expect(loads).toEqual([]);
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await expect.poll(() => loads.length).toBe(1);
+	await page.waitForLoadState('networkidle');
+	expect(loads).toHaveLength(1);
+});
+
+test('without a connection as the button is pressed, nothing was saved', async ({ page, context }) => {
+	await signIn(page, person);
+	await page.goto('/account/tokens');
+	await page.waitForLoadState('networkidle');
+	const skip = await tokenSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	const name = `e2e-${randomBytes(4).toString('hex')}`;
+	const sheet = page.getByRole('dialog', { name: 'Create token' });
+	await sheet.getByLabel('Name').fill(name);
+	await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
+	// The sheet was opened with a connection, and the save is made without one.
+	await context.setOffline(true);
+	await sheet.getByRole('button', { name: 'Create token' }).click();
+	await expect(sheet.getByRole('alert')).toHaveText(
+		"Couldn't save. No connection, so this wasn't saved. Try again when you're back online."
+	);
+	await context.setOffline(false);
+	await sheet.getByRole('button', { name: 'Create token' }).click();
+	await expect(sheet.getByLabel('New token')).toHaveValue(/^[A-Za-z0-9_-]{43}$/);
+	// Closing at once, by Back as Done does: the list shows the new token.
+	await sheet.getByRole('button', { name: 'Done' }).click();
+	await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
+});

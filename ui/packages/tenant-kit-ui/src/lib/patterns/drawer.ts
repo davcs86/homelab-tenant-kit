@@ -5,7 +5,9 @@ import { page } from '$app/state';
 import { toast } from '../components/toaster/toast.js';
 import { SENTENCES } from '../sentences.js';
 import { once } from './once.js';
-import { frontForm, saveFailure, tell, toastFailure } from './save-failure.js';
+import { loadAgain } from './load-again.js';
+import { frontForm } from './places.js';
+import { NO_ANSWER, saveFailure, tell, toastFailure, unanswered } from './save-failure.js';
 
 /**
  * An open sheet's `page.state.drawer`: the form page's href, the sheet's title, the page's loaded data and, from the
@@ -175,7 +177,7 @@ async function postUndo(undo: SavedUndo): Promise<ActionResult> {
 		});
 		status = res.status;
 		const answer = (await res.json()) as ActionResult;
-		return answer.type === 'error' ? { ...answer, status } : answer;
+		return answer.type === 'error' || answer.type === 'failure' ? { ...answer, status } : answer;
 	} catch {
 		return { type: 'error', error: { status, message: '' } };
 	}
@@ -194,12 +196,15 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
 	const undoIt = async () => {
 		const online = navigator.onLine;
 		const result = await postUndo(undo);
-		const failure = saveFailure(result, online);
-		if (failure || result.type === 'failure') {
-			toastFailure(failure ?? NOT_UNDONE, () => void undoIt());
+		const lost = unanswered(result, online);
+		const refused = result.type === 'failure' ? NOT_UNDONE : undefined;
+		const failure = lost ? NO_ANSWER : (saveFailure(result, online) ?? refused);
+		if (!inPlace && (lost || !failure)) loadAgain();
+		if (failure) {
+			// The Undo of a delete adds the entry anew: without an answer, a second one could add it twice.
+			toastFailure(failure, lost ? undefined : () => void undoIt());
 			return;
 		}
-		if (!inPlace) await refreshAll();
 		toast.dismiss();
 		toast(undo.message ?? 'Undone');
 	};
@@ -245,19 +250,21 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 			}
 			// An open sheet keeps its refusal: its address may carry a query that the action's has not.
 			if (!drawerOf(page.state) || result.type === 'failure') {
-				await update({ reset: false, navigate: !frontForm()?.sheet });
+				const applied = update({ reset: false, navigate: !frontForm()?.sheet });
 				if (result.type === 'redirect') savedToast(message, undo, inPlace);
+				await applied;
 				return;
 			}
 			if (after === 'stay') {
 				formElement.reset();
-				if (!inPlace) await refreshAll();
+				if (!inPlace) loadAgain();
 				savedToast(message, undo, inPlace);
 				return;
 			}
 			await closeAndWait();
-			if (after === 'follow' && result.type === 'redirect') await goto(result.location);
-			else if (!inPlace) await refreshAll();
+			// The toast does not wait for the load, which can be slow or fail.
+			if (after === 'follow' && result.type === 'redirect') void goto(result.location);
+			else if (!inPlace) void refreshAll();
 			savedToast(message, undo, inPlace);
 		};
 	});

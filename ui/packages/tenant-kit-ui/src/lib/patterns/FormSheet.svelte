@@ -3,7 +3,8 @@
 	import * as Sheet from '../components/sheet/index.js';
 	import { provideEmbed } from './drawer.js';
 	import FailureAlert from './FailureAlert.svelte';
-	import { registerForm, type FormPlace } from './save-failure.js';
+	import { loadAgain } from './load-again.js';
+	import { registerForm, type FormPlace, type Told } from './places.js';
 
 	// A form page in a bottom sheet (DESIGN §4.1): the page inside renders in embed mode, and a failed save shows
 	// here, above the page, with every value kept.
@@ -33,14 +34,20 @@
 		field.focus();
 	}
 
-	let failure = $state<Parameters<FormPlace['fail']>[0] | null>(null);
+	let failure = $state<Told | null>(null);
 
 	provideEmbed();
 
 	$effect(() => {
 		if (!open) return;
 		failure = null;
-		return registerForm({ sheet: true, fail: (told) => (failure = told) });
+		const place: FormPlace = { sheet: true, fail: (told) => (failure = told) };
+		const letGo = registerForm(place);
+		return () => {
+			letGo();
+			// The list under the sheet shows what is stored after a save that got no answer.
+			if (place.unanswered) loadAgain();
+		};
 	});
 </script>
 

@@ -1,13 +1,17 @@
 import type { ActionResult } from '$app/forms';
 import { toast } from '../components/toaster/toast.js';
 import { SENTENCES } from '../sentences.js';
+import { frontForm, isOpen, type FormPlace, type Told } from './places.js';
 
-/** What an alert or a toast says of a save that failed, and the step it offers, if there is one. */
-type Told = { title: string; sentence: string; offer?: 'sign-in' | 'reload' };
-
-/** A save that failed, in the fixed words of DESIGN §8.2: which outcome it is, and what to tell the person. */
-export type SaveFailure = Told & {
-	outcome: 'offline' | 'server-error' | 'signed-out' | 'someone-else';
+/**
+ * A save that failed, in the fixed words of DESIGN §8.2: which outcome it is, what an alert or a toast says of it, and
+ * the step it offers, if there is one. After `no-answer` nobody can tell whether it was stored.
+ */
+export type SaveFailure = {
+	outcome: 'offline' | 'server-error' | 'no-answer' | 'signed-out' | 'someone-else';
+	title: string;
+	sentence: string;
+	offer?: 'sign-in' | 'reload';
 };
 
 const title = "Couldn't save.";
@@ -20,6 +24,11 @@ const SERVER_ERROR: SaveFailure = {
 	outcome: 'server-error',
 	title,
 	sentence: SENTENCES.notSavedServerError
+};
+export const NO_ANSWER: SaveFailure = {
+	outcome: 'no-answer',
+	title: 'No answer.',
+	sentence: "We can't tell whether it worked. Check before you try again."
 };
 const SIGNED_OUT: SaveFailure = {
 	outcome: 'signed-out',
@@ -49,7 +58,17 @@ export function saveFailure(result: ActionResult, online: boolean): SaveFailure 
 	if (result.type === 'success' || result.type === 'failure') return undefined;
 	if (signedOut(result)) return SIGNED_OUT;
 	if (result.type === 'redirect') return undefined;
-	return result.status === undefined && !online ? OFFLINE : SERVER_ERROR;
+	const status = result.status ?? result.error.status;
+	// A request of the browser that failed is a 500 without a status of its own.
+	if (result.status === undefined && status === 500) return online ? NO_ANSWER : OFFLINE;
+	return status === 502 || status === 504 ? NO_ANSWER : SERVER_ERROR;
+}
+
+/** Whether nobody can tell that a save was stored: no answer, or a refusal (`fail`) that says so itself. */
+export function unanswered(result: ActionResult, online: boolean): boolean {
+	return result.type === 'failure'
+		? result.status === 504
+		: saveFailure(result, online)?.outcome === 'no-answer';
 }
 
 /** Asks who is signed in now, before a save goes on after the session ended: undefined when `username` is back. */
@@ -68,25 +87,9 @@ export async function whoIsBack(
 	}
 }
 
-/** Where a failed save is told: an open FormSheet, or a FormFrame that is a page. */
-export type FormPlace = { sheet: boolean; fail(told: Told): void };
-// The last one is the one in front: a sheet lies over the page that opened it.
-const places: FormPlace[] = [];
-
-/** Called by an open FormSheet and by FormFrame as a page, so a failure reaches them; the returned function lets go. */
-export function registerForm(place: FormPlace): () => void {
-	places.push(place);
-	return () => {
-		places.splice(places.indexOf(place), 1);
-	};
-}
-
-/** The form in front, if one is open. */
-export const frontForm = () => places.at(-1);
-
 /** Tells a failure at the form that was sent, or in a toast once that form is gone. */
 export function tell(place: FormPlace | undefined, told: Told): void {
-	if (place && places.includes(place)) place.fail(told);
+	if (place && isOpen(place)) place.fail(told);
 	else toastFailure(told);
 }
 

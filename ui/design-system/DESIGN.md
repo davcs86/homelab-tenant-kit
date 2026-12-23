@@ -348,19 +348,22 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 
 ### 8.2 Write outcomes (fixed wording)
 
-| Outcome                                                                                | Sentence                                                                                                          |
-| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Offline                                                                                | "No connection, so this wasn't saved. Try again when you're back online."                                         |
-| Server error                                                                           | "Something went wrong on our side and this wasn't saved. Try again in a moment."                                  |
-| Already running (another device started it)                                            | "Someone else already started this on another phone. It's shown now."                                             |
-| Already ended                                                                          | "Someone else already ended this on another phone. It's updated now."                                             |
-| Deleted by someone else                                                                | "Someone deleted this entry, so it can't be saved. It's been removed from your list."                             |
-| Rate limited                                                                           | "Too many attempts, try again in a minute"                                                                        |
-| Offline, and nothing was being saved _(UX audit, 2026-12-23)_                          | "No connection. Try again when you're back online."                                                               |
-| Server error, and nothing was being saved _(UX audit, 2026-12-23)_                     | "Something went wrong on our side. Try again in a moment."                                                        |
-| Signed out before the save _(UX audit, 2026-12-23)_                                    | "You've been signed out, so this wasn't saved. Sign in, then save again.", with Sign in, which opens in a new tab |
-| Signed out before the save, and somebody else signed in since _(UX audit, 2026-12-23)_ | "Someone else is signed in on this device.", with Reload                                                          |
-| Saved before, and sent again with other values _(UX audit, 2026-12-23)_                | "This was already saved, with the values from before your change. You can change it in the list."                 |
+| Outcome                                                                                     | Sentence                                                                                                          |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Offline                                                                                     | "No connection, so this wasn't saved. Try again when you're back online."                                         |
+| Server error                                                                                | "Something went wrong on our side and this wasn't saved. Try again in a moment."                                  |
+| Already running (another device started it)                                                 | "Someone else already started this on another phone. It's shown now."                                             |
+| Already ended                                                                               | "Someone else already ended this on another phone. It's updated now."                                             |
+| Deleted by someone else                                                                     | "Someone deleted this entry, so it can't be saved. It's been removed from your list."                             |
+| Rate limited                                                                                | "Too many attempts, try again in a minute"                                                                        |
+| Offline, and nothing was being saved _(UX audit, 2026-12-23)_                               | "No connection. Try again when you're back online."                                                               |
+| Server error, and nothing was being saved _(UX audit, 2026-12-23)_                          | "Something went wrong on our side. Try again in a moment."                                                        |
+| No answer, or only the time limit (504): it may be stored _(UX audit, 2026-12-23)_          | "No answer. We can't tell whether it worked. Check before you try again."                                         |
+| The same for a new access token, whose text was in the lost answer _(UX audit, 2026-12-23)_ | after it: "If the token is in the list, revoke it and create another."                                            |
+| The same for Change password, which leaves nothing to check _(UX audit, 2026-12-23)_        | after it: "If your current password is refused next time, the new one is already set."                            |
+| Signed out before the save _(UX audit, 2026-12-23)_                                         | "You've been signed out, so this wasn't saved. Sign in, then save again.", with Sign in, which opens in a new tab |
+| Signed out before the save, and somebody else signed in since _(UX audit, 2026-12-23)_      | "Someone else is signed in on this device.", with Reload                                                          |
+| Saved before, and sent again with other values _(UX audit, 2026-12-23)_                     | "This was already saved, with the values from before your change. You can change it in the list."                 |
 
 Nothing is being saved on Sign in, Revoke, Disable and Enable. The package exports the sentences that the kit's own
 screens use as `SENTENCES`; write none of them again.
@@ -369,6 +372,11 @@ Offline and server error MUST be distinguishable only by cause and keep the type
 A redirect to Sign in, and a 401, are never a save: nothing was saved, and the typed values stay. The next Save first
 asks who is signed in (GET /api/session) and sends nothing unless it is the same person. `saveFailure(result, online)`
 tells which of these an action's answer is, with its words and whether to offer Sign in _(UX audit, 2026-12-23)_.
+
+After "No answer" the list shows what is stored: a lost answer loads what a stored one would have loaded, and never
+replaces a typed value. The page under a sheet loads when the sheet closes; an action of the page itself (Disable,
+Revoke) calls `loadAgain()`. The load starts once the app says that somebody is signed in, never without a connection,
+and neither the button nor a toast waits for it _(UX audit, 2026-12-23)_.
 Optimistic UI is not used for writes whose refusal is possible; the control shows its busy state until the server
 answers. The one exception is a screen under the `(offline)` route group, below.
 
@@ -389,7 +397,7 @@ person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 ### 8.3 Page states
 
 Every page defines: **normal**, **empty**, **module off**, **not found** (one page for unknown, no grant and wrong
-role, never revealing existence), **can't reach the server** (503: session kept, "Try again"). Pages outside the shell
+role, never revealing existence), **can't reach the server** (503, and 504, the time limit: session kept, "Try again"). Pages outside the shell
 have their own copies.
 
 ### 8.4 Authentication outcomes

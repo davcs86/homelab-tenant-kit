@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { toHttpError } from '@hom3lab/tenant-kit-server';
-import type { FormError } from '@hom3lab/tenant-kit-ui';
+import { SENTENCES, type FormError } from '@hom3lab/tenant-kit-ui';
 import { server } from '../../../../../lib/server/api.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -51,7 +51,9 @@ export const actions: Actions = {
 			if (e.body.message === NAME_TAKEN) {
 				return fail(e.status, { ...kept, errors: [{ field: 'name', message: NAME_TAKEN }] });
 			}
-			return fail(e.status, { ...kept, message: e.body.message });
+			// The token's text was in the answer that did not come.
+			const message = e.status === 504 ? `${e.body.message} ${SENTENCES.noAnswerToken}` : e.body.message;
+			return fail(e.status, { ...kept, message });
 		}
 	}
 };

@@ -4,6 +4,7 @@ import { AdminRefusal_Reason, AdminRefusalSchema } from './gen/tenantkit/identit
 
 // SENTENCES of tenant-kit-ui, on which this package does not depend; a test holds them equal.
 const SERVER_ERROR = 'Something went wrong on our side. Try again in a moment.';
+const NO_ANSWER = "No answer. We can't tell whether it worked. Check before you try again.";
 const TOO_MANY_ATTEMPTS = 'Too many attempts, try again in a minute';
 const ALREADY_SAVED =
 	'This was already saved, with the values from before your change. You can change it in the list.';
@@ -18,7 +19,8 @@ const ANSWERS: Partial<Record<Code, [number, string]>> = {
 	[Code.PermissionDenied]: [403, 'You do not have access to this'],
 	[Code.ResourceExhausted]: [429, TOO_MANY_ATTEMPTS],
 	[Code.Unavailable]: [503, SERVER_ERROR],
-	[Code.DeadlineExceeded]: [503, SERVER_ERROR],
+	// The time limit: the API may have done it all the same.
+	[Code.DeadlineExceeded]: [504, NO_ANSWER],
 	// Two calls with one Idempotency-Key at once. No other code is 423: the caller makes the same call once more.
 	[Code.Aborted]: [423, SERVER_ERROR]
 };

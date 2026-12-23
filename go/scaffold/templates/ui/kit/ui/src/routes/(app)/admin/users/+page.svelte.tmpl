@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { applyAction, deserialize, type ActionResult } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
-	import { SENTENCES, UsersScreen, saveFailure, type SaveFailure } from '@hom3lab/tenant-kit-ui';
+	import { SENTENCES, UsersScreen, loadAgain, saveFailure, type SaveFailure } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
 	type Action = 'disable' | 'enable' | 'assign' | 'revoke'[[if .HasSSO]] | 'unlink'[[end]];
@@ -26,12 +25,13 @@
 
 	/** An action's failure in the fixed words: only a role is said to be saved. */
 	function words(action: Action, failure: SaveFailure): string | SaveFailure {
-		if (failure.offer) return failure;
+		if (failure.offer || failure.outcome === 'no-answer') return failure;
 		if (action === 'assign' || action === 'revoke') return failure.sentence;
 		return failure.outcome === 'offline' ? SENTENCES.offline : SENTENCES.serverError;
 	}
 
-	async function send(action: Action, fields: Record<string, string>) {
+	/** Posts the action and says whether the change is stored. */
+	async function send(action: Action, fields: Record<string, string>): Promise<boolean> {
 		busy = true;
 		lockedOut = false;
 		errors = {};[[if .HasSSO]]
@@ -49,16 +49,18 @@
 			});
 			status = res.status;
 			result = deserialize(await res.text());
-			if (result.type === 'error') result.status = status;
+			if (result.type === 'error' || result.type === 'failure') result.status = status;
 		} catch {
 			// No answer, or not the app's: as enhance reports it.
 			result = { type: 'error', error: { status, message: '' } };
 		}
 		try {
 			const failure = saveFailure(result, online);
+			// Without an answer, a refusal with 504 included, the list shows what is stored.
+			if (failure?.outcome === 'no-answer' || (result.type === 'failure' && result.status === 504)) loadAgain();
 			if (failure) errors = { [action]: words(action, failure) };
 			else if (result.type === 'success') {
-				await invalidateAll();[[if .HasSSO]]
+				loadAgain();[[if .HasSSO]]
 				if (action === 'unlink') unlinked = true;[[end]]
 			} else if (result.type === 'failure') {
 				if (result.data?.lockedOut) lockedOut = true;
@@ -67,6 +69,7 @@
 		} finally {
 			busy = false;
 		}
+		return result.type === 'success';
 	}
 </script>
 

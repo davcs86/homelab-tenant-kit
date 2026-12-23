@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { refreshAll } from '$app/navigation';
 	import {
 		Alert,
 		Button,
@@ -14,9 +13,13 @@
 		Input,
 		PageHeader,
 		RadioGroup,
+		SENTENCES,
 		closeDrawer,
+		failedSave,
 		isEmbed,
+		loadAgain,
 		once,
+		saveFailure,
 		savedAs
 	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../../lib/app.js';
@@ -37,23 +40,23 @@
 	let tokenInput = $state<HTMLInputElement | null>(null);
 
 	// A refusal or a failure is handled as on any sheet (savedAs); a created token stays in view, and the list under
-	// the sheet is refreshed.
+	// the sheet loads again when it closes.
 	const saved = savedAs('Token created');
-	// Closing the sheet (Done, Close, Escape or Back) is a Back, and SvelteKit drops a refresh still loading when the
-	// history entry changes: so once a token was created in the sheet, the list is refreshed again as it closes.
-	let refreshOnClose = false;
-	$effect(() => () => {
-		if (refreshOnClose) void refreshAll();
-	});
 	// once: savedAs is not told of a created token, so its own guard against a second tap would not end.
 	const submit: SubmitFunction = once(async (input) => {
+		const online = navigator.onLine;
 		const after = await saved(input);
 		return async (opts) => {
 			if (opts.result.type === 'success' && opts.result.data?.created) {
 				copyResult = '';
 				created = opts.result.data.created as Created;
-				refreshOnClose = embed;
-				await refreshAll();
+				loadAgain();
+				return;
+			}
+			const failure = saveFailure(opts.result, online);
+			// The token's text was in the answer that did not come.
+			if (failure?.outcome === 'no-answer') {
+				failedSave({ ...failure, sentence: `${failure.sentence} ${SENTENCES.noAnswerToken}` });
 				return;
 			}
 			if (typeof after === 'function') await after(opts);
