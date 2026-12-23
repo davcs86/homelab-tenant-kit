@@ -9,7 +9,10 @@ test('the layout slot draws the shell, handed the signed-in user', async ({ page
 	await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
 });
 
-test('an account section follows the kit sections, with what its load returned', async ({ page }) => {
+test('an account section follows the kit sections, with what its load returned, and stands right from 1280 px', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1279, height: 800 });
 	await signIn(page, person);
 	await page.goto('/account');
 	const own = page.getByText('Tenant section', { exact: true });
@@ -18,6 +21,8 @@ test('an account section follows the kit sections, with what its load returned',
 	const kit = page.getByText('Change password', { exact: true }).first();
 	await expect(kit).toBeVisible();
 	expect((await own.boundingBox())!.y).toBeGreaterThan((await kit.boundingBox())!.y);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	expect((await own.boundingBox())!.x).toBeGreaterThan((await kit.boundingBox())!.x + 448);
 });
 
 test('the tenant handle runs after the session is read and before the sign-in redirect', async ({

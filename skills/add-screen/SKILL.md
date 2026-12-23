@@ -46,7 +46,8 @@ Three files under `ui/src/lib/slots/` are yours, written once with a default tha
   kit's, then `lib/nav.ts`), `drawer` (the kit's pages a drawer link opens in a sheet), the signed-in `user` and
   `children`. The default draws the kit's `AppShell`; draw your own there, following the design system.
 - `account.ts` exports `sections`, drawn in order after the kit's own on the account page, each in a card titled
-  `title`: `{id, title, component, load?}`. `load(event, api)` runs on the server with the API's clients for the
+  `title`: `{id, title, component, column?, load?}`. From 1280 px a section stands in the right column, or in the left
+  one with `column: 'main'`. `load(event, api)` runs on the server with the API's clients for the
   signed-in person, and `component` gets what it returns as `data`. The module also reaches the browser, so it never
   imports `$lib/server`: call the API through `api` (`api.session.listSessions({})` lists the person's own sessions;
   `api.service(...)` reaches your own). From v1.4.2 a section may also have `actions` and `visible` (the type is
@@ -106,34 +107,43 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
 
    ```svelte
    <script lang="ts">
-   	import { PageHeader, Table } from '@hom3lab/tenant-kit-ui';
+   	import { EmptyState, Page, PageHeader, Table } from '@hom3lab/tenant-kit-ui';
 
    	let { data } = $props();
    </script>
 
    <svelte:head><title>Items</title></svelte:head>
 
-   <PageHeader title="Items" />
-   <Table.Root label="Items">
-   	<Table.Header>
-   		<Table.Row><Table.Head>Title</Table.Head></Table.Row>
-   	</Table.Header>
-   	<Table.Body>
-   		{#each data.items as item (item.id)}
-   			<Table.Row><Table.Cell>{item.title}</Table.Cell></Table.Row>
-   		{/each}
-   	</Table.Body>
-   </Table.Root>
+   <Page.Root>
+   	<PageHeader title="Items" />
+   	<Page.Main>
+   		{#if data.items.length === 0}
+   			<EmptyState title="No items yet" description="What an item is for, in one sentence." />
+   		{:else}
+   			<Table.Root label="Items">
+   				<Table.Header>
+   					<Table.Row><Table.Head>Title</Table.Head></Table.Row>
+   				</Table.Header>
+   				<Table.Body>
+   					{#each data.items as item (item.id)}
+   						<Table.Row><Table.Cell>{item.title}</Table.Cell></Table.Row>
+   					{/each}
+   				</Table.Body>
+   			</Table.Root>
+   		{/if}
+   	</Page.Main>
+   </Page.Root>
    ```
 
-   Use the package's components (`COMPONENTS.md` lists every one with its sizes: `PageHeader`, `Card.*`, `Table.*`,
-   `Field`, `Input`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
-   `AlertDialog.*`, `Sheet.*`, `Badge`, `Progress`, `FormErrorSummary`) and Tailwind classes that read its tokens
+   Use the package's components (`COMPONENTS.md` lists every one with its sizes: `Page.*`, `PageHeader`, `Card.*`,
+   `Table.*`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
+   `AlertDialog.*`, `Sheet.*`, `Badge`, `Progress`, `FormActions`, `FormErrorSummary`, `EmptyState`) and Tailwind classes that read its tokens
    (`bg-card`, `text-muted-foreground`). Never a raw colour, a `dark:` utility or an arbitrary size; restyle only by
-   the palette in `ui/src/routes/layout.css` (`PALETTE.md`). Exactly one `h1` per page: `PageHeader` renders it. A
-   list or detail page is at most 720 px wide (`max-w-180`); from 1280 px, content is the fixed two-column block,
-   the task left and its context right, in DOM order (`DESIGN.md` §2.1). An empty list is an invitation: one sentence
-   and the action that fills it (P4, P6).
+   the palette in `ui/src/routes/layout.css` (`PALETTE.md`). Exactly one `h1` per page: `PageHeader` renders it. Every
+   page's content stands in `Page.Root`, which holds its width: 720 px at most, or 448 px with `width="form"`; from
+   1280 px it is the fixed two-column block, the task in `Page.Main` on the left and its context in `Page.Aside` on
+   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). An empty
+   list is an invitation: `EmptyState`, one sentence and the action that fills it (P4, P6).
 
 4. **Forms are sheets over their own pages** (`DESIGN.md` §4.1, `PATTERNS.md` P1). Each Add or Edit of a record is a
    page with a form action; with JavaScript the list opens that page in a `FormSheet` over itself, and without it
@@ -168,7 +178,15 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    ```svelte
    <script lang="ts">
    	import { enhance } from '$app/forms';
-   	import { Button, Field, FormCancel, FormFrame, Input, PageHeader } from '@hom3lab/tenant-kit-ui';
+   	import {
+   		Button,
+   		Field,
+   		FormActions,
+   		FormCancel,
+   		FormFrame,
+   		Input,
+   		PageHeader
+   	} from '@hom3lab/tenant-kit-ui';
    	import { savedInSheet } from '../sheet.js';
 
    	let { form } = $props();
@@ -190,10 +208,10 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    				<Input {...control} name="title" autocomplete="off" value={form?.title ?? ''} />
    			{/snippet}
    		</Field>
-   		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+   		<FormActions>
    			<Button type="submit" size="lg">Add item</Button>
    			<FormCancel href="/items" />
-   		</div>
+   		</FormActions>
    	</form>
    </FormFrame>
    ```
@@ -245,7 +263,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    <script lang="ts">
    	import { goto, preloadData } from '$app/navigation';
    	import { page } from '$app/state';
-   	import { Button, FormSheet, PageHeader } from '@hom3lab/tenant-kit-ui';
+   	import { Button, FormSheet, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
    	import NewItem from './new/+page.svelte';
    	import { openSheet, type OpenSheet } from './sheet.js';
 
@@ -264,14 +282,16 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    	}
    </script>
 
-   <PageHeader title="Items">
-   	{#snippet actions()}
-   		<Button href="/items/new" data-drawer="Add item" onclick={(e: MouseEvent) => inSheet(e, 'Add item')}>
-   			Add item
-   		</Button>
-   	{/snippet}
-   </PageHeader>
-   <!-- the list, as in step 3 -->
+   {#snippet addItem()}
+   	<Button href="/items/new" data-drawer="Add item" onclick={(e: MouseEvent) => inSheet(e, 'Add item')}>
+   		Add item
+   	</Button>
+   {/snippet}
+
+   <Page.Root>
+   	<PageHeader title="Items" actions={data.items.length > 0 ? addItem : undefined} />
+   	<!-- Page.Main with the list, as in step 3, and {@render addItem()} inside its EmptyState -->
+   </Page.Root>
 
    {#if open}
    	<FormSheet title={open.title} open onClose={() => history.back()}>

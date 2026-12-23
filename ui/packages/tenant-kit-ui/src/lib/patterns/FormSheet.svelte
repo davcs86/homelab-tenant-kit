@@ -49,7 +49,12 @@
 		if (!next) onClose();
 	}}
 >
-	<Sheet.Content bind:ref={content} onOpenAutoFocus={focusField}>
+	<!-- A new submit clears the failure of the last one, whoever answers it: a refusal of the page, or the server. -->
+	<Sheet.Content
+		bind:ref={content}
+		onOpenAutoFocus={focusField}
+		onsubmitcapture={() => (failure = null)}
+	>
 		<Sheet.Header>
 			<Sheet.Title>{title}</Sheet.Title>
 			<Sheet.Description class="sr-only">Fill in the form, then save.</Sheet.Description>

@@ -109,7 +109,7 @@ async function signInHere(page: Page, who: typeof person) {
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 [[- else]]
 	await atProvider(who);
-	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await page.getByRole('button', { name: 'Sign in with single sign-on' }).click();
 [[- end]]
 }
 

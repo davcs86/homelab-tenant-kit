@@ -59,21 +59,33 @@ stays, `aria-busy="true"`, `disabled`, no spinner replacing the label (the label
 
 ## 2. Input, Select, Textarea, Label, field message
 
-| Part                  | Spec                                                                                                                                                                                                                   |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Input` (native)      | `min-height: 48px` (44 for narrow inline fields), `padding: 0 12px`, radius **8**, 1 px `--input`, `--background` fill, **16 px** text, line-height 1.4, shadow `0 1px 2px rgb(0 0 0 / .05)`; every type but `file`    |
-| Select (native)       | the same box; it hides the native arrow, `padding-right: 36px`, 16 px chevron at `right: 12px`. The kit ships no select component (its first user brings one); prefer `RadioGroup` rows for a single choice in a sheet |
-| Focus (form controls) | border `--primary` + `0 0 0 3px` ring of `--primary` at 32 %; no outline. Buttons, links, chips use the 2 px outline instead                                                                                           |
-| `Textarea`            | same box, `min-height: 96px`, `padding: 12px`, vertical resize only                                                                                                                                                    |
-| `Label`               | 13.5 / 600, 6 px above the control, always visible (placeholder is never the label)                                                                                                                                    |
-| Hint                  | 12.5 / 400 `--muted-foreground`, below the control, linked with `aria-describedby`                                                                                                                                     |
-| Field message         | 12.5 / **600**, `--destructive`, below the control, words that state the rule, linked with `aria-describedby`; no icon-only or colour-only signal                                                                      |
-| Invalid               | `aria-invalid="true"` → border `--destructive`; the message is the signal                                                                                                                                              |
+| Part                  | Spec                                                                                                                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Input` (native)      | `min-height: 48px` (44 for narrow inline fields), `padding: 0 12px`, radius **8**, 1 px `--input`, `--background` fill, **16 px** text, line-height 1.4, shadow `0 1px 2px rgb(0 0 0 / .05)`; every type but `file`        |
+| Select (native)       | `NativeSelect` _(UX audit, 2026-12-23)_: the same box, its `option`s as content; it hides the native arrow, `padding-right: 36px`, 16 px chevron at `right: 12px`; prefer `RadioGroup` rows for a single choice in a sheet |
+| Focus (form controls) | border `--primary` + `0 0 0 3px` ring of `--primary` at 32 %; no outline. Buttons, links, chips use the 2 px outline instead                                                                                               |
+| `Textarea`            | same box, `min-height: 96px`, `padding: 12px`, vertical resize only                                                                                                                                                        |
+| `Label`               | 13.5 / 600, 6 px above the control, always visible (placeholder is never the label)                                                                                                                                        |
+| Hint                  | 12.5 / 400 `--muted-foreground`, below the control, linked with `aria-describedby`; a password field leaves it out while its message says the same rule _(UX audit, 2026-12-23)_                                           |
+| Field message         | 12.5 / **600**, `--destructive`, below the control, words that state the rule, linked with `aria-describedby`; no icon-only or colour-only signal                                                                          |
+| Invalid               | `aria-invalid="true"` → border `--destructive`; the message is the signal                                                                                                                                                  |
 
 `Field` draws a label, a hint and a message around one control: it takes `label`, `hint` and `error`, and hands its
 content snippet the `FieldControl` attributes (`id`, `aria-describedby`, `aria-invalid`) to spread on the control.
-`FormErrorSummary` takes `errors` (`FormError[]`: `field`, `message`): an alert, "Check the fields with a message.",
-that takes focus and links each error to its field.
+
+`Fieldset` _(UX audit, 2026-12-23)_ is `Field` for a group of controls: a `legend` in the look of a `Label`, the controls as its content,
+then `hint` and `error`, tied to the group with `aria-describedby`. A fieldset takes no focus, so a form's summary
+links the first control of a refused group.
+
+`FormErrorSummary` stands above the fields of a refused form and takes `errors` (`FormError[]`: `field`, the id of the
+control, and `message`): an alert in the look of an error (§8), "Check the fields with a message.", each error a link
+of at least 44 px to its field. It moves the focus to the first field that its errors name, and takes the focus itself
+only when none of them names a field; so its `errors` change when a submit is refused, never while the person types.
+_(UX audit, 2026-12-23)_
+
+`FormActions` _(UX audit, 2026-12-23)_ is the last row of every form, sheet and alert dialog: its buttons side by side at equal width while
+every label fits and each has 150 px, otherwise each on its own line; a label wider than the row (200 % text) wraps
+inside its button.
 
 Forms use `novalidate`; the app's messages replace browser bubbles. Dates use `<input type="date">`, numbers
 `inputmode="decimal"` (keep `type="text"` so locales with commas work). Autocomplete tokens are set on auth fields
@@ -85,9 +97,10 @@ page.
 - **`Checkbox`**: a native `input[type=checkbox]`: 20 × 20 box, radius 4, 1 px `--input` border, `--background` fill;
   checked = `--primary` fill and border with a 14 px check. Given content, it renders the whole ≥ 44 px row as its
   label, the label being part of the hit area; without, the bare box for a row the caller draws. `indeterminate`
-  binds.
+  binds. Disabled, the row dims whole, box and label, as a radio row does; so does a `Label` right after a bare box or
+  a `Switch` _(UX audit, 2026-12-23)_.
 - **`RadioGroup`** (single choice in a sheet: theme, role, source): `RadioGroup.Root` is a `fieldset` with a
-  `legend` (13.5 px muted) and the radios' `name`; each `RadioGroup.Item` is a `label` row, min-height 60, radius 12,
+  `legend` (13.5/600, the look of a `Label`: it is a `Fieldset`, with its `hint` and `error`; _(UX audit, 2026-12-23)_) and the radios' `name`; each `RadioGroup.Item` is a `label` row, min-height 60, radius 12,
   padding `8 12`, gap 12, 1 px `--border` on `--card`; radio 20 px (border as the checkbox, checked = `--primary`
   border and a 10 px `--primary` dot); text 15/600 + an optional one-line `description` 13.5 / 1.4 muted. Selected row =
   `--accent` fill + `--primary` border. The whole row is the target; the arrow keys move the choice; the form posts
@@ -115,7 +128,7 @@ Single-choice segmented controls use `Tabs` (section 7), not ToggleGroup.
 | Card parts                           | `Card.Header`, `Card.Title` (`level` sets its heading level), `Card.Description`, `Card.Content`, `Card.Footer`                                                                                                                                                                                                                                                                                                                                                                                       |
 | Row (inside a card or a list)        | min-height 56 (60 with detail line), hairline between rows (1 px `--border`, `Separator`), tile + text left, time or action right                                                                                                                                                                                                                                                                                                                                                                     |
 | `Collapsible.Root` (disclosure card) | native `details/summary`; the `details` is a card (1 px border, radius 14, padding `0 14`); `Collapsible.Trigger` is the summary, ≥ 52 px, chevron 16 px at the end rotating 180° when open (transition only when `prefers-reduced-motion: no-preference`); `Collapsible.Content` holds the rest; `open` binds, and the current group is open by default. A bare `details` with 13 px text is used for help and reference notes                                                                       |
-| Empty                                | one sentence + the add action inside the same card                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Empty                                | `EmptyState` _(UX audit, 2026-12-23)_: the empty-state card above, with `title` (what is empty), an optional `description` and the add action as its content; inside a card that stands anyway, one sentence + the add action                                                                                                                                                                                                                                                                         |
 
 `Separator` is the hairline: 1 px `--border`, horizontal or vertical, decorative unless told otherwise.
 
@@ -156,14 +169,14 @@ button to carry `aria-busy`.
 system's sheet, or `right`, a full-height panel for a wide screen), `Sheet.Header`, `Sheet.Title`, `Sheet.Description`,
 `Sheet.Footer`. Dialog semantics: focus trap, Escape, overlay click, focus return.
 
-| Part    | Spec                                                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Overlay | `--overlay`                                                                                                                                                  |
-| Panel   | `--card`, max width 480 centred, `max-height: 92dvh`, scroll inside, radius `20 20 0 0`, shadow sheet, padding `10 16 20` + `env(safe-area-inset-bottom)`    |
-| Handle  | 36 × 4, radius 2, `--border`, decorative (`aria-hidden`); dragging, if added, is an enhancement with a visible Close button as the equivalent                |
-| Title   | `Sheet.Title` 18 / 600, wraps                                                                                                                                |
-| Close   | 44+ px icon button, name "Close", top-right                                                                                                                  |
-| Footer  | `Sheet.Footer`: Done/Save (56, primary) and Cancel (56, outline) side by side, equal width, while each has 150 px (from a 340 px screen); stacked below that |
+| Part    | Spec                                                                                                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Overlay | `--overlay`                                                                                                                                                                                      |
+| Panel   | `--card`, max width 480 centred, `max-height: 92dvh`, scroll inside, radius `20 20 0 0`, shadow sheet, padding `10 16 20` + `env(safe-area-inset-bottom)`                                        |
+| Handle  | 36 × 4, radius 2, `--border`, decorative (`aria-hidden`); dragging, if added, is an enhancement with a visible Close button as the equivalent                                                    |
+| Title   | `Sheet.Title` 18 / 600, wraps                                                                                                                                                                    |
+| Close   | 44+ px icon button, name "Close", top-right                                                                                                                                                      |
+| Footer  | `Sheet.Footer`, a `FormActions` row: Done/Save (56, primary) and Cancel (56, outline). Side by side while both labels fit, each at least 150 px; otherwise on two lines _(UX audit, 2026-12-23)_ |
 
 Opening moves focus to the first field (or the title when no field). The trigger keeps its name. A failed save keeps
 the sheet open with an Alert at the top of the content.
@@ -201,8 +214,20 @@ the one covering the longest part of the path is current, the earlier entry on a
 `drawer` (a `DrawerRoutes` for its `DrawerHost`), `theme`, `signOutAction` (where Sign out posts) and `onSignOut`. v1.1's
 `user` and `nav` (a header with an account menu) still work without `entries`. It mounts `Toaster` and `ThemeSheet`.
 
-`PageHeader` is a page's title line (DESIGN §3.3): `title` (the `h1`), `description`, `actions` (a snippet beside it),
-`back` (`{ href, label }`, the "‹ {label}" link above it) and `rule` (the hairline of an account page).
+`PageHeader` is a page's title line (DESIGN §3.3): `title` (the `h1`), `description` (under the title and the actions),
+`actions` (a snippet beside the title), `back` (`{ href, label }`, the "‹ {label}" link above it) and `rule` (the
+hairline of an account page). It gives 18 px to what follows; a screen adds no gap of its own.
+
+`Page` is a page's content and holds the widths of DESIGN §2 and §2.1 _(UX audit, 2026-12-23)_. `Page.Root` is one
+column below 1280 px, 720 px at most, or 448 with `width="form"` for a form or a settings page (`Page.PageWidth`:
+`list`, the default, or `form`), and the 920 px block from 1280 px. `Page.Main` stands in its left column, what the
+person came to do, and `Page.Aside`, after it, in the right one, what supports it. Everything else in it spans both:
+the `PageHeader`, an alert, controls. Its blocks stand 18 px apart and take no width and no margin of their own.
+
+`FormFrame` has the same block. From 1280 px a form in it keeps to the left column. One with optional fields puts
+`Page.Columns` inside the form, under its alert and its summary: `Page.Main` with the primary fields, `Page.Aside` with
+the optional ones, then `FormActions`, which stands last in the source and under the left column. In a sheet and below
+1280 px that is one column. A form with a grid of its own keeps it.
 
 ## 11. Category chip and avatar
 
@@ -235,7 +260,8 @@ form page, on `--popover` over `--overlay`. Prefer a `Sheet` for forms.
 `AlertDialog.Root`, `AlertDialog.Trigger`, `AlertDialog.Content`, `AlertDialog.Header`, `AlertDialog.Title`,
 `AlertDialog.Description`, `AlertDialog.Footer`, `AlertDialog.Action` and `AlertDialog.Cancel` (each takes a Button
 `variant` and `size`; Cancel is `outline`): the confirm of an irreversible action (`PATTERNS.md` P2), named by its
-title, the consequence sentence first, the action keeping the trigger's word.
+title, the consequence sentence first, the action keeping the trigger's word. Its footer is a `FormActions` row, as a
+sheet's is _(UX audit, 2026-12-23)_.
 
 ## 15. Table
 
@@ -260,10 +286,10 @@ Each screen renders from its props and reports what the person did through callb
 | Screen               | Props type                | What it is                                                                                                                                                                                                                                                                            |
 | -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `LoginScreen`        | `LoginScreenProps`        | Sign in, a page outside the shell: password form (52 px primary), single sign-on, or both                                                                                                                                                                                             |
-| `AccountScreen`      | `AccountScreenProps`      | Account: who you are, Change password, and `SsoSection` with `SsoOutcome`                                                                                                                                                                                                             |
+| `AccountScreen`      | `AccountScreenProps`      | Account: who you are and Change password, left; `SsoSection` with `SsoOutcome`, right; then the app's own sections (`main`, `aside`) _(UX audit, 2026-12-23)_                                                                                                                         |
 | `UsersScreen`        | `UsersScreenProps`        | Users: Add user and Reset password (links to form pages, or its own sheets), roles in a sheet, and for a single sign-on user Change single sign-on (a link to its form page) and Unlink with an `AlertDialog`; without local accounts, `directoryNote` under the title (PATTERNS P14) |
-| `RolesScreen`        | `RolesScreenProps`        | Roles and their permissions, read-only, a `Collapsible` per role                                                                                                                                                                                                                      |
-| `AccessTokensScreen` | `AccessTokensScreenProps` | Access tokens: New token (a link to its form page, or its own form), Revoke with an `AlertDialog`                                                                                                                                                                                     |
+| `RolesScreen`        | `RolesScreenProps`        | Roles and their permissions, read-only, a `Collapsible` per role; where roles come from, right                                                                                                                                                                                        |
+| `AccessTokensScreen` | `AccessTokensScreenProps` | Access tokens: Create token _(UX audit, 2026-12-23)_ (a link to its form page, or its own form), Revoke with an `AlertDialog`; no Create token where `canCreate` is false, and the empty state says why                                                                               |
 
 `SsoSection` (`SsoSectionProps`) is AccountScreen's single sign-on section: Link single sign-on, which posts to
 `ssoLinkAction` without JS. `SsoOutcome` shows how linking went (`ssoLinked`, `ssoLinkError`).
@@ -282,6 +308,7 @@ Each screen renders from its props and reports what the person did through callb
 | `ThemeSheet`                                     | Change theme: a `RadioGroup` of Light, Dark and Auto in a sheet (`open` binds; `PATTERNS.md` P8) |
 | `PALETTE_TOKENS`, `PaletteToken`, `FIXED_TOKENS` | the tokens a tenant may override, and those it may not (`PALETTE.md`)                            |
 | `CONTRAST_PAIRS`, `contrastRatio`, `Srgb`        | the pairs a palette keeps, and WCAG 2's ratio of two sRGB colours                                |
+| `SENTENCES`                                      | the fixed sentences of DESIGN §8.2 and §8.4 and PATTERNS P7, by event, for the app's own screens |
 | `cn`                                             | class-name merging for Tailwind                                                                  |
 
 ## 19. SyncStatus

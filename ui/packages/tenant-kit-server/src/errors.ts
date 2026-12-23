@@ -2,6 +2,10 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { error, isHttpError, type HttpError } from '@sveltejs/kit';
 import { AdminRefusal_Reason, AdminRefusalSchema } from './gen/tenantkit/identity/v1/admin_pb.js';
 
+// SENTENCES of tenant-kit-ui, on which this package does not depend; a test holds them equal.
+const SERVER_ERROR = 'Something went wrong on our side. Try again in a moment.';
+const TOO_MANY_ATTEMPTS = 'Too many attempts, try again in a minute';
+
 // Fixed texts: the API's own message never reaches the browser.
 const ANSWERS: Partial<Record<Code, [number, string]>> = {
 	[Code.InvalidArgument]: [400, 'The request is not valid'],
@@ -10,11 +14,11 @@ const ANSWERS: Partial<Record<Code, [number, string]>> = {
 	[Code.FailedPrecondition]: [409, 'That is not possible for this account'],
 	[Code.Unauthenticated]: [401, 'Sign in to continue'],
 	[Code.PermissionDenied]: [403, 'You do not have access to this'],
-	[Code.ResourceExhausted]: [429, 'Too many attempts, try again later'],
-	[Code.Unavailable]: [503, 'The service is not responding, try again soon'],
-	[Code.DeadlineExceeded]: [503, 'The service is not responding, try again soon']
+	[Code.ResourceExhausted]: [429, TOO_MANY_ATTEMPTS],
+	[Code.Unavailable]: [503, SERVER_ERROR],
+	[Code.DeadlineExceeded]: [503, SERVER_ERROR]
 };
-const OTHER: [number, string] = [500, 'Something went wrong'];
+const OTHER: [number, string] = [500, SERVER_ERROR];
 
 // fetch rejects with a TypeError when the network fails; Connect reports it as unknown.
 export const codeOf = (err: ConnectError) =>

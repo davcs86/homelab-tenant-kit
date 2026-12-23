@@ -1,6 +1,7 @@
 [[if .HasPassword -]]
 import { fail, isHttpError, redirect } from '@sveltejs/kit';
 import { auth, safeReturnTo, sessionCookie } from '@hom3lab/tenant-kit-server';
+import { SENTENCES } from '@hom3lab/tenant-kit-ui';
 import { appName } from '../../lib/app.js';
 [[- end]]
 import { server } from '../../lib/server/api.js';
@@ -60,7 +61,10 @@ export const actions: Actions = {
 		// Without JavaScript the page renders this answer: the username is kept, the password never sent back.
 		if (typeof username !== 'string' || !username || typeof password !== 'string' || !password) {
 			return fail(400, {
-				message: 'Enter your username and password',
+				errors: {
+					username: username ? undefined : 'Enter your username',
+					password: password ? undefined : 'Enter your password'
+				},
 				username: typeof username === 'string' ? username : ''
 			});
 		}
@@ -71,7 +75,7 @@ export const actions: Actions = {
 			if (!isHttpError(err)) throw err;
 			const message =
 				err.status === 401
-					? 'The username or password is not right'
+					? SENTENCES.wrongCredentials
 					: [[if .HasLDAP]](DIRECTORY_ANSWERS[err.status] ?? err.body.message)[[else]]err.body.message[[end]];
 			return fail(err.status, { message, username });
 		}

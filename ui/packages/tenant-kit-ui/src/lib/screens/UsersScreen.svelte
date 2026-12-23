@@ -69,13 +69,18 @@
 	import { Button } from '../components/button/index.js';
 	import * as Card from '../components/card/index.js';
 	import { Checkbox } from '../components/checkbox/index.js';
+	import { EmptyState } from '../components/empty-state/index.js';
 	import { Field } from '../components/field/index.js';
+	import { Fieldset } from '../components/fieldset/index.js';
+	import { FormActions } from '../components/form-actions/index.js';
 	import { Input } from '../components/input/index.js';
+	import * as Page from '../components/page/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
 	import * as Sheet from '../components/sheet/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import * as Table from '../components/table/index.js';
 	import { toast } from '../components/toaster/toast.js';
+	import { SENTENCES } from '../sentences.js';
 
 	type User = UsersScreenProps['users'][number];
 
@@ -112,7 +117,6 @@
 		relinkHref
 	}: UsersScreenProps = $props();
 
-	const MISMATCH = 'The two passwords do not match.';
 	const LOCKED_OUT =
 		'That change would leave no one able to manage users. Give another user that permission first.';
 
@@ -279,17 +283,19 @@
 	</form>
 {/snippet}
 
-<section class="flex flex-col gap-4" aria-busy={busy}>
+{#snippet addUser()}
+	{#if addUserHref}
+		<Button href={addUserHref} data-drawer="Add user" disabled={busy}>Add user</Button>
+	{:else}
+		<Button disabled={busy} onclick={openCreate}>Add user</Button>
+	{/if}
+{/snippet}
+
+<Page.Root aria-busy={busy}>
 	<PageHeader title="Users" description={localAccounts ? undefined : directoryNote}>
 		{#snippet actions()}
 			{#if busy}<Spinner label="Working" />{/if}
-			{#if localAccounts}
-				{#if addUserHref}
-					<Button href={addUserHref} data-drawer="Add user" disabled={busy}>Add user</Button>
-				{:else}
-					<Button disabled={busy} onclick={openCreate}>Add user</Button>
-				{/if}
-			{/if}
+			{#if localAccounts && users.length > 0}{@render addUser()}{/if}
 		{/snippet}
 	</PageHeader>
 	{#if toggled && toggledUser && toggledUser.disabled === toggled.disabled}
@@ -305,144 +311,148 @@
 			<Alert.Description>{unlinkSaid(unlinkedUsername)}</Alert.Description>
 		</Alert.Root>
 	{/if}
-	{#if confirmUnlink}
-		<Card.Root class="max-w-md" role="group" aria-labelledby={confirmUnlinkTitle}>
-			<Card.Header>
-				<Card.Title id={confirmUnlinkTitle}>{unlinkTitle(confirmUnlink.username)}</Card.Title>
-				<Card.Description>{UNLINK_CONSEQUENCE}</Card.Description>
-			</Card.Header>
-			<Card.Content class="flex flex-col gap-3.5">
-				{@render errorAlert([unlinkError])}
-				<form
-					method="POST"
-					action={unlinkAction}
-					class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2"
-				>
-					<input type="hidden" name="id" value={confirmUnlink.id} />
-					<input type="hidden" name="username" value={confirmUnlink.username} />
-					<input type="hidden" name="confirmed" value="yes" />
-					<Button type="submit" variant="destructive">Unlink</Button>
-					<Button href="?" variant="outline">Cancel</Button>
-				</form>
-			</Card.Content>
-		</Card.Root>
-	{/if}
 	{@render errorAlert([
 		disableError,
 		enableError,
 		lockedOut && rolesFor === null && unlinking === null ? LOCKED_OUT : undefined
 	])}
-	{#if users.length === 0}
-		<p class="text-muted-foreground">No users yet.</p>
-	{:else}
-		<Table.Root label="Users">
-			<Table.Caption class="sr-only">Users</Table.Caption>
-			<Table.Header>
-				<Table.Row>
-					<Table.Head>Username</Table.Head>
-					<Table.Head>Roles</Table.Head>
-					<Table.Head>Status</Table.Head>
-					<Table.Head><span class="sr-only">Actions</span></Table.Head>
-				</Table.Row>
-			</Table.Header>
-			<Table.Body>
-				{#each users as user (user.id)}
+	<Page.Main>
+		{#if confirmUnlink}
+			<Card.Root role="group" aria-labelledby={confirmUnlinkTitle}>
+				<Card.Header>
+					<Card.Title id={confirmUnlinkTitle}>{unlinkTitle(confirmUnlink.username)}</Card.Title>
+					<Card.Description>{UNLINK_CONSEQUENCE}</Card.Description>
+				</Card.Header>
+				<Card.Content class="flex flex-col gap-3.5">
+					{@render errorAlert([unlinkError])}
+					<form method="POST" action={unlinkAction}>
+						<input type="hidden" name="id" value={confirmUnlink.id} />
+						<input type="hidden" name="username" value={confirmUnlink.username} />
+						<input type="hidden" name="confirmed" value="yes" />
+						<FormActions>
+							<Button type="submit" variant="destructive">Unlink</Button>
+							<Button href="?" variant="outline">Cancel</Button>
+						</FormActions>
+					</form>
+				</Card.Content>
+			</Card.Root>
+		{/if}
+		{#if users.length === 0}
+			<EmptyState title="No users yet">
+				{#if localAccounts}{@render addUser()}{/if}
+			</EmptyState>
+		{:else}
+			<Table.Root label="Users">
+				<Table.Caption class="sr-only">Users</Table.Caption>
+				<Table.Header>
 					<Table.Row>
-						<Table.Head scope="row" class="font-medium text-foreground">{user.username}</Table.Head>
-						<Table.Cell>
-							<ul class="flex flex-wrap gap-1">
-								{#each user.roles as role (role)}
-									<li><Badge variant="secondary">{role}</Badge></li>
-								{/each}
-							</ul>
-						</Table.Cell>
-						<Table.Cell>
-							<Badge variant={user.disabled ? 'outline' : 'default'}>
-								{user.disabled ? 'Disabled' : 'Active'}
-							</Badge>
-						</Table.Cell>
-						<Table.Cell>
-							<div class="flex flex-wrap justify-end gap-1">
-								{#if localAccounts}
-									<Button
-										variant="ghost"
-										size="sm"
-										disabled={busy}
-										aria-label="Edit roles for {user.username}"
-										aria-haspopup="dialog"
-										onclick={() => (rolesForId = user.id)}
-									>
-										Roles
-									</Button>
-									{#if resetPasswordHref}
+						<Table.Head>Username</Table.Head>
+						<Table.Head>Roles</Table.Head>
+						<Table.Head>Status</Table.Head>
+						<Table.Head><span class="sr-only">Actions</span></Table.Head>
+					</Table.Row>
+				</Table.Header>
+				<Table.Body>
+					{#each users as user (user.id)}
+						<Table.Row>
+							<Table.Head scope="row" class="font-medium text-foreground">
+								{user.username}
+							</Table.Head>
+							<Table.Cell>
+								<ul class="flex flex-wrap gap-1">
+									{#each user.roles as role (role)}
+										<li><Badge variant="secondary">{role}</Badge></li>
+									{/each}
+								</ul>
+							</Table.Cell>
+							<Table.Cell>
+								<Badge variant={user.disabled ? 'outline' : 'default'}>
+									{user.disabled ? 'Disabled' : 'Active'}
+								</Badge>
+							</Table.Cell>
+							<Table.Cell>
+								<div class="flex flex-wrap justify-end gap-1">
+									{#if localAccounts}
 										<Button
 											variant="ghost"
 											size="sm"
-											href={resetPasswordHref(user.id)}
-											data-drawer="Reset password for {user.username}"
 											disabled={busy}
-											aria-label="Reset password for {user.username}"
+											aria-label="Edit roles for {user.username}"
+											aria-haspopup="dialog"
+											onclick={() => (rolesForId = user.id)}
 										>
-											Reset password
+											Roles
 										</Button>
-									{:else}
+										{#if resetPasswordHref}
+											<Button
+												variant="ghost"
+												size="sm"
+												href={resetPasswordHref(user.id)}
+												data-drawer="Reset password for {user.username}"
+												disabled={busy}
+												aria-label="Reset password for {user.username}"
+											>
+												Reset password
+											</Button>
+										{:else}
+											<Button
+												variant="ghost"
+												size="sm"
+												disabled={busy}
+												aria-label="Reset password for {user.username}"
+												onclick={() => openReset(user)}
+											>
+												Reset password
+											</Button>
+										{/if}
+									{/if}
+									{#if user.sso && relinkHref}
 										<Button
 											variant="ghost"
 											size="sm"
+											href={relinkHref(user.id)}
+											data-drawer="Change single sign-on for {user.username}"
 											disabled={busy}
-											aria-label="Reset password for {user.username}"
-											onclick={() => openReset(user)}
+											aria-label="Change single sign-on for {user.username}"
 										>
-											Reset password
+											Change single sign-on
 										</Button>
 									{/if}
-								{/if}
-								{#if user.sso && relinkHref}
-									<Button
-										variant="ghost"
-										size="sm"
-										href={relinkHref(user.id)}
-										data-drawer="Change single sign-on for {user.username}"
-										disabled={busy}
-										aria-label="Change single sign-on for {user.username}"
-									>
-										Change single sign-on
-									</Button>
-								{/if}
-								{#if user.sso && onUnlink}
-									<form
-										method="POST"
-										action={unlinkAction}
-										class="contents"
-										onsubmit={(e) => askUnlink(e, user)}
-									>
-										<input type="hidden" name="id" value={user.id} />
-										<input type="hidden" name="username" value={user.username} />
-										<Button
-											type="submit"
-											variant="outline"
-											size="sm"
-											disabled={busy}
-											aria-label="Unlink single sign-on for {user.username}"
-											aria-haspopup="dialog"
+									{#if user.sso && onUnlink}
+										<form
+											method="POST"
+											action={unlinkAction}
+											class="contents"
+											onsubmit={(e) => askUnlink(e, user)}
 										>
-											Unlink single sign-on
-										</Button>
-									</form>
-								{/if}
-								{#if user.disabled}
-									{@render toggleForm(user, false, 'Enable', `Enable ${user.username}`)}
-								{:else}
-									{@render toggleForm(user, true, 'Disable', `Disable ${user.username}`)}
-								{/if}
-							</div>
-						</Table.Cell>
-					</Table.Row>
-				{/each}
-			</Table.Body>
-		</Table.Root>
-	{/if}
-</section>
+											<input type="hidden" name="id" value={user.id} />
+											<input type="hidden" name="username" value={user.username} />
+											<Button
+												type="submit"
+												variant="outline"
+												size="sm"
+												disabled={busy}
+												aria-label="Unlink single sign-on for {user.username}"
+												aria-haspopup="dialog"
+											>
+												Unlink single sign-on
+											</Button>
+										</form>
+									{/if}
+									{#if user.disabled}
+										{@render toggleForm(user, false, 'Enable', `Enable ${user.username}`)}
+									{:else}
+										{@render toggleForm(user, true, 'Disable', `Disable ${user.username}`)}
+									{/if}
+								</div>
+							</Table.Cell>
+						</Table.Row>
+					{/each}
+				</Table.Body>
+			</Table.Root>
+		{/if}
+	</Page.Main>
+</Page.Root>
 
 <Sheet.Root bind:open={creating}>
 	<Sheet.Content>
@@ -477,7 +487,10 @@
 					/>
 				{/snippet}
 			</Field>
-			<Field label="Repeat the password" error={newMismatch ? MISMATCH : undefined}>
+			<Field
+				label="Repeat the password"
+				error={newMismatch ? SENTENCES.passwordsDiffer : undefined}
+			>
 				{#snippet children(control)}
 					<Input
 						{...control}
@@ -489,10 +502,7 @@
 					/>
 				{/snippet}
 			</Field>
-			<fieldset class="flex flex-col">
-				<legend class="pb-1 text-(length:--font-size-secondary-sm) font-(--control-weight)">
-					Roles
-				</legend>
+			<Fieldset legend="Roles">
 				{#each roles as role (role)}
 					<Checkbox
 						name="roles"
@@ -506,9 +516,9 @@
 						{role}
 					</Checkbox>
 				{/each}
-			</fieldset>
+			</Fieldset>
 			<Sheet.Footer>
-				<Button type="submit" size="lg" disabled={busy}>Create user</Button>
+				<Button type="submit" size="lg" disabled={busy}>Add user</Button>
 				<Sheet.Close>
 					{#snippet child({ props })}
 						<Button variant="outline" size="lg" {...props}>Cancel</Button>
@@ -584,7 +594,10 @@
 						/>
 					{/snippet}
 				</Field>
-				<Field label="Repeat the new password" error={resetMismatch ? MISMATCH : undefined}>
+				<Field
+					label="Repeat the new password"
+					error={resetMismatch ? SENTENCES.passwordsDiffer : undefined}
+				>
 					{#snippet children(control)}
 						<Input
 							{...control}

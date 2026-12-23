@@ -7,8 +7,10 @@ test('set-password', async ({ page, capture }) => {
 	await capture('01-default');
 
 	await page.getByLabel('New password').fill('too-short');
-	await page.getByLabel('Confirm password').fill('too-short');
+	await page.getByLabel('Repeat the password').fill('too-short');
 	await page.getByRole('button', { name: 'Set password' }).click();
-	await expect(page.getByText('Use at least 16 characters')).toBeVisible();
+	await expect(page.getByLabel('New password')).toHaveAccessibleDescription(
+		'Use at least 16 characters'
+	);
 	await capture('02-refused');
 });

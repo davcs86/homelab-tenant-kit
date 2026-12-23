@@ -5,10 +5,11 @@
 
 <script lang="ts">
 	import { cn } from '../../utils.js';
+	import { alertVariants } from '../alert/index.js';
 
 	let {
 		errors,
-		title = 'There is a problem',
+		title = 'Check the fields with a message.',
 		class: className
 	}: { errors: FormError[]; title?: string; class?: string } = $props();
 
@@ -16,9 +17,23 @@
 	const titleId = `${uid}-title`;
 	let ref = $state<HTMLElement | null>(null);
 
+	/** Focuses the field an error names; false when the page has no such field, or it takes no focus. */
+	function focusField(id: string): boolean {
+		const field = document.getElementById(id);
+		field?.focus();
+		return field !== null && field === document.activeElement;
+	}
+
+	// PATTERNS P1: the first refused field gets the focus; the summary only when no error names one.
 	$effect(() => {
-		if (errors.length > 0) ref?.focus();
+		if (errors.length === 0) return;
+		if (!errors.some((error) => error.field && focusField(error.field))) ref?.focus();
 	});
+
+	// The link's own navigation would add a history entry, and Back closes the sheet a form may stand in.
+	function follow(event: MouseEvent, id: string) {
+		if (focusField(id)) event.preventDefault();
+	}
 </script>
 
 {#if errors.length > 0}
@@ -28,21 +43,23 @@
 		role="alert"
 		tabindex="-1"
 		aria-labelledby={titleId}
-		class={cn(
-			'rounded-(--radius-control) border-[1.5px] border-destructive bg-background px-3 py-2.5 text-(length:--font-size-secondary-sm)',
-			className
-		)}
+		class={cn(alertVariants({ variant: 'destructive' }), className)}
 	>
-		<h2 id={titleId} class="font-heading text-destructive">{title}</h2>
-		<ul class="mt-2 list-disc pl-5">
+		<h2 id={titleId} class="leading-tight font-(--control-weight)">{title}</h2>
+		<ul>
 			{#each errors as error, i (i)}
+				{@const { field, message } = error}
 				<li>
-					{#if error.field}
-						<a class="text-destructive underline underline-offset-4" href="#{error.field}">
-							{error.message}
+					{#if field}
+						<a
+							class="flex min-h-(--target-min) items-center underline underline-offset-4"
+							href="#{field}"
+							onclick={(event) => follow(event, field)}
+						>
+							{message}
 						</a>
 					{:else}
-						<span class="text-destructive">{error.message}</span>
+						<span>{message}</span>
 					{/if}
 				</li>
 			{/each}

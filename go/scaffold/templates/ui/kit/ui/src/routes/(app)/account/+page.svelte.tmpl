@@ -1,6 +1,6 @@
 <script lang="ts">
 	[[if .HasLocal]]import { applyAction, deserialize } from '$app/forms';
-	[[end]]import { AccountScreen, Card } from '@hom3lab/tenant-kit-ui';
+	[[end]]import { AccountScreen, Card[[if .HasLocal]], SENTENCES[[end]] } from '@hom3lab/tenant-kit-ui';
 	import {
 		[[if .HasLocal]]namedActions,
 		passwordForm,
@@ -55,10 +55,10 @@
 			const result = deserialize<{ saved: boolean }, { message?: string }>(await res.text());
 			if (result.type === 'success') saved = true;
 			else if (result.type === 'failure') error = result.data?.message ?? 'The change failed';
-			else if (result.type === 'error') error = 'Something went wrong, try again';
+			else if (result.type === 'error') error = SENTENCES.notSavedServerError;
 			else await applyAction(result);
 		} catch {
-			error = 'The app cannot be reached, try again';
+			error = navigator.onLine ? SENTENCES.notSavedServerError : SENTENCES.notSavedOffline;
 		} finally {
 			busy = false;
 		}
@@ -73,7 +73,8 @@
 	user={data.user}
 	{busy}
 	saved={saved[[if .HasLocal]] || passwordForm(form)?.saved === true[[end]]}
-	error={error[[if .HasLocal]] ?? passwordForm(form)?.message[[end]]}
+	error={error[[if .HasLocal]] ?? passwordForm(form)?.message[[end]]}[[if .HasLocal]]
+	fieldErrors={passwordForm(form)?.errors}[[end]]
 	onChangePassword={[[if .HasLocal]]changePassword[[else]]() => {}[[end]]}[[if .HasLocal]]
 	action={passwordAction}[[end]]
 	passwordChange={data.passwordChange}
@@ -83,33 +84,36 @@
 	ssoLinkError={data.ssoLinkError}
 	onLinkSso={linkSso}
 	ssoLinkAction="/auth/link"
-/>
+>
 [[- else if .HasLocal -]]
 <AccountScreen
 	user={data.user}
 	{busy}
 	saved={saved || passwordForm(form)?.saved === true}
 	error={error ?? passwordForm(form)?.message}
+	fieldErrors={passwordForm(form)?.errors}
 	onChangePassword={changePassword}
 	action={passwordAction}
-/>
+>
 [[- else -]]
 <!-- Passwords are kept by the directory: none is changed here. -->
-<AccountScreen user={data.user} {busy} {saved} {error} passwordChange={false} onChangePassword={() => {}} />
+<AccountScreen user={data.user} {busy} {saved} {error} passwordChange={false} onChangePassword={() => {}}>
 [[- end]]
-<!-- The app's own sections (lib/slots/account.ts) the person sees, after the kit's, each given what its load returned
-	and the answer of its own actions. -->
-{#if shown.length > 0}
-	<div class="mt-4 flex flex-col gap-4">
-		{#each shown as section (section.id)}
-			<Card.Root class="max-w-md">
-				<Card.Header>
-					<Card.Title>{section.title}</Card.Title>
-				</Card.Header>
-				<Card.Content>
-					<section.component data={data.sections[section.id]} form={sectionForm(form, section.id)} />
-				</Card.Content>
-			</Card.Root>
-		{/each}
-	</div>
-{/if}
+	<!-- The app's own sections (lib/slots/account.ts) the person sees, after the kit's, each given what its load returned
+	and the answer of its own actions: right, or left with column 'main'. -->
+	{#snippet main()}{@render cards('main')}{/snippet}
+	{#snippet aside()}{@render cards(undefined)}{/snippet}
+</AccountScreen>
+
+{#snippet cards(column: AccountSection['column'])}
+	{#each shown.filter((s) => s.column === column) as section (section.id)}
+		<Card.Root>
+			<Card.Header>
+				<Card.Title>{section.title}</Card.Title>
+			</Card.Header>
+			<Card.Content>
+				<section.component data={data.sections[section.id]} form={sectionForm(form, section.id)} />
+			</Card.Content>
+		</Card.Root>
+	{/each}
+{/snippet}

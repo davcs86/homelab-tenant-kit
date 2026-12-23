@@ -124,14 +124,17 @@ describe('UsersScreen', () => {
 		await dialog.getByLabelText('Password', { exact: true }).fill('pass-1');
 		await dialog.getByLabelText('Repeat the password').fill('pass-2');
 		await dialog.getByRole('checkbox', { name: 'viewer' }).click();
-		await dialog.getByRole('button', { name: 'Create user' }).click();
+		await dialog.getByRole('button', { name: 'Add user' }).click();
 		expect(cb.onCreate).not.toHaveBeenCalled();
 		await expect
 			.element(dialog.getByLabelText('Repeat the password'))
 			.toHaveAttribute('aria-invalid', 'true');
+		await expect
+			.element(dialog.getByLabelText('Repeat the password'))
+			.toHaveAccessibleDescription('The passwords do not match');
 
 		await dialog.getByLabelText('Repeat the password').fill('pass-1');
-		await dialog.getByRole('button', { name: 'Create user' }).click();
+		await dialog.getByRole('button', { name: 'Add user' }).click();
 		expect(cb.onCreate).toHaveBeenCalledExactlyOnceWith({
 			username: 'test-new',
 			password: 'pass-1',
@@ -238,11 +241,11 @@ describe('UsersScreen', () => {
 		await dialog.getByLabelText('Password', { exact: true }).fill('pass-1');
 		await dialog.getByLabelText('Repeat the password').fill('pass-1');
 		await dialog.getByRole('checkbox', { name: 'viewer' }).click();
-		await dialog.getByRole('button', { name: 'Create user' }).click();
+		await dialog.getByRole('button', { name: 'Add user' }).click();
 		expect(cb.onCreate).toHaveBeenCalledOnce();
 
 		await screen.rerender({ busy: true });
-		await expect.element(dialog.getByRole('button', { name: 'Create user' })).toBeDisabled();
+		await expect.element(dialog.getByRole('button', { name: 'Add user' })).toBeDisabled();
 		await screen.rerender({ busy: false, createError: 'That username is taken.' });
 		await expect.element(dialog).toBeVisible();
 		await expect.element(dialog.getByRole('alert')).toHaveTextContent('That username is taken.');
@@ -301,11 +304,25 @@ describe('UsersScreen', () => {
 		await expect.element(viewer).toBeChecked();
 	});
 
-	it('says so when there are no users', async () => {
+	it('with no users, an empty state holds the one Add user (KIT-18)', async () => {
 		const screen = await renderInMain(UsersScreen, { users: [], roles, ...callbacks() });
-		await expect.element(screen.getByText('No users yet.')).toBeVisible();
+		await expect.element(screen.getByText('No users yet')).toBeVisible();
 		await expect.element(screen.getByRole('table')).not.toBeInTheDocument();
+		const add = screen.getByRole('button', { name: 'Add user' });
+		expect(add.elements()).toHaveLength(1);
+		expect(add.element().closest('[data-slot="empty-state"]')).not.toBeNull();
 		await expectNoAxeViolations();
+		await add.click();
+		await expect.element(screen.getByRole('dialog', { name: 'Add user' })).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+
+		await screen.rerender({ addUserHref: '/admin/users/new' });
+		await expect
+			.element(screen.getByRole('link', { name: 'Add user' }))
+			.toHaveAttribute('data-drawer', 'Add user');
+		await screen.rerender({ localAccounts: false });
+		await expect.element(screen.getByText('No users yet')).toBeVisible();
+		await expect.element(screen.getByRole('link', { name: 'Add user' })).not.toBeInTheDocument();
 	});
 
 	it('passwords leave the reset dialog when it closes on success', async () => {
@@ -484,14 +501,14 @@ describe('UsersScreen sheets', () => {
 		await expect.element(edit).toHaveFocus();
 	});
 
-	it('Add user is a sheet with 56 px Create user and Cancel; Cancel closes it and returns focus', async () => {
+	it('Add user is a sheet with 56 px Add user and Cancel; Cancel closes it and returns focus', async () => {
 		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
 		const add = screen.getByRole('button', { name: 'Add user' });
 		await add.click();
 		const sheet = screen.getByRole('dialog', { name: 'Add user' });
 		await expect.element(sheet).toBeVisible();
 		await settled(sheet.element());
-		for (const name of ['Create user', 'Cancel']) {
+		for (const name of ['Add user', 'Cancel']) {
 			expect(sheet.getByRole('button', { name }).element().getBoundingClientRect().height).toBe(56);
 		}
 		await sheet.getByRole('button', { name: 'Cancel' }).click();

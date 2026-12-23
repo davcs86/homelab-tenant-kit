@@ -136,8 +136,10 @@ Column map, a worked example (left = main, right = context). A tenant keeps its 
 | Subject settings | name, start date, time zone + Save                | optional details, thresholds     |
 | Access           | people with access                                | add a person                     |
 
-In the kit, the form pages (New token, Add user, Reset password, Change single sign-on) sit in `FormFrame`: 448 px, and the 920 px block at
-≥ 1280.
+In the kit, the form pages (Create token _(UX audit, 2026-12-23)_, Add user, Reset password, Change single sign-on) sit
+in `FormFrame`: 448 px, and the 920 px block at ≥ 1280. Its lists and Account stand in a `Page` _(UX audit,
+2026-12-23)_: a list left, and right what is said about it, if anything; on Account the roles and Change password left,
+single sign-on and the app's own sections right.
 
 Known imbalances (accepted, not bugs): a page whose right column is much shorter, or empty when an optional section is
 hidden. Do not pad them.
@@ -164,8 +166,9 @@ hidden. Do not pad them.
 
 ### 3.2 Header row
 
-One 48 px row built once and shared (`AppShell`'s `header` snippet; the app name by default). In an app with several
-subjects, left: the **subject switcher**; right: app-level icon buttons (48 px; a settings link is a link, not an inbox:
+One 48 px row built once and shared (`AppShell`'s `header` snippet; the app name by default). From 768 px, where the
+app name stands in the side nav, it is drawn only with something in it: a `header` or an `actions` snippet _(UX audit,
+2026-12-23)_. In an app with several subjects, left: the **subject switcher**; right: app-level icon buttons (48 px; a settings link is a link, not an inbox:
 no unread dot; `aria-current="page"` on its own page) and a role badge where roles differ per subject.
 
 - Subject switcher: secondary button with the subject's initial, name (one line, ellipsis) and chevron; accessible
@@ -189,7 +192,10 @@ The kit's shell draws the row with the app name and leaves a switcher to the ten
 
 ### 3.3 Title line
 
-A page's title is an `h1` (30 px, `PageHeader`). _(Owner decision, 2026-12-02: no page about a [subject] has an age
+A page's title is an `h1` (30 px, `PageHeader`). The page's action stands beside it, the two centred on each other,
+and drops under it only when both do not fit on one line; the description goes under both, over the full width. Then
+18 px to what follows, given once by the header; with a rule, 18 px above it and 18 px below _(UX audit,
+2026-12-23)_. _(Owner decision, 2026-12-02: no page about a [subject] has an age
 line any more; the header's [subject] switcher shows the age, and the corrected age for a [subject] born early. On
 Home the `h1` with the [subject]'s name is visually hidden. [One module's page] keeps the sentence "[how its ages are
 counted]".)_ The generic rule: facts about the subject live in the switcher, not under each title; a page that needs a
@@ -340,14 +346,19 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 
 ### 8.2 Write outcomes (fixed wording)
 
-| Outcome                                     | Sentence                                                                              |
-| ------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Offline                                     | "No connection, so this wasn't saved. Try again when you're back online."             |
-| Server error                                | "Something went wrong on our side and this wasn't saved. Try again in a moment."      |
-| Already running (another device started it) | "Someone else already started this on another phone. It's shown now."                 |
-| Already ended                               | "Someone else already ended this on another phone. It's updated now."                 |
-| Deleted by someone else                     | "Someone deleted this entry, so it can't be saved. It's been removed from your list." |
-| Rate limited                                | "Too many attempts, try again in a minute"                                            |
+| Outcome                                                            | Sentence                                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Offline                                                            | "No connection, so this wasn't saved. Try again when you're back online."             |
+| Server error                                                       | "Something went wrong on our side and this wasn't saved. Try again in a moment."      |
+| Already running (another device started it)                        | "Someone else already started this on another phone. It's shown now."                 |
+| Already ended                                                      | "Someone else already ended this on another phone. It's updated now."                 |
+| Deleted by someone else                                            | "Someone deleted this entry, so it can't be saved. It's been removed from your list." |
+| Rate limited                                                       | "Too many attempts, try again in a minute"                                            |
+| Offline, and nothing was being saved _(UX audit, 2026-12-23)_      | "No connection. Try again when you're back online."                                   |
+| Server error, and nothing was being saved _(UX audit, 2026-12-23)_ | "Something went wrong on our side. Try again in a moment."                            |
+
+Nothing is being saved on Sign in, Revoke, Disable and Enable. The package exports the sentences that the kit's own
+screens use as `SENTENCES`; write none of them again.
 
 Offline and server error MUST be distinguishable only by cause and keep the typed values (`savedAs` words both).
 Optimistic UI is not used for writes whose refusal is possible; the control shows its busy state until the server

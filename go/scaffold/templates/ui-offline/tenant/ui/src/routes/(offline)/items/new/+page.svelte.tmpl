@@ -4,6 +4,7 @@
 		Alert,
 		Button,
 		Field,
+		FormActions,
 		FormCancel,
 		FormErrorSummary,
 		FormFrame,
@@ -74,10 +75,7 @@
 		<PageHeader title="Add item" back={{ href: '/items', label: 'Items' }} />
 	{/snippet}
 	<form class="flex flex-col gap-3.5" novalidate onsubmit={submit}>
-		<FormErrorSummary
-			title="Check the fields with a message."
-			errors={titleError ? [{ field: 'title', message: titleError }] : []}
-		/>
+		<FormErrorSummary errors={titleError ? [{ field: 'title', message: titleError }] : []} />
 		{#if saved}
 			<Alert.Root>
 				<Alert.Description>
@@ -96,9 +94,9 @@
 				<Input {...control} bind:value={title} name="title" autocomplete="off" maxlength={200} />
 			{/snippet}
 		</Field>
-		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+		<FormActions>
 			<Button type="submit" size="lg" disabled={busy}>Add item</Button>
 			<FormCancel href="/items" />
-		</div>
+		</FormActions>
 	</form>
 </FormFrame>

@@ -3,7 +3,7 @@
 	import { applyAction, deserialize } from '$app/forms';
 [[- end]]
 	import { page } from '$app/state';
-	import { LoginScreen } from '@hom3lab/tenant-kit-ui';
+	import { LoginScreen[[if .HasPassword]], SENTENCES[[end]] } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 
 	// With JavaScript the callbacks post the action; without it the forms post and the answer comes back as form.
@@ -29,10 +29,10 @@
 			});
 			const result = deserialize<Record<string, never>, { message?: string }>(await res.text());
 			if (result.type === 'failure') error = result.data?.message ?? 'Sign-in failed';
-			else if (result.type === 'error') error = 'Something went wrong, try again';
+			else if (result.type === 'error') error = SENTENCES.serverError;
 			else await applyAction(result);
 		} catch {
-			error = 'The app cannot be reached, try again';
+			error = navigator.onLine ? SENTENCES.serverError : SENTENCES.offline;
 		} finally {
 			busy = false;
 		}
@@ -60,6 +60,7 @@
 	{appName}
 	{busy}
 	error={error ?? [[if .HasPassword]]form?.message ?? [[end]]data.message}[[if .HasPassword]]
+	fieldErrors={form?.errors}
 	username={form?.username}[[end]]
 	passwordAvailable={data.offer.password}
 	ssoAvailable={data.offer.sso}
@@ -72,6 +73,7 @@
 	{appName}
 	{busy}
 	error={error ?? form?.message}
+	fieldErrors={form?.errors}
 	username={form?.username}
 	ssoAvailable={false}
 	onSubmit={signIn}

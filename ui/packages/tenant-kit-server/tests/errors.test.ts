@@ -1,5 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it } from 'vitest';
+import { SENTENCES } from '../../tenant-kit-ui/src/lib/sentences.js';
 import { toHttpError } from '../src/index.js';
 
 describe('toHttpError', () => {
@@ -26,8 +27,16 @@ describe('toHttpError', () => {
 			const http = toHttpError(err);
 			expect(http.status).toBe(status);
 			expect(JSON.stringify(http.body)).not.toContain('internal detail');
-			// Retry timing belongs to the API, so no text names a duration.
-			expect(http.body.message).not.toMatch(/second|minute|hour/);
+		}
+	});
+
+	// This package does not depend on the UI package, so its copies of the fixed sentences are held equal here.
+	it('words an event as SENTENCES of tenant-kit-ui does (KIT-11)', () => {
+		const said = (code: Code) =>
+			toHttpError(new ConnectError('internal detail', code)).body.message;
+		expect(said(Code.ResourceExhausted)).toBe(SENTENCES.tooManyAttempts);
+		for (const code of [Code.Unavailable, Code.DeadlineExceeded, Code.Internal, Code.Aborted]) {
+			expect(said(code), Code[code]).toBe(SENTENCES.serverError);
 		}
 	});
 });

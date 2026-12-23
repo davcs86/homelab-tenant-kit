@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { applyAction, deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { UsersScreen } from '@hom3lab/tenant-kit-ui';
+	import { SENTENCES, UsersScreen } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
 	type Action = 'disable' | 'enable' | 'assign' | 'revoke'[[if .HasSSO]] | 'unlink'[[end]];
@@ -23,6 +23,13 @@
 	);[[if .HasSSO]]
 	// Unlink without JavaScript: the question, a refusal or what went through.
 	const unlinkAnswer = $derived(form?.action === 'unlink' ? form : undefined);[[end]]
+
+	/** The fixed sentence for an action that failed or did not reach the app: only a role is said to be saved. */
+	function failure(action: Action, offline: boolean): string {
+		const saved = action === 'assign' || action === 'revoke';
+		if (offline) return saved ? SENTENCES.notSavedOffline : SENTENCES.offline;
+		return saved ? SENTENCES.notSavedServerError : SENTENCES.serverError;
+	}
 
 	async function send(action: Action, fields: Record<string, string>) {
 		busy = true;
@@ -47,10 +54,10 @@
 				if (result.data?.lockedOut) lockedOut = true;
 				else errors = { [action]: result.data?.message ?? 'The change failed' };
 			} else if (result.type === 'error') {
-				errors = { [action]: 'Something went wrong, try again' };
+				errors = { [action]: failure(action, false) };
 			} else await applyAction(result);
 		} catch {
-			errors = { [action]: 'The app cannot be reached, try again' };
+			errors = { [action]: failure(action, !navigator.onLine) };
 		} finally {
 			busy = false;
 		}

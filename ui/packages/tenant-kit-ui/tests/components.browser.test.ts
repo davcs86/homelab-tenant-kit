@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { FormErrorSummary, Spinner, toast } from '../src/lib/index.js';
+import { EmptyState, FormErrorSummary, Spinner, toast } from '../src/lib/index.js';
 import { expectNoAxeViolations } from './axe.js';
 import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
 import AlertHarness from './fixtures/AlertHarness.svelte';
@@ -12,6 +12,8 @@ import CardHarness from './fixtures/CardHarness.svelte';
 import CheckboxHarness from './fixtures/CheckboxHarness.svelte';
 import CollapsibleHarness from './fixtures/CollapsibleHarness.svelte';
 import DialogHarness from './fixtures/DialogHarness.svelte';
+import DisabledHarness from './fixtures/DisabledHarness.svelte';
+import EmptyStateHarness from './fixtures/EmptyStateHarness.svelte';
 import FieldHarness from './fixtures/FieldHarness.svelte';
 import LabelHarness from './fixtures/LabelHarness.svelte';
 import PageHeaderHarness from './fixtures/PageHeaderHarness.svelte';
@@ -153,19 +155,23 @@ describe('FormErrorSummary', () => {
 		expect(screen.container.querySelector('[data-slot="form-error-summary"]')).toBeNull();
 	});
 
-	it('announces the errors, takes focus and links each to its field', async () => {
+	it('announces the errors and links each to its field; one that names none is plain text', async () => {
 		const screen = await renderInMain(FormErrorSummary, {
 			errors: [
 				{ field: 'email', message: 'Enter an email address.' },
 				{ message: 'Try again later.' }
 			]
 		});
-		const summary = screen.getByRole('alert', { name: 'There is a problem' });
-		await expect.element(summary).toHaveFocus();
+		await expect
+			.element(screen.getByRole('alert', { name: 'Check the fields with a message.' }))
+			.toBeVisible();
 		await expect
 			.element(screen.getByRole('link', { name: 'Enter an email address.' }))
 			.toHaveAttribute('href', '#email');
 		await expect.element(screen.getByText('Try again later.')).toBeVisible();
+		await expect
+			.element(screen.getByRole('link', { name: 'Try again later.' }))
+			.not.toBeInTheDocument();
 		await expectNoAxeViolations('component');
 	});
 });
@@ -683,6 +689,59 @@ describe('Switch', () => {
 	});
 });
 
+describe('a disabled Checkbox or Switch (KIT-29)', () => {
+	it('dims whole, its label with its box, each once', async () => {
+		const screen = await renderInMain(DisabledHarness, {});
+		/** What the eye sees: the opacity of the element and of everything it stands in. */
+		const opacity = (el: Element | null): number =>
+			el ? Number(style(el).opacity) * opacity(el.parentElement) : 1;
+		for (const name of ['In a row', 'Beside its label', 'Reports', 'In a disabled group']) {
+			const text = screen.getByText(name, { exact: true });
+			expect(opacity(text.element()), name).toBe(0.5);
+			const control = name === 'Reports' ? 'switch' : 'checkbox';
+			expect(opacity(screen.getByRole(control, { name }).element()), `${name}, the box`).toBe(0.5);
+		}
+		expect(opacity(screen.getByText('Not disabled').element())).toBe(1);
+	});
+});
+
+describe('EmptyState (KIT-18)', () => {
+	it('a dashed card with a 17/600 line, a muted line and the action', async () => {
+		const screen = await renderInMain(EmptyStateHarness, {});
+		const card = document.querySelector('[data-slot="empty-state"]')!;
+		expect(style(card).borderStyle).toBe('dashed');
+		expect(style(card).borderTopWidth).toBe('1px');
+		expect(style(card).borderColor).toBe(token('--border'));
+		expect(style(card).backgroundColor).toBe(token('--card'));
+		expect(style(card).borderTopLeftRadius).toBe('16px');
+		expect(style(card).paddingTop).toBe('22px');
+		const title = style(screen.getByText('No reports yet').element());
+		expect(title.fontSize).toBe('17px');
+		expect(title.fontWeight).toBe('600');
+		const line = style(screen.getByText('A report sums up one week.').element());
+		expect(line.fontSize).toBe('13.5px');
+		expect(line.color).toBe(token('--muted-foreground'));
+		await expect.element(screen.getByRole('link', { name: 'Add report' })).toBeVisible();
+		await expectNoAxeViolations('component');
+	});
+
+	it('breaks a word that is wider than the card, a file name say', async () => {
+		await renderInMain(EmptyState, {
+			title: 'src/routes/(app)/reports/+page.svelte',
+			description: 'src/routes/(app)/reports/archive/+page.svelte',
+			class: 'w-40'
+		});
+		const card = document.querySelector('[data-slot="empty-state"]')!;
+		expect(card.scrollWidth).toBe(card.clientWidth);
+	});
+
+	it('its title alone is enough', async () => {
+		const screen = await renderInMain(EmptyState, { title: 'No reports' });
+		await expect.element(screen.getByText('No reports')).toBeVisible();
+		expect(document.querySelectorAll('[data-slot="empty-state"] > *')).toHaveLength(1);
+	});
+});
+
 describe('Tabs', () => {
 	it('a segmented track of 44 px tabs; arrows select, the selected tab is the card', async () => {
 		const screen = await renderInMain(TabsHarness, {});
@@ -717,11 +776,16 @@ describe('Toggle and ToggleGroup', () => {
 		await inBothThemes(() => {
 			expectTarget(bold.element(), 'toggle');
 		});
+		expect(bold.element().querySelector('svg')).toBeNull();
 		await bold.click();
 		await expect.element(bold).toHaveAttribute('aria-pressed', 'true');
 		await expect.element(screen.getByText('pressed', { exact: true })).toBeVisible();
 		expect(style(bold.element()).backgroundColor).toBe(token('--accent'));
 		expect(style(bold.element()).borderColor).toBe(token('--primary'));
+		// The check of its group sibling: pressed is never colour alone (KIT-29).
+		const check = bold.element().querySelector('svg')!;
+		expect(check.getAttribute('aria-hidden')).toBe('true');
+		expect(style(check).width).toBe('14px');
 		await expectNoAxeViolations('component');
 	});
 

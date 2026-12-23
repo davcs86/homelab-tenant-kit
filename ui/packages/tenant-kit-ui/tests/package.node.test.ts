@@ -70,6 +70,7 @@ const EXPORTED = [
 	'ThemeSheet',
 	'MIN_PASSWORD_LENGTH',
 	'passwordProblem',
+	'passwordProblems',
 	'SetPasswordForm',
 	'SsoSection',
 	'SsoOutcome',
@@ -77,7 +78,13 @@ const EXPORTED = [
 	'navModel',
 	// Offline status and sheet.
 	'SyncStatus',
-	'SyncSheet'
+	'SyncSheet',
+	// The form parts of the UX audit.
+	'FormActions',
+	'Fieldset',
+	'NativeSelect',
+	'EmptyState',
+	'SENTENCES'
 ];
 
 // The compound primitives and the parts each exposes.
@@ -94,6 +101,7 @@ const PARTS: Record<string, string[]> = {
 		'Cancel'
 	],
 	Collapsible: ['Root', 'Trigger', 'Content'],
+	Page: ['Root', 'Main', 'Aside', 'Columns'],
 	RadioGroup: ['Root', 'Item'],
 	Sheet: ['Root', 'Trigger', 'Close', 'Content', 'Header', 'Footer', 'Title', 'Description'],
 	Tabs: ['Root', 'List', 'Trigger', 'Content'],

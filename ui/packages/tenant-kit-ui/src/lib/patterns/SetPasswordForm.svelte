@@ -4,9 +4,12 @@
 	import * as Alert from '../components/alert/index.js';
 	import { Button } from '../components/button/index.js';
 	import { Field } from '../components/field/index.js';
+	import { FormActions } from '../components/form-actions/index.js';
+	import { FormErrorSummary } from '../components/form-error-summary/index.js';
 	import { Input } from '../components/input/index.js';
 	import { Spinner } from '../components/spinner/index.js';
-	import { MIN_PASSWORD_LENGTH, passwordProblem, type PasswordProblem } from './password.js';
+	import FormCancel from './FormCancel.svelte';
+	import { MIN_PASSWORD_LENGTH, passwordProblems, type PasswordProblem } from './password.js';
 
 	// A new password and its confirmation (P7). It posts `password` and `confirm` to `action` without JavaScript;
 	// with it, a blank, short or mismatched password is refused here, in the same sentences, before `enhance` runs.
@@ -16,6 +19,7 @@
 		busy = false,
 		error,
 		labels = {},
+		cancel,
 		enhance
 	}: {
 		action: string;
@@ -23,18 +27,24 @@
 		busy?: boolean;
 		/** The server's refusal, shown above the fields. */
 		error?: string;
-		labels?: { new?: string; confirm?: string };
+		labels?: { new?: string; confirm?: string; submit?: string };
+		/** Where Cancel leads (`FormCancel`); without it the submit button stands alone. */
+		cancel?: string;
 		/** The page's submit function (`savedAs`, say); without it the form posts natively. */
 		enhance?: SubmitFunction;
 	} = $props();
 
+	const uid = $props.id();
 	let password = $state('');
 	let confirm = $state('');
-	let problem = $state<PasswordProblem | null>(null);
+	let problems = $state.raw<PasswordProblem[]>([]);
 
-	const refused = () => (problem = passwordProblem(password, confirm, minLength)) !== null;
+	const refused = () => (problems = passwordProblems(password, confirm, minLength)).length > 0;
 	const message = (field: PasswordProblem['field']) =>
-		problem?.field === field ? problem.message : undefined;
+		problems.find((problem) => problem.field === field)?.message;
+	const errors = $derived(
+		problems.map(({ field, message }) => ({ field: `${uid}-${field}`, message }))
+	);
 
 	function enhanced(form: HTMLFormElement, submit: SubmitFunction | undefined) {
 		if (!submit) return;
@@ -58,9 +68,12 @@
 			<Alert.Description>{error}</Alert.Description>
 		</Alert.Root>
 	{/if}
+	<FormErrorSummary {errors} />
+	<!-- The hint steps aside for the message, which says the same rule. -->
 	<Field
+		id="{uid}-password"
 		label={labels.new ?? 'New password'}
-		hint="At least {minLength} characters"
+		hint={message('password') ? undefined : `At least ${minLength} characters`}
 		error={message('password')}
 	>
 		{#snippet children(control)}
@@ -73,7 +86,11 @@
 			/>
 		{/snippet}
 	</Field>
-	<Field label={labels.confirm ?? 'Confirm password'} error={message('confirm')}>
+	<Field
+		id="{uid}-confirm"
+		label={labels.confirm ?? 'Repeat the password'}
+		error={message('confirm')}
+	>
 		{#snippet children(control)}
 			<Input
 				{...control}
@@ -84,8 +101,11 @@
 			/>
 		{/snippet}
 	</Field>
-	<Button type="submit" size="xl" disabled={busy}>
-		{#if busy}<Spinner label="Saving" />{/if}
-		Set password
-	</Button>
+	<FormActions>
+		<Button type="submit" size={cancel ? 'lg' : 'xl'} disabled={busy}>
+			{#if busy}<Spinner label="Saving" />{/if}
+			{labels.submit ?? 'Set password'}
+		</Button>
+		{#if cancel}<FormCancel href={cancel} />{/if}
+	</FormActions>
 </form>

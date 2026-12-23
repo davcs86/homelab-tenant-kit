@@ -13,7 +13,9 @@ export const load: PageServerLoad = async (event) => {
 				name,
 				scopes,
 				expiresAt: expiresAt ? timestampDate(expiresAt).toISOString() : ''
-			}))
+			})),
+			// Without a scope the person's roles can give, no token can be made.
+			canCreate: res.grantableScopes.length > 0
 		};
 	} catch (err) {
 		throw toHttpError(err);
@@ -25,7 +27,7 @@ const text = (form: FormData, name: string) => {
 	return typeof v === 'string' ? v : '';
 };
 
-// New token is its own page (new/+page.server.ts), which opens over this one in a sheet.
+// Create token is its own page (new/+page.server.ts), which opens over this one in a sheet.
 export const actions: Actions = {
 	// Revoking cannot be undone, so it is confirmed first: with JavaScript in a dialog, which posts confirmed=yes;
 	// without it, a post without confirmed comes back asking, naming the token.

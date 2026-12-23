@@ -18,7 +18,7 @@ export const actions: Actions = {
 		};
 		const errors: Record<string, string> = {};
 		if (!values.title) errors.title = 'Enter a title';
-		if (!/^\d{4}-\d{2}-\d{2}$/.test(values.starts)) errors.starts = 'Enter a date as YYYY-MM-DD';
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(values.starts)) errors.starts = 'Enter a date';
 		if (Object.keys(errors).length > 0) return fail(400, { values, errors });
 		return { values, saved: true };
 	}

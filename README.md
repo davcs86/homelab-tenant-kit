@@ -332,10 +332,14 @@ the kit's pages by them. Each change since v1.1:
 - **Add user and Reset password for {user} are links,** not buttons, where the routes give the screen `addUserHref` and
   `resetPasswordHref`: their names are kept; they open their sheets, "Add user" and "Reset password for {user}", or
   their pages without JavaScript.
-- **New token is a link,** where the routes give the screen `newTokenHref` (the generated routes do): the link keeps
-  the name "New token" and opens the token's own page, in a sheet named "New access token" with JavaScript, in place
-  of v1.1's form card titled "New token" on Access tokens.
+- **Create token is a link,** where the routes give the screen `newTokenHref` (the generated routes do): it opens the
+  token's own page, in a sheet named "Create token" with JavaScript, in place of v1.1's form card titled "New token" on
+  Access tokens. Before the UX audit (2026-12-23) the link was "New token" and its sheet "New access token".
 - **The revoke confirmation is an alert dialog** (`alertdialog`), named "Revoke {token}?" as before.
+- **One name from the button to the submit** (UX audit, 2026-12-23): "Create user" is "Add user", as the button that
+  opens its form; on the Reset password page of Users, "Set password" is "Reset password". `SetPasswordForm` keeps "Set
+  password" elsewhere, and its second field is "Repeat the password" in place of "Confirm password".
+- **Sign in with SSO is "Sign in with single sign-on"** (UX audit, 2026-12-23).
 
 ## Code generation
 

@@ -322,6 +322,20 @@ describe('AppShell with entries', () => {
 		await expect.element(skip).toHaveAttribute('href', '#main');
 	});
 
+	it('from 768 px the header row is drawn only with something in it (KIT-14)', async () => {
+		await page.viewport(1024, 768);
+		const screen = await render(ShellHarness, { entries: ENTRIES });
+		const row = () => screen.container.querySelector('[data-slot="app-shell-header"]')!;
+		expect(style(row()).display).toBe('none');
+		await screen.unmount();
+		const status = await render(ShellStatusHarness, {
+			appName: 'trackstand',
+			entries: ENTRIES,
+			status: IDLE
+		});
+		await expect.element(status.getByRole('link', { name: 'Synced', exact: true })).toBeVisible();
+	});
+
 	// Kit v1.5.4: a tenant named "trackstand" with ui.offline scrolled sideways at 390 px and 200 % text.
 	for (const [name, over, word] of [
 		['in sync', {}, 'Synced'],

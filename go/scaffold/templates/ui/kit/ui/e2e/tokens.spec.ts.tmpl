@@ -9,7 +9,7 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	await expect(page).toHaveURL('/account/tokens');
 	const skip = await tokenSkipReason(page);
 	test.skip(skip !== undefined, skip);
-	const sheet = page.getByRole('dialog', { name: 'New access token' });
+	const sheet = page.getByRole('dialog', { name: 'Create token' });
 	const scopes = page.getByRole('group', { name: 'Scopes' }).getByRole('checkbox');
 	await page.getByLabel('Name').fill(name);
 	await scopes.first().check();
@@ -34,7 +34,7 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	await expect(dialog).toBeHidden();
 	await expect(page.getByRole('rowheader', { name, exact: true })).toHaveCount(0);
 
-	// The same without JavaScript: New token is its page, and Revoke asks on the page before it revokes.
+	// The same without JavaScript: Create token is its page, and Revoke asks on the page before it revokes.
 	const plainContext = await browser.newContext({
 		baseURL: origin,
 		javaScriptEnabled: false,
@@ -44,11 +44,15 @@ test('a person creates an access token, sees it once, and revokes it', async ({ 
 	const again = `e2e-${randomBytes(4).toString('hex')}`;
 	await signIn(plain, person);
 	await plain.goto('/account/tokens');
-	await plain.getByRole('link', { name: 'New token', exact: true }).click();
+	await plain.getByRole('link', { name: 'Create token', exact: true }).click();
 	await expect(plain).toHaveURL('/account/tokens/new');
+	await plain.getByRole('button', { name: 'Create token' }).click();
+	await expect(plain.getByLabel('Name')).toHaveAccessibleDescription('Enter a name');
 	await plain.getByLabel('Name').fill(again);
 	await plain.getByRole('button', { name: 'Create token' }).click();
-	await expect(plain.getByText('Choose at least one scope')).toBeVisible();
+	await expect(plain.getByRole('group', { name: 'Scopes' })).toHaveAccessibleDescription(
+		'Choose at least one scope'
+	);
 	await expect(plain.getByLabel('Name')).toHaveValue(again);
 	await plain.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
 	await plain.getByRole('button', { name: 'Create token' }).click();
@@ -84,7 +88,7 @@ test('Done before the list under the sheet has refreshed still shows the new tok
 		await done;
 		await route.continue();
 	});
-	const sheet = page.getByRole('dialog', { name: 'New access token' });
+	const sheet = page.getByRole('dialog', { name: 'Create token' });
 	await sheet.getByLabel('Name').fill(name);
 	await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
 	await sheet.getByRole('button', { name: 'Create token' }).click();
