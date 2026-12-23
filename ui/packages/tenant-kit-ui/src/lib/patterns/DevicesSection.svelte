@@ -12,8 +12,7 @@
 </script>
 
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { ago } from '../ago.js';
 	import * as Alert from '../components/alert/index.js';
 	import * as AlertDialog from '../components/alert-dialog/index.js';
@@ -23,9 +22,12 @@
 	import { FormActions } from '../components/form-actions/index.js';
 	import * as RowList from '../components/row-list/index.js';
 	import { toast } from '../components/toaster/toast.js';
+	import { SENTENCES } from '../sentences.js';
 	import FailureAlert from './FailureAlert.svelte';
-	import { once } from './once.js';
-	import { awayFailure, saveFailure, type SaveFailure } from './save-failure.js';
+	import { loadAgain } from './load-again.js';
+	import { postAction } from './post-action.js';
+	import { saveFailure, type SaveFailure } from './save-failure.js';
+	import { stillAt } from './still-at.js';
 
 	// The kit's account section of signed-in devices: it posts to the actions of the generated lib/devices-section.ts.
 	let { data, form }: DevicesSectionProps = $props();
@@ -44,32 +46,44 @@
 	// What a post without JavaScript came back with; with JavaScript a toast or `failure` says it.
 	const answer = untrack(() => form);
 
-	let list = $state<HTMLUListElement | null>(null);
 	/** The number of devices that the open question is about. */
 	let asking = $state<number>();
+	/** What is being signed out: one device, by its id, or true for all others. */
+	let ending = $state<string | true>();
+	const busy = $derived(ending !== undefined);
 	let failure = $state.raw<string | SaveFailure | undefined>(answer?.message);
 
-	/** Sends one of the forms: `device` is the one it signs out, or true for all others. */
-	const signOut = (device: string | true) =>
-		once(() => {
-			const online = navigator.onLine;
-			failure = undefined;
-			return async ({ result, update }) => {
-				if (awayFailure(result, online)) {
-					failure =
-						result.type === 'failure'
-							? (result.data?.message as string | undefined)
-							: saveFailure(result, online);
-					return;
-				}
-				toast(saidOf(device));
-				await update();
-				asking = undefined;
-				await tick();
-				// The button went with its row.
-				if (document.activeElement === document.body) list?.focus();
-			};
-		});
+	let left = false;
+	onDestroy(() => (left = true));
+
+	/** Signs `device` out, or with true all others. */
+	async function signOut(device: Device | true) {
+		if (busy) return;
+		ending = device === true || device.id;
+		failure = undefined;
+		const online = navigator.onLine;
+		const here = stillAt();
+		const result = await (device === true
+			? postAction('?/devices.signout_others', { confirmed: 'yes' })
+			: postAction('?/devices.signout', { id: device.id, name: nameOf(device) }));
+		const failed = saveFailure(result, online);
+		let told: string | SaveFailure | undefined;
+		// Nothing is being saved here.
+		if (failed?.outcome === 'offline') told = SENTENCES.offline;
+		else if (failed?.outcome === 'server-error') told = SENTENCES.serverError;
+		else if (failed)
+			told = failed.offer || failed.outcome === 'no-answer' ? failed : failed.sentence;
+		else if (result.type === 'failure')
+			told = (result.data?.message as string | undefined) ?? SENTENCES.serverError;
+		// Without an answer the list shows what is stored; of all others, some may be signed out by then.
+		if (!told || failed?.outcome === 'no-answer' || device === true) loadAgain();
+		if (!told) {
+			toast(saidOf(device === true || nameOf(device)));
+			asking = undefined;
+		} else if (!(await here()) || left) toast.failure(told);
+		else failure = told;
+		ending = undefined;
+	}
 
 	const uid = $props.id();
 	const TITLE = 'Sign out all other devices?';
@@ -122,12 +136,7 @@
 				</Card.Content>
 			</Card.Root>
 		{/if}
-		<RowList.Root
-			bind:ref={list}
-			tabindex={-1}
-			aria-label="Signed-in devices"
-			class="rounded-none border-x-0 border-b-0 px-0 outline-none"
-		>
+		<RowList.Root aria-label="Signed-in devices" class="rounded-none border-x-0 border-b-0 px-0">
 			{#each data.devices as d (d.id)}
 				<RowList.Row title={nameOf(d)}>
 					{#snippet detail()}{d.current ? 'Active now' : seen(d)}{/snippet}
@@ -138,7 +147,10 @@
 							method="POST"
 							action="?/devices.signout"
 							class="contents"
-							use:enhance={signOut(nameOf(d))}
+							onsubmit={(event) => {
+								event.preventDefault();
+								void signOut(d);
+							}}
 						>
 							<input type="hidden" name="id" value={d.id} />
 							<input type="hidden" name="name" value={nameOf(d)} />
@@ -146,6 +158,8 @@
 								type="submit"
 								variant="outline"
 								size="sm"
+								aria-busy={ending === d.id}
+								aria-disabled={busy}
 								aria-label="Sign out {nameOf(d)}, {seen(d).charAt(0).toLowerCase()}{seen(d).slice(
 									1
 								)}"
@@ -168,6 +182,7 @@
 				class="flex flex-col"
 				onsubmit={(event) => {
 					event.preventDefault();
+					if (busy) return;
 					failure = undefined;
 					asking = others;
 				}}
@@ -176,6 +191,7 @@
 					type="submit"
 					variant="outline"
 					class="max-w-full text-center whitespace-normal"
+					aria-disabled={busy}
 					aria-haspopup="dialog"
 				>
 					Sign out all other devices
@@ -199,15 +215,14 @@
 			</AlertDialog.Header>
 			{@render failed()}
 			<AlertDialog.Footer>
-				<form
-					method="POST"
-					action="?/devices.signout_others"
-					class="contents"
-					use:enhance={signOut(true)}
+				<Button
+					variant="destructive"
+					aria-busy={ending === true}
+					aria-disabled={busy}
+					onclick={() => signOut(true)}
 				>
-					<input type="hidden" name="confirmed" value="yes" />
-					<Button type="submit" variant="destructive">{answerWord(asking)}</Button>
-				</form>
+					{answerWord(asking)}
+				</Button>
 				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 			</AlertDialog.Footer>
 		</AlertDialog.Content>

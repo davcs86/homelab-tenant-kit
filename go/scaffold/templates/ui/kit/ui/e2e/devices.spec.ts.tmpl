@@ -57,6 +57,8 @@ test('Account lists the signed-in devices, and signing one out ends that session
 	await page.getByRole('button', { name: /^Sign out Firefox on Linux, / }).click();
 	await expect(page.getByText('Signed out Firefox on Linux')).toBeVisible();
 	await expect(rows(page)).toHaveCount(2);
+	// The button went with its row (DESIGN 10).
+	await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeFocused();
 
 	await laptop.goto('/account');
 	await expect(laptop).toHaveURL(/\/login/);
