@@ -13,7 +13,7 @@
 	bind:ref
 	data-slot="sheet-title"
 	class={cn(
-		'text-(length:--font-size-section) leading-tight font-heading text-foreground',
+		'text-(length:--font-size-section) leading-tight font-heading wrap-anywhere text-foreground',
 		className
 	)}
 	{...restProps}

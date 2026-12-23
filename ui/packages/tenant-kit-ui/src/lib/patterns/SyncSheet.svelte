@@ -234,10 +234,10 @@
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 			<AlertDialog.Action variant="destructive" onclick={() => confirming && discard(confirming)}>
 				Discard
 			</AlertDialog.Action>
+			<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>

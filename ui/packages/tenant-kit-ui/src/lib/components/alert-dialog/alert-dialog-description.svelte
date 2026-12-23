@@ -12,6 +12,6 @@
 <AlertDialogPrimitive.Description
 	bind:ref
 	data-slot="alert-dialog-description"
-	class={cn('text-(length:--font-size-secondary) text-muted-foreground', className)}
+	class={cn('text-(length:--font-size-secondary) wrap-anywhere text-muted-foreground', className)}
 	{...restProps}
 />

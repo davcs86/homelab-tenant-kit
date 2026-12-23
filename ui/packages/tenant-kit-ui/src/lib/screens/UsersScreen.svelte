@@ -640,10 +640,10 @@
 			</AlertDialog.Header>
 			{@render errorAlert([unlinkError, lockedOut ? LOCKED_OUT : undefined])}
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 				<Button variant="destructive" disabled={busy} onclick={() => onUnlink?.(user.id)}>
 					Unlink
 				</Button>
+				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 			</AlertDialog.Footer>
 		</AlertDialog.Content>
 	{/if}

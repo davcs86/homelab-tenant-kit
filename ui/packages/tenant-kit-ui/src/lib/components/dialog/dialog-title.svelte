@@ -12,6 +12,9 @@
 <DialogPrimitive.Title
 	bind:ref
 	data-slot="dialog-title"
-	class={cn('pr-8 text-lg leading-tight font-heading', className)}
+	class={cn(
+		'pr-10 text-(length:--font-size-section) leading-tight font-heading wrap-anywhere',
+		className
+	)}
 	{...restProps}
 />

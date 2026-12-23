@@ -1,0 +1,151 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
+import DialogHarness from './fixtures/DialogHarness.svelte';
+import SheetHarness from './fixtures/SheetHarness.svelte';
+import { renderInMain, settled } from './render.js';
+
+const style = (el: Element) => getComputedStyle(el);
+const box = (el: Element) => el.getBoundingClientRect();
+const middle = (el: Element) => (box(el).top + box(el).bottom) / 2;
+const inside = (panel: Element, slot: string) => panel.querySelector(`[data-slot$="-${slot}"]`)!;
+
+afterEach(async () => {
+	document.documentElement.style.fontSize = '';
+	await page.viewport(414, 896);
+});
+
+/** Renders one of the three, opens it and waits until it stands still. */
+async function open(kind: 'dialog' | 'alert dialog' | 'sheet', props: { title?: string } = {}) {
+	const screen =
+		kind === 'dialog'
+			? await renderInMain(DialogHarness, props)
+			: kind === 'alert dialog'
+				? await renderInMain(AlertDialogHarness, props)
+				: await renderInMain(SheetHarness, props);
+	await screen.getByRole('button').click();
+	const panel = page.getByRole(kind === 'alert dialog' ? 'alertdialog' : 'dialog');
+	await expect.element(panel).toBeVisible();
+	await settled(panel.element());
+	return panel;
+}
+
+describe('a long name in a dialog or a sheet (KIT-42)', () => {
+	const title = 'Unlink alexandra.montgomery.of.the.night.shift and alexandra.montgomery?';
+
+	for (const kind of ['dialog', 'alert dialog', 'sheet'] as const) {
+		it(`${kind}: wraps inside the box at 390 px and 200 % text, clear of Close and of what follows`, async () => {
+			await page.viewport(390, 844);
+			document.documentElement.style.fontSize = '200%';
+			const panel = (await open(kind, { title })).element();
+			expect(panel.scrollWidth).toBe(panel.clientWidth);
+			expect(box(panel).right).toBeLessThanOrEqual(390);
+			const text = document.createRange();
+			text.selectNodeContents(inside(panel, 'title'));
+			const close = panel.querySelector('[data-slot$="-close"].absolute');
+			for (const line of text.getClientRects()) {
+				expect(line.right).toBeLessThanOrEqual(box(panel).right);
+				if (close) expect(line.right).toBeLessThanOrEqual(box(close).left);
+			}
+			const header = inside(panel, 'header');
+			expect(text.getBoundingClientRect().bottom).toBeLessThanOrEqual(box(header).bottom);
+			expect(header.scrollHeight).toBeLessThanOrEqual(header.clientHeight);
+		});
+	}
+
+	it('a dialog taller than the window scrolls inside its box', async () => {
+		await page.viewport(390, 300);
+		document.documentElement.style.fontSize = '200%';
+		for (const kind of ['dialog', 'alert dialog'] as const) {
+			const panel = (await open(kind, { title })).element();
+			expect(box(panel).top, kind).toBeGreaterThanOrEqual(0);
+			expect(box(panel).bottom, kind).toBeLessThanOrEqual(300);
+			expect(panel.scrollHeight, kind).toBeGreaterThan(panel.clientHeight);
+			await userEvent.keyboard('{Escape}');
+			document.querySelector('main')!.remove();
+		}
+	});
+});
+
+describe('the title and Close are on one line (KIT-13)', () => {
+	for (const side of ['bottom', 'right'] as const) {
+		it(`${side} sheet: level with a title alone, and in the middle of a title with a second line`, async () => {
+			const screen = await renderInMain(SheetHarness, { side, description: '' });
+			await screen.getByRole('button').click();
+			const sheet = page.getByRole('dialog', { name: 'New note' });
+			await expect.element(sheet).toBeVisible();
+			await settled(sheet.element());
+			const panel = sheet.element();
+			const close = sheet.getByRole('button', { name: 'Close' }).element();
+			expect(middle(close)).toBeCloseTo(middle(inside(panel, 'title')), 0);
+			await screen.rerender({ side, description: 'Write it, then save.' });
+			expect(middle(close)).toBeCloseTo(middle(inside(panel, 'header')), 0);
+			expect(box(inside(panel, 'title')).bottom).toBeLessThan(middle(close) + 4);
+		});
+	}
+
+	it('dialog: Close is level with the first line of the title', async () => {
+		const dialog = await open('dialog');
+		const close = dialog.getByRole('button', { name: 'Close' }).element();
+		expect(Math.abs(middle(close) - middle(inside(dialog.element(), 'title')))).toBeLessThan(2);
+	});
+});
+
+describe('the action comes first, then Cancel (KIT-45)', () => {
+	for (const [kind, action, cancel] of [
+		['dialog', 'Save', 'Cancel'],
+		['alert dialog', 'Revoke token', 'Keep it'],
+		['sheet', 'Save', 'Cancel']
+	] as const) {
+		it(`${kind}: on one row, and first when they stack`, async () => {
+			for (const [width, text] of [
+				[1280, ''],
+				[390, '200%']
+			] as const) {
+				await page.viewport(width, 844);
+				document.documentElement.style.fontSize = text;
+				const panel = await open(kind);
+				const first = panel.getByRole('button', { name: action }).element();
+				const second = panel.getByRole('button', { name: cancel }).element();
+				if (text) expect(box(first).bottom).toBeLessThanOrEqual(box(second).top);
+				else {
+					expect(box(first).top).toBe(box(second).top);
+					expect(box(first).right).toBeLessThanOrEqual(box(second).left);
+				}
+				await userEvent.keyboard('{Escape}');
+				document.querySelector('main')!.remove();
+			}
+		});
+	}
+
+	it('an alert dialog opens with the focus on its Cancel', async () => {
+		const dialog = await open('alert dialog');
+		await expect.element(dialog.getByRole('button', { name: 'Keep it' })).toHaveFocus();
+	});
+});
+
+it('Dialog and AlertDialog are one box (KIT-30)', async () => {
+	await page.viewport(1280, 844);
+	const look = async (kind: 'dialog' | 'alert dialog') => {
+		const panel = (await open(kind)).element();
+		const s = style(panel);
+		const words = (slot: string) => style(inside(panel, slot)).fontSize;
+		const found = {
+			padding: s.padding,
+			radius: s.borderRadius,
+			text: s.fontSize,
+			width: box(panel).width,
+			gap: s.rowGap,
+			shadow: s.boxShadow,
+			background: s.backgroundColor,
+			title: words('title'),
+			description: words('description')
+		};
+		await userEvent.keyboard('{Escape}');
+		document.querySelector('main')!.remove();
+		return found;
+	};
+	const dialog = await look('dialog');
+	expect(dialog).toEqual(await look('alert dialog'));
+	expect(dialog).toMatchObject({ padding: '16px', radius: '16px', text: '15px' });
+});

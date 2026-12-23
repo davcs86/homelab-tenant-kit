@@ -169,14 +169,14 @@ button to carry `aria-busy`.
 system's sheet, or `right`, a full-height panel for a wide screen), `Sheet.Header`, `Sheet.Title`, `Sheet.Description`,
 `Sheet.Footer`. Dialog semantics: focus trap, Escape, overlay click, focus return.
 
-| Part    | Spec                                                                                                                                                                                             |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Overlay | `--overlay`                                                                                                                                                                                      |
-| Panel   | `--card`, max width 480 centred, `max-height: 92dvh`, scroll inside, radius `20 20 0 0`, shadow sheet, padding `10 16 20` + `env(safe-area-inset-bottom)`                                        |
-| Handle  | 36 × 4, radius 2, `--border`, decorative (`aria-hidden`); dragging, if added, is an enhancement with a visible Close button as the equivalent                                                    |
-| Title   | `Sheet.Title` 18 / 600, wraps                                                                                                                                                                    |
-| Close   | 44+ px icon button, name "Close", top-right                                                                                                                                                      |
-| Footer  | `Sheet.Footer`, a `FormActions` row: Done/Save (56, primary) and Cancel (56, outline). Side by side while both labels fit, each at least 150 px; otherwise on two lines _(UX audit, 2026-12-23)_ |
+| Part    | Spec                                                                                                                                                                                                                                                                                                                |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overlay | `--overlay`                                                                                                                                                                                                                                                                                                         |
+| Panel   | `--card`, max width 480 centred, `max-height: 92dvh`, scroll inside, radius `20 20 0 0`, shadow sheet, padding `10 16 20` + `env(safe-area-inset-bottom)`                                                                                                                                                           |
+| Handle  | 36 × 4, radius 2, `--border`, decorative (`aria-hidden`); dragging, if added, is an enhancement with a visible Close button as the equivalent                                                                                                                                                                       |
+| Title   | `Sheet.Title` 18 / 600; a long name wraps anywhere, and the header never shrinks _(UX audit, 2026-12-23)_                                                                                                                                                                                                           |
+| Close   | 44+ px icon button, name "Close", right, centred on the first 48 px of the header: level with a one-line title _(UX audit, 2026-12-23)_                                                                                                                                                                             |
+| Footer  | `Sheet.Footer`, a `FormActions` row: Done/Save (56, primary) and Cancel (56, outline). Side by side while both labels fit, each at least 150 px; otherwise on two lines. In a sheet that shows something once, such as a new token, Copy is the filled button until it was used, then Done _(UX audit, 2026-12-23)_ |
 
 Opening moves focus to the first field (or the title when no field). The trigger keeps its name. A failed save keeps
 the sheet open with an Alert at the top of the content.
@@ -255,13 +255,18 @@ Not kit components. A4, 12 mm margins, a print font (the source uses Noto Sans),
 
 `Dialog.Root`, `Dialog.Trigger`, `Dialog.Close`, `Dialog.Content` (with a 48 px Close button; `closeLabel`, "Close" by
 default), `Dialog.Header`, `Dialog.Title`, `Dialog.Description`, `Dialog.Footer`: a centred dialog for what is not a
-form page, on `--popover` over `--overlay`. Prefer a `Sheet` for forms.
+form page. Prefer a `Sheet` for forms.
 
 `AlertDialog.Root`, `AlertDialog.Trigger`, `AlertDialog.Content`, `AlertDialog.Header`, `AlertDialog.Title`,
 `AlertDialog.Description`, `AlertDialog.Footer`, `AlertDialog.Action` and `AlertDialog.Cancel` (each takes a Button
 `variant` and `size`; Cancel is `outline`): the confirm of an irreversible action (`PATTERNS.md` P2), named by its
-title, the consequence sentence first, the action keeping the trigger's word. Its footer is a `FormActions` row, as a
-sheet's is _(UX audit, 2026-12-23)_.
+title, the consequence sentence first, the action keeping the trigger's word. It opens with the focus on
+`AlertDialog.Cancel` _(UX audit, 2026-12-23)_.
+
+Both are one box _(UX audit, 2026-12-23)_: `--card` over `--overlay`, 384 px at most and 16 px from the window's edges,
+padding 16, radius `--radius-card-section`, text 15 px, scrolling inside when it is taller than the window; titles and
+descriptions wrap anywhere. Both footers are a `FormActions` row, as a sheet's is, and show the buttons in the order of
+the source: the action first, then Cancel.
 
 ## 15. Table
 

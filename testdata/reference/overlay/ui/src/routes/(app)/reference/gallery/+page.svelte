@@ -407,8 +407,8 @@
 							<AlertDialog.Description>It cannot be brought back.</AlertDialog.Description>
 						</AlertDialog.Header>
 						<AlertDialog.Footer>
-							<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 							<AlertDialog.Action variant="destructive">Delete item</AlertDialog.Action>
+							<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 						</AlertDialog.Footer>
 					</AlertDialog.Content>
 				</AlertDialog.Root>
