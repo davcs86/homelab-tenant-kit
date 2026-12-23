@@ -22,6 +22,23 @@ test('an unknown address and a page without permission are one Not found page, w
 	await expect(page).toHaveURL('/');
 });
 
+for (const status of [503, 504]) {
+	test(`a page whose data answers ${status} cannot reach the server, and Try again loads it`, async ({ page }) => {
+		await signIn(page, person);
+		await page.goto('/account');
+		await page.waitForLoadState('networkidle');
+		const data = /\/admin\/users\/__data\.json/;
+		await page.route(data, (route) => route.fulfill({ status, json: { message: 'No answer.' } }));
+		await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Users' }).click();
+		await expect(heading(page, "Can't reach the server")).toBeVisible();
+		await expect(page.getByText('You are still signed in. Try again in a moment.')).toBeVisible();
+		await expect(page.getByText('No answer.')).toHaveCount(0);
+		await page.unroute(data);
+		await page.getByRole('link', { name: 'Try again' }).click();
+		await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
+	});
+}
+
 test('a page opened without a connection says so, lists what still works, and Try again loads it', async ({ page, context }) => {
 	await signIn(page, person);
 	await page.goto('/account');
