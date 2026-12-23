@@ -332,8 +332,9 @@ linked to single sign-on." and offers no link _(UX audit, 2026-12-23)_. `SsoOutc
 ## 19. SyncStatus
 
 `SyncStatus` (`status`, `href`, `deferSignIn`): the outbox's state of a tenant with offline screens, in the shell
-header (`DESIGN.md` §8.7). It is a link, drawn as the outline `Button` (48 px), with an icon and one word, never colour
-alone; `status` is the offline library's `status` store value, and `href` is the sync page that opens `SyncSheet`
+header (`DESIGN.md` §8.7). It is a link of 48 px, with an icon and one word, never colour alone: the ghost
+`Button` while it says "Synced", else the outline one, whose border says that something waits, was not accepted or needs
+a sign-in _(UX audit, 2026-12-23)_; `status` is the offline library's `status` store value, and `href` is the sync page that opens `SyncSheet`
 (`PATTERNS.md` P15).
 
 | Word                  | When                                                       | Icon      |

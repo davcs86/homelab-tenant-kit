@@ -447,7 +447,12 @@ describe('AppShell with entries', () => {
 			entries: ENTRIES,
 			status: IDLE
 		});
-		await expect.element(status.getByRole('link', { name: 'Synced', exact: true })).toBeVisible();
+		const synced = status.getByRole('link', { name: 'Synced', exact: true });
+		await expect.element(synced).toBeVisible();
+		// The page's own first line, an action at its end included, stands clear of the status (KIT-53).
+		const title = status.getByRole('heading', { name: 'Page body' }).element();
+		const gap = title.getBoundingClientRect().top - synced.element().getBoundingClientRect().bottom;
+		expect(gap).toBeGreaterThanOrEqual(18);
 	});
 
 	// Kit v1.5.4: a tenant named "trackstand" with ui.offline scrolled sideways at 390 px and 200 % text.

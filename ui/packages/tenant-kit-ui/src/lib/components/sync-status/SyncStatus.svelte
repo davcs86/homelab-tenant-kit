@@ -57,7 +57,7 @@
 		<a
 			href={signIn ? '/login' : href}
 			class={buttonVariants({
-				variant: 'outline',
+				variant: word === 'Synced' ? 'ghost' : 'outline',
 				class: 'min-w-0 shrink wrap-anywhere whitespace-normal'
 			})}
 		>

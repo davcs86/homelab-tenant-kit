@@ -52,7 +52,11 @@ describe('SyncStatus', () => {
 			expect(icon, 'an icon').not.toBeNull();
 			expect(icon!.getAttribute('aria-hidden')).toBe('true');
 			expect(el.getAttribute('href')).toBe(word === 'Sign in to sync' ? '/login' : '/offline/sync');
-			expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+			expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(48);
+			// Synced says nothing that a tap would change: it has no edge (KIT-53).
+			const { borderTopWidth, borderTopColor } = getComputedStyle(el);
+			const edge = borderTopWidth !== '0px' && borderTopColor !== 'rgba(0, 0, 0, 0)';
+			expect(edge).toBe(word !== 'Synced');
 			await expectNoAxeViolations('component');
 		});
 	}

@@ -188,7 +188,7 @@
 				<header
 					data-slot="app-shell-header"
 					class={cn(
-						'flex min-h-12 flex-wrap items-center gap-2',
+						'mb-4.5 flex min-h-12 flex-wrap items-center gap-2',
 						!header && !actions && 'md:hidden'
 					)}
 				>

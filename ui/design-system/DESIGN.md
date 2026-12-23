@@ -84,7 +84,7 @@ apply.
 - **Layers.** From the bottom up: the page; a sheet or a dialog; a question (`AlertDialog`); a toast. A question stands on
   what asked it, which stays open under it _(UX audit, 2026-12-23)_.
 - **Page padding.** `main` has padding `16 16 28` on phone and wide. Vertical rhythm: 18 px between sections on every
-  page (the same value on the home page as elsewhere), 12 px between items in a card, 6 px label-to-control. Pages
+  page (the same value on the home page as elsewhere) and under the header row _(UX audit, 2026-12-23)_, 12 px between items in a card, 6 px label-to-control. Pages
   outside the shell (sign in, set password, errors) use padding `24 20` and centre their card.
 - **Text scales.** The layout MUST survive 200 % text zoom without horizontal scroll: containers are flex/grid with
   `min-width: 0`; names use `overflow-wrap: anywhere`; the only intentionally truncated text is the subject's name in
