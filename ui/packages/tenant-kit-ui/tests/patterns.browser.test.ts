@@ -372,9 +372,12 @@ describe('DrawerHost and FormSheet', () => {
 		await userEvent.keyboard('{Escape}');
 		await expect.element(sheet).not.toBeInTheDocument();
 		answer();
-		await expect.element(screen.getByRole('alert')).toBeVisible();
+		const failed = page.getByRole('listitem').filter({ hasText: "Couldn't save." });
+		await expect.element(failed).toBeVisible();
 		expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
 		expect(document.querySelector('[data-sonner-toast] [role="alert"]')).not.toBeNull();
+		// The alert is the one region that reads the words, not the toast around it as well.
+		await expect.element(failed).toHaveAttribute('aria-live', 'off');
 	});
 
 	describe('savedAs options (kit v1.4.2)', () => {

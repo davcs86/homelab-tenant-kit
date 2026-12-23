@@ -13,6 +13,10 @@
 		closeToast?: () => void;
 	} = $props();
 
+	// svelte-sonner makes the toast around it a live region too, and the words would be read twice.
+	const alone = (alert: HTMLElement) =>
+		alert.closest('[data-sonner-toast]')?.setAttribute('aria-live', 'off');
+
 	// A leaving toast still takes a tap.
 	let pressed = false;
 	function tryAgain() {
@@ -23,7 +27,7 @@
 	}
 </script>
 
-<div role="alert" class="flex w-full items-center gap-3">
+<div role="alert" {@attach alone} class="flex w-full items-center gap-3">
 	<span class="flex-1">{message}</span>
 	{#if signIn}
 		<Button variant="toast" href="/login" target="_blank">Sign in</Button>

@@ -8,21 +8,20 @@ export const TOAST_MS = 6000;
 export const FAILURE_TOAST_MS = 9000;
 
 /**
- * A write that failed and has no place on the page: an alert toast for 9 s, with Try again (`retry`) or Sign in, which
- * a `saveFailure` brings itself.
+ * A write that failed and has no place on the page: an alert toast for 9 s, with Try again (`retry`) or the Sign in of
+ * a `saveFailure`.
  */
 function failure(
 	message: string | Pick<SaveFailure, 'title' | 'sentence' | 'offer'>,
-	{ retry, signIn }: { retry?: () => void; signIn?: boolean } = {}
+	{ retry }: { retry?: () => void } = {}
 ): string | number {
-	const told = typeof message === 'string' ? undefined : message;
-	const words = typeof message === 'string' ? message : `${message.title} ${message.sentence}`;
+	const told = typeof message === 'string' ? { title: '', sentence: message } : message;
 	return sonner.custom(FailureToast, {
 		duration: FAILURE_TOAST_MS,
 		componentProps: {
-			message: words,
+			message: `${told.title} ${told.sentence}`.trim(),
 			retry,
-			signIn: signIn ?? told?.offer === 'sign-in'
+			signIn: 'offer' in told && told.offer === 'sign-in'
 		}
 	});
 }
