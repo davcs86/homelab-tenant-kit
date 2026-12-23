@@ -783,8 +783,8 @@ describe('SsoSection', () => {
 			.toBeDisabled();
 		await screen.rerender({ ssoLinkBusy: false, ssoLinked: true });
 		await expect
-			.element(screen.getByRole('status'))
-			.toHaveTextContent('Your account is linked to single sign-on.');
+			.element(screen.getByText('This account is linked to single sign-on.'))
+			.toBeVisible();
 		await screen.rerender({ ssoLinked: false, ssoLinkError: 'This account is already linked.' });
 		await expect
 			.element(screen.getByRole('alert'))

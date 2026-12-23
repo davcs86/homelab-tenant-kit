@@ -27,14 +27,17 @@ test.describe(() => {
 	});
 });
 
-test('a wrong current password keeps the form filled', async ({ page }) => {
+test('a wrong current password is said at its field, and the form stays filled', async ({ page }) => {
 	await signIn(page, member);
 	await page.goto('/account');
 	await page.getByLabel('Current password').fill(`${member.password}-wrong`);
 	await page.getByLabel('New password', { exact: true }).fill(`${member.password}-next`);
 	await page.getByLabel('Repeat the new password').fill(`${member.password}-next`);
 	await page.getByRole('button', { name: 'Change password' }).click();
-	await expect(page.getByText('The current password is wrong')).toBeVisible();
+	await expect(page.getByLabel('Current password')).toHaveAccessibleDescription(
+		'The current password is wrong'
+	);
+	await expect(page.getByLabel('Current password')).toBeFocused();
 	await expect(page.getByLabel('New password', { exact: true })).toHaveValue(`${member.password}-next`);
 });
 [[- else]]

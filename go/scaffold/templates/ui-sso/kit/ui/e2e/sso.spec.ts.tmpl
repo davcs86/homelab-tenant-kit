@@ -198,7 +198,8 @@ test('linking asks the provider for a fresh sign-in and attaches it to the signe
 	await page.goto('/account');
 	await page.getByRole('button', { name: 'Link single sign-on' }).click();
 	await expect(page).toHaveURL('/account?sso=linked');
-	await expect(page.getByText('Your account is linked to single sign-on.')).toBeVisible();
+	await expect(page.getByText('This account is linked to single sign-on.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Link single sign-on' })).toHaveCount(0);
 	const asked = await lastAuthorize();
 	expect([asked.prompt, asked.max_age]).toEqual(['login', '1']);
 	expect(await session(page)).not.toBe(before);
@@ -209,5 +210,9 @@ test('linking asks the provider for a fresh sign-in and attaches it to the signe
 	await expectHome(page);
 	await expectSignedInAs(page, linker.username);
 	expect(await accountLinked(page)).toBe(true);
+	// A later visit says so too.
+	await page.goto('/account');
+	await expect(page.getByText('This account is linked to single sign-on.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Link single sign-on' })).toHaveCount(0);
 });
 [[- end]]

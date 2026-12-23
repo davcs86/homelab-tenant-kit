@@ -117,7 +117,6 @@ test.describe(() => {
 			await page.getByLabel('Repeat the new password').fill(repeat);
 			await page.getByRole('button', { name: 'Change password' }).click();
 		};
-		const refused = 'The current password is wrong, or the new one is not allowed';
 		await signIn(page, member);
 		await page.goto('/account');
 		await change(member.password, next, `${next}-x`);
@@ -125,9 +124,13 @@ test.describe(() => {
 			'The passwords do not match'
 		);
 		await change(member.password, 'too-short', 'too-short');
-		await expect(page.getByText(refused)).toBeVisible();
+		await expect(page.getByLabel('New password', { exact: true })).toHaveAccessibleDescription(
+			'Use at least 16 characters'
+		);
 		await change(`${member.password}-wrong`, next, next);
-		await expect(page.getByText(refused)).toBeVisible();
+		await expect(page.getByLabel('Current password')).toHaveAccessibleDescription(
+			'The current password is wrong'
+		);
 		await change(member.password, next, next);
 		await expect(page.getByText('Your password has been changed.')).toBeVisible();
 		await expect(page.getByLabel('Current password')).toHaveValue('');

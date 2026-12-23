@@ -403,6 +403,11 @@ valid. Ask the person who sent it for a new one.") with how long that kind of li
 no "forgot password" link (a manager or an administrator issues reset links). The kit's `LoginScreen` follows the
 sign-in rule; the kit sends no links: an administrator sets a new password on the Reset password page.
 
+Change password states the rule for the new password as its hint and checks it before anything is sent, so the API's
+refusal is about the current one: "The current password is wrong", at that field _(UX audit, 2026-12-23)_. Where an account can be linked to
+single sign-on, Account says which it is: "This account is linked to single sign-on." with nothing to press, or what
+linking does and the button _(UX audit, 2026-12-23)_.
+
 ### 8.5 Module off
 
 The page shows "{Module} is switched off for {subject}", states that data is kept, hides add controls and lists, and

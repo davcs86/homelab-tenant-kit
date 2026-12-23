@@ -40,17 +40,17 @@ describe('AccountScreen', () => {
 	it('submits current and next through onChangePassword', async () => {
 		const onChangePassword = vi.fn();
 		const screen = await renderInMain(AccountScreen, { user, onChangePassword });
-		await fillPasswords(screen, 'old-pass', 'new-pass-1', 'new-pass-1');
+		await fillPasswords(screen, 'old-pass', 'a-new-password-1', 'a-new-password-1');
 		expect(onChangePassword).toHaveBeenCalledExactlyOnceWith({
 			current: 'old-pass',
-			next: 'new-pass-1'
+			next: 'a-new-password-1'
 		});
 	});
 
 	it('a mismatched repeat is an error on that field, announced, and nothing is submitted', async () => {
 		const onChangePassword = vi.fn();
 		const screen = await renderInMain(AccountScreen, { user, onChangePassword });
-		await fillPasswords(screen, 'old-pass', 'new-pass-1', 'new-pass-2');
+		await fillPasswords(screen, 'old-pass', 'a-new-password-1', 'a-new-password-2');
 		expect(onChangePassword).not.toHaveBeenCalled();
 		const repeat = screen.getByLabelText('Repeat the new password');
 		await expect.element(repeat).toHaveAttribute('aria-invalid', 'true');
@@ -80,6 +80,30 @@ describe('AccountScreen', () => {
 		expect(screen.getByRole('alert').getByRole('link').elements()).toHaveLength(2);
 		expect(onChangePassword).not.toHaveBeenCalled();
 		await expectNoAxeViolations();
+	});
+
+	it('says the rule as a hint, and refuses a short new password under its field (KIT-36, KIT-43)', async () => {
+		const onChangePassword = vi.fn();
+		const screen = await renderInMain(AccountScreen, { user, onChangePassword });
+		const next = screen.getByLabelText('New password');
+		await expect.element(next).toHaveAccessibleDescription('At least 16 characters');
+		await fillPasswords(screen, 'old-pass', 'too-short', 'too-short');
+		expect(onChangePassword).not.toHaveBeenCalled();
+		// The message says the same rule, so the hint steps aside for it.
+		await expect.element(next).toHaveAccessibleDescription('Use at least 16 characters');
+		await expect.element(screen.getByText('At least 16 characters')).not.toBeInTheDocument();
+		await expect.element(next).toHaveFocus();
+		await expectNoAxeViolations();
+	});
+
+	it('says at its field that the current password is wrong, and keeps the others', async () => {
+		const screen = await renderInMain(AccountScreen, { user, onChangePassword: () => {} });
+		await fillPasswords(screen, 'old-pass', 'a-new-password-1', 'a-new-password-1');
+		await screen.rerender({ fieldErrors: { current: 'The current password is wrong' } });
+		const current = screen.getByLabelText('Current password');
+		await expect.element(current).toHaveAccessibleDescription('The current password is wrong');
+		await expect.element(current).toHaveFocus();
+		await expect.element(screen.getByLabelText('New password')).toHaveValue('a-new-password-1');
 	});
 
 	it("shows the server's refusal of a field under it", async () => {
@@ -141,7 +165,7 @@ describe('AccountScreen', () => {
 
 	it('a saved change clears the password fields', async () => {
 		const screen = await renderInMain(AccountScreen, { user, onChangePassword: () => {} });
-		await fillPasswords(screen, 'old-pass', 'new-pass-1', 'new-pass-1');
+		await fillPasswords(screen, 'old-pass', 'a-new-password-1', 'a-new-password-1');
 		await screen.rerender({ saved: true });
 		await expect.element(screen.getByLabelText('Current password')).toHaveValue('');
 		await expect.element(screen.getByLabelText('New password')).toHaveValue('');
@@ -160,15 +184,39 @@ describe('AccountScreen single sign-on', () => {
 		await screen.getByRole('button', { name: 'Link single sign-on' }).click();
 		expect(onLinkSso).toHaveBeenCalledOnce();
 		await expectNoAxeViolations();
-		await screen.rerender({ ssoLinked: true });
-		await expect
-			.element(screen.getByText('Your account is linked to single sign-on.'))
-			.toBeVisible();
-		await screen.rerender({ ssoLinked: false, ssoLinkError: 'This account is already linked.' });
+		await screen.rerender({ ssoLinkError: 'This account is already linked.' });
 		await expect
 			.element(screen.getByRole('alert'))
 			.toHaveTextContent('This account is already linked.');
+		await expect.element(screen.getByRole('button', { name: 'Link single sign-on' })).toBeVisible();
 	});
+
+	// KIT-41: linked just now, or on an earlier visit.
+	for (const linked of [{ ssoLinked: true }, { ssoAccountLinked: true }]) {
+		it(`says once that the account is linked, and offers no link (${Object.keys(linked)[0]})`, async () => {
+			const screen = await renderInMain(AccountScreen, {
+				user,
+				onChangePassword: () => {},
+				ssoLinkAvailable: true,
+				onLinkSso: () => {},
+				...linked
+			});
+			await expect
+				.element(screen.getByText('This account is linked to single sign-on.'))
+				.toBeVisible();
+			expect(screen.getByText(/linked to single sign-on/).elements()).toHaveLength(1);
+			await expect.element(screen.getByText(/^Link this account/)).not.toBeInTheDocument();
+			await expect
+				.element(screen.getByRole('button', { name: 'Link single sign-on' }))
+				.not.toBeInTheDocument();
+			await expectNoAxeViolations();
+			// A refusal of a second link still shows.
+			await screen.rerender({ ssoLinkError: 'Linking failed, try again' });
+			await expect
+				.element(screen.getByRole('alert'))
+				.toHaveTextContent('Linking failed, try again');
+		});
+	}
 
 	it('hides linking unless offered, and the password card when there is no password', async () => {
 		const screen = await renderInMain(AccountScreen, {
@@ -192,16 +240,16 @@ describe('AccountScreen without JavaScript', () => {
 			onChangePassword: () => {}
 		});
 		await screen.getByLabelText('Current password').fill('old-pass');
-		await screen.getByLabelText('New password').fill('new-pass-1');
-		await screen.getByLabelText('Repeat the new password').fill('new-pass-1');
+		await screen.getByLabelText('New password').fill('a-new-password-1');
+		await screen.getByLabelText('Repeat the new password').fill('a-new-password-1');
 		const form = screen.getByRole('button', { name: 'Change password' }).element().closest('form')!;
 		expect(form.method).toBe('post');
 		expect(form.getAttribute('action')).toBe('?/change');
 		expect(Object.fromEntries(new FormData(form))).toEqual({
 			username: 'test-user',
 			current: 'old-pass',
-			next: 'new-pass-1',
-			confirm: 'new-pass-1'
+			next: 'a-new-password-1',
+			confirm: 'a-new-password-1'
 		});
 	});
 

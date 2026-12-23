@@ -16,6 +16,8 @@
 		ssoLinkBusy?: boolean;
 		/** The link just succeeded. */
 		ssoLinked?: boolean;
+		/** The account is linked, now or since an earlier visit: the section says so and offers no link. */
+		ssoAccountLinked?: boolean;
 		ssoLinkError?: string;
 		onLinkSso?: () => void;
 		/** Where Change password posts without JavaScript (`current`, `next`, `confirm`); the page itself by default. */
@@ -39,9 +41,8 @@
 	import * as Page from '../components/page/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
 	import { Spinner } from '../components/spinner/index.js';
-	import { passwordProblem } from '../patterns/password.js';
+	import { MIN_PASSWORD_LENGTH, passwordProblems } from '../patterns/password.js';
 	import SsoSection from '../patterns/SsoSection.svelte';
-	import { SENTENCES } from '../sentences.js';
 
 	// A settings page (DESIGN §4.2): its sections edit in place, so Change password is a section here, not a sheet.
 	let {
@@ -55,6 +56,7 @@
 		ssoLinkAvailable = false,
 		ssoLinkBusy = false,
 		ssoLinked = false,
+		ssoAccountLinked = false,
 		ssoLinkError,
 		onLinkSso,
 		action,
@@ -85,10 +87,11 @@
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (busy) return;
+		const problems = passwordProblems(next, confirm);
 		errors = {
 			current: current ? undefined : 'Enter your password',
-			next: next ? undefined : passwordProblem(next, confirm)?.message,
-			confirm: next && next !== confirm ? SENTENCES.passwordsDiffer : undefined
+			next: problems.find((p) => p.field === 'password')?.message,
+			confirm: problems.find((p) => p.field === 'confirm')?.message
 		};
 		if (refused.length > 0) return;
 		onChangePassword({ current, next });
@@ -159,7 +162,13 @@
 								/>
 							{/snippet}
 						</Field>
-						<Field label="New password" id={id('next')} error={errors.next}>
+						<!-- The hint steps aside for the message, which says the same rule. -->
+						<Field
+							label="New password"
+							id={id('next')}
+							hint={errors.next ? undefined : `At least ${MIN_PASSWORD_LENGTH} characters`}
+							error={errors.next}
+						>
 							{#snippet children(control)}
 								<Input
 									{...control}
@@ -196,6 +205,7 @@
 			{ssoLinkAvailable}
 			{ssoLinkBusy}
 			{ssoLinked}
+			{ssoAccountLinked}
 			{ssoLinkError}
 			{onLinkSso}
 			{ssoLinkAction}

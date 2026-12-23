@@ -304,7 +304,8 @@ Each screen renders from its props and reports what the person did through callb
 | `AccessTokensScreen` | `AccessTokensScreenProps` | Access tokens: a row per token with its scopes, when it expires and Revoke, which asks in an `AlertDialog`; Create token (a link to its form page, or its own form); no Create token where `canCreate` is false, and the empty state says why _(UX audit, 2026-12-23)_                                                                                                                                                                                                                                         |
 
 `SsoSection` (`SsoSectionProps`) is AccountScreen's single sign-on section: Link single sign-on, which posts to
-`ssoLinkAction` without JS. `SsoOutcome` shows how linking went (`ssoLinked`, `ssoLinkError`).
+`ssoLinkAction` without JS. With `ssoAccountLinked`, or `ssoLinked` for a link just made, it says "This account is linked
+to single sign-on." and offers no link _(UX audit, 2026-12-23)_. `SsoOutcome` shows how linking went (`ssoLinked`, `ssoLinkError`).
 
 ## 18. Theme, palette and helpers
 

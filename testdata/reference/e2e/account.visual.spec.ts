@@ -25,6 +25,6 @@ test('account', async ({ page, capture }) => {
 	}
 
 	await hydrated(page, '/account?sso=linked');
-	await expect(page.getByText('Your account is linked to single sign-on.')).toBeVisible();
+	await expect(page.getByText('This account is linked to single sign-on.')).toBeVisible();
 	await capture('03-sso-linked');
 });
