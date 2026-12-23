@@ -99,6 +99,17 @@ describe('saveFailure (KIT-66)', () => {
 		}
 	});
 
+	it('a 409 keeps its own sentence: it was saved before, or it conflicts', () => {
+		for (const sentence of [SENTENCES.alreadySaved, 'That is not possible for this account']) {
+			const result = { type: 'error', status: 409, error: { status: 409, message: sentence } };
+			expect(saveFailure(result as ActionResult, true)).toEqual({
+				outcome: 'conflict',
+				title: "Couldn't save.",
+				sentence
+			});
+		}
+	});
+
 	it('an answer that nothing was saved says so', () => {
 		for (const result of [error(500), error(503), error(undefined, 503), error(403)])
 			for (const online of [true, false])

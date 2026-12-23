@@ -8,7 +8,7 @@ import { frontForm, isOpen, type FormPlace, type Told } from './places.js';
  * the step it offers, if there is one. After `no-answer` nobody can tell whether it was stored.
  */
 export type SaveFailure = {
-	outcome: 'offline' | 'server-error' | 'no-answer' | 'signed-out' | 'someone-else';
+	outcome: 'offline' | 'server-error' | 'no-answer' | 'conflict' | 'signed-out' | 'someone-else';
 	title: string;
 	sentence: string;
 	offer?: 'sign-in' | 'reload';
@@ -62,6 +62,9 @@ export function saveFailure(result: ActionResult, online: boolean): SaveFailure 
 	const status = result.status ?? result.error.status;
 	// A request of the browser that failed is a 500 without a status of its own.
 	if (result.status === undefined && status === 500) return online ? NO_ANSWER : OFFLINE;
+	// The app's own sentence says why, such as that it was saved before with other values.
+	if (status === 409 && result.error.message)
+		return { outcome: 'conflict', title, sentence: result.error.message };
 	return status === 502 || status === 504 ? NO_ANSWER : SERVER_ERROR;
 }
 

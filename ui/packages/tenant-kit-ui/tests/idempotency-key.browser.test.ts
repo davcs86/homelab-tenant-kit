@@ -76,6 +76,21 @@ describe('the key of a form belongs to one opening of it', () => {
 		expect(new Set(keys()).size).toBe(1);
 	});
 
+	it('other values after no answer: the same key, and the sheet says that the first ones are saved', async () => {
+		await title.fill('Dose 5 mg');
+		await save(LOST);
+		await told(SENTENCES.noAnswer);
+		await title.fill('Dose 7.5 mg');
+		await save({
+			type: 'error',
+			status: 409,
+			error: { status: 409, message: SENTENCES.alreadySaved }
+		});
+		await told(`Couldn't save. ${SENTENCES.alreadySaved}`);
+		await expect.element(title).toHaveValue('Dose 7.5 mg');
+		expect(keys()[1]).toBe(keys()[0]);
+	});
+
 	it('closed after no answer and opened again: a new entry, a new key', async () => {
 		await save(LOST);
 		await told(SENTENCES.noAnswer);
