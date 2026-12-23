@@ -115,6 +115,23 @@ describe('the next sheet, opened while the last one closes', () => {
 
 describe('a tap while a sheet still loads', () => {
 	for (const [whose, list, next] of LISTS) {
+		it(`${whose} opens again without the last refusal`, async () => {
+			kit.result = {
+				type: 'failure',
+				status: 400,
+				data: { message: 'Enter a name' },
+				location: ''
+			};
+			await openIn(list as Component);
+			await sheet('Add item').getByRole('button', { name: 'Add item' }).click();
+			await expect.element(page.getByText('Answer: Enter a name')).toBeVisible();
+			await userEvent.keyboard('{Escape}');
+			await expect.element(sheet('Add item')).not.toBeInTheDocument();
+			tap('Add item');
+			await expect.element(sheet('Add item')).toBeVisible();
+			await expect.element(page.getByText('Answer: Enter a name')).not.toBeInTheDocument();
+		});
+
 		/** Holds back every load, until those of a link's page are let go. */
 		async function holdLoads(): Promise<(name: string) => void> {
 			const held: { href: string; go: () => void }[] = [];

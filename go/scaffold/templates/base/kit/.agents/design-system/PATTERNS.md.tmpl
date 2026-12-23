@@ -55,14 +55,11 @@ The kit's parts:
   `DrawerMatcher`); rest and optional parameters, and a matcher not passed, are refused by name. In a tenant the kit-owned layout lists the kit's own form pages only.
 - **One tap, one sheet:** a second tap on a link whose sheet still opens does nothing, a tap on another link takes its
   place, and a sheet whose page was left while it loaded does not open. A sheet that still closes is waited for, and so
-  is a page tapped after the sheet and still on its way, which the sheet would stop. The shell does it for its links; a
-  list of its own opens in `openOnce(href, open)`, whose `open` awaits `latest()` after its load and goes on only when
-  it is true _(UX audit, 2026-12-23)_.
-- **A tenant's own list** opens its own form pages in its own `FormSheet`: a click on the Add or Edit link calls
-  `preloadData` in `openOnce`, then focuses the link, which gets the focus back _(UX audit, 2026-12-23)_, and calls a
-  shallow `goto` that keeps the page's data in `page.state` under the list's own key; while it is set the list renders
-  `FormSheet` (`title`, `open`, `onClose={closeDrawer}`) with the form page component inside, given that data and
-  `page.form`. Without JS the links go to the pages. The `add-screen` skill shows it.
+  is a page tapped after the sheet and still on its way, which the sheet would stop _(UX audit, 2026-12-23)_.
+- **A tenant's own list** opens its own form pages in a `DrawerHost` of its own, beside the shell's: `routes` are its
+  pages (`drawerRoutes`), its links carry `data-drawer`, its forms `savedAs`, and it does all that the shell's sheet
+  does. Each host opens only its own pages. Without JS the links go to the pages. The `add-screen` skill shows it
+  _(UX audit, 2026-12-23)_.
 
 ## P2. Destructive action
 

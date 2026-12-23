@@ -183,9 +183,9 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    		FormCancel,
    		FormFrame,
    		Input,
-   		PageHeader
+   		PageHeader,
+   		savedAs
    	} from '@hom3lab/tenant-kit-ui';
-   	import { savedInSheet } from '../sheet.js';
 
    	let { form } = $props();
    </script>
@@ -199,7 +199,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    		action="/items/new"
    		class="flex flex-col gap-3.5"
    		novalidate
-   		use:enhance={savedInSheet('Item added')}
+   		use:enhance={savedAs('Item added')}
    	>
    		<Field label="Title" error={form?.errors?.title}>
    			{#snippet children(control)}
@@ -214,115 +214,26 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    </FormFrame>
    ```
 
-   The shell's own sheet opens the kit's form pages only, so the list opens yours in its own `FormSheet`, with the
-   page's data kept in `page.state` under a key of its own (never `drawer`, the shell's). `items/sheet.ts`:
+   `savedAs` closes the sheet after a save, loads the list again and toasts the message; a refusal stays in the sheet;
+   a failure keeps the sheet and every value. As a page, SvelteKit applies the answer and the message is toasted after
+   the redirect. Somebody who has left the form before the answer stays where they are, and a toast says what became of
+   it. Its options (`after`, `inPlace`, `undo`) are in P1.
 
-   ```ts
-   import type { SubmitFunction } from '$app/forms';
-   import { page } from '$app/state';
-   import {
-   	closeDrawer,
-   	failedSave,
-   	loadAgain,
-   	once,
-   	saveFailure,
-   	stillAt,
-   	toast
-   } from '@hom3lab/tenant-kit-ui';
-
-   /** The list's open sheet: the form page's href, the sheet's title and the page's loaded data. */
-   export type OpenSheet = { href: string; title: string; data: Record<string, unknown> };
-
-   export const openSheet = (): OpenSheet | undefined =>
-   	(page.state as { items?: OpenSheet } | undefined)?.items;
-
-   /** In the sheet, a save closes it, refreshes the list and toasts message; a refusal stays in the sheet; a
-    * failure keeps the sheet and every value, and so does a session that has ended. As a page, SvelteKit applies the
-    * answer, and message is toasted after a redirect. A second tap sends nothing. Somebody who has left the form
-    * before the answer stays where they are, and a toast says what became of it. */
-   export function savedInSheet(message: string): SubmitFunction {
-   	return once(({ formElement }) => {
-   		const online = navigator.onLine;
-   		const here = stillAt(formElement);
-   		return async ({ result, update }) => {
-   			const failure = saveFailure(result, online);
-   			if (!(await here())) {
-   				// once's update moves nobody, and says itself what did not work.
-   				if (!failure && result.type !== 'failure') toast(message);
-   				await update();
-   				return;
-   			}
-   			if (failure) {
-   				failedSave(failure);
-   				return;
-   			}
-   			if (!openSheet() || result.type === 'failure') {
-   				await update({ reset: false, navigate: !openSheet() });
-   				if (result.type === 'redirect') toast(message);
-   				return;
-   			}
-   			await closeDrawer();
-   			loadAgain();
-   			toast(message);
-   		};
-   	});
-   }
-   ```
-
-   The list page links to the form page, marked `data-drawer` with the sheet's title, and opens it in the sheet on a
-   plain click (any other click, and every click without JavaScript, follows the link):
+   The shell's own sheet opens the kit's form pages only. The list opens yours with a `DrawerHost` of its own, given
+   those pages. A link to one of them is marked `data-drawer` with the sheet's title: a plain click opens the sheet, and
+   any other click, and every click without JavaScript, follows the link:
 
    ```svelte
    <script lang="ts">
-   	import { goto, preloadData } from '$app/navigation';
-   	import { page, updated } from '$app/state';
-   	import {
-   		Button,
-   		closeDrawer,
-   		FormSheet,
-   		openOnce,
-   		Page,
-   		PageHeader,
-   		SENTENCES,
-   		toast
-   	} from '@hom3lab/tenant-kit-ui';
-   	import NewItem from './new/+page.svelte';
-   	import { openSheet, type OpenSheet } from './sheet.js';
+   	import { Button, DrawerHost, drawerRoutes, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
 
    	let { data } = $props();
-   	const open = $derived(openSheet());
-
-   	function inSheet(e: MouseEvent, title: string) {
-   		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-   			return;
-   		const a = e.currentTarget as HTMLAnchorElement;
-   		e.preventDefault();
-   		void openOnce(a.href, async (latest) => {
-   			const online = navigator.onLine;
-   			const result = await preloadData(a.href);
-   			// No answer, or none from a working server: the list stays. After a deploy the page's files are gone: go there.
-   			const failed =
-   				result.type === 'error' && result.status >= 500 && !(await updated.check());
-   			// Another link was tapped meanwhile.
-   			if (!(await latest())) return;
-   			if (failed) {
-   				const retry = () => a.click();
-   				toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, { retry });
-   				return;
-   			}
-   			if (result.type !== 'loaded' || result.status !== 200) return goto(a.href);
-   			const items: OpenSheet = { href: a.pathname, title, data: result.data };
-   			// The sheet gives the focus back to what has it now, and not every browser focuses a tapped link.
-   			a.focus({ preventScroll: true });
-   			await goto(a.href, { state: { items } as App.PageState, shallow: true });
-   		});
-   	}
+   	// With an Edit page, '/src/routes/*/items/*/edit/+page.svelte' too.
+   	const forms = drawerRoutes(import.meta.glob(['/src/routes/*/items/new/+page.svelte']));
    </script>
 
    {#snippet addItem()}
-   	<Button href="/items/new" data-drawer="Add item" onclick={(e: MouseEvent) => inSheet(e, 'Add item')}>
-   		Add item
-   	</Button>
+   	<Button href="/items/new" data-drawer="Add item">Add item</Button>
    {/snippet}
 
    <Page.Root>
@@ -330,11 +241,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    	<!-- Page.Main with the list, as in step 3, and {@render addItem()} inside its EmptyState -->
    </Page.Root>
 
-   {#if open}
-   	<FormSheet title={open.title} open onClose={closeDrawer}>
-   		<NewItem data={open.data as never} form={page.form as never} />
-   	</FormSheet>
-   {/if}
+   <DrawerHost routes={forms} />
    ```
 
    **A lost answer is told as one.** When no answer came, or only a 504 (it was late, or lost on the way), nobody can

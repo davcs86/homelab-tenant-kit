@@ -14,10 +14,11 @@
 
 	// With JavaScript, a plain click on a link marked data-drawer="Title" opens its page in a FormSheet over this
 	// one, on the field data-drawer-focus names, if any; Back or Close returns. Any other click, and every link without JavaScript, navigates to the page.
+	// A list may have a host of its own for its form pages, beside the shell's: each opens only the pages in its routes.
 	let { routes }: { routes: DrawerRoutes } = $props();
 
 	const drawer = $derived(drawerOf(page.state));
-	const pathname = (href: string) => new URL(href, location.href).pathname;
+	const load = $derived(drawer && routes.match(new URL(drawer.href, location.href).pathname));
 	let trigger: HTMLElement | null = null;
 	// The answer to a submission made before this sheet opened (page.form outlives the sheet that got it): the page
 	// in the sheet starts without it, and gets each answer that comes after.
@@ -70,13 +71,10 @@
 
 <svelte:window onclickcapture={onclick} />
 
-{#if drawer}
-	{#await routes.match(pathname(drawer.href))?.() then loaded}
+{#if drawer && load}
+	{#await load() then loaded}
 		<FormSheet title={drawer.title} open onClose={closeDrawer} initialFocus={drawer.focus}>
-			{#if loaded}<loaded.default
-					data={drawer.data}
-					form={page.form === earlier ? null : page.form}
-				/>{/if}
+			<loaded.default data={drawer.data} form={page.form === earlier ? null : page.form} />
 		</FormSheet>
 	{/await}
 {/if}
