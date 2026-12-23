@@ -42,6 +42,8 @@ export const load: PageServerLoad = async (event) => {
 		passwordChange: [[if .HasLocal]]offer.password[[else]]false[[end]],
 		ssoLink: mode === 'both',
 		ssoLinked: reason === 'linked',
+		// Whether the provider knows the person, linked now or before; ssoLinked is only the answer to a link just made.
+		ssoAccountLinked: (await event.locals.user)?.ssoLinked ?? false,
 		ssoLinkError:
 			reason === null || reason === 'linked' ? undefined : (LINK_MESSAGES[reason] ?? LINK_MESSAGES.failed),
 		sections: await sectionData(event)

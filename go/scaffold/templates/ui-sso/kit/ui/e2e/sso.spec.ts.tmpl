@@ -176,10 +176,20 @@ test('a first sign-in under a local username creates nothing and asks to link', 
 });
 [[- end]]
 
+/** Whether the Account page's load says that the provider knows the person: a data answer holds each value by its index. */
+async function accountLinked(page: Page): Promise<unknown> {
+	const answer = (await (await page.request.get('/account/__data.json')).json()) as {
+		nodes: { data: [Record<string, number>, ...unknown[]] }[];
+	};
+	const { data } = answer.nodes.at(-1)!;
+	return data[data[0].ssoAccountLinked];
+}
+
 test('linking asks the provider for a fresh sign-in and attaches it to the signed-in user', async ({
 	page
 }) => {
 	await signIn(page, linker);
+	expect(await accountLinked(page)).toBe(false);
 	const before = await session(page);
 	const who = ssoPerson(memberGroup());
 	await atProvider(who);
@@ -190,10 +200,12 @@ test('linking asks the provider for a fresh sign-in and attaches it to the signe
 	const asked = await lastAuthorize();
 	expect([asked.prompt, asked.max_age]).toEqual(['login', '1']);
 	expect(await session(page)).not.toBe(before);
+	expect(await accountLinked(page)).toBe(true);
 
 	await endSession(page);
 	await ssoSignIn(page, who);
 	await expect(page).toHaveURL('/');
 	await expect(page.getByText(`Signed in as ${linker.username}`)).toBeVisible();
+	expect(await accountLinked(page)).toBe(true);
 });
 [[- end]]
