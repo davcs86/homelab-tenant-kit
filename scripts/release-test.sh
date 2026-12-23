@@ -44,11 +44,13 @@ case "$1" in
       absent) echo "Error response from daemon: manifest unknown" >&2; exit 1 ;;
       error) echo "Error response from daemon: denied" >&2; exit 1 ;;
     esac ;;
+  push)
+    if [ "$(grep -c '^docker push' "$CALLS")" -le "${FAKE_PUSH_FAILS:-0}" ]; then echo "${FAKE_PUSH_ERROR:-unknown blob}"; exit 1; fi ;;
   inspect) if [[ "$*" == *RepoDigests* ]]; then echo "image@sha256:0"; else echo "$FAKE_IMAGE"; fi ;;
 esac
 EOF
 real_git="$(command -v git)"
-export real_git
+export real_git RELEASE_PUSH_PAUSE=0
 cat >"$work/bin/git" <<'EOF'
 #!/usr/bin/env bash
 if [ "$*" = "rev-parse HEAD" ]; then echo "${FAKE_CHECKOUT:-$GITHUB_SHA}"; else exec "$real_git" "$@"; fi
@@ -160,6 +162,12 @@ else
   echo "FAIL: image: pulled $(grep -E '^docker (pull|image inspect)' "$CALLS" | tr '\n' ';')"; failures=$((failures + 1))
 fi
 FAKE_IMAGE=absent FAKE_BUILD_RESETS=2 expect "image: a build that fails twice on the Go proxy is retried" 0 "docker push example/codegen:v1.2.3" image example/codegen:v1.2.3
+FAKE_IMAGE=absent FAKE_PUSH_FAILS=2 expect "image: a push that ends in unknown blob twice is repeated" 0 "docker push example/codegen:v1.2.3" image example/codegen:v1.2.3
+if [ "$(grep -c '^docker push' "$CALLS")" = 3 ]; then echo "PASS: image: pushed three times"; else echo "FAIL: image: pushed $(grep -c '^docker push' "$CALLS") times"; failures=$((failures + 1)); fi
+FAKE_IMAGE=absent FAKE_PUSH_FAILS=9 expect "image: a push that never gets through fails after five" 1 "docker push example/codegen:v1.2.3" image example/codegen:v1.2.3
+if [ "$(grep -c '^docker push' "$CALLS")" = 5 ]; then echo "PASS: image: pushed five times"; else echo "FAIL: image: pushed $(grep -c '^docker push' "$CALLS") times"; failures=$((failures + 1)); fi
+FAKE_IMAGE=absent FAKE_PUSH_FAILS=9 FAKE_PUSH_ERROR=denied expect "image: any other push failure is not repeated" 1 "docker push example/codegen:v1.2.3" image example/codegen:v1.2.3
+if [ "$(grep -c '^docker push' "$CALLS")" = 1 ]; then echo "PASS: image: pushed once"; else echo "FAIL: image: pushed $(grep -c '^docker push' "$CALLS") times"; failures=$((failures + 1)); fi
 FAKE_IMAGE=absent FAKE_LINT_FAILS=1 expect "image: one that fails lint is not pushed" 1 - image example/codegen:v1.2.3
 FAKE_IMAGE=$GITHUB_SHA expect "image: already this commit's is skipped" 0 - image example/codegen:v1.2.3
 FAKE_IMAGE=$GITHUB_SHA FAKE_LINT_FAILS=1 expect "image: already this commit's, yet it fails lint" 1 - image example/codegen:v1.2.3
