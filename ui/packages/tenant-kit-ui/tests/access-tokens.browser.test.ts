@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import AccessTokensScreen from '../src/lib/screens/AccessTokensScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
 import { renderInMain } from './render.js';
@@ -11,6 +11,24 @@ const scopes = ['report:read', 'report:write'];
 const DAY = 24 * 60 * 60;
 
 describe('AccessTokensScreen', () => {
+	it('from 1280 px the table spans both columns, so Revoke is never cut off (KIT-06)', async () => {
+		await page.viewport(1280, 800);
+		try {
+			await renderInMain(AccessTokensScreen, {
+				tokens: [{ ...tokens[0], name: 'a-token-with-a-long-name-of-its-own', scopes }],
+				scopes,
+				onCreate: () => {},
+				onRevoke: () => {},
+				onDismissCreated: () => {}
+			});
+			const region = page.getByRole('region', { name: 'Access tokens' }).element();
+			expect(region.getBoundingClientRect().width).toBe(920);
+			expect(region.scrollWidth).toBe(region.clientWidth);
+		} finally {
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('renders the tokens from props and passes axe', async () => {
 		const screen = await renderInMain(AccessTokensScreen, {
 			tokens,

@@ -133,6 +133,9 @@
 	const CONSEQUENCE = 'Anything using this token loses access at once.';
 	const uid = $props.id();
 	const confirmTitle = `${uid}-confirm-revoke`;
+
+	/** The screen's own form, for an app without a Create token page. */
+	const ownForm = $derived(!newTokenHref && canCreate);
 </script>
 
 {#snippet errorAlert(message: string | undefined)}
@@ -178,139 +181,147 @@
 			</Alert.Description>
 		</Alert.Root>
 	{/if}
-	<Page.Main>
-		{#if confirmRevoke}
-			<Card.Root role="group" aria-labelledby={confirmTitle}>
-				<Card.Header>
-					<Card.Title id={confirmTitle}>Revoke {confirmRevoke.name}?</Card.Title>
-					<Card.Description>{CONSEQUENCE}</Card.Description>
-				</Card.Header>
-				<Card.Content class="flex flex-col gap-3.5">
-					{@render errorAlert(revokeError)}
-					<form method="POST" action={revokeAction}>
-						<input type="hidden" name="id" value={confirmRevoke.id} />
-						<input type="hidden" name="name" value={confirmRevoke.name} />
-						<input type="hidden" name="confirmed" value="yes" />
-						<FormActions>
-							<Button type="submit" variant="destructive">Revoke</Button>
-							<Button href="?" variant="outline">Cancel</Button>
-						</FormActions>
-					</form>
-				</Card.Content>
-			</Card.Root>
-		{/if}
-		{#if !newTokenHref && canCreate}
-			<Card.Root>
-				<Card.Header>
-					<Card.Title>Create token</Card.Title>
-				</Card.Header>
-				<Card.Content class="flex flex-col gap-3.5">
-					{@render errorAlert(createError)}
-					<form method="POST" action={createAction} class="flex flex-col gap-3.5" onsubmit={submit}>
-						<Field label="Name">
-							{#snippet children(control)}
-								<Input {...control} name="name" autocomplete="off" required bind:value={name} />
-							{/snippet}
-						</Field>
-						<Fieldset legend="Scopes">
-							{#each scopes as scope (scope)}
-								<Checkbox
-									name="scopes"
-									value={scope}
-									checked={chosenScopes.includes(scope)}
-									onchange={(e) => {
-										const on = e.currentTarget.checked;
-										chosenScopes = on
-											? [...chosenScopes, scope]
-											: chosenScopes.filter((s) => s !== scope);
-									}}
-								>
-									{scope}
-								</Checkbox>
-							{/each}
-						</Fieldset>
-						<Field label="Expires after">
-							{#snippet children(control)}
-								<NativeSelect {...control} name="ttl" bind:value={ttl}>
-									{#each LIFETIMES as lifetime (lifetime.seconds)}
-										<option value={lifetime.seconds}>{lifetime.label}</option>
-									{/each}
-								</NativeSelect>
-							{/snippet}
-						</Field>
-						<Button type="submit" class="self-start" disabled={busy}>Create token</Button>
-					</form>
-				</Card.Content>
-			</Card.Root>
-		{/if}
-		{#if tokens.length === 0}
-			{#if canCreate}
-				<EmptyState
-					title="No access tokens yet"
-					description="A token lets a script or another app sign in as you, with only the access you choose."
-				>
-					{#if newTokenHref}{@render createLink()}{/if}
-				</EmptyState>
-			{:else}
-				<EmptyState
-					title="No access tokens"
-					description="Your roles give no access that a token could carry. Ask an administrator for a role."
-				/>
+	{#if confirmRevoke || ownForm || tokens.length === 0}
+		<Page.Main>
+			{#if confirmRevoke}
+				<Card.Root role="group" aria-labelledby={confirmTitle}>
+					<Card.Header>
+						<Card.Title id={confirmTitle}>Revoke {confirmRevoke.name}?</Card.Title>
+						<Card.Description>{CONSEQUENCE}</Card.Description>
+					</Card.Header>
+					<Card.Content class="flex flex-col gap-3.5">
+						{@render errorAlert(revokeError)}
+						<form method="POST" action={revokeAction}>
+							<input type="hidden" name="id" value={confirmRevoke.id} />
+							<input type="hidden" name="name" value={confirmRevoke.name} />
+							<input type="hidden" name="confirmed" value="yes" />
+							<FormActions>
+								<Button type="submit" variant="destructive">Revoke</Button>
+								<Button href="?" variant="outline">Cancel</Button>
+							</FormActions>
+						</form>
+					</Card.Content>
+				</Card.Root>
 			{/if}
-		{:else}
-			<Table.Root label="Access tokens">
-				<Table.Caption class="sr-only">Access tokens</Table.Caption>
-				<Table.Header>
-					<Table.Row>
-						<Table.Head>Name</Table.Head>
-						<Table.Head>Scopes</Table.Head>
-						<Table.Head>Expires</Table.Head>
-						<Table.Head><span class="sr-only">Actions</span></Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each tokens as token (token.id)}
-						<Table.Row>
-							<Table.Head scope="row" class="font-medium text-foreground">{token.name}</Table.Head>
-							<Table.Cell>
-								<ul class="flex flex-wrap gap-1">
-									{#each token.scopes as scope (scope)}
-										<li><Badge variant="outline">{scope}</Badge></li>
-									{/each}
-								</ul>
-							</Table.Cell>
-							<Table.Cell>
-								<time datetime={token.expiresAt}>
-									{dateFormat.format(new Date(token.expiresAt))}
-								</time>
-							</Table.Cell>
-							<Table.Cell class="text-right">
-								<form
-									method="POST"
-									action={revokeAction}
-									class="contents"
-									onsubmit={(e) => askRevoke(e, token)}
-								>
-									<input type="hidden" name="id" value={token.id} />
-									<input type="hidden" name="name" value={token.name} />
-									<Button
-										type="submit"
-										variant="outline"
-										size="sm"
-										disabled={busy}
-										aria-label="Revoke {token.name}"
-										aria-haspopup="dialog"
+			{#if ownForm}
+				<Card.Root>
+					<Card.Header>
+						<Card.Title>Create token</Card.Title>
+					</Card.Header>
+					<Card.Content class="flex flex-col gap-3.5">
+						{@render errorAlert(createError)}
+						<form
+							method="POST"
+							action={createAction}
+							class="flex flex-col gap-3.5"
+							onsubmit={submit}
+						>
+							<Field label="Name">
+								{#snippet children(control)}
+									<Input {...control} name="name" autocomplete="off" required bind:value={name} />
+								{/snippet}
+							</Field>
+							<Fieldset legend="Scopes">
+								{#each scopes as scope (scope)}
+									<Checkbox
+										name="scopes"
+										value={scope}
+										checked={chosenScopes.includes(scope)}
+										onchange={(e) => {
+											const on = e.currentTarget.checked;
+											chosenScopes = on
+												? [...chosenScopes, scope]
+												: chosenScopes.filter((s) => s !== scope);
+										}}
 									>
-										Revoke
-									</Button>
-								</form>
-							</Table.Cell>
-						</Table.Row>
-					{/each}
-				</Table.Body>
-			</Table.Root>
-		{/if}
-	</Page.Main>
+										{scope}
+									</Checkbox>
+								{/each}
+							</Fieldset>
+							<Field label="Expires after">
+								{#snippet children(control)}
+									<NativeSelect {...control} name="ttl" bind:value={ttl}>
+										{#each LIFETIMES as lifetime (lifetime.seconds)}
+											<option value={lifetime.seconds}>{lifetime.label}</option>
+										{/each}
+									</NativeSelect>
+								{/snippet}
+							</Field>
+							<Button type="submit" class="self-start" disabled={busy}>Create token</Button>
+						</form>
+					</Card.Content>
+				</Card.Root>
+			{/if}
+			{#if tokens.length === 0}
+				{#if canCreate}
+					<EmptyState
+						title="No access tokens yet"
+						description="A token lets a script or another app sign in as you, with only the access you choose."
+					>
+						{#if newTokenHref}{@render createLink()}{/if}
+					</EmptyState>
+				{:else}
+					<EmptyState
+						title="No access tokens"
+						description="Your roles give no access that a token could carry. Ask an administrator for a role."
+					/>
+				{/if}
+			{/if}
+		</Page.Main>
+	{/if}
+	{#if tokens.length > 0}
+		<Table.Root label="Access tokens">
+			<Table.Caption class="sr-only">Access tokens</Table.Caption>
+			<Table.Header>
+				<Table.Row>
+					<Table.Head>Name</Table.Head>
+					<Table.Head>Scopes</Table.Head>
+					<Table.Head>Expires</Table.Head>
+					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				</Table.Row>
+			</Table.Header>
+			<Table.Body>
+				{#each tokens as token (token.id)}
+					<Table.Row>
+						<Table.Head scope="row" class="font-medium text-foreground">{token.name}</Table.Head>
+						<Table.Cell>
+							<ul class="flex flex-wrap gap-1">
+								{#each token.scopes as scope (scope)}
+									<li><Badge variant="outline">{scope}</Badge></li>
+								{/each}
+							</ul>
+						</Table.Cell>
+						<Table.Cell>
+							<time datetime={token.expiresAt}>
+								{dateFormat.format(new Date(token.expiresAt))}
+							</time>
+						</Table.Cell>
+						<Table.Cell class="text-right">
+							<form
+								method="POST"
+								action={revokeAction}
+								class="contents"
+								onsubmit={(e) => askRevoke(e, token)}
+							>
+								<input type="hidden" name="id" value={token.id} />
+								<input type="hidden" name="name" value={token.name} />
+								<Button
+									type="submit"
+									variant="outline"
+									size="sm"
+									disabled={busy}
+									aria-label="Revoke {token.name}"
+									aria-haspopup="dialog"
+								>
+									Revoke
+								</Button>
+							</form>
+						</Table.Cell>
+					</Table.Row>
+				{/each}
+			</Table.Body>
+		</Table.Root>
+	{/if}
 </Page.Root>
 
 <AlertDialog.Root

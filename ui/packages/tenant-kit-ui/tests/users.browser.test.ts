@@ -25,6 +25,28 @@ function callbacks() {
 }
 
 describe('UsersScreen', () => {
+	it('from 1280 px the table spans both columns, so no action of a user is cut off (KIT-06)', async () => {
+		await page.viewport(1280, 800);
+		try {
+			await renderInMain(UsersScreen, {
+				users: [{ ...users[0], sso: true }, users[1]],
+				roles,
+				onUnlink: vi.fn(),
+				resetPasswordHref: () => '/reset',
+				relinkHref: () => '/relink',
+				...callbacks()
+			});
+			const region = page.getByRole('region', { name: 'Users' }).element();
+			expect(region.getBoundingClientRect().width).toBe(920);
+			expect(region.scrollWidth).toBe(region.clientWidth);
+			expect(region.getBoundingClientRect().top).toBe(
+				document.querySelector('[data-slot="page-header"]')!.getBoundingClientRect().bottom + 18
+			);
+		} finally {
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('renders the users from props and passes axe', async () => {
 		const screen = await renderInMain(UsersScreen, { users, roles, ...callbacks() });
 		await expect.element(screen.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
