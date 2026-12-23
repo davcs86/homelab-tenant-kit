@@ -127,7 +127,7 @@ describe('a form is sent once (KIT-61)', () => {
 		expect(first.cancelled).toBe(false);
 		expect(inner).toHaveBeenCalledOnce();
 		expect(button.getAttribute('aria-busy')).toBe('true');
-		await after({} as Parameters<typeof after>[0]);
+		await after({ result: REFUSED } as Parameters<typeof after>[0]);
 		expect(own).toHaveBeenCalledOnce();
 		expect(button.hasAttribute('aria-busy')).toBe(false);
 	});
@@ -136,7 +136,7 @@ describe('a form is sent once (KIT-61)', () => {
 		const form = aForm();
 		const update = vi.fn(async () => {});
 		const after = (await once(() => {})(submission(form)))!;
-		await after({ update } as unknown as Parameters<typeof after>[0]);
+		await after({ update, result: REFUSED } as unknown as Parameters<typeof after>[0]);
 		expect(update).toHaveBeenCalledOnce();
 	});
 });

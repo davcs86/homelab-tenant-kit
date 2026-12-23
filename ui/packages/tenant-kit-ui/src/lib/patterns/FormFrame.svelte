@@ -2,8 +2,9 @@
 	import type { Snippet } from 'svelte';
 	import { PAGE_BLOCK } from '../components/page/block.js';
 	import { cn } from '../utils.js';
-	import { isEmbed, registerForm } from './drawer.js';
+	import { isEmbed } from './drawer.js';
 	import FailureAlert from './FailureAlert.svelte';
+	import { registerForm, type FormPlace } from './save-failure.js';
 
 	// A form page's frame: as a page, its title, header and back link (`chrome`), a failed save and the form; in a
 	// FormSheet, the form alone, under the sheet's title and its alert. From 1280 px a form keeps to the left column of the block, unless it holds a
@@ -16,10 +17,10 @@
 	}: { documentTitle: string; chrome: Snippet; class?: string; children: Snippet } = $props();
 
 	const embed = isEmbed();
-	let failure = $state<string | null>(null);
+	let failure = $state<Parameters<FormPlace['fail']>[0] | null>(null);
 
 	$effect(() => {
-		if (!embed) return registerForm({ sheet: false, fail: (reason) => (failure = reason) });
+		if (!embed) return registerForm({ sheet: false, fail: (told) => (failure = told) });
 	});
 </script>
 

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { applyAction, deserialize } from '$app/forms';
+	import { applyAction, deserialize, type ActionResult } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { SENTENCES, UsersScreen } from '@hom3lab/tenant-kit-ui';
+	import { SENTENCES, UsersScreen, saveFailure, type SaveFailure } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
 	type Action = 'disable' | 'enable' | 'assign' | 'revoke'[[if .HasSSO]] | 'unlink'[[end]];
@@ -11,7 +11,7 @@
 	let { data, form } = $props();
 	let busy = $state(false);
 	let lockedOut = $state(false);
-	let errors = $state<Partial<Record<Action, string>>>({});[[if .HasSSO]]
+	let errors = $state<Partial<Record<Action, string | SaveFailure>>>({});[[if .HasSSO]]
 	let unlinked = $state(false);[[end]][[if or .HasSSO (not .HasLocal)]]
 
 	// Shown when no one is added here: the directory's groups, as the platform names them from the roles.
@@ -24,11 +24,11 @@
 	// Unlink without JavaScript: the question, a refusal or what went through.
 	const unlinkAnswer = $derived(form?.action === 'unlink' ? form : undefined);[[end]]
 
-	/** The fixed sentence for an action that failed or did not reach the app: only a role is said to be saved. */
-	function failure(action: Action, offline: boolean): string {
-		const saved = action === 'assign' || action === 'revoke';
-		if (offline) return saved ? SENTENCES.notSavedOffline : SENTENCES.offline;
-		return saved ? SENTENCES.notSavedServerError : SENTENCES.serverError;
+	/** An action's failure in the fixed words: only a role is said to be saved. */
+	function words(action: Action, failure: SaveFailure): string | SaveFailure {
+		if (failure.offer) return failure;
+		if (action === 'assign' || action === 'revoke') return failure.sentence;
+		return failure.outcome === 'offline' ? SENTENCES.offline : SENTENCES.serverError;
 	}
 
 	async function send(action: Action, fields: Record<string, string>) {
@@ -36,6 +36,9 @@
 		lockedOut = false;
 		errors = {};[[if .HasSSO]]
 		if (action === 'unlink') unlinked = false;[[end]]
+		const online = navigator.onLine;
+		let status = 500;
+		let result: ActionResult<{ id: string }, { message?: string; lockedOut?: boolean }>;
 		try {
 			const body = new FormData();
 			for (const [name, value] of Object.entries(fields)) body.set(name, value);
@@ -44,20 +47,23 @@
 				body,
 				headers: { 'x-sveltekit-action': 'true' }
 			});
-			const result = deserialize<{ id: string }, { message?: string; lockedOut?: boolean }>(
-				await res.text()
-			);
-			if (result.type === 'success') {
+			status = res.status;
+			result = deserialize(await res.text());
+			if (result.type === 'error') result.status = status;
+		} catch {
+			// No answer, or not the app's: as enhance reports it.
+			result = { type: 'error', error: { status, message: '' } };
+		}
+		try {
+			const failure = saveFailure(result, online);
+			if (failure) errors = { [action]: words(action, failure) };
+			else if (result.type === 'success') {
 				await invalidateAll();[[if .HasSSO]]
 				if (action === 'unlink') unlinked = true;[[end]]
 			} else if (result.type === 'failure') {
 				if (result.data?.lockedOut) lockedOut = true;
 				else errors = { [action]: result.data?.message ?? 'The change failed' };
-			} else if (result.type === 'error') {
-				errors = { [action]: failure(action, false) };
 			} else await applyAction(result);
-		} catch {
-			errors = { [action]: failure(action, !navigator.onLine) };
 		} finally {
 			busy = false;
 		}

@@ -1,4 +1,6 @@
 <script lang="ts" module>
+	import type { SaveFailure } from '../patterns/save-failure.js';
+
 	export type AccessTokensScreenProps = {
 		/** `expiresAt` is an ISO 8601 timestamp. */
 		tokens: { id: string; name: string; scopes: string[]; expiresAt: string }[];
@@ -11,7 +13,7 @@
 		/** Shown with the new-token form. */
 		createError?: string;
 		/** Shown in the revoke dialog. */
-		revokeError?: string;
+		revokeError?: string | SaveFailure;
 		busy?: boolean;
 		/** Set false when a revoke starts and true when it succeeds; true closes the dialog with a toast. */
 		revoked?: boolean;
@@ -58,6 +60,7 @@
 	import { Spinner } from '../components/spinner/index.js';
 	import * as Table from '../components/table/index.js';
 	import { toast } from '../components/toaster/toast.js';
+	import FailureAlert from '../patterns/FailureAlert.svelte';
 
 	type Token = AccessTokensScreenProps['tokens'][number];
 
@@ -150,8 +153,10 @@
 	const confirmTitle = `${uid}-confirm-revoke`;
 </script>
 
-{#snippet errorAlert(message: string | undefined)}
-	{#if message}
+{#snippet errorAlert(message: string | SaveFailure | undefined)}
+	{#if typeof message === 'object'}
+		<FailureAlert failure={message} />
+	{:else if message}
 		<Alert.Root variant="destructive">
 			<Alert.Description>{message}</Alert.Description>
 		</Alert.Root>

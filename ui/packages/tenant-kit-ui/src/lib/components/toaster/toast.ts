@@ -5,11 +5,14 @@ import FailureToast from './failure-toast.svelte';
 export const TOAST_MS = 6000;
 export const FAILURE_TOAST_MS = 9000;
 
-/** A write that failed with no sheet open: an alert toast with Try again, for 9 s. */
-function failure(message: string, { retry }: { retry: () => void }): string | number {
+/** A write that failed and has no place on the page: an alert toast for 9 s, with Try again (`retry`) or Sign in. */
+function failure(
+	message: string,
+	{ retry, signIn }: { retry?: () => void; signIn?: boolean } = {}
+): string | number {
 	return sonner.custom(FailureToast, {
 		duration: FAILURE_TOAST_MS,
-		componentProps: { message, retry }
+		componentProps: { message, retry, signIn }
 	});
 }
 

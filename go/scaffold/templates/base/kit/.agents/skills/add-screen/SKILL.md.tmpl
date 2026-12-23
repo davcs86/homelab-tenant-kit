@@ -223,7 +223,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    import type { SubmitFunction } from '$app/forms';
    import { invalidateAll } from '$app/navigation';
    import { page } from '$app/state';
-   import { failedSave, once, toast } from '@hom3lab/tenant-kit-ui';
+   import { failedSave, once, saveFailure, toast } from '@hom3lab/tenant-kit-ui';
 
    /** The list's open sheet: the form page's href, the sheet's title and the page's loaded data. */
    export type OpenSheet = { href: string; title: string; data: Record<string, unknown> };
@@ -231,28 +231,29 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    export const openSheet = (): OpenSheet | undefined =>
    	(page.state as { items?: OpenSheet } | undefined)?.items;
 
-   const SERVER_ERROR =
-   	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
-
    /** In the sheet, a save closes it, refreshes the list and toasts message; a refusal stays in the sheet; a
-    * failure keeps the sheet and every value. As a page, SvelteKit applies the answer, and message is toasted after a
+    * failure keeps the sheet and every value, and so does a session that has ended. As a page, SvelteKit applies the answer, and message is toasted after a
     * redirect. A second tap sends nothing. */
    export function savedInSheet(message: string): SubmitFunction {
-   	return once(() => async ({ result, update }) => {
-   		if (result.type === 'error') {
-   			failedSave(SERVER_ERROR);
-   			return;
-   		}
-   		if (!openSheet() || result.type === 'failure') {
-   			await update({ reset: false, navigate: !openSheet() });
-   			if (result.type === 'redirect') toast(message);
-   			return;
-   		}
-   		history.back();
-   		for (let i = 0; i < 100 && openSheet(); i++) await new Promise((r) => setTimeout(r, 20));
-   		await invalidateAll();
-   		toast.dismiss();
-   		toast(message);
+   	return once(() => {
+   		const online = navigator.onLine;
+   		return async ({ result, update }) => {
+   			const failure = saveFailure(result, online);
+   			if (failure) {
+   				failedSave(failure);
+   				return;
+   			}
+   			if (!openSheet() || result.type === 'failure') {
+   				await update({ reset: false, navigate: !openSheet() });
+   				if (result.type === 'redirect') toast(message);
+   				return;
+   			}
+   			history.back();
+   			for (let i = 0; i < 100 && openSheet(); i++) await new Promise((r) => setTimeout(r, 20));
+   			await invalidateAll();
+   			toast.dismiss();
+   			toast(message);
+   		};
    	});
    }
    ```

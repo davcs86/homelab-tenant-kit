@@ -6,10 +6,11 @@ import { SvelteURL } from 'svelte/reactivity';
 
 type PageState = Record<string, unknown>;
 
-export const page = $state<{ url: URL; state: PageState; form: unknown }>({
+export const page = $state<{ url: URL; state: PageState; form: unknown; data: PageState }>({
 	url: new SvelteURL(globalThis.location?.href ?? 'http://localhost/'),
 	state: {},
-	form: null
+	form: null,
+	data: { user: { username: 'sam' } }
 });
 
 /** A new version of the app is on the server when `kit.updated` is set. */

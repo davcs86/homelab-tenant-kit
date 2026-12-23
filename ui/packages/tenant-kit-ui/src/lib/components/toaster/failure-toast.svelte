@@ -4,19 +4,29 @@
 	let {
 		message,
 		retry,
+		signIn = false,
 		closeToast
-	}: { message: string; retry: () => void; closeToast?: () => void } = $props();
+	}: {
+		message: string;
+		retry?: () => void;
+		signIn?: boolean;
+		closeToast?: () => void;
+	} = $props();
 </script>
 
 <div role="alert" class="flex w-full items-center gap-3">
 	<span class="flex-1">{message}</span>
-	<Button
-		variant="toast"
-		onclick={() => {
-			closeToast?.();
-			retry();
-		}}
-	>
-		Try again
-	</Button>
+	{#if signIn}
+		<Button variant="toast" href="/login" target="_blank">Sign in</Button>
+	{:else if retry}
+		<Button
+			variant="toast"
+			onclick={() => {
+				closeToast?.();
+				retry();
+			}}
+		>
+			Try again
+		</Button>
+	{/if}
 </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
-	[[if .HasLocal]]import { applyAction, deserialize } from '$app/forms';
-	[[end]]import { AccountScreen, Card[[if .HasLocal]], SENTENCES[[end]] } from '@hom3lab/tenant-kit-ui';
+	[[if .HasLocal]]import { applyAction, deserialize, type ActionResult } from '$app/forms';
+	[[end]]import { AccountScreen, Card[[if .HasLocal]], saveFailure, type SaveFailure[[end]] } from '@hom3lab/tenant-kit-ui';
 	import {
 		[[if .HasLocal]]namedActions,
 		passwordForm,
@@ -21,7 +21,7 @@
 [[- end]]
 	let busy = $state(false);
 	let saved = $state(false);
-	let error = $state<string>();
+	let error = $state<string[[if .HasLocal]] | SaveFailure[[end]]>();
 [[- if .HasSSO]]
 	let linking = $state(false);
 
@@ -41,6 +41,9 @@
 		busy = true;
 		saved = false;
 		error = undefined;
+		const online = navigator.onLine;
+		let status = 500;
+		let result: ActionResult<{ saved: boolean }, { message?: string }>;
 		try {
 			const body = new FormData();
 			body.set('current', change.current);
@@ -52,13 +55,19 @@
 				body,
 				headers: { 'x-sveltekit-action': 'true' }
 			});
-			const result = deserialize<{ saved: boolean }, { message?: string }>(await res.text());
-			if (result.type === 'success') saved = true;
-			else if (result.type === 'failure') error = result.data?.message ?? 'The change failed';
-			else if (result.type === 'error') error = SENTENCES.notSavedServerError;
-			else await applyAction(result);
+			status = res.status;
+			result = deserialize(await res.text());
+			if (result.type === 'error') result.status = status;
 		} catch {
-			error = navigator.onLine ? SENTENCES.notSavedServerError : SENTENCES.notSavedOffline;
+			// No answer, or not the app's: as enhance reports it.
+			result = { type: 'error', error: { status, message: '' } };
+		}
+		try {
+			const failure = saveFailure(result, online);
+			if (failure) error = failure.offer ? failure : failure.sentence;
+			else if (result.type === 'success') saved = true;
+			else if (result.type === 'failure') error = result.data?.message ?? 'The change failed';
+			else await applyAction(result);
 		} finally {
 			busy = false;
 		}

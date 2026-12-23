@@ -63,6 +63,7 @@ const EXPORTED = [
 	'closeDrawer',
 	'savedAs',
 	'failedSave',
+	'saveFailure',
 	'DrawerHost',
 	'FormSheet',
 	'FormFrame',

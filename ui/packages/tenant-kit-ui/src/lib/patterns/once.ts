@@ -1,13 +1,19 @@
 import type { SubmitFunction } from '$app/forms';
+import { page } from '$app/state';
+import { frontForm, signedOut, tell, whoIsBack } from './save-failure.js';
 
 /** The submission each form waits for, by the controller SvelteKit gave it. */
 const waiting = new WeakMap<HTMLFormElement, AbortController>();
+/** Each form whose save met an ended session, with the person who filled it in. */
+const left = new WeakMap<HTMLFormElement, string | undefined>();
+const username = () => (page.data as { user?: { username?: string } }).user?.username;
 
 /**
  * A submit function that sends its form once: while an answer is awaited, another submit of the same form is cancelled
  * and the button that sent it is `aria-busy` and `aria-disabled`, with its label and the focus. `savedAs` has it built
  * in; a helper of your own, or a page's submit function around `savedAs`, is wrapped in it:
- * `use:enhance={once(submit)}`.
+ * `use:enhance={once(submit)}`. After an answer that the session had ended, the next submit first asks who is signed in
+ * now (GET /api/session), and sends nothing unless the same person is back.
  */
 export function once(submit: SubmitFunction): SubmitFunction {
 	return async (input) => {
@@ -29,6 +35,17 @@ export function once(submit: SubmitFunction): SubmitFunction {
 		};
 		// SvelteKit calls nothing back for a submit that was cancelled or aborted.
 		controller.signal.addEventListener('abort', end, { once: true });
+		if (left.has(formElement)) {
+			const place = frontForm();
+			const failure = await whoIsBack(left.get(formElement), navigator.onLine);
+			if (failure) {
+				tell(place, failure);
+				input.cancel();
+				end();
+				return;
+			}
+			left.delete(formElement);
+		}
 		let cancelled = false;
 		let after: Awaited<ReturnType<SubmitFunction>>;
 		try {
@@ -48,6 +65,7 @@ export function once(submit: SubmitFunction): SubmitFunction {
 			return;
 		}
 		return async (opts) => {
+			if (signedOut(opts.result)) left.set(formElement, username());
 			try {
 				await (after ? after(opts) : opts.update());
 			} finally {

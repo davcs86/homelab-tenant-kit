@@ -1,9 +1,11 @@
 <script lang="ts" module>
 	import type { Snippet } from 'svelte';
+	import type { SaveFailure } from '../patterns/save-failure.js';
 
 	export type AccountScreenProps = {
 		user: { username: string; roles: string[] };
-		error?: string;
+		/** A refusal, or what `saveFailure` returned, which is shown with the step it offers. */
+		error?: string | SaveFailure;
 		/** The server's refusal of a field, shown under it as the screen's own are; a new object replaces them. */
 		fieldErrors?: { current?: string; next?: string; confirm?: string };
 		/** The change went through: a toast when it turns true, a line in the page that came back with it. */
@@ -42,6 +44,7 @@
 	import { PageHeader } from '../components/page-header/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import { toast } from '../components/toaster/toast.js';
+	import FailureAlert from '../patterns/FailureAlert.svelte';
 	import { passwordProblem } from '../patterns/password.js';
 	import SsoSection from '../patterns/SsoSection.svelte';
 	import { SENTENCES } from '../sentences.js';
@@ -140,7 +143,9 @@
 							<Alert.Description>Your password has been changed.</Alert.Description>
 						</Alert.Root>
 					{/if}
-					{#if error}
+					{#if typeof error === 'object'}
+						<FailureAlert failure={error} />
+					{:else if error}
 						<Alert.Root variant="destructive">
 							<Alert.Description>{error}</Alert.Description>
 						</Alert.Root>

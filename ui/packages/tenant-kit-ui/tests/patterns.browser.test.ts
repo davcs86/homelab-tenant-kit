@@ -23,7 +23,7 @@ import UndoAlertHarness from './fixtures/UndoAlertHarness.svelte';
 import ThemeSheetHarness from './fixtures/ThemeSheetHarness.svelte';
 import PageUnderSheetHarness from './fixtures/PageUnderSheetHarness.svelte';
 import NewUserPage from './fixtures/routes/(app)/users/new/+page.svelte';
-import { renderInMain } from './render.js';
+import { closeAnyDrawer, renderInMain } from './render.js';
 
 const OFFLINE = "No connection, so this wasn't saved. Try again when you're back online.";
 const SERVER_ERROR =
@@ -36,13 +36,6 @@ const SERVER_FAILED = {
 } as ActionResult;
 
 const style = (el: Element) => getComputedStyle(el);
-
-/** Leaves no sheet's history entry behind: Back closes an open drawer, as it does in the browser. */
-async function closeAnyDrawer(): Promise<void> {
-	if (!appPage.state.drawer) return;
-	history.back();
-	await vi.waitFor(() => expect(appPage.state.drawer).toBeUndefined());
-}
 
 beforeEach(() => {
 	kit.reset();
@@ -369,10 +362,9 @@ describe('DrawerHost and FormSheet', () => {
 		await userEvent.keyboard('{Escape}');
 		await expect.element(sheet).not.toBeInTheDocument();
 		answer();
-		await expect
-			.element(page.getByRole('listitem').filter({ hasText: SERVER_ERROR }))
-			.toBeVisible();
-		await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+		await expect.element(screen.getByRole('alert')).toBeVisible();
+		expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
+		expect(document.querySelector('[data-sonner-toast] [role="alert"]')).not.toBeNull();
 	});
 
 	describe('savedAs options (kit v1.4.2)', () => {

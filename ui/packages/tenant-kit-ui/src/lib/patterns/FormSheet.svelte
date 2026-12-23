@@ -1,8 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import * as Sheet from '../components/sheet/index.js';
-	import { provideEmbed, registerForm } from './drawer.js';
+	import { provideEmbed } from './drawer.js';
 	import FailureAlert from './FailureAlert.svelte';
+	import { registerForm, type FormPlace } from './save-failure.js';
 
 	// A form page in a bottom sheet (DESIGN §4.1): the page inside renders in embed mode, and a failed save shows
 	// here, above the page, with every value kept.
@@ -32,14 +33,14 @@
 		field.focus();
 	}
 
-	let failure = $state<string | null>(null);
+	let failure = $state<Parameters<FormPlace['fail']>[0] | null>(null);
 
 	provideEmbed();
 
 	$effect(() => {
 		if (!open) return;
 		failure = null;
-		return registerForm({ sheet: true, fail: (reason) => (failure = reason) });
+		return registerForm({ sheet: true, fail: (told) => (failure = told) });
 	});
 </script>
 

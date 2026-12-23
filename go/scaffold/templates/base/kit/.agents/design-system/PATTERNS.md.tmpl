@@ -36,7 +36,10 @@ The kit's parts:
   (`message`, `action`, `data`): the saved sentence and an Undo form posting the same action. A post with JavaScript
   (it carries the header `x-sveltekit-action`) gets the plain redirect, so nothing is said twice. A form is sent once: a
   second tap while the first waits for its answer sends nothing. `once(submit)` is that part of `savedAs`, for a submit
-  function of your own, also one around `savedAs` _(UX audit, 2026-12-23)_.
+  function of your own, also one around `savedAs` _(UX audit, 2026-12-23)_. After the session has ended, a save keeps the
+  sheet, says so and offers Sign in; the next one is sent only when the same person is back (DESIGN 8.2). A submit
+  function of your own hands `saveFailure(result, online)` (a `SaveFailure`: `outcome`, `title`, `sentence`, `offer`; or
+  undefined for a save and a refusal) to `failedSave` for the same _(UX audit, 2026-12-23)_.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
   title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment

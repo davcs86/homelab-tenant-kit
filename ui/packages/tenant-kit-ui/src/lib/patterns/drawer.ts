@@ -1,9 +1,11 @@
 import { getContext, setContext, type Component } from 'svelte';
-import type { SubmitFunction } from '$app/forms';
+import type { ActionResult, SubmitFunction } from '$app/forms';
 import { goto, refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import { toast } from '../components/toaster/toast.js';
+import { SENTENCES } from '../sentences.js';
 import { once } from './once.js';
+import { frontForm, saveFailure, tell, toastFailure } from './save-failure.js';
 
 /**
  * An open sheet's `page.state.drawer`: the form page's href, the sheet's title, the page's loaded data and, from the
@@ -137,19 +139,6 @@ export function closeDrawer(): void {
 	history.back();
 }
 
-/** Where a failed save is told: an open FormSheet, or a FormFrame that is a page. */
-type FormPlace = { sheet: boolean; fail(reason: string): void };
-// The last one is the one in front: a sheet lies over the page that opened it.
-const places: FormPlace[] = [];
-
-/** Called by an open FormSheet and by FormFrame as a page, so `failedSave` reaches them; the returned function lets go. */
-export function registerForm(place: FormPlace): () => void {
-	places.push(place);
-	return () => {
-		places.splice(places.indexOf(place), 1);
-	};
-}
-
 /** savedAs's Undo: the action it posts (with data) when the person taps Undo in the toast; message is toasted after. */
 export type SavedUndo = {
 	action: string;
@@ -166,30 +155,6 @@ export type SavedOptions = {
 	undo?: SavedUndo;
 };
 
-const COULD_NOT_SAVE = "Couldn't save.";
-// The design system's fixed sentences for a write that did not happen (DESIGN §8).
-const OFFLINE = "No connection, so this wasn't saved. Try again when you're back online.";
-const SERVER_ERROR =
-	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
-
-/**
- * A save that did not happen: the form in front, in a sheet or as a page (`FormFrame`), keeps every value and shows an
- * alert, "Couldn't save." and the reason, until the next submit; with no such form, a toast says it.
- */
-export function failedSave(reason: string): void {
-	tell(places.at(-1), reason);
-}
-
-/** Tells a failure at the form that was sent, or in a toast once that form is gone. */
-function tell(place: FormPlace | undefined, reason: string): void {
-	if (place && places.includes(place)) {
-		place.fail(reason);
-		return;
-	}
-	toast.dismiss();
-	toast(`${COULD_NOT_SAVE} ${reason}`);
-}
-
 async function closeAndWait(): Promise<void> {
 	closeDrawer();
 	for (let i = 0; i < 100 && drawerOf(page.state); i++) {
@@ -197,22 +162,27 @@ async function closeAndWait(): Promise<void> {
 	}
 }
 
-/** Posts undo's action with its data as SvelteKit's enhance posts a form action; true when it was applied. */
-async function postUndo(undo: SavedUndo): Promise<boolean> {
+/** Posts undo's action with its data, as SvelteKit's enhance posts a form action, and returns the answer as it does. */
+async function postUndo(undo: SavedUndo): Promise<ActionResult> {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(undo.data ?? {})) body.set(name, value);
+	let status = 500;
 	try {
 		const res = await fetch(undo.action, {
 			method: 'POST',
 			body,
 			headers: { 'x-sveltekit-action': 'true' }
 		});
-		const answer = (await res.json()) as { type?: string };
-		return res.ok && (answer.type === 'success' || answer.type === 'redirect');
+		status = res.status;
+		const answer = (await res.json()) as ActionResult;
+		return answer.type === 'error' ? { ...answer, status } : answer;
 	} catch {
-		return false;
+		return { type: 'error', error: { status, message: '' } };
 	}
 }
+
+/** An Undo that the page refused: its own words have no place in a toast. */
+const NOT_UNDONE = { title: "Couldn't save.", sentence: SENTENCES.notSavedServerError };
 
 /** The toast of a save, with Undo when undo is given: Undo posts it, refreshes unless inPlace, and toasts again. */
 function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boolean): void {
@@ -223,11 +193,10 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
 	}
 	const undoIt = async () => {
 		const online = navigator.onLine;
-		if (!(await postUndo(undo))) {
-			toast.dismiss();
-			toast.failure(`${COULD_NOT_SAVE} ${online ? SERVER_ERROR : OFFLINE}`, {
-				retry: () => void undoIt()
-			});
+		const result = await postUndo(undo);
+		const failure = saveFailure(result, online);
+		if (failure || result.type === 'failure') {
+			toastFailure(failure ?? NOT_UNDONE, () => void undoIt());
 			return;
 		}
 		if (!inPlace) await refreshAll();
@@ -261,20 +230,22 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 		undo
 	}: SavedOptions = typeof options === 'string' ? { message: options } : options;
 	return once(({ formElement }) => {
-		const place = places.at(-1);
+		const place = frontForm();
+		const online = navigator.onLine;
 		return async ({ result, update }) => {
 			// A 404 is the record gone (deleted elsewhere): no retry helps, so SvelteKit renders its error page.
 			if (result.type === 'error' && result.status === 404) {
 				await update();
 				return;
 			}
-			if (result.type === 'error') {
-				tell(place, result.status === undefined && !navigator.onLine ? OFFLINE : SERVER_ERROR);
+			const failure = saveFailure(result, online);
+			if (failure) {
+				tell(place, failure);
 				return;
 			}
 			// An open sheet keeps its refusal: its address may carry a query that the action's has not.
 			if (!drawerOf(page.state) || result.type === 'failure') {
-				await update({ reset: false, navigate: !places.at(-1)?.sheet });
+				await update({ reset: false, navigate: !frontForm()?.sheet });
 				if (result.type === 'redirect') savedToast(message, undo, inPlace);
 				return;
 			}

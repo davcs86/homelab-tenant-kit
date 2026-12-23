@@ -1,10 +1,11 @@
-import { onTestFinished } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 import {
 	render,
 	type Component,
 	type ComponentImport,
 	type ComponentOptions
 } from 'vitest-browser-svelte';
+import { page } from './app/kit.svelte.js';
 
 /**
  * Waits for every animation on the element and inside it to finish. A sheet slides in for 200 ms, and the box
@@ -15,6 +16,13 @@ export async function settled(element: Element) {
 	await Promise.all(
 		element.getAnimations({ subtree: true }).map((animation) => animation.finished)
 	);
+}
+
+/** Leaves no sheet's history entry behind: Back closes an open drawer, as it does in the browser. */
+export async function closeAnyDrawer(): Promise<void> {
+	if (!page.state.drawer) return;
+	history.back();
+	await vi.waitFor(() => expect(page.state.drawer).toBeUndefined());
 }
 
 /** Renders a screen inside a `<main>`, where an app shell puts it. */

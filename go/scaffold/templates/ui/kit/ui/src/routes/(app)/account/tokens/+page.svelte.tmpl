@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { applyAction, deserialize } from '$app/forms';
+	import { applyAction, deserialize, type ActionResult } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { AccessTokensScreen, SENTENCES } from '@hom3lab/tenant-kit-ui';
+	import { AccessTokensScreen, SENTENCES, saveFailure, type SaveFailure } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
 	// With JavaScript, Revoke posts the action after its dialog; without it, the forms post and the answer comes back
@@ -9,7 +9,7 @@
 	let { data, form } = $props();
 	let busy = $state(false);
 	let revoked = $state(false);
-	let revokeError = $state<string>();
+	let revokeError = $state<string | SaveFailure>();
 
 	const answer = $derived(form?.action === 'revoke' ? form : undefined);
 
@@ -17,6 +17,9 @@
 		busy = true;
 		revoked = false;
 		revokeError = undefined;
+		const online = navigator.onLine;
+		let status = 500;
+		let result: ActionResult<{ revoked?: string }, { message?: string }>;
 		try {
 			const body = new FormData();
 			body.set('id', id);
@@ -26,17 +29,25 @@
 				body,
 				headers: { 'x-sveltekit-action': 'true' }
 			});
-			const result = deserialize<{ revoked?: string }, { message?: string }>(await res.text());
-			if (result.type === 'success') {
+			status = res.status;
+			result = deserialize(await res.text());
+			if (result.type === 'error') result.status = status;
+		} catch {
+			// No answer, or not the app's: as enhance reports it.
+			result = { type: 'error', error: { status, message: '' } };
+		}
+		try {
+			const failure = saveFailure(result, online);
+			if (failure?.offer) revokeError = failure;
+			else if (failure)
+				// Nothing is being saved here.
+				revokeError = failure.outcome === 'offline' ? SENTENCES.offline : SENTENCES.serverError;
+			else if (result.type === 'success') {
 				await invalidateAll();
 				revoked = true;
 			} else if (result.type === 'failure') {
 				revokeError = result.data?.message ?? 'The change failed';
-			} else if (result.type === 'error') {
-				revokeError = SENTENCES.serverError;
 			} else await applyAction(result);
-		} catch {
-			revokeError = navigator.onLine ? SENTENCES.serverError : SENTENCES.offline;
 		} finally {
 			busy = false;
 		}

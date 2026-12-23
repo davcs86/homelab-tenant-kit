@@ -1,15 +1,20 @@
 <script lang="ts" module>
+	import type { SaveFailure } from '../patterns/save-failure.js';
+
 	export type UsersScreenProps = {
 		/** `sso`: the user signs in with single sign-on, so Unlink and Change single sign-on are offered. */
 		users: { id: string; username: string; roles: string[]; disabled: boolean; sso?: boolean }[];
 		/** Every role a user can be given. */
 		roles: string[];
-		/** Each error shows with its action: create and reset in their sheets, assign and revoke in the roles sheet. */
+		/**
+		 * Each error shows with its action: create and reset in their sheets, assign and revoke in the roles sheet. What
+		 * `saveFailure` returned is shown with the step it offers.
+		 */
 		createError?: string;
-		disableError?: string;
-		enableError?: string;
-		assignError?: string;
-		revokeError?: string;
+		disableError?: string | SaveFailure;
+		enableError?: string | SaveFailure;
+		assignError?: string | SaveFailure;
+		revokeError?: string | SaveFailure;
 		resetPasswordError?: string;
 		/** The last disable or role revocation was refused: no enabled user would be left to manage users. */
 		lockedOut?: boolean;
@@ -46,7 +51,7 @@
 		 */
 		onUnlink?: (id: string) => void;
 		/** Shown in the unlink dialog, or with confirmUnlink. */
-		unlinkError?: string;
+		unlinkError?: string | SaveFailure;
 		/** Set false when an unlink starts and true when it succeeds; true closes the dialog with a toast. */
 		unlinked?: boolean;
 		/** The user whose unlink awaits confirmation without JavaScript. */
@@ -82,6 +87,7 @@
 	import { Spinner } from '../components/spinner/index.js';
 	import * as Table from '../components/table/index.js';
 	import { toast } from '../components/toaster/toast.js';
+	import FailureAlert from '../patterns/FailureAlert.svelte';
 	import { SENTENCES } from '../sentences.js';
 
 	type User = UsersScreenProps['users'][number];
@@ -264,11 +270,15 @@
 	const confirmUnlinkTitle = `${uid}-confirm-unlink`;
 </script>
 
-{#snippet errorAlert(messages: (string | undefined)[])}
-	{#each messages.filter(Boolean) as message (message)}
-		<Alert.Root variant="destructive">
-			<Alert.Description>{message}</Alert.Description>
-		</Alert.Root>
+{#snippet errorAlert(messages: (string | SaveFailure | undefined)[])}
+	{#each messages.filter((m) => m) as message (message)}
+		{#if typeof message === 'object'}
+			<FailureAlert failure={message} />
+		{:else}
+			<Alert.Root variant="destructive">
+				<Alert.Description>{message}</Alert.Description>
+			</Alert.Root>
+		{/if}
 	{/each}
 {/snippet}
 
