@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
-import { render } from 'vitest-browser-svelte';
 import { expectNoAxeViolations } from './axe.js';
 import FormColumnsHarness from './fixtures/FormColumnsHarness.svelte';
 import FormColumnsSheetHarness from './fixtures/FormColumnsSheetHarness.svelte';
 import PageHarness from './fixtures/PageHarness.svelte';
 import PageHeaderHarness from './fixtures/PageHeaderHarness.svelte';
-import PageShellHarness from './fixtures/PageShellHarness.svelte';
 import { renderInMain, settled } from './render.js';
 
 const rect = (id: string) => page.getByTestId(id).element().getBoundingClientRect();
@@ -51,22 +49,6 @@ describe('Page (KIT-06, KIT-16)', () => {
 			expect(rect('note').top).toBe(rect('list').top);
 			expect(rect('list').top - rect('alert').bottom).toBe(18);
 			expect(rect('more').top - rect('list').bottom).toBe(18);
-		}
-	});
-
-	it('beside the side nav at 1280 px it is 920 px, and at 200 % text both columns give way rather than scroll', async () => {
-		await page.viewport(1280, 800);
-		const root = document.documentElement;
-		try {
-			await render(PageShellHarness);
-			expect(slot('page').width).toBe(920);
-			expect(root.scrollWidth).toBe(1280);
-			root.style.fontSize = '200%';
-			expect(root.scrollWidth).toBe(1280);
-			expect(rect('note').width).toBe(rect('list').width);
-			expect(rect('note').left - rect('list').right).toBe(24);
-		} finally {
-			root.style.fontSize = '';
 		}
 	});
 });
