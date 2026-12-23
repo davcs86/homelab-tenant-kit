@@ -1,14 +1,28 @@
+import { readable } from 'svelte/store';
 import type { NavEntry } from '@hom3lab/tenant-kit-ui';
+import { readIdentity } from '@hom3lab/tenant-kit-ui/offline';
+import { appName } from '../app.js';
 import { nav } from '../nav.js';
 import { isOfflineRoute } from './routes.js';
 
 const SYNC = '/offline/sync';
 
-/** The pages that work with no connection: the kit's sync page, then the app's entries under the (offline) group. */
-export const offlineEntries: NavEntry[] = [
+const entriesFor = (permissions: string[]): NavEntry[] => [
 	{ href: SYNC, label: 'Sync' },
-	...nav.filter((e) => {
+	...(nav as NavEntry[]).filter((e) => {
 		const path = new URL(e.href, 'http://app.invalid').pathname;
-		return path !== SYNC && isOfflineRoute(path);
+		if (path === SYNC || !isOfflineRoute(path)) return false;
+		return e.permission === undefined || permissions.includes(e.permission);
 	})
 ];
+
+/**
+ * The pages that work with no connection: the kit's sync page, then the app's entries under the (offline) group. An
+ * entry with a permission joins once the identity on this device holds it.
+ */
+export const offlineEntries = readable(entriesFor([]), (set) => {
+	void readIdentity(appName).then(
+		(identity) => identity && set(entriesFor(identity.permissions)),
+		() => undefined
+	);
+});

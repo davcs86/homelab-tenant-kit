@@ -18,7 +18,7 @@ function offlinePatterns(): RegExp[] {
 }
 
 /** The entries of nav.ts, loaded as the app loads them: their icons are components, which plain Node cannot import. */
-async function navEntries(): Promise<{ href: string; label: string }[]> {
+async function navEntries(): Promise<{ href: string; label: string; permission?: string }[]> {
 	const vite = await createServer({
 		server: { middlewareMode: true, ws: false, watch: null },
 		appType: 'custom',
@@ -88,6 +88,8 @@ test.describe('with the network gone', () => {
 		const offline = [
 			{ href: '/offline/sync', label: 'Sync' },
 			...nav.filter((e) => {
+				// The page is kept for whoever uses the device, so it lists what everyone may open.
+				if (e.permission !== undefined) return false;
 				const path = new URL(e.href, origin).pathname;
 				return path !== '/offline/sync' && patterns.some((p) => p.test(path));
 			})
