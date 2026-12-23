@@ -126,7 +126,14 @@
 				{#if user.roles.length > 0}
 					<ul class="flex flex-wrap gap-2" aria-label="Roles">
 						{#each user.roles as role (role)}
-							<li><Badge variant="secondary">{role}</Badge></li>
+							<li>
+								<Badge
+									variant="secondary"
+									class="h-auto min-h-6 max-w-full py-px wrap-anywhere whitespace-normal"
+								>
+									{role}
+								</Badge>
+							</li>
 						{/each}
 					</ul>
 				{:else}
@@ -209,7 +216,11 @@
 								/>
 							{/snippet}
 						</Field>
-						<Button type="submit" class="self-start" disabled={busy}>
+						<Button
+							type="submit"
+							class="max-w-full self-start text-center whitespace-normal"
+							disabled={busy}
+						>
 							{#if busy}<Spinner label="Saving" />{/if}
 							Change password
 						</Button>

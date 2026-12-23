@@ -112,7 +112,7 @@
 			<NavMark
 				icon={item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]}
 				class="size-4.5"
-			/>{item.label}
+			/><span class="min-w-0 wrap-anywhere">{item.label}</span>
 		{/snippet}
 		{#if item.kind === 'link'}
 			<a
@@ -140,7 +140,7 @@
 		<span
 			data-tab-icon
 			class={cn(
-				'grid h-7 w-14 place-items-center rounded-full',
+				'grid h-7 w-full max-w-14 place-items-center rounded-full',
 				current && 'border border-primary bg-accent'
 			)}
 		>
@@ -157,7 +157,10 @@
 				aria-label="Primary"
 				class="sticky top-0 hidden h-dvh w-56.25 shrink-0 flex-col gap-1 overflow-y-auto border-r bg-card px-3 py-5 md:flex"
 			>
-				<a href={homeHref} class="flex min-h-11 items-center px-2.5 pb-3.5 text-base font-bold">
+				<a
+					href={homeHref}
+					class="flex min-h-11 min-w-0 items-center px-2.5 pb-3.5 text-base font-bold wrap-anywhere"
+				>
 					{appName}
 				</a>
 				{#each model.tabs as item (navKey(item))}

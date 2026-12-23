@@ -13,7 +13,10 @@
 <div
 	bind:this={ref}
 	data-slot="alert-title"
-	class={cn('leading-tight font-(--control-weight) [svg~&]:col-start-2', className)}
+	class={cn(
+		'min-w-0 leading-tight font-(--control-weight) wrap-anywhere [svg~&]:col-start-2',
+		className
+	)}
 	{...restProps}
 >
 	{@render children?.()}

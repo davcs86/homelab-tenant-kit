@@ -20,7 +20,7 @@
 <div
 	data-slot="empty-state"
 	class={cn(
-		'flex flex-col items-start gap-3 rounded-(--radius-card-section) border border-dashed bg-card p-5.5 text-card-foreground',
+		'flex flex-col items-start gap-3 rounded-(--radius-card-section) border border-dashed bg-card p-5.5 text-card-foreground [&>[data-slot=button]]:max-w-full [&>[data-slot=button]]:text-center [&>[data-slot=button]]:whitespace-normal',
 		className
 	)}
 >

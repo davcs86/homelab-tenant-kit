@@ -87,7 +87,7 @@
 		type={ssoAction ? 'submit' : 'button'}
 		size="xl"
 		variant={passwordAvailable ? 'outline' : 'default'}
-		class="w-full"
+		class="w-full text-center whitespace-normal"
 		disabled={busy}
 		onclick={ssoAction ? undefined : () => onSso?.()}
 	>

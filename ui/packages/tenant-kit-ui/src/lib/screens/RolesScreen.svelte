@@ -35,7 +35,14 @@
 							<Collapsible.Content>
 								<ul class="flex flex-wrap gap-1">
 									{#each role.permissions as permission (permission)}
-										<li><Badge variant="outline">{permission}</Badge></li>
+										<li>
+											<Badge
+												variant="outline"
+												class="h-auto min-h-6 max-w-full py-px wrap-anywhere whitespace-normal"
+											>
+												{permission}
+											</Badge>
+										</li>
 									{/each}
 								</ul>
 							</Collapsible.Content>

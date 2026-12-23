@@ -52,7 +52,7 @@
 		class="flex min-h-(--target-min) items-center gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:opacity-50"
 	>
 		{@render box()}
-		<span class="min-w-0">{@render children()}</span>
+		<span class="min-w-0 wrap-anywhere">{@render children()}</span>
 	</label>
 {:else}
 	{@render box()}

@@ -12,7 +12,7 @@ import ShellBareHarness from './fixtures/ShellBareHarness.svelte';
 import ShellHarness from './fixtures/ShellHarness.svelte';
 import ShellStatusHarness from './fixtures/ShellStatusHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
-import { renderInMain } from './render.js';
+import { renderInMain, settled } from './render.js';
 
 const token = (name: string) =>
 	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -481,6 +481,40 @@ describe('AppShell with entries', () => {
 			}
 		});
 	}
+
+	it('a name or a label of one long word breaks inside the side nav and the More sheet, also at 200 % text', async () => {
+		const word = 'Benachrichtigungseinstellungen';
+		const root = document.documentElement;
+		const fits = (nav: Element) => {
+			for (const size of ['', '200%']) {
+				root.style.fontSize = size;
+				expect(nav.scrollWidth, size).toBe(nav.clientWidth);
+				const { right } = nav.getBoundingClientRect();
+				for (const el of nav.querySelectorAll('a, button, a *'))
+					expect(el.getBoundingClientRect().right, el.textContent!).toBeLessThanOrEqual(right);
+			}
+			root.style.fontSize = '';
+		};
+		try {
+			await page.viewport(768, 800);
+			const screen = await render(ShellStatusHarness, {
+				appName: word,
+				entries: [...ENTRIES, { href: '/notifications', label: word }],
+				status: IDLE
+			});
+			const side = screen.getByRole('navigation', { name: 'Primary' });
+			await expect.element(side.getByRole('link', { name: word }).last()).toBeVisible();
+			fits(side.element());
+			await page.viewport(320, 640);
+			await screen.getByRole('button', { name: 'More' }).click();
+			const more = screen.getByRole('dialog', { name: 'More' });
+			await expect.element(more.getByRole('link', { name: word })).toBeVisible();
+			await settled(more.element());
+			fits(more.element());
+		} finally {
+			root.style.fontSize = '';
+		}
+	});
 });
 
 describe('AppShell bare (KIT-58)', () => {

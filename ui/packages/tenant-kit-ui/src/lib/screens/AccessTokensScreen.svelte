@@ -191,16 +191,17 @@
 				<p>Copy the token now. It is not shown again.</p>
 				<Field label="New token">
 					{#snippet children(control)}
-						<div class="flex gap-2">
+						<div class="flex flex-wrap gap-2">
 							<Input
 								{...control}
 								bind:ref={tokenInput}
-								class="font-mono"
+								class="flex-[1_1_7rem] font-mono"
 								readonly
 								value={created.token}
 							/>
 							<Button
 								variant={copyLeads ? 'default' : 'outline'}
+								class="max-w-full text-center whitespace-normal"
 								onclick={() => copy(created.token)}
 							>
 								Copy the token
@@ -279,7 +280,13 @@
 								</NativeSelect>
 							{/snippet}
 						</Field>
-						<Button type="submit" class="self-start" disabled={busy}>Create token</Button>
+						<Button
+							type="submit"
+							class="max-w-full self-start text-center whitespace-normal"
+							disabled={busy}
+						>
+							Create token
+						</Button>
 					</form>
 				</Card.Content>
 			</Card.Root>

@@ -40,10 +40,15 @@
 			{title}
 		</h1>
 		{#if actions}
-			<div class="flex flex-wrap items-center gap-2">{@render actions()}</div>
+			<!-- At 200 % text a label wraps in its button. -->
+			<div
+				class="flex max-w-full flex-wrap items-center gap-2 *:max-w-full *:text-center *:whitespace-normal"
+			>
+				{@render actions()}
+			</div>
 		{/if}
 	</div>
 	{#if description}
-		<p class="mt-1 text-sm text-muted-foreground">{description}</p>
+		<p class="mt-1 text-sm wrap-anywhere text-muted-foreground">{description}</p>
 	{/if}
 </header>

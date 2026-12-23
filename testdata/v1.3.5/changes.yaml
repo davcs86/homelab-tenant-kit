@@ -208,7 +208,7 @@
   reason: "UX audit 2026-12-23: a refusal about the subject names its field (KIT-50; admin.spec.ts); UX audit 2026-12-23, KIT-34: without JavaScript the redirect says what was saved"
 - path: ui/src/routes/(app)/admin/users/[id]/relink/+page.svelte
   change: modified
-  reason: "UX audit 2026-12-23: the hint says what the subject is in the administrator's words (KIT-46), and the refusal stands under the field with a summary (KIT-50; admin.spec.ts)"
+  reason: "UX audit 2026-12-23: the hint says what the subject is in the administrator's words (KIT-46), and the refusal stands under the field with a summary (KIT-50; admin.spec.ts); UX audit 2026-12-23, KIT-07: a long username wraps (targets.spec.ts)"
 - path: ui/src/routes/(app)/admin/users/new/+page.server.ts
   change: modified
   reason: "UX audit 2026-12-23: every wrong field is refused at once, by field, a taken username under Username (KIT-35, KIT-50; admin.spec.ts, TestNameTakenIsKitServersSentence); UX audit 2026-12-23, KIT-34: without JavaScript the redirect says what was saved"
@@ -230,3 +230,6 @@
 - path: ui/src/error.html
   change: added
   reason: "UX audit 2026-12-23: the tenant-owned static page SvelteKit answers with when the session check itself fails, written once (tenantFilesSince v1.7.0) and never rewritten (KIT-03; TestUpgradeAddsTheErrorPagesUnlessTheTenantHasThem, the api-ui-local-offline overlay's errors/api-down.spec.ts)"
+- path: ui/e2e/targets.spec.ts
+  change: modified
+  reason: "UX audit 2026-12-23, KIT-07: one loop finds no page, sheet or dialog wider than its window from 320 to 1280 px, at 100 and 200 % text, with names of 64 characters (the spec itself)"

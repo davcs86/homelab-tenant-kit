@@ -15,7 +15,10 @@
 	this={`h${level}`}
 	bind:this={ref}
 	data-slot="card-title"
-	class={cn('text-(length:--font-size-section) leading-tight font-heading', className)}
+	class={cn(
+		'text-(length:--font-size-section) leading-tight font-heading wrap-anywhere',
+		className
+	)}
 	{...restProps}
 >
 	{@render children?.()}

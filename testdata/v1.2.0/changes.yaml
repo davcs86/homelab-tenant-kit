@@ -292,3 +292,6 @@
 - path: ui/src/error.html
   change: added
   reason: "UX audit 2026-12-23: the tenant-owned static page SvelteKit answers with when the session check itself fails, written once (tenantFilesSince v1.7.0) and never rewritten (KIT-03; TestUpgradeAddsTheErrorPagesUnlessTheTenantHasThem, the api-ui-local-offline overlay's errors/api-down.spec.ts)"
+- path: ui/e2e/targets.spec.ts
+  change: modified
+  reason: "UX audit 2026-12-23, KIT-07: one loop finds no page, sheet or dialog wider than its window from 320 to 1280 px, at 100 and 200 % text, with names of 64 characters (the spec itself)"

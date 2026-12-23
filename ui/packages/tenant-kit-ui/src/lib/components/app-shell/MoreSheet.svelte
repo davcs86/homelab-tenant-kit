@@ -28,7 +28,7 @@
 
 {#snippet row(item: NavItem, note: string | undefined)}
 	<NavMark icon={item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]} class="size-5" />
-	<span data-label class="flex-1 font-semibold">{item.label}</span>
+	<span data-label class="min-w-0 flex-1 font-semibold wrap-anywhere">{item.label}</span>
 	{#if note}
 		<span class="text-(length:--font-size-secondary-sm) text-muted-foreground">{note}</span>
 	{/if}
@@ -40,7 +40,7 @@
 			<Sheet.Title>More</Sheet.Title>
 			<Sheet.Description class="sr-only">Other pages and settings.</Sheet.Description>
 		</Sheet.Header>
-		<ul class="grid gap-1">
+		<ul class="grid grid-cols-[minmax(0,1fr)] gap-1">
 			{#each items as item (navKey(item))}
 				<li>
 					{#if item.kind === 'link'}
