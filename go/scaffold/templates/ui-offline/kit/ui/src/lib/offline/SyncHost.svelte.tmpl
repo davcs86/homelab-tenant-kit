@@ -1,28 +1,35 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Alert, AlertDialog, Button } from '@hom3lab/tenant-kit-ui';
+	import { Alert, AlertDialog, Button, SyncSheet } from '@hom3lab/tenant-kit-ui';
 	import {
+		applyUpdate,
 		holdOutbox,
 		left,
 		offline,
 		postSignOut,
 		signOutOffline,
 		storageLost,
+		updateHeld,
+		updateReady,
 		watchUpdates,
 		type Offline,
 		type Sync
 	} from './client.js';
+	import { names } from './collections.js';
 	import { keepLabel } from './sign-out.js';
 	import { lostSentence } from './storage-lost.js';
 
-	// The kit's offline wiring inside a layout: it keeps the outbox draining, hands out sync for the Layout slot, asks
-	// before a sign-out that would leave changes behind, and offers a reload when the device's storage stopped.
+	// The kit's offline wiring inside a layout: it keeps the outbox draining, hands out sync for the Layout slot, shows
+	// the sync sheet over the page, asks before a sign-out that would leave changes behind, and offers a reload when the
+	// device's storage stopped.
 	// userId is the user the server rendered the page for; the (offline) pages have none.
 	let { sync = $bindable(), userId }: { sync?: Sync; userId?: string } = $props();
 
 	let keep = $state(0);
 	let asking = $state(false);
-	let opened: Offline | undefined;
+	let opened = $state.raw<Offline>();
+	let showing = $state(false);
+	let note = $state<string>();
 
 	async function signOut() {
 		if (!opened) return postSignOut();
@@ -31,6 +38,11 @@
 			keep = left;
 			asking = true;
 		}
+	}
+
+	function open(sentence?: string) {
+		note = sentence;
+		showing = true;
 	}
 
 	onMount(watchUpdates);
@@ -47,7 +59,7 @@
 				opened = o;
 				release = holdOutbox(o.outbox);
 				unsubscribe = o.outbox.status.subscribe((status) => {
-					sync = { status, href: '/offline/sync', signOut };
+					sync = { status, href: '/offline/sync', signOut, open };
 				});
 			},
 			() => undefined
@@ -57,6 +69,7 @@
 			unsubscribe?.();
 			release?.();
 			opened = undefined;
+			showing = false;
 			sync = undefined;
 		};
 	});
@@ -69,6 +82,19 @@
 		</Alert.Description>
 		<Button variant="outline" onclick={() => location.reload()}>Reload</Button>
 	</Alert.Root>
+{/if}
+
+{#if opened}
+	<SyncSheet
+		bind:open={showing}
+		outbox={opened.outbox}
+		store={opened.store}
+		{names}
+		{note}
+		updateReady={$updateReady || (sync?.status.reloadNeeded ?? false)}
+		updateHeld={$updateHeld}
+		onUpdate={applyUpdate}
+	/>
 {/if}
 
 <AlertDialog.Root bind:open={asking}>

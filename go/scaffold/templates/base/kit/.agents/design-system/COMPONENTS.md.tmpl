@@ -331,11 +331,12 @@ linked to single sign-on." and offers no link _(UX audit, 2026-12-23)_. `SsoOutc
 
 ## 19. SyncStatus
 
-`SyncStatus` (`status`, `href`, `deferSignIn`): the outbox's state of a tenant with offline screens, in the shell
-header (`DESIGN.md` §8.7). It is a link of 48 px, with an icon and one word, never colour alone: the ghost
+`SyncStatus` (`status`, `href`, `deferSignIn`, `onopen`): the outbox's state of a tenant with offline screens, in the
+shell header (`DESIGN.md` §8.7). It is a link of 48 px, with an icon and one word, never colour alone: the ghost
 `Button` while it says "Synced", else the outline one, whose border says that something waits, was not accepted or needs
-a sign-in _(UX audit, 2026-12-23)_; `status` is the offline library's `status` store value, and `href` is the sync page that opens `SyncSheet`
-(`PATTERNS.md` P15).
+a sign-in _(UX audit, 2026-12-23)_. `status` is the offline library's `status` store value, and `href` is the sync page
+that opens `SyncSheet` (`PATTERNS.md` P15). With `onopen` (the layout's `sync.open`) a plain click opens the sheet over
+the page, which keeps its place; the link stays for a new tab _(UX audit, 2026-12-23)_.
 
 | Word                  | When                                                       | Icon      |
 | --------------------- | ---------------------------------------------------------- | --------- |
@@ -347,5 +348,6 @@ a sign-in _(UX audit, 2026-12-23)_; `status` is the offline library's `status` s
 
 The rows are tried in this order. N is a number of rows of the sync sheet, so a thing sent in several parts is one
 _(UX audit, 2026-12-23)_. `deferSignIn` is a sentence: where a sign-in would navigate away from a screen in the
-middle of something, the tenant passes it, and the status shows "Sign in to sync" with that sentence under it and no
-link.
+middle of something, the tenant passes it. With `onopen` the status is then a button "Sign in to sync" of the same size, which
+opens the sheet with that sentence as its first line; no link leads to a sign-in until the tenant passes it no more
+_(UX audit, 2026-12-23)_. Without `onopen` the status shows "Sign in to sync" with that sentence under it and no link.

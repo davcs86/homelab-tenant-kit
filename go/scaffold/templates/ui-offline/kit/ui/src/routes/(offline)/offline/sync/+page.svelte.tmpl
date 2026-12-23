@@ -11,7 +11,7 @@
 		type Offline
 	} from '../../../../lib/offline/client.js';
 
-	// The sync sheet's page (PATTERNS P15): SyncStatus links here. Done goes back where the person came from.
+	// The sync sheet's page (PATTERNS P15): SyncStatus's address, in a new tab or without onopen. Done goes back.
 	let opened = $state<Offline>();
 	let open = $state(true);
 	let reloadNeeded = $state(false);

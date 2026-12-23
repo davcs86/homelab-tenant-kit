@@ -5,12 +5,22 @@
 	import LogInIcon from '@lucide/svelte/icons/log-in';
 	import WifiOffIcon from '@lucide/svelte/icons/wifi-off';
 	import type { OutboxStatus } from '../../offline/index.js';
-	import { buttonVariants } from '../button/index.js';
+	import { Button, buttonVariants } from '../button/index.js';
 
 	// The outbox's state in one word and a count, with an icon: never colour alone (DESIGN §1, principle 2). Its words:
 	// PATTERNS P15.
-	let { status, href, deferSignIn }: { status: OutboxStatus; href: string; deferSignIn?: string } =
-		$props();
+	let {
+		status,
+		href,
+		deferSignIn,
+		onopen
+	}: {
+		status: OutboxStatus;
+		href: string;
+		deferSignIn?: string;
+		/** Opens the sync sheet over the page, with a sentence to say first; a plain click calls it in place of the link. */
+		onopen?: (note?: string) => void;
+	} = $props();
 
 	// A thing sent in several parts is one: N is the rows of the sync sheet, where the status counts them.
 	const waiting = $derived(status.waitingRows ?? status.waiting);
@@ -40,10 +50,25 @@
 						? ClockIcon
 						: CheckIcon
 	);
+
+	function open(event: MouseEvent) {
+		if (!onopen || signIn || event.button !== 0) return;
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		onopen();
+	}
 </script>
 
 <span data-slot="sync-status" role="status" class="inline-flex min-w-0">
-	{#if signIn && deferSignIn}
+	{#if signIn && deferSignIn && onopen}
+		<Button
+			variant="outline"
+			class="min-w-0 shrink wrap-anywhere whitespace-normal"
+			onclick={() => onopen(deferSignIn)}
+		>
+			<Icon aria-hidden="true" />{word}
+		</Button>
+	{:else if signIn && deferSignIn}
 		<span
 			class="inline-flex flex-col gap-0.5 text-(length:--font-size-secondary-sm) text-foreground"
 		>
@@ -56,6 +81,7 @@
 		<!-- At 200 % text on a phone the word wraps rather than scroll the page sideways (DESIGN §2). -->
 		<a
 			href={signIn ? '/login' : href}
+			onclick={open}
 			class={buttonVariants({
 				variant: word === 'Synced' ? 'ghost' : 'outline',
 				class: 'min-w-0 shrink wrap-anywhere whitespace-normal'

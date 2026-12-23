@@ -14,6 +14,7 @@
 		outbox,
 		store,
 		names,
+		note,
 		updateReady,
 		updateHeld,
 		onUpdate
@@ -22,6 +23,8 @@
 		outbox: Outbox;
 		store: Store;
 		names: Record<string, string>;
+		/** What the status says when it opens the sheet: the sheet's first line. */
+		note?: string;
 		updateReady: boolean;
 		/** What to say in place of "Update ready", while the page runs something that a reload would end. */
 		updateHeld?: string;
@@ -37,7 +40,7 @@
 	let phase = $state<'loading' | 'ready' | 'failed'>('loading');
 	let confirming = $state<SyncRow>();
 	let confirmOpen = $state(false);
-	let note = $state<{ key: string; text: string }>();
+	let said = $state<{ key: string; text: string }>();
 	let title = $state<HTMLElement | null>(null);
 	let loads = 0;
 	let updating = $state(false);
@@ -109,22 +112,22 @@
 	}
 
 	async function copy(row: SyncRow): Promise<void> {
-		note = undefined;
+		said = undefined;
 		const ok = await Promise.resolve()
 			.then(() => navigator.clipboard.writeText(row.entries.map(details).join('\n\n')))
 			.then(() => true)
 			.catch(() => false);
-		note = { key: row.key, text: ok ? 'Copied' : "Couldn't copy" };
+		said = { key: row.key, text: ok ? 'Copied' : "Couldn't copy" };
 	}
 
 	async function discard(row: SyncRow): Promise<void> {
 		confirmOpen = false;
-		note = undefined;
+		said = undefined;
 		const done = await store
 			.discard({ ids: row.entries.map((e) => e.id) })
 			.then(() => true)
 			.catch(() => false);
-		if (!done) note = { key: row.key, text: "Couldn't discard" };
+		if (!done) said = { key: row.key, text: "Couldn't discard" };
 		await load();
 		// The row is gone, and with it the focus.
 		if (done) {
@@ -134,12 +137,12 @@
 	}
 
 	async function retry(row: SyncRow): Promise<void> {
-		note = undefined;
+		said = undefined;
 		let failed = false;
 		for (const e of row.entries) {
 			await outbox.retryStuck(e.id).catch(() => (failed = true));
 		}
-		if (failed) note = { key: row.key, text: "Couldn't try again" };
+		if (failed) said = { key: row.key, text: "Couldn't try again" };
 		await load();
 	}
 </script>
@@ -153,6 +156,9 @@
 				Changes saved on this phone and not yet sent.
 			</Sheet.Description>
 		</Sheet.Header>
+		{#if note}
+			<p class="text-(length:--font-size-body)">{note}</p>
+		{/if}
 		{#if status?.persisted === false}
 			<Alert.Root>
 				<Alert.Description>The browser may remove unsent changes</Alert.Description>
@@ -216,12 +222,12 @@
 									Discard
 								</Button>
 								<Button variant="outline" onclick={() => copy(row)}>Copy details</Button>
-								{#if note?.key === row.key}
+								{#if said?.key === row.key}
 									<span
 										role="status"
 										class="text-(length:--font-size-secondary-sm) text-muted-foreground"
 									>
-										{note.text}
+										{said.text}
 									</span>
 								{/if}
 							</div>

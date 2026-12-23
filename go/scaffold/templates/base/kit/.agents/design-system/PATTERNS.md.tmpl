@@ -172,10 +172,12 @@ role they need." then "Their account appears here after their first sign-in.", o
 
 For a tenant with `ui.offline`. A screen under the `(offline)` route group saves to the device first and sends later
 (`DESIGN.md` §8.2, second table; principle 4's exception for JavaScript). `SyncStatus` in the header (`COMPONENTS.md`
-§19) opens `SyncSheet` (`open` binds; `outbox`, `store`, `names`, `updateReady`, `updateHeld`, `onUpdate`), a sheet titled "Sync".
+§19) opens `SyncSheet` (`open` binds; `outbox`, `store`, `names`, `note`, `updateReady`, `updateHeld`, `onUpdate`), a sheet
+titled "Sync", over the page the person is on _(UX audit, 2026-12-23)_; its own page, `/offline/sync`, shows the same.
 
 | Part                  | Content                                                                                                                                                                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Note                  | what the status said when it opened the sheet (`note`), the first line: a deferred sign-in's sentence _(UX audit, 2026-12-23)_                                                                                                              |
 | Waiting entry         | the display name from `names` (the method's own name in words, "Archive ride", when it has none _(UX audit, 2026-12-23)_) and its age; no actions                                                                                           |
 | Group                 | entries that share a group, a state and a refusal are one row, and one in every count (the status, the question before signing out) _(UX audit, 2026-12-23)_; its actions act on all of them                                                |
 | Refused entry         | the refused sentence of `DESIGN.md` §8.2, then "Discard" and "Copy details"                                                                                                                                                                 |

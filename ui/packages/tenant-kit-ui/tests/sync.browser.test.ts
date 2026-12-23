@@ -77,6 +77,64 @@ describe('SyncStatus', () => {
 		await expectNoAxeViolations('component');
 	});
 
+	it('with onopen a plain click opens the sheet in place of the link; any other click is the browser’s (KIT-54)', async () => {
+		const onopen = vi.fn();
+		const screen = await renderInMain(SyncStatus, {
+			status: status({ waiting: 1 }),
+			href: '/offline/sync',
+			onopen
+		});
+		const el = screen.getByRole('link', { name: '1 waiting' }).element() as HTMLElement;
+		expect(el.getAttribute('href')).toBe('/offline/sync');
+		const click = (init: MouseEventInit = {}) => {
+			const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
+			// Whatever the status leaves to the browser goes nowhere in this test.
+			let left = true;
+			window.addEventListener(
+				'click',
+				(e) => {
+					left = !e.defaultPrevented;
+					e.preventDefault();
+				},
+				{ once: true }
+			);
+			el.dispatchEvent(event);
+			return left;
+		};
+		expect(click()).toBe(false);
+		expect(onopen).toHaveBeenCalledExactlyOnceWith();
+		for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }])
+			expect(click(init), JSON.stringify(init)).toBe(true);
+		expect(onopen).toHaveBeenCalledTimes(1);
+
+		await screen.rerender({ status: status({ state: 'sign_in', waiting: 1 }) });
+		await expect.element(screen.getByRole('link', { name: 'Sign in to sync' })).toBeVisible();
+		expect(el.getAttribute('href')).toBe('/login');
+		expect(click()).toBe(true);
+		expect(onopen).toHaveBeenCalledTimes(1);
+	});
+
+	it('a deferred sign-in keeps the size and the place of the status, and its sentence is in the sheet (KIT-55)', async () => {
+		const sentence = 'Sign in when you finish this ride.';
+		const onopen = vi.fn();
+		const props = { href: '/offline/sync', deferSignIn: sentence, onopen };
+		const screen = await renderInMain(SyncStatus, { ...props, status: status({ waiting: 2 }) });
+		const height = () =>
+			screen.getByRole('status').element().firstElementChild!.getBoundingClientRect().height;
+		await expect.element(screen.getByRole('link', { name: '2 waiting' })).toBeVisible();
+		const before = height();
+		await screen.rerender({ status: status({ state: 'sign_in', waiting: 2 }) });
+		const button = screen.getByRole('button', { name: 'Sign in to sync' });
+		await expect.element(button).toBeVisible();
+		expect(height()).toBe(before);
+		expect(button.element().querySelector('svg')).not.toBeNull();
+		await expect.element(screen.getByText(sentence)).not.toBeInTheDocument();
+		await expect.element(screen.getByRole('link')).not.toBeInTheDocument();
+		await button.click();
+		expect(onopen).toHaveBeenCalledExactlyOnceWith(sentence);
+		await expectNoAxeViolations('component');
+	});
+
 	it('keeps its link in the other states when sign-in is deferred', async () => {
 		const screen = await renderInMain(SyncStatus, {
 			status: status({ waiting: 1 }),
@@ -482,6 +540,30 @@ describe('SyncSheet', () => {
 		await screen.rerender({ updateReady: false, updateHeld });
 		await expect.element(update).not.toBeInTheDocument();
 		await expect.element(sheet.getByText(updateHeld)).not.toBeInTheDocument();
+	});
+
+	it('says what the status handed it before everything else (KIT-55)', async () => {
+		const { store, outbox } = fakes([entry({ id: 'a' })], status({ waiting: 1, persisted: false }));
+		const note = 'Sign in when you finish this ride.';
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			note,
+			updateReady: true,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		const line = sheet.getByText(note);
+		await expect.element(line).toBeVisible();
+		for (const later of [
+			sheet.getByText('The browser may remove unsent changes'),
+			sheet.getByRole('button', { name: 'Update ready' })
+		])
+			expect(
+				line.element().compareDocumentPosition(later.element()) & Node.DOCUMENT_POSITION_FOLLOWING
+			).toBeTruthy();
 	});
 
 	it('warns that the browser may remove unsent changes only when storage is not persisted', async () => {

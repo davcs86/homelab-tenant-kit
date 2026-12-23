@@ -36,7 +36,7 @@
 [[if .Offline]]
 <AppShell {appName} {entries} {drawer} onSignOut={sync?.signOut}>
 	{#snippet actions()}
-		{#if sync}<SyncStatus status={sync.status} href={sync.href} />{/if}
+		{#if sync}<SyncStatus status={sync.status} href={sync.href} onopen={sync.open} />{/if}
 	{/snippet}
 	{@render children()}
 </AppShell>

@@ -635,10 +635,24 @@ test('the identity cached for one person never opens their store on a page rende
 	await expect(page.getByLabel('Title')).toBeVisible();
 });
 
+test('the status opens the sync sheet over the page, which keeps its place and what is typed', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/items/new');
+	const title = newTitle();
+	await page.getByLabel('Title').fill(title);
+	await status(page, 'Synced').click();
+	const sheet = page.getByRole('dialog', { name: 'Sync' });
+	await expect(sheet.getByText('Nothing is waiting to be sent.')).toBeVisible();
+	await sheet.getByRole('button', { name: 'Done' }).click();
+	await expect(sheet).toHaveCount(0);
+	await expect(page).toHaveURL('/items/new');
+	await expect(page.getByLabel('Title')).toHaveValue(title);
+	await expect(status(page, 'Synced')).toBeFocused();
+});
+
 test('a change the API refuses is not accepted, and Discard removes it', async ({ page }) => {
 	await addRefused(page);
 	await status(page, '1 not accepted').click();
-	await expect(page).toHaveURL('/offline/sync');
 	await expect(page.getByText(/^This couldn't be saved to your account: /)).toHaveText(
 		/^This couldn't be saved to your account: .*title.*\. It's kept here until you discard it\.$/,
 		{ useInnerText: true }
@@ -698,6 +712,16 @@ test('signing out with a refused change asks first, and the change is still here
 	await dialog.getByRole('button', { name: 'Stay' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(status(page, '1 not accepted')).toBeVisible();
+	// On a phone the More sheet asks, and the question stands on it.
+	const size = page.viewportSize()!;
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.getByRole('button', { name: 'More' }).click();
+	const more = page.getByRole('dialog', { name: 'More' });
+	await more.getByRole('button', { name: 'Sign out' }).click();
+	await dialog.getByRole('button', { name: 'Stay' }).click();
+	await expect(more.getByRole('button', { name: 'Sign out' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await page.setViewportSize(size);
 	await signOut();
 	await dialog.getByRole('button', { name: 'Sign out and keep 1 change on this device' }).click();
 	await expect(page).toHaveURL(/\/login/);

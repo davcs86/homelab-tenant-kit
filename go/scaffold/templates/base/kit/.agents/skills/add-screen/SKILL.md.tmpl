@@ -71,8 +71,9 @@ the UI server's internal token, which would give a page open to the internet the
 see the visitor's address on an anonymous call; throttle such a page with the manifest's `rate_limits`.
 
 With `ui: {offline: true}` a fourth slot, `worker.ts`, holds worker code of your own, and the layout slot is also
-handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and the sign-out that keeps unsent changes. A screen that must work with no connection goes under
-`ui/src/routes/(offline)/`: the `add-offline-screen` skill.
+handed `sync`: the outbox's status for `SyncStatus`, the sync page's link, `open`, which shows the sync sheet over the
+page (pass it on as `onopen`), and the sign-out that keeps unsent changes. A screen that must work with no connection
+goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
 
 ## Steps
 

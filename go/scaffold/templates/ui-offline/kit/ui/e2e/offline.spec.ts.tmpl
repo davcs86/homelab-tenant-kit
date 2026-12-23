@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
 import { createServer } from 'vite';
 import { routePattern } from '../src/lib/offline/route-pattern';
 import { origin, person, signIn } from './env';
@@ -194,9 +194,9 @@ test('a newer worker waits, and the page reloads only after "Update ready"', asy
 	const marked = () => page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark);
 	expect(await marked(), 'the page reloaded on its own').toBe(1);
 
-	// Client-side to the sync sheet, so the mark stays until the person asks.
+	// The sheet over the page, or client-side the sheet's own page: the mark stays until the person asks.
 	await page.getByRole('link', { name: /^(Synced|\d+ waiting)/ }).click();
-	await expect(page).toHaveURL('/offline/sync');
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toBeVisible();
 	const update = page.getByRole('button', { name: 'Update ready' });
 	await expect(update).toBeVisible();
 	expect(await marked()).toBe(1);
@@ -305,6 +305,42 @@ test('an update whose reload the person stops lets the sheet close, and then ask
 	expect(asked, 'the new worker reloaded a page whose sheet was closed').toBe(1);
 });
 
+test('an update whose reload gets no answer is called off when the sheet closes', async ({ page, context }) => {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/account');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	await newerWorkerWaits(page);
+	await page.getByRole('link', { name: 'Synced' }).click();
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toBeVisible();
+	// A server that takes the page's request and does not answer.
+	const held: Route[] = [];
+	await context.route(new URL(page.url()).pathname, (route) => void held.push(route));
+	// The person asks, and presses Done once it can be pressed; in the page, because Playwright's own clicks wait for a
+	// navigation that has begun.
+	await page.evaluate(() => {
+		(window as unknown as { e2eMark: number }).e2eMark = 1;
+		const button = (name: string) =>
+			[...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+				(b) => b.textContent!.trim() === name
+			)!;
+		button('Update ready').click();
+		const press = setInterval(() => {
+			if (button('Update ready').disabled || button('Done').disabled) return;
+			clearInterval(press);
+			button('Done').click();
+		}, 100);
+	});
+	await expect.poll(() => held.length).toBe(1);
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toHaveCount(0, { timeout: 10_000 });
+	// The answer comes after all: the page that the person went on with stays.
+	await held[0].fulfill({ contentType: 'text/html', body: '<h1>Late</h1>' }).catch(() => undefined);
+	await page.waitForTimeout(1000);
+	expect(await page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark)).toBe(1);
+});
+
 test('"Update ready" shows for a worker that was already installing when the page first looked', async ({
 	page
 }) => {
@@ -330,7 +366,7 @@ test('"Update ready" shows for a worker that was already installing when the pag
 	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
 	await newerWorkerWaits(page);
 	await page.getByRole('link', { name: 'Synced' }).click();
-	await expect(page).toHaveURL('/offline/sync');
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Update ready' })).toBeVisible();
 });
 

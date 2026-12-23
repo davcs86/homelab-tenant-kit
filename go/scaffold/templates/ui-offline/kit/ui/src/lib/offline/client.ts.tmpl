@@ -22,8 +22,16 @@ export type Offline = { store: Store; outbox: Outbox; identity: Identity };
 /** No one has signed in on this device; signedOut when the server answered that this browser has no session. */
 export type NoIdentity = { reason: 'no_identity'; signedOut: boolean };
 
-/** What the kit's layouts hand the Layout slot once the page runs: the outbox's status and the sign-out to use. */
-export type Sync = { status: OutboxStatus; href: string; signOut: () => void };
+/**
+ * What the kit's layouts hand the Layout slot once the page runs: the outbox's status, its page, the sign-out to use,
+ * and open, which shows the sync sheet over the page with a sentence to say first (SyncStatus's onopen).
+ */
+export type Sync = {
+	status: OutboxStatus;
+	href: string;
+	signOut: () => void;
+	open: (note?: string) => void;
+};
 
 const OPEN_TIMEOUT_MS = 3_000;
 const TAKE_OVER_TIMEOUT_MS = 3_000;
