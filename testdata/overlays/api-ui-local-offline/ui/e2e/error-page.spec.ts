@@ -6,6 +6,9 @@ import { member, person, signIn } from './env';
 const heading = (page: Page, name: string) =>
 	page.getByRole('main').getByRole('heading', { level: 1, name });
 
+/** Waits until the device holds who is signed in, which the list of offline screens reads. */
+const identityCached = (page: Page) => expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+
 test('an unknown address and a page without permission are one Not found page, which leads home', async ({ page }) => {
 	await signIn(page, member);
 	for (const [path, status] of [
@@ -42,6 +45,7 @@ for (const status of [503, 504]) {
 test('a page opened without a connection says so, lists what still works, and Try again loads it', async ({ page, context }) => {
 	await signIn(page, person);
 	await page.goto('/account');
+	await identityCached(page);
 	await page.evaluate(() => Object.assign(window, { mark: 'kept' }));
 	await context.setOffline(true);
 	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Users' }).click();
@@ -65,7 +69,7 @@ test('a page opened without a connection says so, lists what still works, and Tr
 test('a list of offline screens leaves out those that the person may not open', async ({ page, context }) => {
 	await signIn(page, member);
 	await page.goto('/');
-	await page.waitForLoadState('networkidle');
+	await identityCached(page);
 	const list = page.getByRole('navigation', { name: 'Available offline' });
 	await context.setOffline(true);
 	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Account' }).click();
