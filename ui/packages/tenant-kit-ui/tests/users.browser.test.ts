@@ -652,7 +652,7 @@ describe('UsersScreen disable and enable', () => {
 		expect(said.elements()).toHaveLength(0);
 		await disable.click();
 		await expect.element(said).toMatchTextContent(/^test-told disabled/);
-		await said.getByRole('button', { name: 'Undo' }).click();
+		await said.getByRole('button', { name: 'Undo' }).dblClick();
 		expect(cb.onEnable).toHaveBeenCalledExactlyOnceWith('u8');
 		await expect.element(said.filter({ hasText: 'enabled' })).toBeVisible();
 	});

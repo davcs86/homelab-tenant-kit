@@ -226,6 +226,8 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
 		toast(message);
 		return;
 	}
+	// A leaving toast still takes a tap, and each tap would post.
+	let sent = false;
 	const undoIt = async () => {
 		const online = navigator.onLine;
 		const result = await postUndo(undo);
@@ -239,7 +241,11 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
 		}
 		toast(undo.message ?? 'Undone');
 	};
-	toast(message, { action: { label: undo.label ?? 'Undo', onClick: () => void undoIt() } });
+	const onClick = () => {
+		if (!sent) void undoIt();
+		sent = true;
+	};
+	toast(message, { action: { label: undo.label ?? 'Undo', onClick } });
 }
 
 /**

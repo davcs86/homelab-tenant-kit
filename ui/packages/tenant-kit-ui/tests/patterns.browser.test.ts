@@ -484,6 +484,28 @@ describe('DrawerHost and FormSheet', () => {
 			await vi.waitFor(() => expect(kit.refreshes).toBe(2));
 		});
 
+		it('two taps on Undo, or on Try again, post once', async () => {
+			kit.result = { type: 'redirect', status: 303, location: '/items' };
+			let posts = 0;
+			let status = 500;
+			answers(() => {
+				posts += 1;
+				return Response.json(
+					status === 200 ? { type: 'success', status } : { type: 'error', error: { status } },
+					{ status }
+				);
+			});
+			await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
+			await page.getByRole('button', { name: 'Undo' }).dblClick();
+			const again = page.getByRole('alert').getByRole('button', { name: 'Try again' });
+			await expect.element(again).toBeVisible();
+			expect(posts).toBe(1);
+			status = 200;
+			await again.dblClick();
+			await expect.element(page.getByText('Undone')).toBeVisible();
+			expect(posts).toBe(2);
+		});
+
 		it('a refused undo has no form to open again', async () => {
 			kit.result = { type: 'redirect', status: 303, location: '/items' };
 			answers(() => Response.json({ type: 'failure', status: 409 }, { status: 409 }));

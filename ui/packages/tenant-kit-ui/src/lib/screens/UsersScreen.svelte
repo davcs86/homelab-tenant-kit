@@ -228,11 +228,17 @@
 	}
 
 	function toggledToast(user: User, disabled: boolean, undo: boolean) {
-		if (undo) toast(said(user.username, disabled));
-		else
-			toast(said(user.username, disabled), {
-				action: { label: 'Undo', onClick: () => setDisabled(user, !disabled, true) }
-			});
+		if (undo) {
+			toast(said(user.username, disabled));
+			return;
+		}
+		// A leaving toast still takes a tap.
+		let undone = false;
+		const onClick = () => {
+			if (!undone) void setDisabled(user, !disabled, true);
+			undone = true;
+		};
+		toast(said(user.username, disabled), { action: { label: 'Undo', onClick } });
 	}
 
 	const said = (username: string, disabled: boolean) =>
