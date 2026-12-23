@@ -146,7 +146,7 @@
 	}
 
 	function revoke() {
-		if (!revoking) return;
+		if (busy || !revoking) return;
 		onRevoke(revoking.id);
 	}
 
@@ -351,7 +351,7 @@
 			</AlertDialog.Header>
 			{@render errorAlert(revokeError)}
 			<AlertDialog.Footer>
-				<Button variant="destructive" disabled={busy} onclick={revoke}>Revoke</Button>
+				<Button variant="destructive" aria-disabled={busy} onclick={revoke}>Revoke</Button>
 				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 			</AlertDialog.Footer>
 		</AlertDialog.Content>

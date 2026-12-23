@@ -235,17 +235,25 @@ describe('AccessTokensScreen', () => {
 
 	it('a failed revoke keeps the dialog open with the error; success closes it with a toast (KIT-34)', async () => {
 		await render(Toaster);
+		const onRevoke = vi.fn();
 		const screen = await renderInMain(AccessTokensScreen, {
 			tokens,
 			scopes,
 			onCreate: () => {},
-			onRevoke: () => {},
+			onRevoke,
 			onDismissCreated: () => {}
 		});
 		await screen.getByRole('button', { name: 'Revoke ci' }).click();
 		const dialog = screen.getByRole('alertdialog', { name: 'Revoke ci?' });
-		await dialog.getByRole('button', { name: 'Revoke' }).click();
-		await screen.rerender({ revokeError: 'The token could not be revoked.' });
+		const confirm = dialog.getByRole('button', { name: 'Revoke' });
+		await confirm.click();
+		// While it is revoked the button keeps the focus, and takes no second press.
+		await screen.rerender({ busy: true });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		await expect.element(confirm).toHaveFocus();
+		await userEvent.keyboard('{Enter}');
+		expect(onRevoke).toHaveBeenCalledOnce();
+		await screen.rerender({ busy: false, revokeError: 'The token could not be revoked.' });
 		await expect.element(dialog).toBeVisible();
 		await expect
 			.element(dialog.getByRole('alert'))

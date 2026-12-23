@@ -656,6 +656,80 @@ describe('UsersScreen disable and enable', () => {
 		expect(cb.onEnable).toHaveBeenCalledExactlyOnceWith('u8');
 		await expect.element(said.filter({ hasText: 'enabled' })).toBeVisible();
 	});
+	it('an Undo sent before the list has loaded tells nothing until its own answer', async () => {
+		await render(ToasterHarness);
+		const last = { id: 'u7', username: 'test-early', roles: ['admin'], disabled: false };
+		let answer: (stored: boolean) => void = () => {};
+		const onEnable = () => new Promise<boolean>((resolve) => (answer = resolve));
+		const cb = { ...callbacks(), onDisable: vi.fn().mockResolvedValue(true), onEnable };
+		const screen = await render(UsersScreen, { users: [last], roles, ...cb });
+		openRows();
+		await screen.getByRole('button', { name: 'Disable test-early' }).click();
+		const said = (words: string) => page.getByRole('listitem').filter({ hasText: words });
+		await said('test-early disabled').getByRole('button', { name: 'Undo' }).click();
+		// Still the list from before Disable, which already shows what the Undo asks for.
+		await screen.rerender({ users: [{ ...last }] });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(said('test-early enabled').elements()).toHaveLength(0);
+		answer(false);
+		await screen.rerender({ users: [{ ...last, disabled: true }] });
+		await screen.rerender({ users: [{ ...last }] });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(said('test-early enabled').elements()).toHaveLength(0);
+	});
+	it('the keyboard keeps its place: on the pressed button, and there again after Undo', async () => {
+		await render(ToasterHarness);
+		const last = { id: 'u6', username: 'test-keys', roles: ['admin'], disabled: false };
+		const cb = {
+			...callbacks(),
+			onDisable: vi.fn().mockResolvedValue(true),
+			onEnable: vi.fn().mockResolvedValue(true)
+		};
+		const screen = await render(UsersScreen, { users: [last], roles, ...cb });
+		openRows();
+		const change = async (disabled: boolean) => {
+			await screen.rerender({ busy: true });
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			await screen.rerender({ busy: false, users: [{ ...last, disabled }] });
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		};
+		(screen.getByRole('button', { name: 'Disable test-keys' }).element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+		await change(true);
+		const toggle = screen.getByRole('button', { name: 'Enable test-keys' });
+		await expect.element(toggle).toHaveFocus();
+
+		const said = page.getByRole('listitem').filter({ hasText: 'test-keys disabled' });
+		(said.getByRole('button', { name: 'Undo' }).element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+		await change(false);
+		await expect.element(said).not.toBeInTheDocument();
+		await expect.element(screen.getByRole('button', { name: 'Disable test-keys' })).toHaveFocus();
+	});
+	it('a role box and Unlink keep the focus while the change is saved, and take no second press', async () => {
+		const cb = { ...callbacks(), onUnlink: vi.fn() };
+		const screen = await renderOpen({ users: [{ ...users[0], sso: true }], roles, ...cb });
+		const pressTwice = async (target: HTMLElement, sent: { mock: { calls: unknown[] } }) => {
+			target.focus();
+			await userEvent.keyboard(' ');
+			await screen.rerender({ busy: true });
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(document.activeElement).toBe(target);
+			await userEvent.keyboard(' ');
+			expect(sent.mock.calls).toHaveLength(1);
+			await screen.rerender({ busy: false });
+		};
+		await screen.getByRole('button', { name: 'Edit roles for test-admin' }).click();
+		const box = page.getByRole('dialog').getByRole('checkbox', { name: 'viewer' });
+		await expect.element(box).toBeVisible();
+		await pressTwice(box.element() as HTMLElement, cb.onAssign);
+		await userEvent.keyboard('{Escape}');
+		await expect.element(box).not.toBeInTheDocument();
+		await screen.getByRole('button', { name: 'Unlink single sign-on for test-admin' }).click();
+		const unlink = page.getByRole('alertdialog').getByRole('button', { name: 'Unlink' });
+		await expect.element(unlink).toBeVisible();
+		await pressTwice(unlink.element() as HTMLElement, cb.onUnlink);
+	});
 	it('a refused disable makes no toast', async () => {
 		await render(ToasterHarness);
 		// A user no other test disables, so no earlier toast can stand in for this one.

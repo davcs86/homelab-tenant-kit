@@ -49,7 +49,7 @@
 {#if children}
 	<label
 		data-slot="checkbox-row"
-		class="flex min-h-(--target-min) items-center gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50"
+		class="flex min-h-(--target-min) items-center gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:opacity-50"
 	>
 		{@render box()}
 		<span class="min-w-0">{@render children()}</span>

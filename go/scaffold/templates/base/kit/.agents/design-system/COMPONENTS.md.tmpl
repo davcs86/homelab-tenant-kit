@@ -55,8 +55,8 @@ stable `aria-label` and a `title`.
 States: hover = the fill at 90 % (primary) or `--accent` fill (outline); active = same as hover; focus = global ring;
 disabled = `opacity: .5` (on a link, `aria-disabled`), still readable (never below 3:1 for the label); busy = label
 stays, no spinner replacing it (the label is the name), and `aria-busy="true"`: with `aria-disabled` where the submit is
-guarded against a second tap (`savedAs`, `once`), so the focus stays on the button, otherwise with `disabled`, as the
-sign-in and the password forms do _(UX audit, 2026-12-23)_. Icons are 16-20 px, `aria-hidden`.
+guarded against a second tap (`savedAs`, `once`, and what Users and Access tokens save at once), so the focus stays on
+the button, otherwise with `disabled`, as the sign-in and the password forms do _(UX audit, 2026-12-23)_. Icons are 16-20 px, `aria-hidden`.
 
 ## 2. Input, Select, Textarea, Label, field message
 
@@ -159,7 +159,7 @@ selector is a different control: two or three 44 px segments, radius 10, 1 px `-
 | Toast (svelte-sonner) | `role="status"`; `role="alert"` for a failure             | inverse surface (`--foreground` fill, `--background` text), radius 12, 14 px, menu shadow; at least 48 px high, and no full stop after a phrase _(UX audit, 2026-12-23)_; inset 12 px left and right, `bottom: 84px` in both layouts (clears the phone tab bar); centred on the window on a phone, with `bare` and while a sheet or a dialog is open, else from 768 px on the main column _(UX audit, 2026-12-23)_; **6 s**, or **9 s** for a failure that offers "Try again" (`toast.failure(message, { retry })`), or "Sign in" (`{ signIn: true }`); actions via the `toast` Button variant (44 px) |
 
 `Alert.alertVariants` and `Alert.AlertVariant` give the two looks to another element. `Toaster` is mounted once (the
-shell mounts it); `toast` is svelte-sonner's, with `failure` added, and clears the toast before it _(UX audit, 2026-12-23)_. An alert's own step (Sign in, Reload) is an `outline` Button under its text _(UX audit, 2026-12-23)_. A toast takes pointer events even while a sheet or
+shell mounts it); `toast` is svelte-sonner's, with `failure` added, and clears the toast before it _(UX audit, 2026-12-23)_. A toast's button leaves with it, and the focus goes back to where it was before _(UX audit, 2026-12-23)_. An alert's own step (Sign in, Reload) is an `outline` Button under its text _(UX audit, 2026-12-23)_. A toast takes pointer events even while a sheet or
 dialog holds the page (whose content then takes none), so its Undo can be tapped over an open sheet; the page behind
 stays out of reach. While it leaves, only its buttons take a tap: what lies under it and beside it can be tapped at once
 _(UX audit, 2026-12-23)_. `--toast-link` flips between themes on purpose; do not substitute `--primary`. `Spinner` is a labelled status (`label`, "Loading" by default) for a wait that has no

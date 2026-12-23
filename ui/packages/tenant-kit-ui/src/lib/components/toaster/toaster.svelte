@@ -8,6 +8,11 @@
 	let { ...restProps }: ToasterProps = $props();
 
 	const OFFSET = { bottom: 84, left: 12, right: 12 };
+
+	// A pressed button leaves with its toast, and the focus with it: it goes back to where it was before the toast.
+	let before: EventTarget | null = null;
+	const inside = (list: HTMLElement, target: EventTarget | null) =>
+		target instanceof Node && list.contains(target);
 </script>
 
 <Sonner
@@ -27,6 +32,14 @@
 			actionButton: buttonVariants({ variant: 'toast', class: 'ml-auto' }),
 			cancelButton: buttonVariants({ variant: 'toast' })
 		}
+	}}
+	onfocusin={(event) => {
+		if (!inside(event.currentTarget, event.relatedTarget)) before = event.relatedTarget;
+	}}
+	onclick={(event) => {
+		const pressed = event.target instanceof Element && event.target.closest('button');
+		if (pressed && inside(event.currentTarget, document.activeElement))
+			(before as HTMLElement | null)?.focus({ preventScroll: true });
 	}}
 	{...restProps}
 />

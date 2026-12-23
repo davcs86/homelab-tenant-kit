@@ -215,14 +215,16 @@
 
 	// Disable and Enable are direct (P2): no confirm; once the callback says the change is stored, or else the users
 	// prop shows it, a toast says so with Undo, the opposite change. An undo's own toast offers no further Undo.
-	let pending = $state.raw<{ id: string; disabled: boolean; undo: boolean } | null>(null);
+	type Change = { id: string; disabled: boolean; undo: boolean };
+	let pending = $state.raw<Change | null>(null);
+	let asked: Change | null = null;
 
 	async function setDisabled(user: User, disabled: boolean, undo = false) {
-		const change = (pending = { id: user.id, disabled, undo });
+		const change = (asked = { id: user.id, disabled, undo });
 		const stored = await (disabled ? onDisable : onEnable)(user.id);
-		if (typeof stored !== 'boolean') return;
-		if (pending === change) pending = null;
-		if (stored) toggledToast(user, disabled, undo);
+		if (stored === true) toggledToast(user, disabled, undo);
+		// Only now: the list from before the change can already show what an Undo asks for.
+		else if (stored !== false && asked === change) pending = change;
 	}
 
 	function toggledToast(user: User, disabled: boolean, undo: boolean) {
@@ -247,7 +249,7 @@
 
 	// A refused change makes no toast.
 	$effect(() => {
-		if (lockedOut || disableError || enableError) pending = null;
+		if (lockedOut || disableError || enableError) asked = pending = null;
 	});
 
 	const toggledUser = $derived(toggled ? users.find((u) => u.id === toggled.id) : undefined);
@@ -326,7 +328,7 @@
 		onsubmit={(e) => direct(e, user, disabled)}
 	>
 		<input type="hidden" name="id" value={user.id} />
-		<Button type="submit" variant="outline" size="sm" disabled={busy} aria-label={name}>
+		<Button type="submit" variant="outline" size="sm" aria-disabled={busy} aria-label={name}>
 			{label}
 		</Button>
 	</form>
@@ -395,11 +397,9 @@
 			</Button>
 		</form>
 	{/if}
-	{#if user.disabled}
-		{@render toggleForm(user, false, 'Enable', `Enable ${user.username}`)}
-	{:else}
-		{@render toggleForm(user, true, 'Disable', `Disable ${user.username}`)}
-	{/if}
+	<!-- One button whichever it says, so the focus stays on it. -->
+	{@const label = user.disabled ? 'Enable' : 'Disable'}
+	{@render toggleForm(user, !user.disabled, label, `${label} ${user.username}`)}
 {/snippet}
 
 {#snippet addUser()}
@@ -594,7 +594,7 @@
 				{#each roles as role (role)}
 					<Checkbox
 						checked={user.roles.includes(role)}
-						disabled={busy}
+						aria-disabled={busy}
 						onclick={(e) => toggleRole(e, user, role)}
 					>
 						{role}
@@ -683,7 +683,11 @@
 			</AlertDialog.Header>
 			{@render errorAlert([unlinkError, lockedOut ? LOCKED_OUT : undefined])}
 			<AlertDialog.Footer>
-				<Button variant="destructive" disabled={busy} onclick={() => onUnlink?.(user.id)}>
+				<Button
+					variant="destructive"
+					aria-disabled={busy}
+					onclick={() => busy || onUnlink?.(user.id)}
+				>
 					Unlink
 				</Button>
 				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
