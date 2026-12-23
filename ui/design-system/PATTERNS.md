@@ -200,9 +200,13 @@ titled "Sync", over the page the person is on _(UX audit, 2026-12-23)_; its own 
   browser that holds the new version back, and offers "Update ready" again if it still waits. Until then the sheet stays
   open, so nothing is typed that the reload would lose; where the page is still there after it, closing the sheet calls
   the update off. Only a tap reloads _(UX audit, 2026-12-23)_.
-- **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else; the sync page is
-  one of them.
-- **Offline shell notices:** "You are offline"; "Sign in needs a connection" when no one has signed in on the device.
+- **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else, in the same centred
+  card _(UX audit, 2026-12-23)_; the sync page is one of them.
+- **Offline shell notices** are cards outside the shell (`ErrorScreen` with a `notice`): "You are offline", "These screens
+  work without a connection.", the screens as rows of 48 px with their icon and a chevron, and "Try again"; "Sign in needs
+  a connection" when no one has signed in on the device, "Connect this device once to sign in." and "Try again"; "This
+  screen can't open here" when the device's storage does not open, the reason in the words below and "Reload"
+  _(UX audit, 2026-12-23)_.
   A list of the screens that work offline leaves out those that the signed-in person may not open; the page kept for
   whoever uses the device lists what everyone may open _(UX audit, 2026-12-23)_.
 - **The device's storage stopped** _(UX audit, 2026-12-23)_: the shell says why, with Reload: "This app was updated in

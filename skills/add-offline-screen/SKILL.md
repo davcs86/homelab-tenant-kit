@@ -24,7 +24,7 @@ it in a tenant generated without it: the kit's offline files import tenant files
 | Pages that work offline | `ui/src/routes/(offline)/<screen>/+page.svelte` | you |
 | The group's layout (client-rendered, the shell from the cached identity) and the sync page `/offline/sync` | `ui/src/routes/(offline)/+layout.svelte`, `+layout.ts`, `(offline)/offline/` | kit |
 | What the device keeps: collections, schema version and migration, the sync sheet's names, the applied handlers | `ui/src/lib/offline/collections.ts` | you |
-| The app's name on the device (web manifest) | `ui/src/lib/offline/app.ts` | you |
+| The app's name on the device, and `startUrl`, the page the installed app starts on (web manifest) | `ui/src/lib/offline/app.ts` | you |
 | The store and outbox, opened once per page | `ui/src/lib/offline/client.ts` (`offline()`) | kit |
 | JSON endpoints an offline page reads | `ui/src/routes/api/<name>/+server.ts` | you |
 | Worker code of your own (push messages, say); it must not answer `fetch` | `ui/src/lib/slots/worker.ts` | you |

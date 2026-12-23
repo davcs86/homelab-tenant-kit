@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { ErrorScreen, SENTENCES } from '../src/lib/index.js';
+import { ErrorScreen, navIcons, SENTENCES } from '../src/lib/index.js';
 import { expectNoAxeViolations } from './axe.js';
 
 const online = (value: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value);
@@ -81,7 +81,9 @@ describe('ErrorScreen (KIT-03)', () => {
 		}
 		// Without onRetry the link opens the address again, past the router.
 		const again = screen.getByRole('link', { name: 'Try again' });
-		await expect.element(again).toHaveAttribute('href', location.pathname + location.search);
+		expect((again.element() as HTMLAnchorElement).href).toBe(
+			new URL(location.pathname + location.search, location.origin).href
+		);
 		await expect.element(again).toHaveAttribute('data-sveltekit-reload');
 	});
 
@@ -115,6 +117,54 @@ describe('ErrorScreen (KIT-03)', () => {
 			.element(screen.getByRole('heading', { level: 1, name: 'Something went wrong' }))
 			.toBeVisible();
 		await expect.element(list).not.toBeInTheDocument();
+	});
+
+	it('a page with words of its own is the same card: its list, and one action with its own word (KIT-56)', async () => {
+		const screen = await render(ErrorScreen, {
+			appName: 'reports',
+			notice: { title: 'You are offline', text: 'These screens work without a connection.' },
+			entries: [
+				{ href: '/offline/sync', label: 'Sync' },
+				{ href: '/items', label: 'Items', icon: navIcons.home }
+			]
+		});
+		await expect
+			.element(screen.getByRole('main').getByRole('heading', { level: 1, name: 'You are offline' }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText('These screens work without a connection.'))
+			.toBeVisible();
+		expect(document.title).toBe('You are offline · reports');
+		const list = screen.getByRole('navigation', { name: 'Available offline' });
+		for (const [label, icons] of [
+			['Sync', 1],
+			['Items', 2]
+		] as const) {
+			const row = list.getByRole('link', { name: label, exact: true }).element();
+			expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(48);
+			// Its icon, or the dot that stands for one, and the chevron.
+			expect(row.querySelectorAll('svg')).toHaveLength(icons);
+			expect(row.firstElementChild!.getAttribute('aria-hidden')).toBe('true');
+		}
+		await expect.element(screen.getByRole('link', { name: 'Try again' })).toBeVisible();
+		await expectNoAxeViolations();
+
+		const onRetry = vi.fn();
+		await screen.rerender({
+			notice: {
+				title: "This screen can't open here",
+				text: 'Reload to sign in.',
+				action: 'Reload'
+			},
+			entries: [],
+			onRetry
+		});
+		await expect
+			.element(screen.getByRole('heading', { level: 1, name: "This screen can't open here" }))
+			.toBeVisible();
+		await screen.getByRole('link', { name: 'Reload' }).click();
+		expect(onRetry).toHaveBeenCalledOnce();
+		await expect.element(screen.getByRole('link', { name: 'Try again' })).not.toBeInTheDocument();
 	});
 
 	it('is one centred card, and at 390 px and 200 % text nothing scrolls sideways', async () => {

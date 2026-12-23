@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Alert, Button, navIcons, Spinner, type NavEntry } from '@hom3lab/tenant-kit-ui';
+	import { ErrorScreen, navIcons, Spinner, type NavEntry } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
-	import { left, offline, type Sync } from '../../lib/offline/client.js';
+	import { left, offline, storageLost, type Sync } from '../../lib/offline/client.js';
+	import { lostSentence } from '../../lib/offline/storage-lost.js';
 	import SyncHost from '../../lib/offline/SyncHost.svelte';
 	import Layout from '../../lib/slots/Layout.svelte';
 
@@ -52,18 +53,21 @@
 	</Layout>
 {:else if phase === 'loading'}
 	<main id="main" class="grid min-h-dvh place-items-center"><Spinner /></main>
+{:else if phase === 'no_identity'}
+	<ErrorScreen
+		{appName}
+		notice={{
+			title: 'Sign in needs a connection',
+			text: 'Connect this device once to sign in.'
+		}}
+	/>
 {:else}
-	<main id="main" class="mx-auto grid w-full max-w-xl gap-4 px-4 py-8">
-		{#if phase === 'no_identity'}
-			<h1 class="text-(length:--font-size-title) font-(--heading-weight)">
-				Sign in needs a connection
-			</h1>
-			<a href="/login" class="flex min-h-11 items-center font-semibold">Sign in</a>
-		{:else}
-			<Alert.Root variant="destructive">
-				<Alert.Description>This device's storage is not available to this app.</Alert.Description>
-			</Alert.Root>
-			<Button variant="outline" onclick={() => location.reload()}>Reload</Button>
-		{/if}
-	</main>
+	<ErrorScreen
+		{appName}
+		notice={{
+			title: "This screen can't open here",
+			text: lostSentence($storageLost || 'blocked'),
+			action: 'Reload'
+		}}
+	/>
 {/if}

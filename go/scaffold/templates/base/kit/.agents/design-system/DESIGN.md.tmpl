@@ -459,8 +459,9 @@ why (`lockedOut`).
 In a tenant with offline screens a status in the shell header says where the person's changes are, in one word and a
 count, with an icon, never colour alone (principle 2): "Synced", "N waiting", "Offline · N waiting", "Sign in to sync"
 or "N not accepted" (`SyncStatus`, `COMPONENTS.md` §19). It opens the sync sheet (`SyncSheet`, `PATTERNS.md` P15).
-Offline with nothing waiting reads "Synced": there is nothing to say. The offline shell's own notices are "You are
-offline" and "Sign in needs a connection".
+Offline with nothing waiting reads "Synced": there is nothing to say. The offline shell's own notices, each in the
+card of the pages outside the shell (`ErrorScreen`) with a sentence and one action, are "You are offline", "Sign in needs
+a connection" and, where the device's storage does not open, "This screen can't open here" _(UX audit, 2026-12-23)_.
 
 ## 9. Copy and voice
 

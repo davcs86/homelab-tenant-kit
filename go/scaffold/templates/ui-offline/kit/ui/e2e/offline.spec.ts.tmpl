@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
 import { createServer } from 'vite';
+import * as app from '../src/lib/offline/app';
 import { routePattern } from '../src/lib/offline/route-pattern';
 import { origin, person, signIn } from './env';
 
@@ -83,6 +84,7 @@ test.describe('with the network gone', () => {
 		await context.setOffline(true);
 		await page.goto('/account');
 		await expect(page.getByRole('heading', { level: 1, name: 'You are offline' })).toBeVisible();
+		await expect(page.getByText('These screens work without a connection.')).toBeVisible();
 		const patterns = offlinePatterns();
 		const nav = await navEntries();
 		const offline = [
@@ -104,6 +106,13 @@ test.describe('with the network gone', () => {
 		await links.first().click();
 		await expect(page).toHaveURL('/offline/sync');
 		await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+		// Try again asks for the address that the page stands in for.
+		await page.goto('/account');
+		await page.getByRole('link', { name: 'Try again' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'You are offline' })).toBeVisible();
+		await context.setOffline(false);
+		await page.getByRole('link', { name: 'Try again' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
 	});
 });
 
@@ -461,19 +470,47 @@ test('offline with no one signed in on the device, an (offline) page says sign-i
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Sign in needs a connection' })
 		).toBeVisible();
+		await expect(page.getByText('Connect this device once to sign in.')).toBeVisible();
 	} finally {
 		await context.setOffline(false);
 	}
+	await page.getByRole('link', { name: 'Try again' }).click();
+	await expect(page).toHaveURL('/login?next=%2Foffline%2Fsync');
+});
+
+test('an (offline) page whose storage does not open says why, with a title and Reload', async ({ page }) => {
+	await signIn(page, person);
+	await page.addInitScript(() => {
+		if (sessionStorage.getItem('e2e-blocked') === null) sessionStorage.setItem('e2e-blocked', '1');
+		if (sessionStorage.getItem('e2e-blocked') === '1')
+			indexedDB.open = () => {
+				throw new DOMException('blocked', 'SecurityError');
+			};
+	});
+	await page.goto('/offline/sync');
+	await expect(
+		page.getByRole('heading', { level: 1, name: "This screen can't open here" })
+	).toBeVisible();
+	await expect(page.getByText("This device's storage is not available to this app.")).toBeVisible();
+	await expect(page).toHaveTitle(`This screen can't open here · ${APP}`);
+	await page.evaluate(() => sessionStorage.setItem('e2e-blocked', '0'));
+	await page.getByRole('link', { name: 'Reload' }).click();
+	await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
 });
 
 test('the web manifest is JSON, standalone, with the three icons', async ({ request }) => {
 	const res = await request.get('/manifest.webmanifest');
 	expect(res.status()).toBe(200);
 	const manifest = (await res.json()) as {
+		id: string;
+		start_url: string;
 		display: string;
 		icons: { src: string; sizes: string; purpose?: string }[];
 	};
 	expect(manifest.display).toBe('standalone');
+	// The id stays when the app names another start address, so an installed app stays the same one.
+	expect(manifest.id).toBe('/');
+	expect(manifest.start_url).toBe((app as { startUrl?: string }).startUrl ?? '/');
 	expect(manifest.icons.map((i) => [i.src, i.sizes, i.purpose ?? 'any'])).toEqual([
 		['/icons/icon-192.png', '192x192', 'any'],
 		['/icons/icon-512.png', '512x512', 'any'],

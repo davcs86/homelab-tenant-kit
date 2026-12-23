@@ -1,22 +1,11 @@
 <script lang="ts">
+	import { ErrorScreen } from '@hom3lab/tenant-kit-ui';
+	import { appName } from '../../../lib/app.js';
 	import { offlineEntries } from '../../../lib/offline/entries.js';
 </script>
 
-<svelte:head>
-	<title>You are offline</title>
-</svelte:head>
-
-<main id="main" class="mx-auto grid w-full max-w-xl gap-4 px-4 py-8">
-	<h1 class="text-(length:--font-size-title) font-(--heading-weight)">You are offline</h1>
-	{#if $offlineEntries.length > 0}
-		<nav aria-label="Available offline">
-			<ul class="grid gap-1">
-				{#each $offlineEntries as entry (entry.href)}
-					<li>
-						<a href={entry.href} class="flex min-h-11 items-center font-semibold">{entry.label}</a>
-					</li>
-				{/each}
-			</ul>
-		</nav>
-	{/if}
-</main>
+<ErrorScreen
+	{appName}
+	notice={{ title: 'You are offline', text: 'These screens work without a connection.' }}
+	entries={$offlineEntries}
+/>
