@@ -27,12 +27,12 @@ The kit's parts:
   submits with `use:enhance={savedAs('Item added')}`: in a sheet a saved result closes it, refreshes the page under it
   and toasts the message, as a page it toasts it after the redirect _(UX audit, 2026-12-23)_; a refusal stays with the
   page's answer; a failure keeps every value (`failedSave`). `isEmbed`
-  says whether the page is in a sheet; `closeDrawer` closes it (Back), and is done once it has gone. `savedAs` also takes `SavedOptions`:
+  says whether the page is in a sheet; `closeDrawer` closes it (Back), and is done once it has gone _(UX audit, 2026-12-23)_. `savedAs` also takes `SavedOptions`:
   `{ message, after, inPlace, undo }`. `after` is `'close'` (the default, as with a string), `'follow'` (close and go
   where the action redirected, a fresh page) or `'stay'` (keep the sheet open with the form reset, to add another);
   `inPlace: true` skips the refresh of the page under the sheet, which shows the change itself; `undo` (`SavedUndo`:
   `action`, `data`, `label`, `message`) puts Undo in the toast (P2), which posts that action with that data, then
-  refreshes and toasts `message` ("Undone"); an Undo without an answer has no Try again, which could undo twice. Without JavaScript the action redirects to a page that shows `UndoAlert`
+  refreshes and toasts `message` ("Undone"); an Undo without an answer has no Try again, which could undo twice _(UX audit, 2026-12-23)_. Without JavaScript the action redirects to a page that shows `UndoAlert`
   (`message`, `action`, `data`): the saved sentence and an Undo form posting the same action. A post with JavaScript
   (it carries the header `x-sveltekit-action`) gets the plain redirect, so nothing is said twice. A form is sent once: a
   second tap while the first waits for its answer sends nothing. `once(submit)` is that part of `savedAs`, for a submit
@@ -99,7 +99,7 @@ the action that fills it), never a blank area.
 ## P6. Page states (every page)
 
 Normal, empty (an invitation), module off, not found (one page for unknown/no access/wrong role), can't reach the
-server (503, or 504 for no answer from it; session kept, "Try again"), loading (the shell and navigation render first; a page never blocks them).
+server (503, or 504 for no answer from it _(UX audit, 2026-12-23)_; session kept, "Try again"), loading (the shell and navigation render first; a page never blocks them).
 Pages outside the shell (sign in, set password, 404, 503) have their own copies of the states.
 
 ## P7. Authentication

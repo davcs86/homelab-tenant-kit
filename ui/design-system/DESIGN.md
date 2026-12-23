@@ -410,7 +410,7 @@ person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 ### 8.3 Page states
 
 Every page defines: **normal**, **empty**, **module off**, **not found** (one page for unknown, no grant and wrong
-role, never revealing existence), **can't reach the server** (503, and 504, no answer from it: session kept, "Try again"). Pages outside the shell
+role, never revealing existence), **can't reach the server** (503, and 504, no answer from it _(UX audit, 2026-12-23)_: session kept, "Try again"). Pages outside the shell
 have their own copies.
 
 ### 8.4 Authentication outcomes

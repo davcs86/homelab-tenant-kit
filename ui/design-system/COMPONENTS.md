@@ -181,7 +181,7 @@ system's sheet, or `right`, a full-height panel for a wide screen), `Sheet.Heade
 | Footer  | `Sheet.Footer`, a `FormActions` row: Done/Save (56, primary) and Cancel (56, outline). Side by side while both labels fit, each at least 150 px; otherwise on two lines _(UX audit, 2026-12-23)_ |
 
 Opening moves focus to the first field (or the title when no field). The trigger keeps its name. A failed save keeps
-the sheet open with an Alert at the top of the content; `FormFrame` as a page shows the same Alert above its form.
+the sheet open with an Alert at the top of the content; `FormFrame` as a page shows the same Alert above its form _(UX audit, 2026-12-23)_.
 
 ### Sheet-first routing
 
