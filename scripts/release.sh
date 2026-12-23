@@ -120,14 +120,21 @@ case "${1:-}" in
     state="$(image_state "$2")"
     if [ "$state" = absent ]; then
       [ "$(git rev-parse HEAD)" = "$sha" ] || fail "the image would be built from $(git rev-parse HEAD), not $sha"
-      # No docker-pull.sh here: with the base images pulled into the daemon first, the push to ghcr.io ends in
-      # "unknown blob" (v1.6.0, twice). The build pulls them itself, as it did for every release that was pushed.
       "$here/retry-on-go-network.sh" -- docker build -f codegen/Dockerfile --label "org.opencontainers.image.revision=${sha}" -t "$2" .
     fi
     # A pushed tag is never overwritten, so the image lints this commit's proto before it is pushed.
     docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" "$2" lint || fail "$2 fails lint on this commit; this step pushed nothing"
     if [ "$state" = absent ]; then
-      docker push "$2"
+      # ghcr.io can answer 404 for a layer it has just accepted; the client ends in "unknown blob". Layers already
+      # accepted stay, so a repeated push goes further. Any other failure is not retried.
+      attempt=1
+      push_log="$(mktemp)"
+      until docker push "$2" 2>&1 | tee "$push_log"; do
+        if ! grep -q 'unknown blob' "$push_log" || [ "$attempt" -ge 5 ]; then fail "docker push $2 failed on attempt $attempt"; fi
+        note "codegen image: push attempt $attempt ended in unknown blob, retrying"
+        attempt=$((attempt + 1))
+        sleep "${RELEASE_PUSH_PAUSE:-15}"
+      done
       note "codegen image: lint passed, pushed $(docker inspect --format '{{index .RepoDigests 0}}' "$2")"
     else
       note "codegen image: $(docker inspect --format '{{index .RepoDigests 0}}' "$2") already holds $sha and passes lint, skipped"
