@@ -87,6 +87,19 @@
   sheets over their own pages, sizes and colours come from the kit's components and tokens, and a change is done when
   `pnpm check` and `pnpm test:e2e` pass (axe in light and dark at 390, 980 and 1280 px, targets, the palette, the shell
   and the no-js project).
+- A list's own sheet (v1.7.0): the package opens it, with `DrawerHost` (the `add-screen` skill, step 4). Replace what an
+  older version of the skill had you copy; `tenantkit check` and `upgrade` name the files that may hold it:
+  - the click handler with `preloadData`, the sheet's data in `page.state` and the `FormSheet` around the form page: one
+    `<DrawerHost routes={...} />` on the list, and plain links with `data-drawer`;
+  - `savedInSheet`, or a submit function of your own: `savedAs('...')`; one that must stay is wrapped in `once` and
+    words a failed answer with `saveFailure`;
+  - a key made for each opening: a hidden field named `idempotency-key`, whose value `once` renews;
+  - your own `fetch` of an action: `postAction`; your own load after a change: `loadAgain()`, or `loadAgain(load)` in a
+    sheet or form page with a list of its own;
+  - an alert of your own for the action's `message`: `<FormFrame answer={form}>`.
+- With JavaScript an action's address ends in `tk-person=...`, by which the server refuses a save for somebody else than
+  the page was opened for. A test of yours that intercepts an exact address, such as `**/items/new?/create`, needs a `*`
+  at its end.
 - `ui/pnpm-lock.yaml` is yours: run `pnpm install` in `ui/` once and commit it; CI and the image install from it
   with `--frozen-lockfile`. `tenantkit upgrade` moves the two kit packages in `ui/package.json` to the kit version.
   An upgrade that renames the session cookie (to `__Host-[[.Name]]_session`, from `__Secure-`) signs everyone out once.
