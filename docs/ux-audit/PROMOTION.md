@@ -33,7 +33,7 @@ buttons and links:
 |---|---|---|---|---|---|
 | [K1](#k1) | Lists are rows in a card | screens, component | critical | 6 | commsgun, glpbuddy, happybabytracker, trackstand |
 | [K8](#k8) | Every outcome is told | pattern, screens | critical | 7 | commsgun, glpbuddy, happybabytracker, trackstand |
-| [K13](#k13) | Offline screens that explain themselves | component, generated files | critical | 9 | trackstand |
+| [K13](#k13) | Offline screens that explain themselves | component, generated files | critical | 10 | trackstand |
 | [K2](#k2) | Error pages | component, starter files | major | 1 | commsgun, glpbuddy, happybabytracker, trackstand |
 | [K3](#k3) | Navigation that says where you are | component, generated layout | major | 5 | commsgun, glpbuddy, happybabytracker, trackstand |
 | [K4](#k4) | One page layout | component, screens | major | 4 | commsgun, glpbuddy, happybabytracker, trackstand |
@@ -119,6 +119,7 @@ A question stands above the sheet that asked it. A storage failure is told once,
 | [KIT-51](README.md#kit-51) A question asked from the More sheet opens behind it | critical | open | trackstand [TS-43](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-43) |
 | [KIT-52](README.md#kit-52) A failure of the device's storage is explained by a cause that is not true | major | open | trackstand [TS-47](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-47) |
 | [KIT-57](README.md#kit-57) Update ready reloads the page in the middle of something | major | open | trackstand [TS-67](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-67), [TS-75](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-75) |
+| [KIT-68](README.md#kit-68) Update ready can do nothing at all on a busy device | major | open | - |
 | [KIT-53](README.md#kit-53) The sync status touches the page's own button | minor | open | trackstand [TS-52](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-52) |
 | [KIT-54](README.md#kit-54) The sync status leaves the page to open a sheet over nothing | minor | open | trackstand [TS-53](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-53) |
 | [KIT-55](README.md#kit-55) "Sign in to sync" moves the page down in the middle of something | minor | open | trackstand [TS-56](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-56) |

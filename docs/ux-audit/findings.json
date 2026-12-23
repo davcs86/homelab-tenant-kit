@@ -843,13 +843,13 @@
      "phone-390-dark",
      "tablet-768-light"
     ],
+    "admin-users-err-roles": [
+     "desktop-1280-light"
+    ],
     "admin-users-err-unreachable": [
      "phone-390-light",
      "phone-390-dark",
      "tablet-768-light"
-    ],
-    "admin-users-err-roles": [
-     "desktop-1280-light"
     ]
    },
    "same_as": [],
@@ -876,11 +876,11 @@
      "phone-390-dark",
      "phone-360-light"
     ],
-    "tokens-revoked": [
+    "tokens-revoke-err": [
      "phone-390-light",
      "phone-390-dark"
     ],
-    "tokens-revoke-err": [
+    "tokens-revoked": [
      "phone-390-light",
      "phone-390-dark"
     ]
@@ -922,12 +922,13 @@
      "desktop-1280-light",
      "desktop-1920-light"
     ],
-    "tokens-list": [
+    "more-sheet": "all",
+    "admin-users": [
      "tablet-768-light",
      "desktop-1280-light",
      "desktop-1920-light"
     ],
-    "admin-users": [
+    "admin-users-add-page": [
      "tablet-768-light",
      "desktop-1280-light",
      "desktop-1920-light"
@@ -942,81 +943,12 @@
      "desktop-1280-light",
      "desktop-1920-light"
     ],
-    "admin-users-add-page": [
+    "tokens-list": [
      "tablet-768-light",
      "desktop-1280-light",
      "desktop-1920-light"
     ],
-    "more-sheet": "all",
-    "admin-users-toast-added": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "tokens-created": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-toast-disabled": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-err-unreachable": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-password-err": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
     "account-err-current": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-toast-password": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-add-err-failed": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "tokens-new-err-blank": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "tokens-revoked": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "account-saved": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-toast-unlinked": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-err-lockout": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-relink-err": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-err-roles": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-add-err-mismatch": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-add-page-err-failed": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-toast-undone": [
      "tablet-768-light",
      "desktop-1280-light"
     ],
@@ -1024,11 +956,7 @@
      "tablet-768-light",
      "desktop-1280-light"
     ],
-    "account-sso-linked": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "tokens-revoke-err": [
+    "account-saved": [
      "tablet-768-light",
      "desktop-1280-light"
     ],
@@ -1036,7 +964,79 @@
      "tablet-768-light",
      "desktop-1280-light"
     ],
+    "account-sso-linked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-disabled": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-undone": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-added": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-unlinked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-password": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-lockout": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-roles": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-unreachable": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
     "admin-users-add-err-taken": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-mismatch": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-failed": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-page-err-failed": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-password-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-relink-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-new-err-blank": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-created": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-revoke-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-revoked": [
      "tablet-768-light",
      "desktop-1280-light"
     ]
@@ -1067,6 +1067,7 @@
      "desktop-1280-dark",
      "desktop-1920-light"
     ],
+    "more-sheet": "all",
     "theme-sheet": [
      "tablet-768-light",
      "desktop-1280-light",
@@ -1259,80 +1260,7 @@
      "desktop-1280-dark",
      "desktop-1920-light"
     ],
-    "more-sheet": "all",
-    "admin-users-toast-added": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "tokens-created": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "records-toast-saved": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-toast-disabled": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-err-unreachable": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-password-err": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
     "account-err-current": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-toast-password": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-add-err-failed": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "tokens-new-err-blank": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "tokens-revoked": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "account-saved": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-toast-unlinked": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-err-lockout": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-relink-err": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-err-roles": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-add-err-mismatch": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-add-page-err-failed": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "admin-users-toast-undone": [
      "tablet-768-light",
      "desktop-1280-light"
     ],
@@ -1340,11 +1268,7 @@
      "tablet-768-light",
      "desktop-1280-light"
     ],
-    "account-sso-linked": [
-     "tablet-768-light",
-     "desktop-1280-light"
-    ],
-    "tokens-revoke-err": [
+    "account-saved": [
      "tablet-768-light",
      "desktop-1280-light"
     ],
@@ -1352,7 +1276,83 @@
      "tablet-768-light",
      "desktop-1280-light"
     ],
+    "account-sso-linked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-disabled": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-undone": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-added": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-unlinked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-password": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-lockout": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-roles": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-unreachable": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
     "admin-users-add-err-taken": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-mismatch": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-failed": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-page-err-failed": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-password-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-relink-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-new-err-blank": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-created": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-revoke-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-revoked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "records-toast-saved": [
      "tablet-768-light",
      "desktop-1280-light"
     ]
@@ -1368,10 +1368,20 @@
    "title": "Kit pages do not follow the two-column decision or the 720 px cap",
    "evidence": "Between 768 and 1279 px DESIGN 2 caps a list at 720 px: at 1024 px Users is 767 px wide. From 1280 px section 2.1 (owner decision) asks for a centred 920 px block of two 448 px columns, task left, context right, forms included. Users, Roles and Access tokens run the full 1023 px (1663 px at 1920), Account is one 448 px column against the left edge, and the form pages stretch each field to 920 px instead of keeping them in the left column. The Items sample is capped at 720 px but its button is not, so \"Add item\" stands 300 px past the list.",
    "why": "The eye has to travel across blank space to match a person with an action. Tenants inherit no width from the shell, so each invents its own.",
-   "fix": "A Page component with the block built in: one column to 1279 px (720, or 448 for a form), then 448 + 24 + 448 centred, with Page.Main and Page.Aside; the title row spans both, and so does any other child of Page: controls, an alert, a table. FormFrame keeps its 920 px block and offers the same two columns: a form without optional fields uses the left one only, one with its own grid keeps it. Column map: Users, Roles and Access tokens left, their note right; Account: roles and password left, single sign-on and the tenant's sections right; Add user: username and passwords left, Roles right, buttons last on the left. A right column with little in it is accepted by 2.1. A tenant's section may name its column (`column: 'main'` in account-sections; right without it), because an approved design can have it on the left.",
+   "fix": "A Page component with the block built in: one column to 1279 px (720, or 448 for a form), then 448 + 24 + 448 centred, with Page.Main and Page.Aside; the title row spans both, and so does any other child of Page: controls, an alert, a table. FormFrame keeps its 920 px block and offers the same two columns: a form without optional fields uses the left one only, one with its own grid keeps it. Column map: Users left, its note under the title as P14 has it (owner decision, 2026-12-17); Roles and Access tokens left, their note right; Account: roles and password left, single sign-on and the tenant's sections right; Add user: username and passwords left, Roles right, buttons last on the left. A right column with little in it is accepted by 2.1. A tenant's section may name its column (`column: 'main'` in account-sections; right without it), because an approved design can have it on the left.",
    "code": "ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:153; ui/packages/tenant-kit-ui/src/lib/patterns/FormFrame.svelte",
    "where": {
+    "account": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
     "admin-users": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-add-page": [
      "desktop-1280-light",
      "desktop-1280-dark",
      "desktop-1920-light"
@@ -1381,22 +1391,12 @@
      "desktop-1280-dark",
      "desktop-1920-light"
     ],
-    "tokens-list": [
-     "desktop-1280-light",
-     "desktop-1280-dark",
-     "desktop-1920-light"
-    ],
     "tokens": [
      "desktop-1280-light",
      "desktop-1280-dark",
      "desktop-1920-light"
     ],
-    "account": [
-     "desktop-1280-light",
-     "desktop-1280-dark",
-     "desktop-1920-light"
-    ],
-    "admin-users-add-page": [
+    "tokens-list": [
      "desktop-1280-light",
      "desktop-1280-dark",
      "desktop-1920-light"
@@ -1426,15 +1426,6 @@
     "account-sso-linked": [
      "desktop-1280-light"
     ],
-    "admin-users-add-page-err-failed": [
-     "desktop-1280-light"
-    ],
-    "tokens-revoked": [
-     "desktop-1280-light"
-    ],
-    "records-toast-saved": [
-     "desktop-1280-light"
-    ],
     "admin-users-toast-disabled": [
      "desktop-1280-light"
     ],
@@ -1454,6 +1445,15 @@
      "desktop-1280-light"
     ],
     "admin-users-err-unreachable": [
+     "desktop-1280-light"
+    ],
+    "admin-users-add-page-err-failed": [
+     "desktop-1280-light"
+    ],
+    "tokens-revoked": [
+     "desktop-1280-light"
+    ],
+    "records-toast-saved": [
      "desktop-1280-light"
     ]
    },
@@ -1499,8 +1499,8 @@
    "fix": "Without a grantable scope the page has no \"Create token\" and its empty state says why: \"No access tokens\", \"Your roles give no access that a token could carry. Ask an administrator for a role.\"",
    "code": "go/scaffold/templates/ui/kit/ui/src/routes/(app)/account/tokens/new/+page.svelte.tmpl",
    "where": {
-    "tokens-new-no-scopes": "all",
-    "tokens": "all"
+    "tokens": "all",
+    "tokens-new-no-scopes": "all"
    },
    "same_as": [],
    "status": "open"
@@ -1553,11 +1553,11 @@
     "login-refused": "all",
     "login-err-unreachable": "all",
     "login-err-rate": "all",
+    "account-err-mismatch": "all",
     "admin-users-err-unreachable": [
      "desktop-1280-light"
     ],
-    "tokens-revoke-err": "all",
-    "account-err-mismatch": "all"
+    "tokens-revoke-err": "all"
    },
    "same_as": [],
    "status": "open"
@@ -1577,9 +1577,9 @@
     "admin-users-add-page": "all",
     "admin-users-add-refused": "all",
     "admin-users-password": "all",
+    "tokens": "all",
     "tokens-new": "all",
     "tokens-new-no-scopes": "all",
-    "tokens": "all",
     "tokens-list": "all",
     "admin-users-add-err-taken": "all",
     "admin-users-add-err-mismatch": "all",
@@ -1857,8 +1857,8 @@
    "code": "ui/packages/tenant-kit-ui/src/lib/components/page-header/page-header.svelte",
    "where": {
     "admin-users": "all",
-    "tokens-list": "all",
     "tokens": "all",
+    "tokens-list": "all",
     "records": [
      "phone-390-light",
      "phone-390-dark",
@@ -1947,11 +1947,11 @@
    "fix": "The Fieldset of KIT-35 draws every group's legend in the label style; RadioGroup uses it. ThemeSheet hides its legend, which repeats the title. Changes COMPONENTS section 3.",
    "code": "ui/packages/tenant-kit-ui/src/lib/components/radio-group/radio-group.svelte",
    "where": {
+    "theme-sheet": "all",
     "tokens-new": "all",
     "tokens-new-no-scopes": "all",
-    "records-edit": "all",
-    "theme-sheet": "all",
     "gallery-choices": "all",
+    "records-edit": "all",
     "tokens-new-err-blank": "all"
    },
    "same_as": [],
@@ -2283,10 +2283,10 @@
    "fix": "A role gets a description of one line in api/acl/roles.yaml, an additive field on tenantkit.identity.v1.Role, and it is shown under the name in the Roles sheet, in Add user and on the Roles page.",
    "code": "go/acl/roles.go; proto/tenantkit/identity/v1/admin.proto; ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte",
    "where": {
-    "admin-users-roles": "all",
     "admin-users-add": "all",
     "admin-users-add-page": "all",
-    "admin-users-add-refused": "all"
+    "admin-users-add-refused": "all",
+    "admin-users-roles": "all"
    },
    "same_as": [],
    "status": "deferred",
@@ -2327,8 +2327,8 @@
    "fix": "Toasts \"{name} revoked\" and \"Password changed\". savedAs toasts after the redirect when it runs on a page. Without JavaScript (a post without the header x-sveltekit-action, which every enhanced post carries) the redirect says which save it was (?saved=added, a fixed list, never text from the address) and Users shows that sentence as it does for Unlink; a post with JavaScript gets the plain redirect, so nothing is said twice. Change password keeps its line in the page without JavaScript, and Access tokens gets one for Revoke, whose answer it ignores today. A sheet that cannot open because the request failed or the server answered 500 or more, keeps the page and says so in a toast with Try again, in the sentences of KIT-11: DrawerHost serves every link of the page and has no place beside one. Today it goes to the address, which shows an error page (glpbuddy GB-04). A redirect, a 403 and a 404 are still followed.",
    "code": "ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts (savedAs); ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte, AccessTokensScreen.svelte, AccountScreen.svelte; go/scaffold/templates/ui*/kit/ui/src/routes/(app)/admin/users (page, new, [id]/password, [id]/relink), account/tokens; ui/packages/tenant-kit-ui/src/lib/patterns/DrawerHost.svelte:31",
    "where": {
-    "tokens-revoked": "all",
-    "account-saved": "all"
+    "account-saved": "all",
+    "tokens-revoked": "all"
    },
    "same_as": [],
    "status": "open"
@@ -2344,10 +2344,10 @@
    "fix": "The three pages return the field with the message. \"That username is already taken\" under Username; the subject message under New subject; \"Choose at least one scope\" under the boxes of Scopes, in a new Fieldset component (legend, controls, hint and message, aria-describedby on the fieldset). An alert stays for what no field caused. A fieldset cannot take focus, so for Scopes the focus and the link of the summary go to its first checkbox. The package gets a NativeSelect in the same step, with the refused state of Input: COMPONENTS 2 leaves it to its first user, and all four tenants have styled one by hand, one of them without that state (happybabytracker HB-63).",
    "code": "go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.server.ts.tmpl:62; tokens/new; relink",
    "where": {
-    "admin-users-add-err-taken": "all",
-    "tokens-new-err-blank": "all",
     "tokens-new-no-scopes": "all",
-    "admin-users-relink-err": "all"
+    "admin-users-add-err-taken": "all",
+    "admin-users-relink-err": "all",
+    "tokens-new-err-blank": "all"
    },
    "same_as": [],
    "status": "open"
@@ -2380,12 +2380,12 @@
    "fix": "\"Repeat the password\" where there is one password, \"Repeat the new password\" where there is a current one. \"Sign in with single sign-on\" on the sign-in button.",
    "code": "ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte; ui/packages/tenant-kit-ui/src/lib/screens/LoginScreen.svelte:75",
    "where": {
-    "set-password": "all",
-    "admin-users-add": "all",
-    "admin-users-password": "all",
-    "account": "all",
     "login": "all",
     "login-refused": "all",
+    "account": "all",
+    "admin-users-add": "all",
+    "admin-users-password": "all",
+    "set-password": "all",
     "login-err-unreachable": "all",
     "login-err-sso": "all",
     "login-err-rate": "all"
@@ -2436,13 +2436,13 @@
    "fix": "A toast of one phrase has no full stop; the fixed failure sentences keep theirs. One minimum height, 48 px. One toast at a time: the package exports a toast that clears the one before, which the kit's own code does by hand and two tenants forget.",
    "code": "ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte; ui/packages/tenant-kit-ui/src/lib/components/toaster/toaster.svelte",
    "where": {
+    "gallery-toast": "all",
     "admin-users-toast-disabled": "all",
     "admin-users-toast-undone": "all",
     "admin-users-toast-added": "all",
     "admin-users-toast-unlinked": "all",
     "admin-users-toast-password": "all",
-    "records-toast-saved": "all",
-    "gallery-toast": "all"
+    "records-toast-saved": "all"
    },
    "same_as": [],
    "status": "open"
@@ -2474,10 +2474,10 @@
    "fix": "Titles and descriptions of Dialog, AlertDialog and Sheet wrap anywhere, the content grid has a zero minimum width, and the sheet header does not shrink (the panel squeezes it below its own content today).",
    "code": "ui/packages/tenant-kit-ui/src/lib/components/alert-dialog/alert-dialog-content.svelte; ui/packages/tenant-kit-ui/src/lib/components/sheet/sheet-title.svelte; ui/packages/tenant-kit-ui/src/lib/components/sheet/sheet-header.svelte",
    "where": {
-    "admin-users-unlink": [
+    "admin-users-relink": [
      "phone-390-text200"
     ],
-    "admin-users-relink": [
+    "admin-users-unlink": [
      "phone-390-text200"
     ]
    },
@@ -2496,8 +2496,8 @@
    "code": "ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte:63; go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl:72",
    "where": {
     "admin-users-add-refused": "all",
-    "admin-users-password-err": "all",
-    "form-refused": "all"
+    "form-refused": "all",
+    "admin-users-password-err": "all"
    },
    "same_as": [],
    "status": "open"
@@ -2513,9 +2513,9 @@
    "fix": "type=\"date\" in the sample's two forms, with the refusal \"Enter a date\".",
    "code": "testdata/reference/overlay/ui/src/routes/(app)/reference/form/+page.svelte:58",
    "where": {
+    "records-edit": "all",
     "form": "all",
-    "form-refused": "all",
-    "records-edit": "all"
+    "form-refused": "all"
    },
    "same_as": [],
    "status": "open"
@@ -2563,9 +2563,9 @@
    "code": "go/scaffold/templates/ui-sso/kit/ui/src/routes/(app)/admin/users/[id]/relink/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/screens/RolesScreen.svelte",
    "where": {
     "admin-users-relink": "all",
-    "admin-users-relink-err": "all",
     "admin-roles": "all",
     "tokens-new": "all",
+    "admin-users-relink-err": "all",
     "tokens-new-err-blank": "all"
    },
    "same_as": [],
@@ -2635,9 +2635,9 @@
    "code": "go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte; ui/packages/tenant-kit-ui/src/lib/screens/AccountScreen.svelte; ui/packages/tenant-kit-ui/src/lib/components/form-error-summary/form-error-summary.svelte",
    "where": {
     "admin-users-add-refused": "all",
+    "account-err-mismatch": "all",
     "admin-users-add-err-mismatch": "all",
-    "admin-users-password-err": "all",
-    "account-err-mismatch": "all"
+    "admin-users-password-err": "all"
    },
    "same_as": [],
    "status": "open"
@@ -2825,13 +2825,13 @@
    "fix": "savedAs cancels a submit while the same form waits for an answer, and marks the button that sent it with aria-busy and aria-disabled, its label unchanged. aria-disabled and not disabled: Button draws both the same, the guard already stops the second request, and the focus stays where it is. COMPONENTS 1 says: aria-busy, with aria-disabled where the submit is guarded (savedAs, once), otherwise disabled, as the sign-in and the password forms do. The guard ends with the answer, and also when the submit is cancelled or aborted, because SvelteKit does not call back then. It is exported as `once(submit)` for a helper that does not use savedAs. A page with a submit of its own around savedAs (New access token, Add user) wraps that submit in `once`, because savedAs sees an answer only if the page passes it on; the inner guard recognises the same submission by its controller and does not stop it. The add-screen skill gives out a savedInSheet without a guard, which glpbuddy copied: it uses `once`. A double tap without JavaScript, a reload that posts again and an answer that never arrives are not solved by it: there the API must know a repeated request. No request message changes for that; the kit has two ways. `replay` with rpc.ReplayTx (v1.5.0) does all of it, and keeps every answer for 90 days. `own_idempotency_key` (v1.5.1) only passes the Idempotency-Key header on to the method: the tenant stores the key and a hash of what was sent with the entry, under a unique index per person, and looks it up (commsgun has this, per app); no second copy of the entry exists. In both ways a repeat with the same content gets the stored entry, and the same key with other content is refused with \"This was already saved, with the values from before your change. You can change it in the list.\", a new row of DESIGN 8.2; answered with the old entry, a correction would be lost under \"Saved\". The add-screen skill says so, and how a form carries the key: a hidden field made with the page. A form with typed values keeps its key until its save is stored, also when the data of the page loads again; a button that adds something at once keeps it only until the page has loaded again and shows what is stored, or a second press that is meant would be dropped. After a stored save there is a new key at once. The key is checked against a pattern and a length, because the kit passes it on unread. One more try with the same key when the API answers Aborted (two presses at the same moment on Postgres). What the person is told when no answer arrives is KIT-67. errors.ts gives idempotency_key_reused the sentence of DESIGN 8.2 (today \"That is not possible for this account\") and tells Aborted apart; the action tries once more.",
    "code": "ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:245 (savedAs); go/scaffold/templates/ui*/kit/ui/src/routes/(app)/account/tokens/new, admin/users/new; go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:221; ui/design-system/COMPONENTS.md 1; ui/packages/tenant-kit-server/src/errors.ts",
    "where": {
-    "form-saving": "all",
     "tokens-new": [
      "phone-390-light"
     ],
     "records-edit": [
      "phone-390-light"
-    ]
+    ],
+    "form-saving": "all"
    },
    "same_as": [],
    "status": "open"
@@ -2931,6 +2931,22 @@
    "code": "ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:259 to 262; ui/packages/tenant-kit-server/src/errors.ts:15, README.md:57, tests/errors.test.ts:13, auth.ts (currentUser); go/scaffold/templates/ui/kit/ui/src/routes/login/+page.server.ts.tmpl:47, :75; go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:101; ui/design-system/DESIGN.md 8.2, 8.3; PATTERNS P6; the reload: go/scaffold/templates/ui/kit/ui/src/routes/(app)/admin/users/+page.svelte.tmpl (send), account/tokens/+page.svelte.tmpl, account/tokens/new/+page.svelte.tmpl",
    "where": {
     "answer-lost": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-68",
+   "severity": "major",
+   "category": "state",
+   "owner": "kit",
+   "title": "Update ready can do nothing at all on a busy device",
+   "evidence": "Found while the first fixes of trackstand were tested, not in a picture. On a quiet machine 100 of 100 taps reloaded the page. With four busy processes beside it 5 of 25 did not: the tap arrived and the new worker was asked to take over, but it stayed \"installed\", the old one stayed \"activated\", and no controllerchange came within 30 s. A second tap changed nothing. A real phone was not tried.",
+   "why": "The button is the only way to a new version while a page is open, and it neither works nor says why. It is also why the generated test \"a newer worker waits\" fails now and then.",
+   "fix": "The button goes busy with the tap, and the page always reloads: when the new worker takes over, or after a short limit without that. A page that still runs the old worker after it offers Update ready again and never reloads by itself. A hold (KIT-57) comes first: nothing reloads while something holds the page.",
+   "code": "go/scaffold/templates/ui-offline/kit/ui/src/lib/offline/client.ts.tmpl:189-212 (watchUpdates, applyUpdate); go/scaffold/templates/ui-offline/kit/ui/src/service-worker/kit.ts.tmpl:44 (skipWaiting without waitUntil)",
+   "where": {
+    "offline-sync": "all"
    },
    "same_as": [],
    "status": "open"
