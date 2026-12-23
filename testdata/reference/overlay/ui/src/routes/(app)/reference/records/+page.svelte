@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge, Button, FormSheet, PageHeader, Table } from '@hom3lab/tenant-kit-ui';
+	import { Badge, Button, EmptyState, FormSheet, Page, PageHeader, Table } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 	import EditItem from './[id]/edit/+page.svelte';
 	import NewItem from './new/+page.svelte';
@@ -32,23 +32,25 @@
 
 <svelte:head><title>Items · {appName}</title></svelte:head>
 
-<PageHeader title="Items" description="A record list whose forms open in sheets">
-	{#snippet actions()}
-		<Button href="/reference/records/new" onclick={(e: MouseEvent) => inSheet(e, 'Add item')}>
-			Add item
-		</Button>
-	{/snippet}
-</PageHeader>
+{#snippet addItem()}
+	<Button href="/reference/records/new" onclick={(e: MouseEvent) => inSheet(e, 'Add item')}>
+		Add item
+	</Button>
+{/snippet}
 
-{#if data.items.length === 0}
-	<div
-		class="flex max-w-180 flex-col items-start gap-2 rounded-(--radius-card-section) border px-4 py-6"
-	>
-		<h2 class="text-(length:--font-size-section) font-heading">No items yet</h2>
-		<p class="text-muted-foreground">Add the first one; it shows here.</p>
-	</div>
-{:else}
-	<div class="max-w-180">
+<Page.Root>
+	<PageHeader
+		title="Items"
+		description="A record list whose forms open in sheets"
+		actions={data.items.length > 0 ? addItem : undefined}
+	/>
+	{#if data.items.length === 0}
+		<Page.Main>
+			<EmptyState title="No items yet" description="An item you add shows here.">
+				{@render addItem()}
+			</EmptyState>
+		</Page.Main>
+	{:else}
 		<Table.Root label="Items">
 			<Table.Caption class="sr-only">Items</Table.Caption>
 			<Table.Header>
@@ -88,8 +90,8 @@
 				{/each}
 			</Table.Body>
 		</Table.Root>
-	</div>
-{/if}
+	{/if}
+</Page.Root>
 
 {#if open}
 	<FormSheet title={open.title} open onClose={() => history.back()}>

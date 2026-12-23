@@ -26,7 +26,7 @@ test('users', async ({ page, capture }) => {
 	await add.getByLabel('Username').fill(member.username);
 	await add.getByLabel('Password', { exact: true }).fill('reference-password-1');
 	await add.getByLabel('Repeat the password').fill('reference-password-1');
-	await add.getByRole('button', { name: 'Create user' }).click();
+	await add.getByRole('button', { name: 'Add user' }).click();
 	await expect(add.getByRole('alert')).toBeVisible();
 	await capture('03-refused');
 
