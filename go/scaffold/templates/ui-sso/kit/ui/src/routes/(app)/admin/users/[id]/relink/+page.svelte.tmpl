@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import {
-		Alert,
 		Button,
 		Field,
 		FormActions,
@@ -23,7 +22,7 @@
 	const title = $derived(`Change single sign-on for ${data.user.username}`);
 </script>
 
-<FormFrame documentTitle="{title} · {appName}">
+<FormFrame documentTitle="{title} · {appName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader {title} back={{ href: '/admin/users', label: 'Users' }} />
 	{/snippet}
@@ -34,11 +33,6 @@
 		novalidate
 		use:enhance={savedAs(`Single sign-on changed for ${data.user.username}`)}
 	>
-		{#if answer?.message}
-			<Alert.Root variant="destructive">
-				<Alert.Description>{answer.message}</Alert.Description>
-			</Alert.Root>
-		{/if}
 		<FormErrorSummary {errors} />
 		<p>
 			{data.user.username} keeps their roles and next signs in as the person the provider names with this

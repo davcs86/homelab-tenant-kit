@@ -8,7 +8,14 @@ import { frontForm, isOpen, type FormPlace, type Told } from './places.js';
  * the step it offers, if there is one. After `no-answer` nobody can tell whether it was stored.
  */
 export type SaveFailure = {
-	outcome: 'offline' | 'server-error' | 'no-answer' | 'conflict' | 'signed-out' | 'someone-else';
+	outcome:
+		| 'offline'
+		| 'server-error'
+		| 'no-answer'
+		| 'too-many-attempts'
+		| 'conflict'
+		| 'signed-out'
+		| 'someone-else';
 	title: string;
 	sentence: string;
 	offer?: 'sign-in' | 'reload';
@@ -31,6 +38,11 @@ const NO_ANSWER: SaveFailure = {
 	title: 'No answer.',
 	sentence: "We can't tell whether it worked. Check before you try again."
 };
+const TOO_MANY_ATTEMPTS: SaveFailure = {
+	outcome: 'too-many-attempts',
+	title,
+	sentence: SENTENCES.tooManyAttempts
+};
 const SIGNED_OUT: SaveFailure = {
 	outcome: 'signed-out',
 	title,
@@ -52,38 +64,36 @@ function signedOut(result: ActionResult): boolean {
 }
 
 /**
- * What to tell the person of an action's `result`, or undefined for a save or a refusal (`fail`), which the page words
- * itself. `online` is `navigator.onLine` as the button was pressed.
+ * What to tell the person of an action's `result`, or undefined for a save or a refusal, which the page words itself: a
+ * `fail` below 500, but for a 429. `online` is `navigator.onLine` as the button was pressed.
  */
 export function saveFailure(result: ActionResult, online: boolean): SaveFailure | undefined {
-	if (result.type === 'success' || result.type === 'failure') return undefined;
+	if (result.type === 'success') return undefined;
+	if (result.type === 'failure' && result.status < 500 && result.status !== 429) return undefined;
 	if (signedOut(result)) return SIGNED_OUT;
 	if (result.type === 'redirect') return undefined;
-	const status = result.status ?? result.error.status;
+	const failed = result.type === 'error' ? result.error : undefined;
+	const status = result.status ?? failed?.status;
+	const message = failed?.message;
 	// A request of the browser that failed is a 500 without a status of its own.
 	if (result.status === undefined && status === 500) return online ? NO_ANSWER : OFFLINE;
-	if (status === 409 && result.error.message === SENTENCES.someoneElse) return SOMEONE_ELSE;
+	if (status === 429) return TOO_MANY_ATTEMPTS;
+	if (status === 409 && message === SENTENCES.someoneElse) return SOMEONE_ELSE;
 	// The app's own sentence says why, such as that it was saved before with other values.
-	if (status === 409 && result.error.message)
-		return { outcome: 'conflict', title, sentence: result.error.message };
+	if (status === 409 && message) return { outcome: 'conflict', title, sentence: message };
 	return status === 502 || status === 504 ? NO_ANSWER : SERVER_ERROR;
 }
 
-/** Whether nobody can tell that a save was stored: no answer, or a refusal (`fail`) that says so itself. */
-export function unanswered(result: ActionResult, online: boolean): boolean {
-	return result.type === 'failure'
-		? result.status === 504
-		: saveFailure(result, online)?.outcome === 'no-answer';
-}
+/** Whether nobody can tell that a save was stored. */
+export const unanswered = (result: ActionResult, online: boolean): boolean =>
+	saveFailure(result, online)?.outcome === 'no-answer';
 
 /**
  * What a toast says of an answer whose form the person has left: undefined for a save. A refusal's own words need the
  * form they are about.
  */
 export function awayFailure(result: ActionResult, online: boolean): Told | undefined {
-	if (unanswered(result, online)) return NO_ANSWER;
-	if (result.type !== 'failure') return saveFailure(result, online);
-	return result.status < 500 ? NOT_ACCEPTED : SERVER_ERROR;
+	return saveFailure(result, online) ?? (result.type === 'failure' ? NOT_ACCEPTED : undefined);
 }
 
 /** Tells a failure at the form that was sent, or in a toast once that form is gone. */

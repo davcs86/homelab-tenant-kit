@@ -32,17 +32,12 @@
 			// Nothing is being saved here.
 			if (failure?.outcome === 'offline') revokeError = SENTENCES.offline;
 			else if (failure?.outcome === 'server-error') revokeError = SENTENCES.serverError;
-			else if (failure) revokeError = failure;
+			else if (failure) revokeError = failure.offer || failure.outcome === 'no-answer' ? failure : failure.sentence;
 			else if (result.type === 'failure') revokeError = result.data?.message ?? 'The change failed';
 			// Somebody who has left stays where they are, and a toast says what became of it.
 			const away = !(await here()) || left;
-			// Without an answer, a refusal with 504 included, the list shows what is stored.
-			if (
-				result.type === 'success' ||
-				failure?.outcome === 'no-answer' ||
-				(result.type === 'failure' && result.status === 504)
-			)
-				loadAgain();
+			// Without an answer the list shows what is stored.
+			if (result.type === 'success' || failure?.outcome === 'no-answer') loadAgain();
 			if (away) {
 				if (revokeError) toast.failure(revokeError);
 				else toast(`${name} revoked`);

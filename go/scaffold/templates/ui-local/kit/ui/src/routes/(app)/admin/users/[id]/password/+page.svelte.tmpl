@@ -14,7 +14,7 @@
 	const title = $derived(`Reset password for ${data.user.username}`);
 </script>
 
-<FormFrame documentTitle="{title} · {appName}">
+<FormFrame documentTitle="{title} · {appName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader {title} back={{ href: '/admin/users', label: 'Users' }} />
 	{/snippet}
@@ -22,7 +22,6 @@
 		action="/admin/users/{data.user.id}/password"
 		labels={{ submit: 'Reset password' }}
 		cancel="/admin/users"
-		error={answer?.message}
 		enhance={savedAs(`Password reset for ${data.user.username}`)}
 	/>
 </FormFrame>

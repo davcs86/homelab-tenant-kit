@@ -57,6 +57,8 @@ describe('saveFailure (KIT-66)', () => {
 		for (const result of [
 			{ type: 'success', status: 200, location: '/' },
 			{ type: 'failure', status: 400, location: '/' },
+			{ type: 'failure', status: 401, location: '/' },
+			{ type: 'failure', status: 409, location: '/' },
 			SAVED,
 			{ type: 'redirect', status: 303, location: '/items?next=/login' }
 		] as ActionResult[])
@@ -112,6 +114,20 @@ describe('saveFailure (KIT-66)', () => {
 				sentence
 			});
 		}
+	});
+
+	const refusal = (status: number) => ({ type: 'failure', status, location: '/' }) as ActionResult;
+
+	it('a refusal (fail) with a status of the server is a failure like any other', () => {
+		expect(saveFailure(refusal(500), true)?.outcome).toBe('server-error');
+		expect(saveFailure(refusal(503), true)?.outcome).toBe('server-error');
+		expect(saveFailure(refusal(504), true)?.outcome).toBe('no-answer');
+		for (const result of [refusal(429), error(429)])
+			expect(saveFailure(result, true)).toEqual({
+				outcome: 'too-many-attempts',
+				title: "Couldn't save.",
+				sentence: SENTENCES.tooManyAttempts
+			});
 	});
 
 	it('an answer that nothing was saved says so', () => {
@@ -208,7 +224,8 @@ describe('a save after the session ended (KIT-66)', () => {
 			.toHaveAttribute('target', '_blank');
 		await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 		await expect.element(page.getByText('Undone')).not.toBeInTheDocument();
-		expect(kit.refreshes).toBe(1);
+		// Nor does the page load, whose data would be the Sign in page.
+		expect(kit.refreshes).toBe(0);
 	});
 
 	it("an Undo and a page's own action carry the mark too; somebody else gets no Try again", async () => {

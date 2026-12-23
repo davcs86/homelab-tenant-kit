@@ -219,6 +219,10 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    the redirect. Somebody who has left the form before the answer stays where they are, and a toast says what became of
    it. Its options (`after`, `inPlace`, `undo`) are in P1.
 
+   A refusal about no field, such as an item that somebody else has locked, returns its sentence as `message`
+   (`fail(409, { title, message: '…' })`), and the page hands the answer to its frame: `<FormFrame documentTitle="Add
+   item" answer={form}>` shows it where a failure is shown. Draw no alert of your own for either.
+
    The shell's own sheet opens the kit's form pages only. The list opens yours with a `DrawerHost` of its own, given
    those pages. A link to one of them is marked `data-drawer` with the sheet's title: a plain click opens the sheet, and
    any other click, and every click without JavaScript, follows the link:

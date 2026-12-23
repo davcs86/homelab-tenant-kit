@@ -100,7 +100,7 @@
 	}
 </script>
 
-<FormFrame documentTitle="Create token · {appName}">
+<FormFrame documentTitle="Create token · {appName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader title="Create token" back={{ href: '/account/tokens', label: 'Access tokens' }} />
 	{/snippet}
@@ -139,11 +139,6 @@
 			novalidate
 			use:enhance={submit}
 		>
-			{#if answer?.message}
-				<Alert.Root variant="destructive">
-					<Alert.Description>{answer.message}</Alert.Description>
-				</Alert.Root>
-			{/if}
 			<FormErrorSummary {errors} />
 			<Field label="Name" id="name" error={fieldError('name')}>
 				{#snippet children(control)}

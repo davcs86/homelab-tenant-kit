@@ -329,6 +329,7 @@ test('nothing goes into the account of somebody who signed in under an open page
 });
 
 const NO_ANSWER = "No answer. We can't tell whether it worked. Check before you try again.";
+const NO_TOKEN = `${NO_ANSWER} If the token is in the list, revoke it and create another.`;
 
 test('a save whose answer is lost says so, and the list shows what is stored', async ({ page }) => {
 	const name = `e2e-${randomBytes(4).toString('hex')}`;
@@ -347,9 +348,7 @@ test('a save whose answer is lost says so, and the list shows what is stored', a
 		await route.abort();
 	});
 	await sheet.getByRole('button', { name: 'Create token' }).click();
-	await expect(sheet.getByRole('alert')).toHaveText(
-		`${NO_ANSWER} If the token is in the list, revoke it and create another.`
-	);
+	await expect(sheet.getByRole('alert')).toHaveText(NO_TOKEN);
 	await expect(sheet.getByLabel('Name')).toHaveValue(name);
 	// By its text: the list behind an open sheet has no roles.
 	const row = page.getByText(name, { exact: true });
@@ -363,7 +362,7 @@ test('a save whose answer is lost says so, and the list shows what is stored', a
 	await asked;
 	await expect(page.getByRole('heading', { level: 1, name: 'Access tokens' })).toBeVisible();
 	await expect(row).toHaveCount(0);
-	await page.unroute('**/api/session');
+	await page.unroute(list);
 	await expect(row).toBeVisible({ timeout: 15_000 });
 
 	// The answer to Revoke is lost too: the dialog says it, and the list behind it loads.
@@ -398,7 +397,7 @@ test('a save past the time limit says that nobody can tell', async ({ page }) =>
 				type: 'failure',
 				status: 504,
 				location: '/account/tokens/new',
-				data: JSON.stringify([{ action: 1, message: 2 }, 'create', NO_ANSWER])
+				data: JSON.stringify([{ action: 1, message: 2 }, 'create', NO_TOKEN])
 			})
 		})
 	);
@@ -408,7 +407,7 @@ test('a save past the time limit says that nobody can tell', async ({ page }) =>
 		if (request.url().includes('/account/tokens/__data.json?x-sveltekit-')) loads.push(request.url());
 	});
 	await sheet.getByRole('button', { name: 'Create token' }).click();
-	await expect(sheet.getByRole('alert')).toHaveText(NO_ANSWER);
+	await expect(sheet.getByRole('alert')).toHaveText(NO_TOKEN);
 	expect(loads).toEqual([]);
 	await sheet.getByRole('button', { name: 'Close' }).click();
 	await expect.poll(() => loads.length).toBe(1);

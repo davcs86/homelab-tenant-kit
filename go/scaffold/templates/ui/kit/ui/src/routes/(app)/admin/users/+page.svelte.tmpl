@@ -33,9 +33,12 @@
 
 	/** An action's failure in the fixed words: only a role is said to be saved. */
 	function words(action: Action, failure: SaveFailure): string | SaveFailure {
-		if (failure.outcome !== 'offline' && failure.outcome !== 'server-error') return failure;
-		if (action === 'assign' || action === 'revoke') return failure.sentence;
-		return failure.outcome === 'offline' ? SENTENCES.offline : SENTENCES.serverError;
+		if (failure.offer || failure.outcome === 'no-answer') return failure;
+		if (action !== 'assign' && action !== 'revoke') {
+			if (failure.outcome === 'offline') return SENTENCES.offline;
+			if (failure.outcome === 'server-error') return SENTENCES.serverError;
+		}
+		return failure.sentence;
 	}
 
 	/** Posts the action and says whether the change is stored. */
@@ -62,13 +65,8 @@
 			// Somebody who has left stays where they are, and a toast says what became of it: UsersScreen has its own for
 			// Disable and Enable, whose Undo is also tapped on another page.
 			const away = !(await here()) || left;
-			// Without an answer, a refusal with 504 included, the list shows what is stored.
-			if (
-				result.type === 'success' ||
-				failure?.outcome === 'no-answer' ||
-				(result.type === 'failure' && result.status === 504)
-			)
-				loadAgain();
+			// Without an answer the list shows what is stored.
+			if (result.type === 'success' || failure?.outcome === 'no-answer') loadAgain();
 			if (away) {
 				if (error) toast.failure(error);[[if .HasSSO]]
 				else if (action === 'unlink') toast(`Single sign-on unlinked for ${username}`);[[end]]

@@ -164,6 +164,51 @@ test('a stored save whose list cannot be loaded keeps the list and its toast', a
 	await expect(userRow(page, username)).toBeVisible({ timeout: 15_000 });
 });
 
+test('a refusal about no field is the one alert, in view on a phone on its side, and drawn without JavaScript', async ({
+	page,
+	browser
+}) => {
+	await page.setViewportSize({ width: 844, height: 390 });
+	await signIn(page, person);
+	const skip = await adminSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	await page.goto('/admin/users');
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('link', { name: 'Add user', exact: true }).click();
+	const sheet = page.getByRole('dialog', { name: 'Add user' });
+	const save = sheet.getByRole('button', { name: 'Add user' });
+	await save.click();
+	await expect(sheet.getByRole('alert')).toContainText('Check the fields with a message.');
+	await sheet.getByLabel('Username').fill(`e2e-${randomBytes(4).toString('hex')}`);
+	await sheet.getByLabel('Password', { exact: true }).fill(fresh.password);
+	await sheet.getByLabel('Repeat the password').fill(fresh.password);
+	const message = 'You do not have access to this';
+	await page.route('**/admin/users/new?/create*', (route) =>
+		route.fulfill({
+			json: { type: 'failure', status: 403, data: JSON.stringify([{ action: 1, message: 2 }, 'create', message]) }
+		})
+	);
+	await save.click();
+	await expect(sheet.getByRole('alert')).toHaveText(`Couldn't save. ${message}`);
+	await expect(sheet.getByRole('alert')).toBeInViewport({ ratio: 1 });
+	await expect(save).toBeFocused();
+
+	const plain = await browser.newContext({
+		baseURL: origin,
+		storageState: await page.context().storageState(),
+		javaScriptEnabled: false
+	});
+	const form = await plain.newPage();
+	await form.goto('/admin/users');
+	await openUserRow(form, member.username);
+	await form.getByRole('link', { name: `Reset password for ${member.username}`, exact: true }).click();
+	await form.getByLabel('New password', { exact: true }).fill(fresh.password);
+	await form.getByLabel('Repeat the password').fill(`${fresh.password}-x`);
+	await form.getByRole('button', { name: 'Reset password' }).click();
+	await expect(form.getByRole('alert')).toHaveText('The passwords do not match');
+	await plain.close();
+});
+
 test('a page about another user is saved for the administrator who opened it, and for nobody else', async ({ page }) => {
 	const username = `e2e-${randomBytes(4).toString('hex')}`;
 	const fillPasswords = async () => {
