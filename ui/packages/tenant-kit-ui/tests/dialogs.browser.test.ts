@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
 import DialogHarness from './fixtures/DialogHarness.svelte';
+import QuestionOverSheetHarness from './fixtures/QuestionOverSheetHarness.svelte';
 import SheetHarness from './fixtures/SheetHarness.svelte';
 import { renderInMain, settled } from './render.js';
 
@@ -229,4 +230,26 @@ it('Dialog and AlertDialog are one box (KIT-30)', async () => {
 	const dialog = await look('dialog');
 	expect(dialog).toEqual(await look('alert dialog'));
 	expect(dialog).toMatchObject({ padding: '16px', radius: '16px', text: '15px' });
+});
+
+describe('a question stands on what asked it (KIT-51)', () => {
+	it('an alert dialog opened from a sheet lies above it, and Stay leads back to its button', async () => {
+		await renderInMain(QuestionOverSheetHarness);
+		await page.getByRole('button', { name: 'More' }).click();
+		const leave = page.getByRole('button', { name: 'Leave' });
+		await expect.element(leave).toBeVisible();
+		await settled(page.getByRole('dialog').element());
+		await leave.click();
+		const question = page.getByRole('alertdialog');
+		await expect.element(question).toBeVisible();
+		const { left, top, right, bottom } = box(question.element());
+		const at = (x: number, y: number) => document.elementFromPoint(x, y);
+		for (const el of [at(left + 9, top + 9), at(right - 9, bottom - 9)])
+			expect(question.element().contains(el)).toBe(true);
+		// The sheet behind it takes no tap.
+		expect(document.querySelector('[data-slot="sheet-content"]')!.contains(at(4, 890))).toBe(false);
+		await question.getByRole('button', { name: 'Stay' }).click();
+		await expect.element(question).not.toBeInTheDocument();
+		await expect.element(leave).toHaveFocus();
+	});
 });

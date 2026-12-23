@@ -30,12 +30,12 @@
 <AlertDialogPrimitive.Portal>
 	<AlertDialogPrimitive.Overlay
 		data-slot="alert-dialog-overlay"
-		class="fixed inset-0 z-50 bg-overlay"
+		class="fixed inset-0 z-60 bg-overlay"
 	/>
 	<AlertDialogPrimitive.Content
 		bind:ref
 		data-slot="alert-dialog-content"
-		class={cn(DIALOG_BOX, className)}
+		class={cn(DIALOG_BOX, 'z-60', className)}
 		onOpenAutoFocus={focusFirst}
 		{...restProps}
 		onclickcapture={dropSecondTap}

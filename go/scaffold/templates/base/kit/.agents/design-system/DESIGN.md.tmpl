@@ -81,6 +81,8 @@ apply.
   round); the screen then shows its own way out and the sync status itself _(UX audit, 2026-12-23)_.
 - **Safe areas.** The tab bar has 10 px bottom padding plus the platform inset; sheets use `padding: 10px 16px 20px`
   plus the platform inset.
+- **Layers.** From the bottom up: the page; a sheet or a dialog; a question (`AlertDialog`); a toast. A question stands on
+  what asked it, which stays open under it _(UX audit, 2026-12-23)_.
 - **Page padding.** `main` has padding `16 16 28` on phone and wide. Vertical rhythm: 18 px between sections on every
   page (the same value on the home page as elsewhere), 12 px between items in a card, 6 px label-to-control. Pages
   outside the shell (sign in, set password, errors) use padding `24 20` and centre their card.
