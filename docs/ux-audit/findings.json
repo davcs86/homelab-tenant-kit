@@ -1,0 +1,2955 @@
+{
+ "repo": "homelab-tenant-kit",
+ "title": "Tenant kit: UX/UI audit of the reference tenant",
+ "views": [
+  {
+   "id": "home",
+   "title": "Home, as generated",
+   "route": "/",
+   "who": "admin",
+   "kit": true,
+   "works": "The shell gives a new tenant navigation, a header and a scroll frame on day one.",
+   "verdict": "A placeholder that says the app name twice and nothing else."
+  },
+  {
+   "id": "login",
+   "title": "Sign in",
+   "route": "/login",
+   "who": "signed out",
+   "kit": true,
+   "works": "One centred card, 48 px fields, one filled primary, single sign-on beside it as the second way in.",
+   "verdict": "Sound. The product name is the only identity on it and it is set small."
+  },
+  {
+   "id": "login-refused",
+   "title": "Sign in, wrong password",
+   "route": "/login",
+   "who": "signed out",
+   "kit": true,
+   "works": "The username is kept, the password is cleared, and the message sits above the fields.",
+   "verdict": "Works; the sentence is not the one the design fixes."
+  },
+  {
+   "id": "not-found",
+   "title": "Unknown page, signed in",
+   "route": "/no-such-page",
+   "who": "admin",
+   "kit": true,
+   "works": "The status code is right, and the address stays so that it can be corrected.",
+   "verdict": "Broken: an unstyled browser page with no way back."
+  },
+  {
+   "id": "account",
+   "title": "Account",
+   "route": "/account",
+   "who": "admin",
+   "kit": true,
+   "works": "Each job is its own card with one action, and password managers can file the new password.",
+   "verdict": "Clear on a phone; adrift in the left third of a wide screen."
+  },
+  {
+   "id": "more-sheet",
+   "title": "More sheet",
+   "route": "/account",
+   "who": "admin",
+   "kit": true,
+   "works": "Every destination is one tap away in 56 px rows, and the theme and sign-out rows carry a note.",
+   "verdict": "Usable, but most rows have an empty space where an icon belongs."
+  },
+  {
+   "id": "theme-sheet",
+   "title": "Change theme sheet",
+   "route": "/account",
+   "who": "admin",
+   "kit": true,
+   "works": "The choice applies at once, each option has a line that explains it, and the selected row is marked by shape as well as fill.",
+   "verdict": "Good."
+  },
+  {
+   "id": "admin-users",
+   "title": "Users",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "Every action keeps a text label and names its person to a screen reader.",
+   "verdict": "Fails on a phone: no action of any row is on screen."
+  },
+  {
+   "id": "admin-users-add",
+   "title": "Add user sheet",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The form fits one phone screen with both actions in thumb reach.",
+   "verdict": "Good, apart from the name of its submit button."
+  },
+  {
+   "id": "admin-users-add-page",
+   "title": "Add user, as a page",
+   "route": "/admin/users/new",
+   "who": "admin",
+   "kit": true,
+   "works": "The no-JavaScript route has the same fields, order and actions as the sheet.",
+   "verdict": "Good to 1279 px; fields of 920 px at 1280 and up."
+  },
+  {
+   "id": "admin-users-add-refused",
+   "title": "Add user sheet, refused",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The message is under its field, in words, and names the rule.",
+   "verdict": "Tells the person about one of the two problems."
+  },
+  {
+   "id": "admin-users-roles",
+   "title": "Roles sheet of a user",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "It says that each change is saved as it is made, so Done holds no surprise.",
+   "verdict": "Works; the roles are bare names."
+  },
+  {
+   "id": "admin-users-password",
+   "title": "Reset password sheet",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The rule is stated before the person types.",
+   "verdict": "Its buttons are laid out unlike every other sheet."
+  },
+  {
+   "id": "admin-users-relink",
+   "title": "Change single sign-on sheet",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "It says first what stays the same for the person.",
+   "verdict": "The submit label does not fit its button on a phone."
+  },
+  {
+   "id": "admin-users-unlink",
+   "title": "Unlink single sign-on dialog",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The consequence comes before the action, the person is named, and the destructive button is outlined, not filled.",
+   "verdict": "Good."
+  },
+  {
+   "id": "admin-roles",
+   "title": "Roles",
+   "route": "/admin/roles",
+   "who": "admin",
+   "kit": true,
+   "works": "It says at once that the list is read-only.",
+   "verdict": "A table that holds cards; the role names do not line up with them."
+  },
+  {
+   "id": "tokens",
+   "title": "Access tokens, none yet",
+   "route": "/account/tokens",
+   "who": "no role",
+   "kit": true,
+   "works": "The title and the one action are where they are on every list.",
+   "verdict": "An empty page that does not say what a token is for."
+  },
+  {
+   "id": "tokens-new",
+   "title": "New access token sheet",
+   "route": "/account/tokens",
+   "who": "admin",
+   "kit": true,
+   "works": "A sensible lifetime is already chosen and each option is a full-width target.",
+   "verdict": "Good, apart from two styles of group label."
+  },
+  {
+   "id": "tokens-new-no-scopes",
+   "title": "New access token sheet, a person with no role",
+   "route": "/account/tokens",
+   "who": "no role",
+   "kit": true,
+   "works": "The typed name survives the refusal.",
+   "verdict": "A dead end: the form asks for a choice it does not offer."
+  },
+  {
+   "id": "tokens-list",
+   "title": "Access tokens, listed",
+   "route": "/account/tokens",
+   "who": "admin",
+   "kit": true,
+   "works": "Name, scope and expiry are all there, and the dates read naturally.",
+   "verdict": "Fails on a phone: Revoke is off screen."
+  },
+  {
+   "id": "tokens-revoke",
+   "title": "Revoke dialog",
+   "route": "/account/tokens",
+   "who": "admin",
+   "kit": true,
+   "works": "Names the token, states the consequence, keeps the trigger word.",
+   "verdict": "Good."
+  },
+  {
+   "id": "set-password",
+   "title": "Set password",
+   "route": "/reference/set-password",
+   "who": "admin",
+   "kit": true,
+   "works": "Same card and sizes as sign in, and the rule is stated before the person types.",
+   "verdict": "Good."
+  },
+  {
+   "id": "gallery-buttons",
+   "title": "Gallery: buttons",
+   "route": "/reference/gallery?section=buttons",
+   "who": "admin",
+   "kit": true,
+   "works": "One height for every row action and a clear disabled state.",
+   "verdict": "Consistent."
+  },
+  {
+   "id": "gallery-badges-and-alerts",
+   "title": "Gallery: badges and alerts",
+   "route": "/reference/gallery?section=badges-and-alerts",
+   "who": "admin",
+   "kit": true,
+   "works": "Alerts use weight and border, not colour, to carry severity.",
+   "verdict": "Consistent."
+  },
+  {
+   "id": "gallery-cards",
+   "title": "Gallery: cards",
+   "route": "/reference/gallery?section=cards",
+   "who": "admin",
+   "kit": true,
+   "works": "The three radii are close enough to read as one family.",
+   "verdict": "Consistent."
+  },
+  {
+   "id": "gallery-fields",
+   "title": "Gallery: fields",
+   "route": "/reference/gallery?section=fields",
+   "who": "admin",
+   "kit": true,
+   "works": "Label, hint and message keep one order and one spacing.",
+   "verdict": "Consistent."
+  },
+  {
+   "id": "gallery-choices",
+   "title": "Gallery: choices",
+   "route": "/reference/gallery?section=choices",
+   "who": "admin",
+   "kit": true,
+   "works": "Selected rows are marked by dot, border and fill together.",
+   "verdict": "One control, Toggle, drops the check its group sibling has."
+  },
+  {
+   "id": "gallery-disclosure-and-progress",
+   "title": "Gallery: disclosure and progress",
+   "route": "/reference/gallery?section=disclosure-and-progress",
+   "who": "admin",
+   "kit": true,
+   "works": "Tabs, disclosures and progress share radius and track colour.",
+   "verdict": "Consistent."
+  },
+  {
+   "id": "gallery-table-and-headers",
+   "title": "Gallery: table and headers",
+   "route": "/reference/gallery?section=table-and-headers",
+   "who": "admin",
+   "kit": true,
+   "works": "Hairlines and muted headings keep a small table quiet.",
+   "verdict": "Consistent for a table with nothing to tap."
+  },
+  {
+   "id": "gallery-error-summary",
+   "title": "Gallery: error summary",
+   "route": "/reference/gallery?section=error-summary",
+   "who": "admin",
+   "kit": true,
+   "works": "It takes focus and lists every problem in one place.",
+   "verdict": "Drawn and worded unlike the design it cites."
+  },
+  {
+   "id": "gallery-dialog",
+   "title": "Gallery: dialog",
+   "route": "/reference/gallery?section=overlays",
+   "who": "admin",
+   "kit": true,
+   "works": "The page behind is dimmed evenly and the close control is 48 px.",
+   "verdict": "Good; its padding and corner differ from the other dialog."
+  },
+  {
+   "id": "gallery-toast",
+   "title": "Gallery: toast with Undo",
+   "route": "/reference/gallery?section=overlays",
+   "who": "admin",
+   "kit": true,
+   "works": "It clears the tab bar and its Undo is a full target.",
+   "verdict": "Good."
+  },
+  {
+   "id": "records",
+   "title": "Record list",
+   "route": "/reference/records",
+   "who": "admin",
+   "kit": true,
+   "works": "Names are never truncated.",
+   "verdict": "The sample every tenant copies uses a table where the design asks for rows."
+  },
+  {
+   "id": "records-edit",
+   "title": "Record list, Edit sheet",
+   "route": "/reference/records",
+   "who": "admin",
+   "kit": true,
+   "works": "The record keeps its place behind the sheet and focus lands on the first field.",
+   "verdict": "Good."
+  },
+  {
+   "id": "form",
+   "title": "Wide form",
+   "route": "/reference/form",
+   "who": "admin",
+   "kit": true,
+   "works": "At 1280 px the required fields are left, the optional ones right, and Save sits under the required ones.",
+   "verdict": "Good. This is the page that follows the two-column rule."
+  },
+  {
+   "id": "form-refused",
+   "title": "Wide form, refused",
+   "route": "/reference/form",
+   "who": "admin",
+   "kit": true,
+   "works": "Every refused field is named at once, in the summary and at the field.",
+   "verdict": "Works; the summary is off the design."
+  },
+  {
+   "id": "long",
+   "title": "Long page",
+   "route": "/reference/long",
+   "who": "admin",
+   "kit": true,
+   "works": "The last card clears the tab bar, and at 200 % text nothing scrolls sideways.",
+   "verdict": "Good."
+  },
+  {
+   "id": "sync-statuses",
+   "title": "Sync statuses",
+   "route": "/reference/sync?section=statuses",
+   "who": "admin",
+   "kit": true,
+   "works": "Every state has a word and an icon.",
+   "verdict": "Good."
+  },
+  {
+   "id": "sync-sheet",
+   "title": "Sync sheet",
+   "route": "/reference/sync?section=sheet",
+   "who": "admin",
+   "kit": true,
+   "works": "Nothing is dropped without the person, and each problem keeps its actions beside it.",
+   "verdict": "Honest, but it speaks in the names of the code."
+  },
+  {
+   "id": "login-err-unreachable",
+   "title": "Sign in, the app cannot be reached",
+   "route": "/login",
+   "who": "signed out",
+   "kit": true,
+   "works": "The username stays and the message is beside the fields.",
+   "verdict": "Works; the sentence is not one of the fixed ones."
+  },
+  {
+   "id": "login-err-sso",
+   "title": "Sign in, single sign-on needs linking first",
+   "route": "/login?sso=link_required",
+   "who": "signed out",
+   "kit": true,
+   "works": "It says what to do next, in order.",
+   "verdict": "Good."
+  },
+  {
+   "id": "login-err-rate",
+   "title": "Sign in, too many attempts",
+   "route": "/login",
+   "who": "signed out",
+   "kit": true,
+   "works": "The same place and look as every other refusal.",
+   "verdict": "Works; the sentence is not the fixed one."
+  },
+  {
+   "id": "error-api-down",
+   "title": "A page while the API is unreachable",
+   "route": "/account",
+   "who": "admin",
+   "kit": true,
+   "works": "The sentence says to try again soon.",
+   "verdict": "Broken: a framework page with a big number, no button, and a third look for one kind of page."
+  },
+  {
+   "id": "error-no-access",
+   "title": "Users, opened by a person without that permission",
+   "route": "/admin/users",
+   "who": "no role",
+   "kit": true,
+   "works": "The words are plain.",
+   "verdict": "Broken: unstyled text at the top left, with no way back."
+  },
+  {
+   "id": "account-err-current",
+   "title": "Change password, wrong current password",
+   "route": "/account",
+   "who": "admin",
+   "kit": true,
+   "works": "The message is in the card it belongs to.",
+   "verdict": "The message names two causes and marks no field."
+  },
+  {
+   "id": "account-err-mismatch",
+   "title": "Change password, the two do not match",
+   "route": "/account",
+   "who": "admin",
+   "kit": true,
+   "works": "The message is under the field it is about.",
+   "verdict": "Right place; the sentence is a second wording of a fixed one."
+  },
+  {
+   "id": "account-saved",
+   "title": "Change password, saved (answer simulated)",
+   "route": "/account",
+   "who": "admin",
+   "kit": true,
+   "works": "The result is in the card and the fields are cleared.",
+   "verdict": "Said in the card; everywhere else a saved change is a toast."
+  },
+  {
+   "id": "account-err-sso",
+   "title": "Account, linking single sign-on refused",
+   "route": "/account?sso=already_linked",
+   "who": "admin",
+   "kit": true,
+   "works": "The refusal is in its own card, above the button to try again.",
+   "verdict": "Good."
+  },
+  {
+   "id": "account-sso-linked",
+   "title": "Account, single sign-on linked",
+   "route": "/account?sso=linked",
+   "who": "admin",
+   "kit": true,
+   "works": "The result is in its own card.",
+   "verdict": "Says it is linked and offers to link it."
+  },
+  {
+   "id": "admin-users-toast-disabled",
+   "title": "Toast: user disabled, with Undo",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "It names the person, offers Undo, and clears the tab bar.",
+   "verdict": "Good toast; the row it changed is hard to find."
+  },
+  {
+   "id": "admin-users-toast-undone",
+   "title": "Toast: after Undo",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "It says the new state, not only that something was undone.",
+   "verdict": "Good."
+  },
+  {
+   "id": "admin-users-toast-added",
+   "title": "Toast: user added (answer simulated)",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The words are the action's words.",
+   "verdict": "Good; it does not say who."
+  },
+  {
+   "id": "admin-users-toast-unlinked",
+   "title": "Toast: single sign-on unlinked (answer simulated)",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "It names the person.",
+   "verdict": "Good."
+  },
+  {
+   "id": "admin-users-toast-password",
+   "title": "Toast: password reset (answer simulated)",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "It names the person and never the password.",
+   "verdict": "Good."
+  },
+  {
+   "id": "admin-users-err-lockout",
+   "title": "Disable refused: the last administrator",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The sentence says why and what to do first.",
+   "verdict": "On a phone the person never sees it."
+  },
+  {
+   "id": "admin-users-err-roles",
+   "title": "Role removal refused: the last administrator",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The box stays ticked and the reason is next to it.",
+   "verdict": "Good."
+  },
+  {
+   "id": "admin-users-err-unreachable",
+   "title": "Disable, the app cannot be reached",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "Nothing claims to have changed.",
+   "verdict": "On a phone and a tablet the person never sees the message."
+  },
+  {
+   "id": "admin-users-add-err-taken",
+   "title": "Add user sheet, the username is taken",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "Every value stays, passwords included.",
+   "verdict": "The message is not at the field it is about."
+  },
+  {
+   "id": "admin-users-add-err-mismatch",
+   "title": "Add user sheet, the passwords differ",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The message is under the repeat field.",
+   "verdict": "Good."
+  },
+  {
+   "id": "admin-users-add-err-failed",
+   "title": "Add user sheet, the server fails (simulated)",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The sheet stays open with every value and says the change was not saved.",
+   "verdict": "Good."
+  },
+  {
+   "id": "admin-users-add-page-err-failed",
+   "title": "Add user page, the server fails: a toast (simulated)",
+   "route": "/admin/users/new",
+   "who": "admin",
+   "kit": true,
+   "works": "The values stay on the page.",
+   "verdict": "The toast is the only word on the failure, and leaves after 6 s."
+  },
+  {
+   "id": "admin-users-password-err",
+   "title": "Reset password sheet, too short",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "The message is under its field.",
+   "verdict": "Says the rule twice, one line apart."
+  },
+  {
+   "id": "admin-users-relink-err",
+   "title": "Change single sign-on sheet, refused",
+   "route": "/admin/users",
+   "who": "admin",
+   "kit": true,
+   "works": "It says what is wrong with the value and keeps it.",
+   "verdict": "Not at the field, and the button label is still cut."
+  },
+  {
+   "id": "tokens-new-err-blank",
+   "title": "New access token sheet, refused",
+   "route": "/account/tokens",
+   "who": "admin",
+   "kit": true,
+   "works": "Name and lifetime are kept.",
+   "verdict": "The message is at the top of the form, not at the boxes it is about."
+  },
+  {
+   "id": "tokens-created",
+   "title": "The new token, shown once (answer simulated)",
+   "route": "/account/tokens",
+   "who": "admin",
+   "kit": true,
+   "works": "It says plainly that the token is not shown again, and falls back to selecting it when copying fails.",
+   "verdict": "The filled button closes the sheet; the one that matters is the outline above it."
+  },
+  {
+   "id": "tokens-revoke-err",
+   "title": "Revoke dialog, the app cannot be reached",
+   "route": "/account/tokens",
+   "who": "admin",
+   "kit": true,
+   "works": "The dialog stays open with the reason above the button to try again.",
+   "verdict": "Right place; the sentence is not one of the fixed ones."
+  },
+  {
+   "id": "tokens-revoked",
+   "title": "After a token is revoked",
+   "route": "/account/tokens",
+   "who": "admin",
+   "kit": true,
+   "works": "The row is gone.",
+   "verdict": "Nothing says that it worked."
+  },
+  {
+   "id": "records-toast-saved",
+   "title": "Toast: record saved",
+   "route": "/reference/records",
+   "who": "admin",
+   "kit": true,
+   "works": "Same place and look as every other toast.",
+   "verdict": "Good."
+  },
+  {
+   "id": "gallery-toast-failure",
+   "title": "Gallery: failure toast",
+   "route": "/reference/gallery?section=overlays",
+   "who": "admin",
+   "kit": true,
+   "works": "It says what happened, stays 9 seconds and offers Try again.",
+   "verdict": "The right answer, which no page of the kit gives."
+  },
+  {
+   "id": "offline-sign-out",
+   "title": "Sign out with unsent changes, from the More sheet",
+   "route": "/ (trackstand /ride)",
+   "who": "person",
+   "kit": true,
+   "works": "It asks before it leaves changes behind.",
+   "verdict": "The question opens behind the sheet: Sign out seems to do nothing. Captured on trackstand: the page is that app's, the part named here is the kit's."
+  },
+  {
+   "id": "offline-storage-lost",
+   "title": "The device's storage fails while a screen is open",
+   "route": "/ (trackstand /ride)",
+   "who": "person",
+   "kit": true,
+   "works": "What was saved is kept.",
+   "verdict": "The alert names a cause that is not true. Captured on trackstand: the page is that app's, the part named here is the kit's."
+  },
+  {
+   "id": "offline-storage-updated",
+   "title": "The app was updated in another tab",
+   "route": "/ (trackstand /ride)",
+   "who": "person",
+   "kit": true,
+   "works": "The first alert is right and Reload helps.",
+   "verdict": "A second alert gives another cause. Captured on trackstand: the page is that app's, the part named here is the kit's."
+  },
+  {
+   "id": "offline-header",
+   "title": "Header of a page with an action, Synced",
+   "route": "/ (trackstand /rides)",
+   "who": "person",
+   "kit": true,
+   "works": "The status is in the same place on every page.",
+   "verdict": "The status and the page's button touch. Captured on trackstand: the page is that app's, the part named here is the kit's."
+  },
+  {
+   "id": "offline-sync",
+   "title": "Sync sheet with a waiting change, offline",
+   "route": "/offline/sync",
+   "who": "person",
+   "kit": true,
+   "works": "What waits is named, with its age.",
+   "verdict": "The page under the sheet is gone. Captured on trackstand: the page is that app's, the part named here is the kit's."
+  },
+  {
+   "id": "offline-sign-in",
+   "title": "Sign in to sync, while a ride is recorded",
+   "route": "/ (trackstand /ride)",
+   "who": "person",
+   "kit": true,
+   "works": "No link that would leave the screen.",
+   "verdict": "It moves the page down by 47 px. Captured on trackstand: the page is that app's, the part named here is the kit's."
+  },
+  {
+   "id": "offline-page",
+   "title": "You are offline",
+   "route": "/offline/page",
+   "who": "person",
+   "kit": true,
+   "works": "The screens that work are listed.",
+   "verdict": "A title and three bold words; nothing shows that they are links. Captured on trackstand: the page is that app's, the part named here is the kit's."
+  },
+  {
+   "id": "offline-signed-out",
+   "title": "Offline with no one signed in on this device",
+   "route": "/ (trackstand /ride)",
+   "who": "person",
+   "kit": true,
+   "works": "It says what is needed.",
+   "verdict": "A title and one bold word. Captured on trackstand: the page is that app's, the part named here is the kit's."
+  },
+  {
+   "id": "offline-nojs",
+   "title": "An offline screen without JavaScript",
+   "route": "/ (trackstand /ride)",
+   "who": "person",
+   "kit": true,
+   "works": "It says what is missing.",
+   "verdict": "One line of unstyled text in the corner. Captured on trackstand: the page is that app's, the part named here is the kit's."
+  },
+  {
+   "id": "offline-storage-blocked",
+   "title": "The device's storage cannot be opened",
+   "route": "/ (trackstand /ride)",
+   "who": "person",
+   "kit": true,
+   "works": "It says what is wrong, and Reload is a button.",
+   "verdict": "No title and no name of the app; Reload meets the same failure. Captured on trackstand: the whole page is the kit's."
+  },
+  {
+   "id": "offline-sync-refused",
+   "title": "Sync sheet with a refused ride",
+   "route": "/offline/sync",
+   "who": "person",
+   "kit": true,
+   "works": "What was refused is kept, and nothing is dropped without the person.",
+   "verdict": "One ride is counted as six. Captured on trackstand: the sheet and the status are the kit's."
+  },
+  {
+   "id": "offline-whole-window",
+   "title": "A ride on a phone in landscape",
+   "route": "/ (trackstand /ride)",
+   "who": "person",
+   "kit": true,
+   "works": "The figures are large and calm.",
+   "verdict": "The shell takes 225 of 844 px in width and 150 of 390 px in height; Pause and Finish are below the screen. Captured on trackstand: the shell is the kit's, the figures are that app's."
+  },
+  {
+   "id": "toast-position",
+   "title": "A toast from 768 px up",
+   "route": "/ (glpbuddy /)",
+   "who": "person",
+   "kit": true,
+   "works": "Above the page's last lines, away from the action.",
+   "verdict": "Centred on the window, so it lies on the border of the navigation at 768 px. Captured on glpbuddy: the shell and the toast are the kit's."
+  },
+  {
+   "id": "form-saving",
+   "title": "A record sheet while its save is on its way",
+   "route": "/reference/records",
+   "who": "person",
+   "kit": true,
+   "works": "Every value stays in view.",
+   "verdict": "Nothing shows that a save is running, and Save can be pressed again."
+  },
+  {
+   "id": "devices-section",
+   "title": "Signed-in devices, as one app built it",
+   "route": "/account (glpbuddy)",
+   "who": "person",
+   "kit": true,
+   "works": "This device is marked and cannot end itself.",
+   "verdict": "Rows of one day are the same three lines. Captured on glpbuddy: the list is that app's own."
+  },
+  {
+   "id": "devices-page",
+   "title": "Signed-in devices, as another app built it",
+   "route": "/account/sessions (happybabytracker)",
+   "who": "person",
+   "kit": true,
+   "works": "The time of the last use, and one button for all the others.",
+   "verdict": "Better than the other one, and written a second time. Captured on happybabytracker: the page is that app's own."
+  },
+  {
+   "id": "form-failed-long",
+   "title": "A record sheet after a failed save, seen from the Save button",
+   "route": "/reference/records",
+   "who": "person",
+   "kit": true,
+   "works": "Every value is kept, and the sentence says what happened.",
+   "verdict": "In landscape nothing on the screen changes: the message is above the visible part."
+  },
+  {
+   "id": "sheet-lost",
+   "title": "A refused Add user whose sheet was opened by a link with a query",
+   "route": "/admin/users/new",
+   "who": "person",
+   "kit": true,
+   "works": "The username is kept, and the reason is told.",
+   "verdict": "The sheet and the list are gone, and the person is on a page of its own."
+  },
+  {
+   "id": "session-ended",
+   "title": "After signing in again: a save that never happened is announced",
+   "route": "/reference/records",
+   "who": "person",
+   "kit": true,
+   "works": "The person is back on the page they came from.",
+   "verdict": "The toast says \"Item saved\", and nothing was saved."
+  },
+  {
+   "id": "answer-lost",
+   "title": "The server stored the change and the answer was lost",
+   "route": "/reference/records",
+   "who": "person",
+   "kit": true,
+   "works": "The sheet and its values stay.",
+   "verdict": "The alert says \"this wasn't saved\", and it was."
+  }
+ ],
+ "findings": [
+  {
+   "id": "KIT-01",
+   "severity": "critical",
+   "category": "usability",
+   "owner": "kit",
+   "title": "On a phone the actions of a user are off screen, and scrolling to them hides whose they are",
+   "evidence": "At 390 px the Users table is 541 px wide in a 358 px region with no sign that it scrolls. Before scrolling only a sliver of a button shows; after scrolling the usernames are gone, so five \"Disable\" buttons in a column name nobody. The buttons stack, which makes each row 168 to 273 px tall. At 768 px the column is still cut by 30 px. At 1280 px five buttons fill the row: one \"Disabled\" badge is enough to push Disable to a second line for three other people. At 200 % text only the first column is left.",
+   "why": "An administrator with a phone sees a list with nothing to do in it. Disabling an account is the urgent job of this page.",
+   "fix": "Rows in one card (COMPONENTS 15 already asks for it), one native disclosure per user, so it works without JavaScript. Closed: username 15/600, a muted line with the roles and \"Single sign-on\" where it applies, a Disabled badge only when disabled. Open: Roles, Reset password, Change single sign-on, Unlink single sign-on and Disable or Enable as a wrapping row of 48 px sm buttons under the name. The same at every width: one more click on a desktop, in exchange for a list that can be read. Roles, passwords and Unlink keep their sheets and dialog, and focus returns to the button in the open row; Disable keeps its toast with Undo. Collapsible gets a row form without border, radius or fill of its own, with a hairline between rows (adds to COMPONENTS 5), so that no card stands in a card.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte",
+   "where": {
+    "admin-users": "all",
+    "admin-users-toast-disabled": "all",
+    "admin-users-toast-undone": [
+     "phone-390-light",
+     "phone-390-dark",
+     "tablet-768-light"
+    ],
+    "admin-users-toast-added": [
+     "phone-390-light",
+     "phone-390-dark",
+     "tablet-768-light"
+    ],
+    "admin-users-toast-unlinked": [
+     "phone-390-light",
+     "phone-390-dark",
+     "tablet-768-light"
+    ],
+    "admin-users-toast-password": [
+     "phone-390-light",
+     "phone-390-dark",
+     "tablet-768-light"
+    ],
+    "admin-users-err-lockout": [
+     "phone-390-light",
+     "phone-390-dark",
+     "tablet-768-light"
+    ],
+    "admin-users-err-roles": [
+     "desktop-1280-light"
+    ],
+    "admin-users-err-unreachable": [
+     "phone-390-light",
+     "phone-390-dark",
+     "tablet-768-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-02",
+   "severity": "critical",
+   "category": "usability",
+   "owner": "kit",
+   "title": "On a phone the Revoke button of an access token is off screen",
+   "evidence": "At 360 px nothing of Revoke shows; at 390 px a 9 px sliver does (the table is 441 px wide in 358 px). Once scrolled to, the token names are cut instead. Expiry dates break over three lines (\"Dec / 23, / 2027\").",
+   "why": "Revoking a leaked token is urgent and the control looks like a rendering fault.",
+   "fix": "Rows in one card: the name 15/600, then \"items.read\" and \"Expires Dec 23, 2027\" as one muted line that wraps only between the two, and Revoke (outline) at the end of the row.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/AccessTokensScreen.svelte",
+   "where": {
+    "tokens-list": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "tokens-revoke": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "tokens-revoke-err": [
+     "phone-390-light",
+     "phone-390-dark"
+    ],
+    "tokens-revoked": [
+     "phone-390-light",
+     "phone-390-dark"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-03",
+   "severity": "major",
+   "category": "state",
+   "owner": "kit",
+   "title": "Three bare pages stand in for the error pages",
+   "evidence": "An unknown address and a page without permission show two lines of unstyled 16 px text against the top left edge: \"404 Not Found\", \"403 You do not have access to this\". axe on both: no document title (serious), no main landmark. With the API unreachable every page is the framework's own centred \"503 | The service is not responding, try again soon\", in another font. None of the three has a link or a button. DESIGN 8.3 asks for one Not found page for unknown and no access, and 3.4 records that the kit has neither page yet.",
+   "why": "A stale link or a short outage leaves the person with the browser's Back button and no word on whether they are still signed in.",
+   "fix": "Two pages, because two things fail. (1) One generated +error.svelte at the root, drawing a new ErrorScreen (one centred card outside the shell, as DESIGN 3.4 asks: h1, one sentence, one action). 404 and 403: \"Page not found\", \"It may have moved, or you may not have access to it.\", \"Go to the home page\". 503: \"Can't reach the server\", \"You are still signed in. Try again in a moment.\", \"Try again\". Any other status: \"Something went wrong\", the kit's message for it, \"Try again\". Without a connection (navigator.onLine is false, also when SvelteKit reports a status of its own): \"No connection\", \"Try again when you're back online.\", \"Try again\", which loads the data again and not the page. A tenant with offline screens lists them there, as KIT-56 does. (2) With the API down the session check fails before any route is chosen, and it must keep failing there (letting the request through would serve pages without a check). SvelteKit answers that with the static error.html, so the kit generates one: the same card and words that hold for every status it can carry (\"This page can't be shown\", the message, \"Try again\"), in the device's own system colours, because the app's stylesheet and theme do not reach that file. Both files are the tenant's own, written once like app.html: an upgrade refuses to write a kit file where a tenant has its own, and one tenant has both already. A tenant with its own pages keeps them; the others get these. ErrorScreen stays in the package.",
+   "code": "go/scaffold/templates/ui/tenant/ui/src/routes (no +error.svelte), go/scaffold/templates/ui/tenant/ui/src (no error.html), go/scaffold/repo.go (tenantFilesSince)",
+   "where": {
+    "not-found": "all",
+    "error-api-down": "all",
+    "error-no-access": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-04",
+   "severity": "major",
+   "category": "usability",
+   "owner": "kit",
+   "title": "The current page is not marked in the navigation",
+   "evidence": "In the default light palette the current item is a --background fill on a --card bar. Both are oklch(1 0 0), so on /account, /admin/users and /admin/roles every entry looks the same. In dark the marker is a fill darker than the bar. The More sheet changes only the text colour, from --foreground to --primary: 1.10:1 in light, 1.21:1 in dark.",
+   "why": "A person cannot tell where they are, on every page from 768 px up, in every tenant that keeps the default palette.",
+   "fix": "Use the selected look the kit already has for a radio row and a pressed chip: --accent fill and a 1 px --primary border, in the side navigation and in More. The border, not the fill, carries it (--accent on --card is 1.09:1); hover stays the fill alone. Changes COMPONENTS 10.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:101",
+   "where": {
+    "account": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1920-light"
+    ],
+    "more-sheet": "all",
+    "admin-users": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1920-light"
+    ],
+    "admin-users-add-page": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1920-light"
+    ],
+    "admin-roles": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1920-light"
+    ],
+    "tokens": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1920-light"
+    ],
+    "tokens-list": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1920-light"
+    ],
+    "account-err-current": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "account-err-mismatch": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "account-saved": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "account-err-sso": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "account-sso-linked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-disabled": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-undone": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-added": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-unlinked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-password": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-lockout": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-roles": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-unreachable": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-taken": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-mismatch": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-failed": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-page-err-failed": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-password-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-relink-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-new-err-blank": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-created": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-revoke-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-revoked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-05",
+   "severity": "major",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Most navigation entries have no icon and leave a hole where it goes",
+   "evidence": "Account, Access tokens, Users and Roles are drawn with an empty 18 px box in the side navigation and 20 px in More, while Change theme and Sign out have icons. The two utilities stand out and the pages recede. Tenants copy the pattern: their own entries have none either.",
+   "why": "The list is harder to scan and looks unfinished on every page.",
+   "fix": "The package exports the icons of the kit's own entries and of Home (navIcons), the generated layout passes them, and an entry without an icon gets a small dot, so the column never has a hole. The layout cannot import an icon library itself: ui/package.json is the tenant's and need not have one. nav.ts is typed NavEntry[], so a tenant can give an icon and mark an entry primary, which its type forbids today; a tenant with entries of its own adds @lucide/svelte at the kit's version, as one already does.",
+   "code": "go/scaffold/templates/ui/kit/ui/src/routes/(app)/+layout.svelte.tmpl",
+   "where": {
+    "home": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "account": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "more-sheet": "all",
+    "theme-sheet": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-add": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-add-page": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-add-refused": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-roles": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-password": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-relink": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-unlink": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-roles": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-new": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-new-no-scopes": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-list": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-revoke": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-buttons": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-badges-and-alerts": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-cards": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-fields": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-choices": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-disclosure-and-progress": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-table-and-headers": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-error-summary": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-dialog": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-toast": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "records": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "records-edit": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "form": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "form-refused": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "long": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "sync-statuses": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "sync-sheet": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "account-err-current": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "account-err-mismatch": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "account-saved": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "account-err-sso": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "account-sso-linked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-disabled": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-undone": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-added": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-unlinked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-password": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-lockout": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-roles": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-err-unreachable": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-taken": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-mismatch": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-err-failed": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-add-page-err-failed": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-password-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "admin-users-relink-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-new-err-blank": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-created": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-revoke-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "tokens-revoked": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ],
+    "records-toast-saved": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-06",
+   "severity": "major",
+   "category": "layout",
+   "owner": "kit",
+   "title": "Kit pages do not follow the two-column decision or the 720 px cap",
+   "evidence": "Between 768 and 1279 px DESIGN 2 caps a list at 720 px: at 1024 px Users is 767 px wide. From 1280 px section 2.1 (owner decision) asks for a centred 920 px block of two 448 px columns, task left, context right, forms included. Users, Roles and Access tokens run the full 1023 px (1663 px at 1920), Account is one 448 px column against the left edge, and the form pages stretch each field to 920 px instead of keeping them in the left column. The Items sample is capped at 720 px but its button is not, so \"Add item\" stands 300 px past the list.",
+   "why": "The eye has to travel across blank space to match a person with an action. Tenants inherit no width from the shell, so each invents its own.",
+   "fix": "A Page component with the block built in: one column to 1279 px (720, or 448 for a form), then 448 + 24 + 448 centred, with Page.Main and Page.Aside; the title row spans both, and so does any other child of Page: controls, an alert, a table. FormFrame keeps its 920 px block and offers the same two columns: a form without optional fields uses the left one only, one with its own grid keeps it. Column map: Users left, its note under the title as P14 has it (owner decision, 2026-12-17); Roles and Access tokens left, their note right; Account: roles and password left, single sign-on and the tenant's sections right; Add user: username and passwords left, Roles right, buttons last on the left. A right column with little in it is accepted by 2.1. A tenant's section may name its column (`column: 'main'` in account-sections; right without it), because an approved design can have it on the left.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:153; ui/packages/tenant-kit-ui/src/lib/patterns/FormFrame.svelte",
+   "where": {
+    "account": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-add-page": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-roles": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-list": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "records": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "long": [
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "account-err-current": [
+     "desktop-1280-light"
+    ],
+    "account-err-mismatch": [
+     "desktop-1280-light"
+    ],
+    "account-saved": [
+     "desktop-1280-light"
+    ],
+    "account-err-sso": [
+     "desktop-1280-light"
+    ],
+    "account-sso-linked": [
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-disabled": [
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-undone": [
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-added": [
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-unlinked": [
+     "desktop-1280-light"
+    ],
+    "admin-users-toast-password": [
+     "desktop-1280-light"
+    ],
+    "admin-users-err-lockout": [
+     "desktop-1280-light"
+    ],
+    "admin-users-err-unreachable": [
+     "desktop-1280-light"
+    ],
+    "admin-users-add-page-err-failed": [
+     "desktop-1280-light"
+    ],
+    "tokens-revoked": [
+     "desktop-1280-light"
+    ],
+    "records-toast-saved": [
+     "desktop-1280-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-07",
+   "severity": "major",
+   "category": "usability",
+   "owner": "kit",
+   "title": "The submit label of Change single sign-on overflows its button",
+   "evidence": "At 390 px \"Change single sign-on\" touches both edges of a 175 px button. At 360 px it is cut on both sides. In the question before signing out with unsent changes, \"Sign out and keep 2 changes on this device\" is 344 px wide in a 384 px dialog and ends 52 px outside it, on a tablet and at 1280 px.",
+   "why": "The one action of the sheet looks broken, and part of its name is missing.",
+   "fix": "One FormActions component for the footer of every form, in place of the copied grid class, and the same row inside AlertDialog.Footer: a wrapping row; each button flex 1 1 9.375rem, min-width fit-content, white-space normal. Tried in Chromium: two short labels stay side by side from 326 px up, a long one puts the buttons on two lines, and at 200 % text a label that is wider than the sheet wraps inside its button.",
+   "code": "go/scaffold/templates/ui-sso/kit/ui/src/routes/(app)/admin/users/[id]/relink/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/components/alert-dialog/alert-dialog-footer.svelte",
+   "where": {
+    "admin-users-relink": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "admin-users-relink-err": [
+     "phone-390-light",
+     "phone-390-dark"
+    ],
+    "offline-sign-out": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-08",
+   "severity": "major",
+   "category": "state",
+   "owner": "kit",
+   "title": "A person with no role can open New token but can never create one",
+   "evidence": "listTokens returns no grantable scope, so the sheet shows the label \"Scopes\" with nothing under it. Create token answers \"Choose at least one scope\".",
+   "why": "The form demands a choice that does not exist, and does not say why.",
+   "fix": "Without a grantable scope the page has no \"Create token\" and its empty state says why: \"No access tokens\", \"Your roles give no access that a token could carry. Ask an administrator for a role.\"",
+   "code": "go/scaffold/templates/ui/kit/ui/src/routes/(app)/account/tokens/new/+page.svelte.tmpl",
+   "where": {
+    "tokens": "all",
+    "tokens-new-no-scopes": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-09",
+   "severity": "major",
+   "category": "accessibility",
+   "owner": "kit",
+   "title": "The links of the error summary are 18 px high",
+   "evidence": "\"Enter a title\" measures 71 by 18 px; two links sit 20 px apart. The minimum target is 44 px (COMPONENTS rule 1).",
+   "why": "On a phone the person taps the wrong field, at the moment something has already gone wrong.",
+   "fix": "Each error is a block link of at least 44 px.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/form-error-summary/form-error-summary.svelte",
+   "where": {
+    "gallery-error-summary": "all",
+    "form-refused": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-10",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "The error summary is worded and drawn unlike the design",
+   "evidence": "The design fixes \"Check the fields with a message.\" and the alert look: 1.5 px --foreground border, foreground text. The component says \"There is a problem\" in red with a red border.",
+   "why": "Two alert styles for one meaning. Red marks destructive actions everywhere else.",
+   "fix": "Default title \"Check the fields with a message.\" and the Alert look; only the field messages stay --destructive.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/form-error-summary/form-error-summary.svelte",
+   "where": {
+    "gallery-error-summary": "all",
+    "form-refused": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-11",
+   "severity": "minor",
+   "category": "content",
+   "owner": "kit",
+   "title": "Fixed sentences are not used, and one event has several",
+   "evidence": "Sign in refused: \"The username or password is not right\"; DESIGN 8.4 fixes \"Incorrect username or password\". Too many attempts: \"try again later\"; 8.2 fixes \"try again in a minute\". No connection: \"The app cannot be reached, try again\" on Sign in, Users and Access tokens; 8.2 has \"No connection, so this wasn't saved. Try again when you're back online.\", which sheets use. Server error: \"Something went wrong, try again\" against the fixed sentence. Passwords that differ: \"The two new passwords do not match.\" (Account), \"The passwords do not match\" (sheets, fixed in PATTERNS P7), \"The two passwords do not match.\" (the unused sheet of Users).",
+   "why": "The sentences are fixed so that a person meets one wording for one event in every tenant.",
+   "fix": "The kit exports them once and the screens, the generated pages and errors.ts use them, telling offline from a server that fails as savedAs does. Where nothing was being saved (Sign in, Revoke, Disable): \"No connection. Try again when you're back online.\" and \"Something went wrong on our side. Try again in a moment.\" Adds these two to DESIGN 8.2.",
+   "code": "ui/packages/tenant-kit-server/src/errors.ts:13; go/scaffold/templates/ui/kit/ui/src/routes/login/+page.server.ts.tmpl:74; ui/packages/tenant-kit-ui/src/lib/screens/AccountScreen.svelte:52",
+   "where": {
+    "login-refused": "all",
+    "login-err-unreachable": "all",
+    "login-err-rate": "all",
+    "account-err-mismatch": "all",
+    "admin-users-err-unreachable": [
+     "desktop-1280-light"
+    ],
+    "tokens-revoke-err": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-12",
+   "severity": "minor",
+   "category": "content",
+   "owner": "kit",
+   "title": "Actions change their name between the button and the form",
+   "evidence": "\"Add user\" opens \"Add user\" and submits \"Create user\". \"New token\" opens \"New access token\" and submits \"Create token\". \"Reset password\" submits \"Set password\". DESIGN 9.2: an action keeps one name through the whole flow.",
+   "why": "The person checks twice that the button does what they came for.",
+   "fix": "One name each. \"Add user\" opens \"Add user\" and submits \"Add user\". \"Create token\" opens \"Create token\" and submits \"Create token\". \"Reset password\" submits \"Reset password\" (SetPasswordForm takes the label). Listed in the release notes as deliberate renames. The default label of SetPasswordForm stays \"Set password\", which is right under \"Set your password\"; only the Reset password page passes its own.",
+   "code": "go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte",
+   "where": {
+    "admin-users-add": "all",
+    "admin-users-add-page": "all",
+    "admin-users-add-refused": "all",
+    "admin-users-password": "all",
+    "tokens": "all",
+    "tokens-new": "all",
+    "tokens-new-no-scopes": "all",
+    "tokens-list": "all",
+    "admin-users-add-err-taken": "all",
+    "admin-users-add-err-mismatch": "all",
+    "admin-users-add-err-failed": "all",
+    "admin-users-add-page-err-failed": "all",
+    "admin-users-password-err": "all",
+    "tokens-new-err-blank": "all",
+    "tokens-created": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-13",
+   "severity": "minor",
+   "category": "visual",
+   "owner": "kit",
+   "title": "The sheet title and the Close button are not on one line",
+   "evidence": "On a sheet with a one-line title and nothing under it the title is centred 52 px from the top edge and the Close icon 32 px. With a second line the step is 8 or 9 px.",
+   "why": "It reads as a mistake at the first thing the person looks at.",
+   "fix": "Close is centred on the 48 px header block: level with a one-line title, and between the lines of a title with a second line.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/sheet/sheet-content.svelte",
+   "where": {
+    "more-sheet": "all",
+    "theme-sheet": "all",
+    "admin-users-add": "all",
+    "admin-users-add-refused": "all",
+    "admin-users-roles": "all",
+    "admin-users-password": "all",
+    "admin-users-relink": "all",
+    "tokens-new": "all",
+    "tokens-new-no-scopes": "all",
+    "records-edit": "all",
+    "sync-sheet": "all",
+    "admin-users-err-roles": "all",
+    "admin-users-add-err-taken": "all",
+    "admin-users-add-err-mismatch": "all",
+    "admin-users-add-err-failed": "all",
+    "admin-users-password-err": "all",
+    "admin-users-relink-err": "all",
+    "tokens-new-err-blank": "all",
+    "tokens-created": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-14",
+   "severity": "minor",
+   "category": "layout",
+   "owner": "kit",
+   "title": "A blank 48 px row sits above every title from 768 px up",
+   "evidence": "The header row holds the app name on a phone. From 768 px the name moves to the side navigation but the empty row stays, so the first pixel of content is 64 px down.",
+   "why": "It pushes the content of every page down for nothing, and the title does not line up with the app name beside it.",
+   "fix": "Draw the header row from 768 px only when it has something in it (a header or actions snippet).",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:158",
+   "where": {
+    "home": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "account": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "theme-sheet": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-add": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-add-page": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-add-refused": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-roles": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-password": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-relink": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-users-unlink": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "admin-roles": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-new": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-new-no-scopes": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-list": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-revoke": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-buttons": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-badges-and-alerts": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-cards": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-fields": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-choices": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-disclosure-and-progress": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-table-and-headers": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-error-summary": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-dialog": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "gallery-toast": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "records": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "records-edit": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "form": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "form-refused": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "long": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "sync-statuses": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "sync-sheet": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-15",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Page titles sit at different heights",
+   "evidence": "With an action the 30 px title is bottom-aligned to the 48 px button and starts 11 px lower than on a page without one. With a description the action drops to its own row on a phone, although it fits beside the title (\"Items\", \"Add item\").",
+   "why": "The title jumps as the person moves between pages.",
+   "fix": "Title and action share a row, centred on each other; the description goes under both, over the full width. The action drops below only when the two do not fit on one line (Access tokens at 360 px).",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/page-header/page-header.svelte",
+   "where": {
+    "admin-users": "all",
+    "tokens": "all",
+    "tokens-list": "all",
+    "records": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-16",
+   "severity": "minor",
+   "category": "layout",
+   "owner": "kit",
+   "title": "The space under the page header is twice the rhythm",
+   "evidence": "PageHeader pads 24 px below and the section gap adds 16 px, so 40 px separate a title from its content. Account has 40 px on one side of the hairline and 24 px on the other. DESIGN 2 sets 18 px between sections.",
+   "why": "A phone loses a row of content on every page.",
+   "fix": "The header gives 18 px to what follows, once: screens add no gap of their own. With a rule: 18 px above it and 18 px below.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/page-header/page-header.svelte",
+   "where": {
+    "account": "all",
+    "admin-users": "all",
+    "admin-roles": "all",
+    "tokens": "all",
+    "tokens-list": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-17",
+   "severity": "minor",
+   "category": "content",
+   "owner": "kit",
+   "title": "A user with no role shows an empty cell",
+   "evidence": "Six of seven people have nothing under Roles. Active is repeated on every row.",
+   "why": "Blank can mean \"none\" or \"not loaded\". The badge that matters, Disabled, is the odd one out among identical pills.",
+   "fix": "Say \"No roles\", and show a badge only for Disabled.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte",
+   "where": {
+    "admin-users": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-18",
+   "severity": "minor",
+   "category": "state",
+   "owner": "kit",
+   "title": "Empty pages do not invite",
+   "evidence": "Access tokens says \"No access tokens.\" in muted text and leaves the rest blank. The action is at the other end of the screen. The same holds for Users and Roles. DESIGN 6: one sentence and the action that fills it, in a dashed card (COMPONENTS 5).",
+   "why": "A person who has never made a token learns nothing about what one is.",
+   "fix": "An EmptyState component (dashed card, 17/600 line, muted line, the action). Tokens, for a person who can make one: \"No access tokens yet\", \"A token lets a script or another app sign in as you, with only the access you choose.\" and \"Create token\". For a person who cannot, KIT-08.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/AccessTokensScreen.svelte",
+   "where": {
+    "tokens": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-19",
+   "severity": "minor",
+   "category": "visual",
+   "owner": "kit",
+   "title": "Roles nests cards inside a table, and the names do not line up",
+   "evidence": "The role name sits against the top hairline while its card starts 8 px lower and its text 25 px lower. Each role costs a border in a border. At 320 px the table is 294 px in a 288 px region.",
+   "why": "The pairing of name and permissions takes a second look.",
+   "fix": "One card with a row per role, as on Users (KIT-01): each row is a native disclosure whose summary is the name (15/600) with the count as a muted note, and the permissions are inside.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/RolesScreen.svelte",
+   "where": {
+    "admin-roles": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-20",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Two styles of label for one kind of group",
+   "evidence": "In New access token \"Scopes\" is 13.5/600 in --foreground and \"Expires after\" is 13.5/400 in --muted-foreground. In Edit item, \"Kind\" is muted beside bold field labels.",
+   "why": "The weaker label reads as a note, not as the question.",
+   "fix": "The Fieldset of KIT-35 draws every group's legend in the label style; RadioGroup uses it. ThemeSheet hides its legend, which repeats the title. Changes COMPONENTS section 3.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/radio-group/radio-group.svelte",
+   "where": {
+    "theme-sheet": "all",
+    "tokens-new": "all",
+    "tokens-new-no-scopes": "all",
+    "gallery-choices": "all",
+    "records-edit": "all",
+    "tokens-new-err-blank": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-21",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Reset password lays its buttons out unlike other sheets",
+   "evidence": "A 52 px \"Set password\" over a 56 px Cancel, both full width. Every other form sheet has two 56 px buttons side by side.",
+   "why": "Muscle memory for \"primary left, Cancel right\" fails here.",
+   "fix": "SetPasswordForm takes the footer (submit label, cancel) and uses the shared FormActions.",
+   "code": "go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/[id]/password/+page.svelte.tmpl",
+   "where": {
+    "admin-users-password": "all",
+    "admin-users-password-err": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-22",
+   "severity": "minor",
+   "category": "state",
+   "owner": "kit",
+   "title": "Add user checks one field at a time",
+   "evidence": "Submitting the empty form marks only the password. The blank username is refused after the next try.",
+   "why": "Two rounds to learn what one could have said. DESIGN 4.3 asks for a message on every refused field.",
+   "fix": "Check every field before sending, on the client and on the server; show every message and focus the first refused field, as PATTERNS P1 has it.",
+   "code": "go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl",
+   "where": {
+    "admin-users-add-refused": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-23",
+   "severity": "minor",
+   "category": "redundancy",
+   "owner": "kit",
+   "title": "The generated home page says the app name twice and offers nothing",
+   "evidence": "The header reads \"reports\", the title reads \"reports\", the line under it \"Signed in as morgan\", which Account also says. Three generated tenants kept the line.",
+   "why": "It teaches the first screen a new tenant ships: identity instead of a task.",
+   "fix": "The scaffold's home has the title \"Home\" and an EmptyState that names the file to edit. The signed-in line stays on Account only. The generated specs read the tenant's home today to prove a session (\"Signed in as …\" on /, and that sign-in ends on /), so no tenant can change its home. They prove it on /account instead, and hold when / redirects.",
+   "code": "go/scaffold/templates/ui/tenant/ui/src/routes/(app)/+page.svelte.tmpl; go/scaffold/templates/ui/kit/ui/e2e/auth.spec.ts.tmpl:65, nojs.spec.ts.tmpl:45, ui-sso/kit/ui/e2e/sso.spec.ts.tmpl:45, ui-ldap/kit/ui/e2e/ldap.spec.ts.tmpl:8",
+   "where": {
+    "home": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-24",
+   "severity": "minor",
+   "category": "usability",
+   "owner": "kit",
+   "title": "A phone tab bar with one tab",
+   "evidence": "No entry of the generated layout or of nav.ts is primary, and the type of nav.ts does not allow it. The bar holds only More: 69 px of the screen for one centred button.",
+   "why": "Every page is two taps away and the bar looks empty.",
+   "fix": "nav.ts starts with a Home entry, primary and with an icon, typed NavEntry[]. nav.ts belongs to the tenant, so existing tenants are not changed.",
+   "code": "go/scaffold/templates/ui/tenant/ui/src/lib/nav.ts.tmpl",
+   "where": {
+    "home": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "account": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "admin-users": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "admin-users-add-page": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "admin-users-unlink": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "admin-roles": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "tokens": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "tokens-list": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "tokens-revoke": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-buttons": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-badges-and-alerts": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-cards": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-fields": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-choices": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-disclosure-and-progress": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-table-and-headers": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-error-summary": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-dialog": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "gallery-toast": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "records": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "form": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "form-refused": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "long": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "sync-statuses": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-25",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "A tenant's own secondary pages come after user administration",
+   "evidence": "The generated layout lists Account, Access tokens, Users and Roles, then nav.ts. Entries marked primary come first, but every other page of the app is drawn under Roles. Read in the code (the reference tenant has no page of its own in the navigation); it shows in the tenants.",
+   "why": "The pages used daily are under the ones used once a year.",
+   "fix": "Order: the tenant's entries, then Account, Access tokens, Users, Roles, then Change theme and Sign out. DESIGN 3.1 describes the present order without marking it as an owner decision, so the text changes with it. NavEntry gets an optional permission. The two generated layouts leave out an entry whose permission the person does not have, before they hand the entries to the slot, as DESIGN 3.1 asks: (app) takes the permissions from its server load, (offline) from the identity on the device.",
+   "code": "go/scaffold/templates/ui/kit/ui/src/routes/(app)/+layout.svelte.tmpl; go/scaffold/templates/ui/kit/ui/src/routes/(app)/+layout.server.ts.tmpl, ui-offline/kit/ui/src/routes/(offline)/+layout.svelte.tmpl",
+   "where": {
+    "home": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "more-sheet": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-26",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "The sample record list is a table of things to act on",
+   "evidence": "COMPONENTS 15: a list of things to act on is rows in a card. The sample tenants read as the pattern uses Table. At 390 px the dates take three lines; at 360 px a name breaks inside a word (\"Quarterl / y report\"); at 320 px the table scrolls (309 px in 288).",
+   "why": "Tenants copy what the sample does, not what the text says.",
+   "fix": "A RowList component (card, hairlines, title, detail, trailing action) and the sample drawn with it.",
+   "code": "testdata/reference/overlay/ui/src/routes/(app)/reference/records/+page.svelte",
+   "where": {
+    "records": "all",
+    "records-toast-saved": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-27",
+   "severity": "minor",
+   "category": "content",
+   "owner": "kit",
+   "title": "The sync sheet can show the path of an API method",
+   "evidence": "A method with no display name is titled \"/reference.v1.RecordsService/ArchiveRecord\".",
+   "why": "PATTERNS P15 asks for the method's own name at worst. A person cannot decide about their own work from a path.",
+   "fix": "Without a display name show the last part of the path as words: \"Archive record\". The path stays in Copy details. PATTERNS P15 already asks for the method's own name.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/SyncSheet.svelte",
+   "where": {
+    "sync-sheet": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-28",
+   "severity": "minor",
+   "category": "hierarchy",
+   "owner": "kit",
+   "title": "Two filled buttons in the sync sheet",
+   "evidence": "Try again and Done are both primary, 14 px apart. One per sheet is the rule (DESIGN 5).",
+   "why": "Nothing leads.",
+   "fix": "Try again becomes outline.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/SyncSheet.svelte",
+   "where": {
+    "sync-sheet": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-29",
+   "severity": "polish",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Pressed and disabled states differ between controls of one family",
+   "evidence": "A pressed Toggle has no check; a pressed chip of a ToggleGroup has one, and COMPONENTS 4 gives it to both. A disabled Checkbox or Switch dims only the box and leaves its label at full strength; a disabled Radio row dims whole.",
+   "why": "The non-colour signal is missing on the single toggle.",
+   "fix": "Toggle draws the check when pressed. A disabled Checkbox and Switch dim their label too.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/toggle/toggle.svelte",
+   "where": {
+    "gallery-choices": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-30",
+   "severity": "polish",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Dialog and AlertDialog differ in padding, corner and text size",
+   "evidence": "Dialog: 24 px, --radius-xl, 14 px text. AlertDialog: 16 px, --radius-card-section, 15 px text.",
+   "why": "Two boxes with one job look like two products.",
+   "fix": "Dialog takes AlertDialog's box.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/dialog/dialog-content.svelte",
+   "where": {
+    "gallery-dialog": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-31",
+   "severity": "minor",
+   "category": "accessibility",
+   "owner": "kit",
+   "title": "The current tab is marked by colour alone, and the More tab never",
+   "evidence": "The current tab is --primary text, the others --muted-foreground, and nothing else changes. In the grey palette that is black against grey. The More tab is always drawn muted, also when the page is one of its entries, such as Account or Users: then no tab is marked at all. This tenant has no tab but More; the marks of the others show in the tenants with tabs.",
+   "why": "Principle 2: colour is never the only signal.",
+   "fix": "The icon of the current tab sits in a pill with the selected look of KIT-04 (56 by 28 px, --accent, 1 px --primary). More is marked in the same way when the current entry is in its sheet, and gets aria-current=\"true\"; its name stays \"More\". Changes the current item of DESIGN 3.1 and the Tab bar row of COMPONENTS 10.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:187",
+   "where": {
+    "home": [
+     "phone-390-light",
+     "phone-390-dark",
+     "phone-360-light"
+    ],
+    "account": [
+     "phone-390-light",
+     "phone-390-dark"
+    ],
+    "admin-users": [
+     "phone-390-light",
+     "phone-390-dark"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-32",
+   "severity": "polish",
+   "category": "content",
+   "owner": "kit",
+   "title": "Nothing says what a role allows where it is given",
+   "evidence": "The Roles sheet and Add user list \"admin\" and \"member\". The Roles page has only permission codes (\"tenantkit_users:manage\").",
+   "why": "The person grants access from memory.",
+   "fix": "A role gets a description of one line in api/acl/roles.yaml, an additive field on tenantkit.identity.v1.Role, and it is shown under the name in the Roles sheet, in Add user and on the Roles page.",
+   "code": "go/acl/roles.go; proto/tenantkit/identity/v1/admin.proto; ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte",
+   "where": {
+    "admin-users-add": "all",
+    "admin-users-add-page": "all",
+    "admin-users-add-refused": "all",
+    "admin-users-roles": "all"
+   },
+   "same_as": [],
+   "status": "deferred",
+   "resolution": "A new input that every tenant has to write, and a new contract field, for a refinement. Put to the owner; not built."
+  },
+  {
+   "id": "KIT-33",
+   "severity": "critical",
+   "category": "state",
+   "owner": "kit",
+   "title": "A refused Disable is silent when the list is scrolled",
+   "evidence": "Disabling the last administrator, or anyone while the app cannot be reached, puts the reason in an alert above the list. At 390 px the pressed button is at 397 px and the alert at -445 px; at 768 px the alert is off screen too once the person has scrolled to the row. Nothing else changes and there is no toast.",
+   "why": "An administrator who has to lock someone out can walk away believing it is done.",
+   "fix": "With KIT-01 the action is in the open row, so the refusal is an alert in that row, above the buttons, and the row is scrolled into view if it is not. Without JavaScript the page returns with that row open.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte:336",
+   "where": {
+    "admin-users-err-lockout": [
+     "phone-390-light",
+     "phone-390-dark"
+    ],
+    "admin-users-err-unreachable": [
+     "phone-390-light",
+     "phone-390-dark",
+     "tablet-768-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-34",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Several outcomes are not told, or not like the rest",
+   "evidence": "Revoke closes its dialog, the row is gone, and nothing is said. Change password puts \"Your password has been changed.\" in the card. Add user, Reset password and Change single sign-on toast their result from a sheet, but opened as a page (a new tab, or no JavaScript) they go back to the list and say nothing (read in the code: savedAs returns before its toast, and the redirect carries no message). DESIGN 8.1 gives a toast to every write with no sheet open, PATTERNS P1 a message to the page after the redirect.",
+   "why": "Revoke cannot be undone, and after a password reset the list looks as before: the person cannot know whether it happened.",
+   "fix": "Toasts \"{name} revoked\" and \"Password changed\". savedAs toasts after the redirect when it runs on a page. Without JavaScript (a post without the header x-sveltekit-action, which every enhanced post carries) the redirect says which save it was (?saved=added, a fixed list, never text from the address) and Users shows that sentence as it does for Unlink; a post with JavaScript gets the plain redirect, so nothing is said twice. Change password keeps its line in the page without JavaScript, and Access tokens gets one for Revoke, whose answer it ignores today. A sheet that cannot open because the request failed or the server answered 500 or more, keeps the page and says so in a toast with Try again, in the sentences of KIT-11: DrawerHost serves every link of the page and has no place beside one. Today it goes to the address, which shows an error page (glpbuddy GB-04). A redirect, a 403 and a 404 are still followed.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts (savedAs); ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte, AccessTokensScreen.svelte, AccountScreen.svelte; go/scaffold/templates/ui*/kit/ui/src/routes/(app)/admin/users (page, new, [id]/password, [id]/relink), account/tokens; ui/packages/tenant-kit-ui/src/lib/patterns/DrawerHost.svelte:31",
+   "where": {
+    "account-saved": "all",
+    "tokens-revoked": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-35",
+   "severity": "minor",
+   "category": "content",
+   "owner": "kit",
+   "title": "A refusal that belongs to a field is shown at the top of the form",
+   "evidence": "\"That name is already taken\" (the field is called Username), \"Choose at least one scope\" and \"Another user already signs in with that subject\" stand in an alert at the top, with no field marked. \"Choose at least one scope\" stands 142 px above the group it is about.",
+   "why": "DESIGN 4.3 puts the message under its field. The person has to work out which one is meant.",
+   "fix": "The three pages return the field with the message. \"That username is already taken\" under Username; the subject message under New subject; \"Choose at least one scope\" under the boxes of Scopes, in a new Fieldset component (legend, controls, hint and message, aria-describedby on the fieldset). An alert stays for what no field caused. A fieldset cannot take focus, so for Scopes the focus and the link of the summary go to its first checkbox. The package gets a NativeSelect in the same step, with the refused state of Input: COMPONENTS 2 leaves it to its first user, and all four tenants have styled one by hand, one of them without that state (happybabytracker HB-63).",
+   "code": "go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.server.ts.tmpl:62; tokens/new; relink",
+   "where": {
+    "tokens-new-no-scopes": "all",
+    "admin-users-add-err-taken": "all",
+    "admin-users-relink-err": "all",
+    "tokens-new-err-blank": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-36",
+   "severity": "minor",
+   "category": "content",
+   "owner": "kit",
+   "title": "Change password does not say the rule, and its refusal does not say which password is wrong",
+   "evidence": "The card has no \"At least 16 characters\" hint, which every other password form has. A wrong current password and a short new one both answer \"The current password is wrong, or the new one is not allowed\", with no field marked.",
+   "why": "The person has two fields to suspect and one rule nobody told them.",
+   "fix": "Show the hint and check the length first with passwordProblem, as Reset password does. The refusal left is then the current password: \"The current password is wrong\", at that field. The hint goes while the field has the message that says the same (KIT-43).",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/AccountScreen.svelte; go/scaffold/templates/ui/kit/ui/src/routes/(app)/account/+page.server.ts.tmpl:76",
+   "where": {
+    "account": "all",
+    "account-err-current": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-37",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "One thing has several names",
+   "evidence": "The second password field is \"Confirm password\" (Set password), \"Repeat the password\" (Add user) and \"Repeat the new password\" (Reset password, Account). The provider is \"SSO\" on Sign in and \"single sign-on\" everywhere else.",
+   "why": "A person learns a word on one screen and does not find it on the next.",
+   "fix": "\"Repeat the password\" where there is one password, \"Repeat the new password\" where there is a current one. \"Sign in with single sign-on\" on the sign-in button.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte; ui/packages/tenant-kit-ui/src/lib/screens/LoginScreen.svelte:75",
+   "where": {
+    "login": "all",
+    "login-refused": "all",
+    "account": "all",
+    "admin-users-add": "all",
+    "admin-users-password": "all",
+    "set-password": "all",
+    "login-err-unreachable": "all",
+    "login-err-sso": "all",
+    "login-err-rate": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-38",
+   "severity": "minor",
+   "category": "state",
+   "owner": "kit",
+   "title": "A failed save on a page is told in a toast that leaves",
+   "evidence": "Without a sheet, failedSave raises a plain toast: 6 s, role=\"status\", no way to try again, while the form keeps its values and looks saved. PATTERNS P1 has \"page re-renders with the Alert and the values\".",
+   "why": "Look away for 6 seconds and the page looks saved: the form still shows the values.",
+   "fix": "FormFrame, as a page, registers itself the way FormSheet does and shows the same alert above the form, \"Couldn't save.\" and the reason; the submit button is the retry, and the alert goes at the next submit. That is what PATTERNS P1 has for the page. A failure that has a place on the page is said there (KIT-33 for Disable); only a failed Undo has none, and it moves to toast.failure, whose \"Try again\" posts the Undo again. DESIGN 4.3 gets that wording in place of \"only when no sheet is open\". When a sheet over such a page closes, the page is registered again: registerSheet holds one value today and lets it go with the sheet.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:182; ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts (registerSheet)",
+   "where": {
+    "admin-users-add-page-err-failed": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-39",
+   "severity": "minor",
+   "category": "hierarchy",
+   "owner": "kit",
+   "title": "The filled button after creating a token is Done",
+   "evidence": "Copy the token is an outline button; Done, which closes the only view of the token, is filled and sits in the thumb's place.",
+   "why": "The eye and the thumb go to the button that closes the only view of the token. If it was not copied, the person has to revoke it and start again.",
+   "fix": "Once the page runs, Copy the token is the filled button until it has been used (a copy that the browser refuses counts, because the token is then selected for copying by hand), then Done is. The server draws Done filled, since Copy needs JavaScript. Changes COMPONENTS 9 (Done is always the primary of a sheet footer) for a sheet that shows something once.",
+   "code": "go/scaffold/templates/ui/kit/ui/src/routes/(app)/account/tokens/new/+page.svelte.tmpl:88",
+   "where": {
+    "tokens-created": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-40",
+   "severity": "polish",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Toasts end with and without a full stop, and differ in height",
+   "evidence": "\"jordan disabled.\" and \"Single sign-on unlinked for robin.\" against \"User added\", \"Password reset for riley\" and \"Item saved\". With Undo a toast is 56 px high, without it 33 px: 14 px text with 6 px above and below.",
+   "why": "At 33 px the toast is the smallest box on the page and is easy to miss above the tab bar; the full stops make one component read as two.",
+   "fix": "A toast of one phrase has no full stop; the fixed failure sentences keep theirs. One minimum height, 48 px. One toast at a time: the package exports a toast that clears the one before, which the kit's own code does by hand and two tenants forget.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte; ui/packages/tenant-kit-ui/src/lib/components/toaster/toaster.svelte",
+   "where": {
+    "gallery-toast": "all",
+    "admin-users-toast-disabled": "all",
+    "admin-users-toast-undone": "all",
+    "admin-users-toast-added": "all",
+    "admin-users-toast-unlinked": "all",
+    "admin-users-toast-password": "all",
+    "records-toast-saved": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-41",
+   "severity": "minor",
+   "category": "state",
+   "owner": "kit",
+   "title": "Account offers to link single sign-on to someone who is linked",
+   "evidence": "After linking, the card says \"Your account is linked to single sign-on.\" and, right under it, still explains linking and shows \"Link single sign-on\". On the next visit the message is gone and only the offer is left.",
+   "why": "The person cannot tell whether it worked, and links again.",
+   "fix": "The card has two states. Linked: \"This account is linked to single sign-on.\" and no button. Not linked: the text and the button. The page needs to know which: a new field sso_linked on the session answer (tenantkit.identity.v1.User, additive).",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/SsoSection.svelte; go/scaffold/templates/ui/kit/ui/src/routes/(app)/account/+page.server.ts.tmpl:47",
+   "where": {
+    "account-sso-linked": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-42",
+   "severity": "major",
+   "category": "accessibility",
+   "owner": "kit",
+   "title": "At 200 % text a long name pushes a dialog out of its own box",
+   "evidence": "At 390 px and 200 % text the Unlink dialog is 326 px wide and its content 430 px: title, sentence and both buttons run past the edge of the box and of the screen. In the Change single sign-on sheet the name runs under the Close button and out of the panel, the title starts level with the drag handle, and its last line lies on the first line of the text below. \"alexandra.montgomery\" is one word to the browser.",
+   "why": "DESIGN 2: the layout MUST survive 200 % text, and names use overflow-wrap: anywhere. The person who needs large text cannot read what they are about to confirm.",
+   "fix": "Titles and descriptions of Dialog, AlertDialog and Sheet wrap anywhere, the content grid has a zero minimum width, and the sheet header does not shrink (the panel squeezes it below its own content today).",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/alert-dialog/alert-dialog-content.svelte; ui/packages/tenant-kit-ui/src/lib/components/sheet/sheet-title.svelte; ui/packages/tenant-kit-ui/src/lib/components/sheet/sheet-header.svelte",
+   "where": {
+    "admin-users-relink": [
+     "phone-390-text200"
+    ],
+    "admin-users-unlink": [
+     "phone-390-text200"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-43",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "A field says its rule twice when it is broken",
+   "evidence": "\"At least 16 characters\" and, 25 px lower, \"Use at least 16 characters\". The same with \"As YYYY-MM-DD\" and \"Enter a date as YYYY-MM-DD\".",
+   "why": "The eye has to compare two lines to learn that they are one.",
+   "fix": "The kit's password fields leave their hint out while the field has the message that says the same rule: in SetPasswordForm, in Add user, and in Change password once it has the hint of KIT-36. Field itself stays as it is, with both lines: elsewhere the hint says something that the message does not, such as a unit or a time zone (glpbuddy), and must stay while a person corrects the value. The date of the sample loses its hint with KIT-44.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte:63; go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl:72",
+   "where": {
+    "admin-users-add-refused": "all",
+    "form-refused": "all",
+    "admin-users-password-err": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-44",
+   "severity": "minor",
+   "category": "usability",
+   "owner": "kit",
+   "title": "The sample asks people to type a date in a code format",
+   "evidence": "Starts, Ends and Due are text fields with the hint \"As YYYY-MM-DD\". COMPONENTS 2 gives a date an input of type date.",
+   "why": "No date keyboard or calendar on a phone, and a format nobody writes by hand. Tenants copy the sample.",
+   "fix": "type=\"date\" in the sample's two forms, with the refusal \"Enter a date\".",
+   "code": "testdata/reference/overlay/ui/src/routes/(app)/reference/form/+page.svelte:58",
+   "where": {
+    "records-edit": "all",
+    "form": "all",
+    "form-refused": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-45",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Buttons change sides between dialogs and sheets",
+   "evidence": "From 640 px a dialog has Cancel left and Revoke right. A sheet has its action left and Cancel right at every width, and a dialog on a phone has the action first.",
+   "why": "The place learned for \"do it\" is \"leave it\" in the next box.",
+   "fix": "The action first and Cancel second everywhere, in the source order too, as PATTERNS P2 lists them. The component puts the focus on Cancel when a destructive dialog opens; today it is on the dialog's box.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/alert-dialog/alert-dialog-footer.svelte:16; ui/packages/tenant-kit-ui/src/lib/components/dialog/dialog-footer.svelte:16",
+   "where": {
+    "admin-users-unlink": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-revoke": [
+     "tablet-768-light",
+     "desktop-1280-light",
+     "desktop-1280-dark",
+     "desktop-1920-light"
+    ],
+    "tokens-revoke-err": [
+     "tablet-768-light",
+     "desktop-1280-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-46",
+   "severity": "minor",
+   "category": "content",
+   "owner": "kit",
+   "title": "Words from the code on people's screens",
+   "evidence": "\"The provider's subject for the person: their sso-sub\" (Change single sign-on), \"Roles are defined in code; this list is read-only.\" (Roles), scopes named \"items.read\" (tokens). DESIGN 9.3: name things by what the person knows.",
+   "why": "The administrator has to know how the kit is built to fill in a field.",
+   "fix": "\"The id your sign-in provider gives this person (its sso-sub claim)\" keeps the term an administrator needs to look up. Roles: \"Roles come with the app and cannot be changed here.\" Scopes keep their code, because a script needs it; a sentence beside it waits for KIT-32.",
+   "code": "go/scaffold/templates/ui-sso/kit/ui/src/routes/(app)/admin/users/[id]/relink/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/screens/RolesScreen.svelte",
+   "where": {
+    "admin-users-relink": "all",
+    "admin-roles": "all",
+    "tokens-new": "all",
+    "admin-users-relink-err": "all",
+    "tokens-new-err-blank": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-47",
+   "severity": "minor",
+   "category": "content",
+   "owner": "kit",
+   "title": "A refusal kept in the sync sheet is shown as a code",
+   "evidence": "\"This couldn't be saved to your account: title_taken (title).\"",
+   "why": "The person has to decide whether to discard their own work from a string they cannot read.",
+   "fix": "Let a tenant give a sentence for each refusal, as it gives display names for methods, and fall back to the code.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/SyncSheet.svelte",
+   "where": {
+    "sync-sheet": "all"
+   },
+   "same_as": [],
+   "status": "deferred",
+   "resolution": "DESIGN 8.2 fixes this text as an owner decision (\"<refusal> is the name the API gave, and the field when it named one\"). Put to the owner; not changed."
+  },
+  {
+   "id": "KIT-48",
+   "severity": "minor",
+   "category": "state",
+   "owner": "kit",
+   "title": "Blank fields are refused by the browser's bubble, not by the page",
+   "evidence": "Sign in, Change password and Create token have required fields and no novalidate, so an empty submit shows the browser's own tooltip on one field, in the browser's language and type. DESIGN 4.3 asks for novalidate and the message under the field; 8.4 repeats it for Sign in. Read in the code: a capture cannot show the bubble. Add user does it right.",
+   "why": "The same mistake is answered in two ways in one app, and the bubble leaves after a few seconds.",
+   "fix": "novalidate on the three forms, each blank field refused under itself (\"Enter your username\", \"Enter your password\", \"Enter a name\").",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/LoginScreen.svelte; ui/packages/tenant-kit-ui/src/lib/screens/AccountScreen.svelte; go/scaffold/templates/ui/kit/ui/src/routes/(app)/account/tokens/new/+page.svelte.tmpl",
+   "where": {
+    "login": "all",
+    "account": "all",
+    "tokens-new": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-49",
+   "severity": "minor",
+   "category": "state",
+   "owner": "kit",
+   "title": "Sign in clears the password when the connection was the problem",
+   "evidence": "With the app unreachable, or after too many attempts, the username stays and the password is gone. DESIGN 8.4 clears it after a wrong password; 8.2 keeps typed values when there is no connection.",
+   "why": "On a phone a 16-character password is typed again for nothing.",
+   "fix": "LoginScreen takes keepPassword, which the generated page sets for every status but a wrong password.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/screens/LoginScreen.svelte; go/scaffold/templates/ui/kit/ui/src/routes/login/+page.svelte.tmpl",
+   "where": {
+    "login-err-unreachable": "all",
+    "login-err-rate": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-50",
+   "severity": "minor",
+   "category": "consistency",
+   "owner": "kit",
+   "title": "Refused forms have no summary",
+   "evidence": "Add user, Reset password and Change password show the message under the field and nothing above the form. DESIGN 4.3 and PATTERNS P1 ask for \"Check the fields with a message.\" above the fields; the kit has the component and only the samples use it.",
+   "why": "Without JavaScript the page comes back at its top, and nothing there says that the form was refused.",
+   "fix": "FormErrorSummary above the fields of the kit's form pages and of Change password, with the wording and look of KIT-10. Focus goes to the first refused field (PATTERNS P1): the summary takes it only when none of its errors names a field, and role=\"alert\" announces it either way. COMPONENTS 2 (\"that takes focus\") changes with it. The fields of these forms get an id, which the summary links to. A new refusal clears an older \"Couldn't save\" alert, in FormSheet and FormFrame. The summary itself moves the focus, to the first field that its errors name, so a form that uses it gets this without code of its own.",
+   "code": "go/scaffold/templates/ui-local/kit/ui/src/routes/(app)/admin/users/new/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/patterns/SetPasswordForm.svelte; ui/packages/tenant-kit-ui/src/lib/screens/AccountScreen.svelte; ui/packages/tenant-kit-ui/src/lib/components/form-error-summary/form-error-summary.svelte",
+   "where": {
+    "admin-users-add-refused": "all",
+    "account-err-mismatch": "all",
+    "admin-users-add-err-mismatch": "all",
+    "admin-users-password-err": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-51",
+   "severity": "critical",
+   "category": "state",
+   "owner": "kit",
+   "title": "A question asked from the More sheet opens behind it",
+   "evidence": "With unsent changes, Sign out in the phone's More sheet opens \"Sign out with unsent changes?\" underneath that sheet. The screen gets darker and nothing else changes. The question has the focus and stands at 321 to 523 px; the sheet covers it from 317 px down. Both have z-index 50, and the sheet is later in the page.",
+   "why": "The person cannot sign out and is not told why; a screen reader is in a dialog that cannot be seen.",
+   "fix": "AlertDialog, its overlay and its content, gets the layer above Sheet and Dialog (z-60; they keep 50), so that a question always stands on what asked it. The sheet stays open under it, and Stay returns the focus to Sign out. DESIGN 2 gets one line with the layers: page, sheet and dialog, question, toast.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/alert-dialog/alert-dialog-content.svelte:15,21; sheet/sheet-content.svelte:9,44; ui/design-system/DESIGN.md",
+   "where": {
+    "offline-sign-out": [
+     "phone-390-light",
+     "phone-390-dark"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-52",
+   "severity": "major",
+   "category": "content",
+   "owner": "kit",
+   "title": "A failure of the device's storage is explained by a cause that is not true",
+   "evidence": "When the storage fails under an open screen, as on a full phone, the shell says \"This app was updated in another tab. Reload to keep saving on this device.\" (offline-storage-lost). Every storage_unavailable that was not a refused session becomes \"updated\": a full disk, blocked storage, and also a sign-out in another tab, which deletes the database. After a real update (offline-storage-updated) that sentence is right, and the page adds a second alert with another cause: \"Couldn't save. This device's storage is not available to this app.\"",
+   "why": "The person looks for another tab while the phone is full, and what they do next is not kept.",
+   "fix": "OfflineError gets an optional `reason`, and lostBy takes it. \"updated\": the store was closed by a versionchange with a new version; \"signed_out\": by one without, which is a deleted database; \"full\": QuotaExceededError; \"blocked\": the rest, also a connection that the browser dropped. Sentences of the shell: updated as today; \"You signed out in another tab. Reload to sign in.\"; \"This phone has no room left for this app. Free some space, then reload.\"; \"This device's storage is not available to this app.\" Each has Reload. The page always says the outcome beside its form, \"Couldn't save.\", at every try, because the shell's alert can be off the screen; it no longer says a cause. The sample page and the add-offline-screen skill show this, and that an entry which is too large gets its own sentence, because the shell does not speak for that one; a tenant's own pages keep their sentence until the tenant changes it. PATTERNS P15 gets these among the offline shell notices; the table of DESIGN 8.2 for (offline), an owner decision, is not touched.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/offline/errors.ts, store.ts:117,260; go/scaffold/templates/ui-offline/kit/ui/src/lib/offline/client.ts.tmpl, storage-lost.ts.tmpl; ui-offline/kit/ui/e2e/offline-unit.spec.ts.tmpl:83; ui-offline/tenant items/new/+page.svelte.tmpl:90; add-offline-screen/SKILL.md.tmpl:213; ui/design-system/PATTERNS.md P15",
+   "where": {
+    "offline-storage-lost": "all",
+    "offline-storage-updated": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-53",
+   "severity": "minor",
+   "category": "layout",
+   "owner": "kit",
+   "title": "The sync status touches the page's own button",
+   "evidence": "\"Synced\" ends at 64 px and the action of the page starts at 64 px, at the same right edge: two outline buttons that share a border. The quietest state of all has the look of an action.",
+   "why": "Two buttons that touch are pressed by mistake, and a status that says nothing competes with the page's action.",
+   "fix": "18 px under the header row, the space DESIGN 2 sets between blocks. While it says Synced the status is the ghost Button, 48 px high as before; it gets the border when something waits, was not accepted or needs a sign-in. COMPONENTS 19 says so.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte:151; sync-status/SyncStatus.svelte; ui/design-system/COMPONENTS.md 19",
+   "where": {
+    "offline-header": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-54",
+   "severity": "minor",
+   "category": "usability",
+   "owner": "kit",
+   "title": "The sync status leaves the page to open a sheet over nothing",
+   "evidence": "Tapping the status goes to /offline/sync. Behind the sheet there is no page and no title, also when it was tapped in the middle of something. Done goes back in the history, and the page starts again.",
+   "why": "P15 says that the status opens the sheet. A look at what waits should not cost the place on the page.",
+   "fix": "SyncHost, which already holds the outbox and the store, renders the SyncSheet and hands `open(note?)` out with `sync`. SyncStatus takes an optional `onopen`; a plain click calls it in place of the link to the sync page only. \"Sign in to sync\" stays a link to /login. The href stays for a new tab and a direct visit, where the page shows the same sheet over the app's shell. The sheet closes when the store is left. The starter Layout slot passes the new value on; a tenant that does not change its slot keeps the link. The kit's own test must hold for both slots, so it checks the sheet and no longer the address.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/sync-status/SyncStatus.svelte; go/scaffold/templates/ui-offline/kit/ui/src/lib/offline/SyncHost.svelte.tmpl, client.ts.tmpl (Sync); routes/(offline)/offline/sync/+page.svelte.tmpl; ui-offline/kit/ui/e2e/offline.spec.ts.tmpl:158,196; ui/tenant/ui/src/lib/slots/Layout.svelte.tmpl; ui/design-system/COMPONENTS.md 19",
+   "where": {
+    "offline-sync": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-55",
+   "severity": "minor",
+   "category": "layout",
+   "owner": "kit",
+   "title": "\"Sign in to sync\" moves the page down in the middle of something",
+   "evidence": "When the session ends during a ride, the status becomes two lines of text and drops to a row of its own. The title and the figures move down by 47 px.",
+   "why": "deferSignIn exists for a screen that must not be disturbed, and it moves everything on it.",
+   "fix": "With deferSignIn and `onopen` (KIT-54) the status keeps its size and place: a 48 px button with the icon and \"Sign in to sync\". It opens the sync sheet and hands it the sentence, which the sheet shows as its first line. The sheet has no link to sign in either: when the tenant stops passing deferSignIn, the status is the link to /login again. With deferSignIn and no `onopen` it stays as it is today, so that a tenant that does not change its slot keeps the sentence on the screen.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/sync-status/SyncStatus.svelte:41-49; patterns/SyncSheet.svelte; ui/design-system/COMPONENTS.md 19",
+   "where": {
+    "offline-sign-in": [
+     "phone-390-light",
+     "phone-390-dark"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-56",
+   "severity": "minor",
+   "category": "visual",
+   "owner": "kit",
+   "title": "The offline pages are bare",
+   "evidence": "\"You are offline\" is a title over three bold words that are links. \"Sign in needs a connection\" has one. Without JavaScript an offline screen is a line of unstyled text against the corner of the window. When the storage cannot be opened at all, the page is one alert and Reload, without a heading or a document title.",
+   "why": "These pages appear when something is already wrong, and they look broken themselves.",
+   "fix": "The pages with JavaScript use ErrorScreen (KIT-03), which takes a list as well as one action and needs no server load. \"You are offline\": \"These screens work without a connection.\", then the entries as rows of 48 px with their icon and a chevron, in the list that is named \"Available offline\" today. \"Sign in needs a connection\": \"Connect this device once to sign in.\", then Try again. Storage that cannot be opened: \"This screen can't open here\", the sentence of KIT-52 for its reason (the one for blocked storage when there is none), and Reload. DESIGN 8.7 and P15 get this third title. The notice without JavaScript stays what the owner decided, one sentence and nothing else (DESIGN principle 4, P15): hooks.server.ts gives its paragraph the classes of the centred card. The titles stay as DESIGN 8.7 and P15 word them.",
+   "code": "go/scaffold/templates/ui-offline/kit/ui/src/routes/offline/page/+page.svelte.tmpl; routes/(offline)/+layout.svelte.tmpl (no_identity, unavailable); go/scaffold/templates/ui/kit/ui/src/hooks.server.ts.tmpl:64",
+   "where": {
+    "offline-page": "all",
+    "offline-signed-out": "all",
+    "offline-nojs": "all",
+    "offline-storage-blocked": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-57",
+   "severity": "major",
+   "category": "state",
+   "owner": "kit",
+   "title": "Update ready reloads the page in the middle of something",
+   "evidence": "applyUpdate reloads every time, and the sync sheet offers \"Update ready\" on any screen. Read in the code; the picture is of the sheet without an update. On trackstand a reload stops the recording of a ride until the person goes back to the ride and presses Resume, because a running activity lives in the page. Nothing says so before.",
+   "why": "One tap on a helpful button interrupts what the person is doing, and the time until they notice is lost.",
+   "fix": "The offline library gets `hold(sentence)`, which returns a release: a screen calls it while something runs that a reload would end. While anything holds, the sheet does not offer the button and says the sentence of that hold, as deferSignIn takes one, because only the app can name what is running; without one it says \"An update is ready. You can apply it when you are done here.\" P15 gets the row. A hold covers its own tab: only the tab that asked reloads. A new build that raises the version of the store still closes the store of the other tabs, which KIT-52 explains with its cause. The Reload of a storage failure stays, since nothing can be saved then.",
+   "code": "go/scaffold/templates/ui-offline/kit/ui/src/lib/offline/client.ts.tmpl:207, SyncHost.svelte.tmpl, routes/(offline)/offline/sync/+page.svelte.tmpl; ui/packages/tenant-kit-ui/src/lib/patterns/SyncSheet.svelte; ui/design-system/PATTERNS.md P15",
+   "where": {
+    "offline-sync": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-58",
+   "severity": "major",
+   "category": "layout",
+   "owner": "kit",
+   "title": "A screen that needs the whole window cannot ask for it",
+   "evidence": "On a phone in landscape, 844 by 390, the side navigation takes 225 px and the header row and title 150 px. What is left shows one row and a half of a ride's figures; Pause and Finish start 454 px down. AppShell has no way to leave its frame out, and a tenant that swaps the shell loses the state of the page.",
+   "why": "A phone on a handlebar, a stand or a counter is used in landscape, at a glance, and there the frame is most of the screen.",
+   "fix": "AppShell takes `bare`: the side navigation, the tab bar and the header row are not drawn, the skip link, the toaster and the sheets stay. The three are siblings of main, so each gets its own condition and the page is not mounted again when `bare` changes; main also drops the space it keeps free for the tab bar. DESIGN 2 gets the exception under Frame, and says when: only while one timed activity runs, and the screen then shows its own way out and the sync status itself. The default stays.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/app-shell/app-shell.svelte; ui/design-system/DESIGN.md 2, COMPONENTS.md 10",
+   "where": {
+    "offline-whole-window": [
+     "landscape-844-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-59",
+   "severity": "minor",
+   "category": "content",
+   "owner": "kit",
+   "title": "The sync status counts parts, not things",
+   "evidence": "One refused ride is \"6 not accepted\" in the header and \"Start ride, 6 changes\" in the sheet, because a ride is sent in six parts. \"The browser may remove unsent changes\" stands above it without a word on what helps.",
+   "why": "The person looks for six problems and has one.",
+   "fix": "One number means one row. The status, the question before signing out and the sheet count the rows that the sheet lists: changes that share a group, a state and a refusal are one. OutboxStatus gets three optional numbers for it (waitingRows, refusedRows, stuckRows, plain numbers so that an unchanged status is not published again), and SyncStatus falls back to the counts it has. The Badge \"N changes\" goes. Discard asks \"Discard Start ride?\" and says below \"6 parts of it are removed from this phone and will not be sent.\", which also holds when other parts were sent already; a row of one keeps the sentence of today. \"The browser may remove unsent changes\" gets \"Open the app with a connection to send them.\" only while something is waiting, since a refused change is not sent by a connection. COMPONENTS 19 (N is the number of rows) and P15 (Group, Storage not persisted, Discard) change; none of the three is an owner decision.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/offline/outbox.ts:16,212,226; components/sync-status/SyncStatus.svelte; patterns/SyncSheet.svelte; go/scaffold/templates/ui-offline/kit/ui/src/lib/offline/sign-out.ts.tmpl; ui/design-system/PATTERNS.md P15",
+   "where": {
+    "offline-sync-refused": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-60",
+   "severity": "minor",
+   "category": "usability",
+   "owner": "kit",
+   "title": "An installed app opened without a connection starts one tap away from its offline screen",
+   "evidence": "The manifest starts at \"/\", which is not an offline screen. Without a connection the service worker answers it with \"You are offline\" and the links to the screens that work, also when the app exists for one of them. Read in the code; the page it ends on is pictured.",
+   "why": "The moment offline screens are for starts with a detour, for a person who opened the app for that one screen.",
+   "fix": "lib/offline/app.ts, the tenant's file with the name on the device, may export `startUrl`; the manifest uses it and falls back to \"/\". The manifest also gets `id: \"/\"` in the same change: without one the start address is the identity of the app, and a new start address would make the browser see another app beside the installed one. The generated route imports the file as a namespace and reads it through a type with an optional startUrl, so that a tenant without the export still builds. The starter file has the export, commented. Whether an app that is installed already takes the new address up is up to the browser; nothing is promised for it.",
+   "code": "go/scaffold/templates/ui-offline/kit/ui/src/routes/manifest.webmanifest/+server.ts.tmpl:12; ui-offline/tenant/ui/src/lib/offline/app.ts.tmpl; ui-offline/kit/ui/src/service-worker/kit.ts.tmpl:62",
+   "where": {
+    "offline-page": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-61",
+   "severity": "major",
+   "category": "state",
+   "owner": "kit",
+   "title": "A second tap on Save sends the form again",
+   "evidence": "While a save runs, the button stays enabled and has no aria-busy. Tried with an answer held back by 1.5 s: two taps sent two requests from the record sheet (savedAs) and two from New access token. On glpbuddy, whose helper comes from the add-screen skill, two taps stored two doses. DESIGN 8.2 and COMPONENTS 1 already ask for a busy state until the server answers.",
+   "why": "A phone on a slow line gives no sign, the person taps again, and the record is there twice.",
+   "fix": "savedAs cancels a submit while the same form waits for an answer, and marks the button that sent it with aria-busy and aria-disabled, its label unchanged. aria-disabled and not disabled: Button draws both the same, the guard already stops the second request, and the focus stays where it is. COMPONENTS 1 says: aria-busy, with aria-disabled where the submit is guarded (savedAs, once), otherwise disabled, as the sign-in and the password forms do. The guard ends with the answer, and also when the submit is cancelled or aborted, because SvelteKit does not call back then. It is exported as `once(submit)` for a helper that does not use savedAs. A page with a submit of its own around savedAs (New access token, Add user) wraps that submit in `once`, because savedAs sees an answer only if the page passes it on; the inner guard recognises the same submission by its controller and does not stop it. The add-screen skill gives out a savedInSheet without a guard, which glpbuddy copied: it uses `once`. A double tap without JavaScript, a reload that posts again and an answer that never arrives are not solved by it: there the API must know a repeated request. No request message changes for that; the kit has two ways. `replay` with rpc.ReplayTx (v1.5.0) does all of it, and keeps every answer for 90 days. `own_idempotency_key` (v1.5.1) only passes the Idempotency-Key header on to the method: the tenant stores the key and a hash of what was sent with the entry, under a unique index per person, and looks it up (commsgun has this, per app); no second copy of the entry exists. In both ways a repeat with the same content gets the stored entry, and the same key with other content is refused with \"This was already saved, with the values from before your change. You can change it in the list.\", a new row of DESIGN 8.2; answered with the old entry, a correction would be lost under \"Saved\". The add-screen skill says so, and how a form carries the key: a hidden field made with the page. A form with typed values keeps its key until its save is stored, also when the data of the page loads again; a button that adds something at once keeps it only until the page has loaded again and shows what is stored, or a second press that is meant would be dropped. After a stored save there is a new key at once. The key is checked against a pattern and a length, because the kit passes it on unread. One more try with the same key when the API answers Aborted (two presses at the same moment on Postgres). What the person is told when no answer arrives is KIT-67. errors.ts gives idempotency_key_reused the sentence of DESIGN 8.2 (today \"That is not possible for this account\") and tells Aborted apart; the action tries once more.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:245 (savedAs); go/scaffold/templates/ui*/kit/ui/src/routes/(app)/account/tokens/new, admin/users/new; go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:221; ui/design-system/COMPONENTS.md 1; ui/packages/tenant-kit-server/src/errors.ts",
+   "where": {
+    "tokens-new": [
+     "phone-390-light"
+    ],
+    "records-edit": [
+     "phone-390-light"
+    ],
+    "form-saving": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-62",
+   "severity": "polish",
+   "category": "layout",
+   "owner": "kit",
+   "title": "From 768 px a toast is centred on the window, not on the page",
+   "evidence": "At 768 px the toast runs from 206 to 562 px and lies across the border of the side navigation, which ends at 225 px. At 1280 px it is off the middle of the page's column.",
+   "why": "It looks misplaced, and on a tablet it covers the navigation.",
+   "fix": "From 768 px the toaster is moved by half the width of the side navigation, to the middle of the main column. svelte-sonner fixes `left: 50%` above 600 px and ignores the offset there, so the shell sets it in CSS on the container. While a sheet or a dialog is open, with `bare` (KIT-58) and on a phone it stays in the middle of the window, where the sheet is. COMPONENTS 8 says so.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/components/toaster; app-shell/app-shell.svelte; ui/design-system/COMPONENTS.md 8",
+   "where": {
+    "toast-position": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-63",
+   "severity": "minor",
+   "category": "redundancy",
+   "owner": "kit",
+   "title": "Every app builds its own list of signed-in devices, or has none",
+   "evidence": "The kit's API lists a person's sessions and ends one. No screen of the kit shows them. glpbuddy and happybabytracker each built the list: one shows a bare date, so that three sessions of a day read the same, the other has the time and \"Sign out all other devices\". commsgun and trackstand have no list. On trackstand a session lasts 30 days from its last use, so a lost phone stays signed in until the password is changed; on commsgun it ends after 12 hours.",
+   "why": "The same screen twice, with different faults, and a security control that half the apps lack.",
+   "fix": "A `DevicesSection` in the package, taken from happybabytracker, whose page spec fixes its words: the title \"Signed-in devices\"; \"Each row is a device or browser where you’re signed in. Signing one out ends that session only.\"; a row per session with the device, the Badge \"This device\" with \"Active now\", or \"Last active 3 hours ago\" and Sign out; \"Sign out all other devices\", which opens a second step that names the number, says that this device stays signed in, and works without JavaScript; \"No other devices are signed in.\"; the toasts \"Signed out {device}\" and \"Signed out of all other devices\". One line is added: the API moves last_seen_at only for a sliding session, so when it equals created_at the row says \"Signed in 3 hours ago\". When the list cannot be read the section says so and the rest of Account stays. A generated file exports it as an account section with its load and its two actions; the starter slots/account.ts lists it. An app adds one line; the two that have a list of their own replace it with that line, and for the others it stays their choice.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/ (new); go/scaffold/templates/ui/kit/ui/src/lib/devices-section.ts.tmpl (new); ui/tenant/ui/src/lib/slots/account.ts.tmpl; proto/tenantkit/identity/v1/session.proto:39,45",
+   "where": {
+    "devices-section": "all",
+    "devices-page": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-64",
+   "severity": "major",
+   "category": "state",
+   "owner": "kit",
+   "title": "A failed save in a long sheet is told out of sight",
+   "evidence": "FormSheet draws \"Couldn't save.\" above the form and neither scrolls nor moves. Tried with the connection dropped: in the record sheet on a phone in landscape the message ends 265 px above the visible part (the picture); in glpbuddy's Log dose, 1,537 px in a sheet of 775 px, it is 649 px above. Focus stays on Save. The message also pushes the form down by 76 px: on a phone in portrait Save goes from 768 px to 801 px and is cut by the edge of the screen.",
+   "why": "The person sees a button that does nothing and presses it again, or leaves believing that it was saved.",
+   "fix": "The alert sticks to the top of what scrolls: in the sheet at a negative `top` as large as the sheet's own padding, or the form shows in a gap of 10 px above it; in FormFrame as a page (KIT-38) at 0. Its background is opaque. Save stays under the finger as the retry: FormSheet and FormFrame measure the pressed button before and after the alert appears and scroll by the difference, with the browser's own scroll anchoring off for that moment (Safari has none, Chrome would correct twice). Focus does not move. While the alert stands, the scroller gets a scroll-padding of its height, so that a focused field is never under it. It goes at the next `submit` event of the form, which FormSheet listens to itself. PATTERNS P1 says so. A refusal is not touched: there the focus goes to the first refused field, or to the summary when no field was refused (KIT-50).",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/FormSheet.svelte, FormFrame.svelte; ui/design-system/PATTERNS.md P1",
+   "where": {
+    "form-failed-long": [
+     "landscape-844-light"
+    ]
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-65",
+   "severity": "minor",
+   "category": "state",
+   "owner": "kit",
+   "title": "A refused form leaves its sheet when the sheet was opened with a query",
+   "evidence": "savedAs hands a refusal to SvelteKit's update(), which navigates when the address of the action is not the address in the bar, query included. Tried with Add user opened as /admin/users/new?team=2: the refusal closes the sheet and shows the form as a page. No link of the kit has a query; a link of a tenant may, such as \"Log dose\" for one medication. The helper in the add-screen skill has the same fault.",
+   "why": "The list under the sheet is lost, and Back leads somewhere else.",
+   "fix": "While a sheet is open, savedAs and the helper of the skill apply a refusal with update({ reset: false, navigate: false }): it stays in the sheet, whatever the address is. A test opens a sheet with a query, gets a refusal and still finds the dialog.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:263; go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:228",
+   "where": {
+    "sheet-lost": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-66",
+   "severity": "critical",
+   "category": "state",
+   "owner": "kit",
+   "title": "After the session has ended, a save that was lost is announced as saved",
+   "evidence": "savedAs takes every redirect for a success, and without a session the answer to a save is a redirect to /login. The sheet closes with what was typed, the sign-in page opens, and after signing in the app says \"Item saved\". Tried by dropping the cookie while a sheet was open: \"Item saved\" and \"User added\" here, \"User added\" on commsgun and trackstand, \"Entry added\" for a bottle on happybabytracker, \"Dose logged\" on glpbuddy. Nothing was stored in any of them. Undo does the same: \"Entry restored\" on happybabytracker, and the entry is still gone. The actions on a page (Disable, Enable, roles, Unlink, Revoke, Change password) say nothing false, but nothing at all either: the person lands on Sign in, then on Home (read in the code).",
+   "why": "The person has it in writing that the entry exists. A feed, a dose or a user is missing, and nobody looks for it.",
+   "fix": "A redirect to the path /login, or an error 401, means that nothing was saved. The sheet and every value stay, and the alert says \"You've been signed out, so this wasn't saved. Sign in, then save again.\" with a link Sign in that opens in a new tab. The next Save first asks who is signed in now: a small generated route, GET /api/session, answers with the username (the hooks already answer 401 under /api/ without a session). Nobody: the same alert. The same person: the save goes on. Somebody else: nothing is sent, and the alert says \"Someone else is signed in on this device.\" with Reload, the words that the offline screens have; if the question itself gets no answer, nothing was sent, and the sentence for no connection or a failing server applies; without this check the fix would send one person's entry into another person's account. The package exports saveFailure(result, online): it returns the title, the sentence and whether to offer Sign in, and nothing for a save or a refusal. savedAs, Undo, FormFrame as a page (KIT-38), the helper in the add-screen skill, and the page actions use it, each where it shows its other failures; a failed Undo offers Sign in instead of Try again. happybabytracker and glpbuddy use it in their own helpers in place of their copies of the sentences. DESIGN 8.2 gets the row. Tests: drop the cookie, save, find the sheet open and no toast; sign in as somebody else, save, find nothing sent. Not known: whether a new tab shares the cookie with an installed app on an iPhone. The sentence stays true if it does not; it needs a try on a device.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:176 (failedSave takes only a string), 192, 263 to 276; go/scaffold/templates/ui/kit/ui/src/routes/(app)/admin/users/+page.svelte.tmpl (send), account/tokens/+page.svelte.tmpl (revoke), account/+page.svelte.tmpl (changePassword); go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:221; ui/design-system/DESIGN.md 8.2; new: go/scaffold/templates/ui/kit/ui/src/routes/api/session/+server.ts.tmpl",
+   "where": {
+    "session-ended": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-67",
+   "severity": "major",
+   "category": "state",
+   "owner": "kit",
+   "title": "A save whose answer was lost is told as not saved",
+   "evidence": "The server stored the change and the connection dropped before its answer arrived. The sheet says \"Couldn't save. Something went wrong on our side and this wasn't saved. Try again in a moment.\" Tried with a new access token here, a bottle on happybabytracker and a dose on glpbuddy: all were stored, and a second Save stored a second dose. The time limit of the API does it too: with the API held still for 5 s after the request had reached it, the form said \"The service is not responding, try again soon\", and the token was stored.",
+   "why": "The person does what the app says and saves again. Then there are two tokens, two bottles, or two doses.",
+   "fix": "One more outcome, in the words \"No answer. We can't tell whether it worked. Check before you try again.\", for a save and for Disable or Revoke alike. saveFailure also returns which outcome it is, so that a form whose second try does no harm (a setting, a delete) can say so instead: there is nothing to check. saveFailure (KIT-66) uses it only where it is true. It reads `result.status`, or else the status that the error carries: a request of the browser that failed (500 without a status of its own) is \"no answer\", or \"no connection\" when the device was offline as the button was pressed, a value that every caller reads at that moment; 502 and 504 are \"no answer\"; 503 keeps \"this wasn't saved\". On the server only DeadlineExceeded changes: errors.ts answers 504 with this sentence, which a form that returns fail(status, message) then shows by itself, with or without JavaScript. The session check keeps 503 for its own time limit, because the action has not run. The error page and the add-screen skill treat 504 like 503, and Sign in says for both what KIT-11 has where nothing was being saved. Accepted: a call that breaks because the API was stopped keeps 503, although it may have been stored in the milliseconds between the commit and the answer. After every \"No answer\", a refusal with status 504 included, the list must show what is stored. One principle: a lost answer loads what a stored one would have loaded, and never replaces a typed value. The caller decides whether to load, and the package has one function for it, loadAgain(). That one knows two things by itself, both by registration: it waits for an open FormSheet, and does nothing on a page in FormFrame. It is called for the page under a FormSheet when that sheet closes and a save in it got no answer, whatever its alert says by then; and by an action whose success refreshes the page it stands on (Disable, Enable, roles, Revoke, Sign out of a device). It is not called by a form that is open as a page, because its success would have left the page; nor by a form whose fields are drawn from the page's data, because a second Save sets the same values, unless that Save would be refused without the load, as with a version (trackstand TS-12). loadAgain calls refreshAll (invalidateAll, which the generated pages and the skill use today, resets page.state and so closes an open sheet), waits while a FormSheet is open, as registerSheet knows it (Roles, More and dialogs do not count), and is dropped when the person goes to another page. It does nothing on a page in FormFrame, which registers itself (KIT-38), so that an Undo tapped there does not replace what is typed. A sheet or a form page that holds a list of its own gives its own load, loadAgain(load): that one neither waits for the sheet nor is skipped, keeps what is typed itself, and still starts only after the question below. A load of a sheet's own is dropped when that sheet closes, or it would open the sheet again over the next one; the page under it loads then, as after any save without an answer. The caller does not await it: busy ends with the answer. Undo and savedAs with after: \"stay\" load through it too, also after an answer: today they load at once, and what was typed in an open sheet can be lost (happybabytracker HB-86). An action that loads shows its \"no answer\" itself, a refusal with status 504 included, and does not put it into page.form, because the load clears that. (A page's form prop stays.) A toast never waits for a load: UsersScreen takes the outcome from its callbacks (onDisable and onEnable may return a promise of it) and not from the changed list. An Undo without an answer offers no \"Try again\" (KIT-38): the Undo of a delete adds the entry anew, and a second one would add it twice. Any of these loads starts only when GET /api/session (KIT-66) has answered 200, because a load without a connection would put an error page in its place; without that the question is asked again after 5 s, at the `online` event and when the page becomes visible. A 401 ends the asking. A failure with status 500 or more is drawn without the summary's title \"Check the fields with a message.\" (KIT-50). New access token adds: \"If the token is in the list, revoke it and create another.\", since its text was in the lost answer. Change password has nothing to check, so it adds: \"If your current password is refused next time, the new one is already set.\" DESIGN 8.2 gets the row. A second Save that stores twice is KIT-61. Tests: drop the answer after the server stored it; refuse the connection; hold the API past its limit. UsersScreen's part is in ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte:204.",
+   "code": "ui/packages/tenant-kit-ui/src/lib/patterns/drawer.ts:259 to 262; ui/packages/tenant-kit-server/src/errors.ts:15, README.md:57, tests/errors.test.ts:13, auth.ts (currentUser); go/scaffold/templates/ui/kit/ui/src/routes/login/+page.server.ts.tmpl:47, :75; go/scaffold/templates/base/kit/.agents/skills/add-screen/SKILL.md.tmpl:101; ui/design-system/DESIGN.md 8.2, 8.3; PATTERNS P6; the reload: go/scaffold/templates/ui/kit/ui/src/routes/(app)/admin/users/+page.svelte.tmpl (send), account/tokens/+page.svelte.tmpl, account/tokens/new/+page.svelte.tmpl",
+   "where": {
+    "answer-lost": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  },
+  {
+   "id": "KIT-68",
+   "severity": "major",
+   "category": "state",
+   "owner": "kit",
+   "title": "Update ready can do nothing at all on a busy device",
+   "evidence": "Found while the first fixes of trackstand were tested, not in a picture. On a quiet machine 100 of 100 taps reloaded the page. With four busy processes beside it 5 of 25 did not: the tap arrived and the new worker was asked to take over, but it stayed \"installed\", the old one stayed \"activated\", and no controllerchange came within 30 s. A second tap changed nothing. A real phone was not tried.",
+   "why": "The button is the only way to a new version while a page is open, and it neither works nor says why. It is also why the generated test \"a newer worker waits\" fails now and then.",
+   "fix": "The button goes busy with the tap, and the page always reloads: when the new worker takes over, or after a short limit without that. A page that still runs the old worker after it offers Update ready again and never reloads by itself. A hold (KIT-57) comes first: nothing reloads while something holds the page.",
+   "code": "go/scaffold/templates/ui-offline/kit/ui/src/lib/offline/client.ts.tmpl:189-212 (watchUpdates, applyUpdate); go/scaffold/templates/ui-offline/kit/ui/src/service-worker/kit.ts.tmpl:44 (skipWaiting without waitUntil)",
+   "where": {
+    "offline-sync": "all"
+   },
+   "same_as": [],
+   "status": "open"
+  }
+ ]
+}
