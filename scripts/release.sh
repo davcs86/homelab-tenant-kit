@@ -120,6 +120,7 @@ case "${1:-}" in
     state="$(image_state "$2")"
     if [ "$state" = absent ]; then
       [ "$(git rev-parse HEAD)" = "$sha" ] || fail "the image would be built from $(git rev-parse HEAD), not $sha"
+      "$here/docker-pull.sh" -f codegen/Dockerfile
       "$here/retry-on-go-network.sh" -- docker build -f codegen/Dockerfile --label "org.opencontainers.image.revision=${sha}" -t "$2" .
     fi
     # A pushed tag is never overwritten, so the image lints this commit's proto before it is pushed.
