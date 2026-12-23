@@ -61,6 +61,7 @@ export const actions: Actions = {
 				e.status === 404 ? 'This user no longer signs in with single sign-on' : e.body.message
 			);
 		}
-		redirect(303, '/admin/users');
+		// With JavaScript (SvelteKit's header) savedAs says it; without it the list does.
+		redirect(303, event.request.headers.has('x-sveltekit-action') ? '/admin/users' : '/admin/users?saved=relinked');
 	}
 };

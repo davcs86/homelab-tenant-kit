@@ -12,7 +12,7 @@ test('account', async ({ page, capture }) => {
 		await page.getByLabel('New password', { exact: true }).fill(to);
 		await page.getByLabel('Repeat the new password').fill(to);
 		await page.getByRole('button', { name: 'Change password' }).click();
-		await expect(page.getByText('Your password has been changed.')).toBeVisible();
+		await expect(page.getByText('Password changed')).toBeVisible();
 		await expect(page.getByLabel('Current password')).toHaveValue('');
 	};
 	const next = `${admin.password}-next`;

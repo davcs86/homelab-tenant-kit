@@ -43,6 +43,6 @@ export const actions: Actions = {
 			const e = toHttpError(err);
 			return fail(e.status, { action: 'revoke' as const, message: e.body.message, confirm });
 		}
-		return { action: 'revoke' as const, revoked: true };
+		return { action: 'revoke' as const, revoked: confirm.name };
 	}
 };

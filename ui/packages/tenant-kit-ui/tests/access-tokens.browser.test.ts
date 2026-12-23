@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { Toaster } from '../src/lib/index.js';
 import AccessTokensScreen from '../src/lib/screens/AccessTokensScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
 import { renderInMain } from './render.js';
@@ -182,7 +184,8 @@ describe('AccessTokensScreen', () => {
 		await expect.element(screen.getByRole('checkbox', { name: 'report:write' })).not.toBeChecked();
 	});
 
-	it('a failed revoke keeps the dialog open with the error; success closes it', async () => {
+	it('a failed revoke keeps the dialog open with the error; success closes it with a toast (KIT-34)', async () => {
+		await render(Toaster);
 		const screen = await renderInMain(AccessTokensScreen, {
 			tokens,
 			scopes,
@@ -201,6 +204,20 @@ describe('AccessTokensScreen', () => {
 		await expectNoAxeViolations();
 		await screen.rerender({ revokeError: undefined, revoked: true });
 		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(page.getByText('ci revoked')).toBeVisible();
+	});
+
+	it('says in the page which token was revoked without JavaScript (KIT-34)', async () => {
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens,
+			scopes,
+			revokedName: 'deploy',
+			onCreate: () => {},
+			onRevoke: () => {},
+			onDismissCreated: () => {}
+		});
+		await expect.element(screen.getByRole('status')).toHaveTextContent('deploy revoked');
+		await expectNoAxeViolations();
 	});
 
 	it('the created token stays until the user says Done', async () => {

@@ -7,14 +7,15 @@ of `DESIGN.md` §0.1.
 
 ## P1. Record form (add/edit) in a sheet, page as the fallback
 
-| Step                    | With JS                                                                                                                                            | Without JS                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Open                    | click `a[data-drawer]` → a `FormSheet` with the same page in embed mode                                                                            | the link navigates to the page                                    |
-| Fill                    | fields validate on submit (never while typing); first refused field gets focus                                                                     | same, server-rendered messages                                    |
-| Refused                 | field messages + a form summary "Check the fields with a message."                                                                                 | same, on the re-rendered page                                     |
-| Failed (offline/server) | sheet stays open, values kept, Alert "Couldn't save. {reason}", same button retries                                                                | page re-renders with the Alert and the values                     |
-| Saved                   | sheet closes, list refreshes in place, toast that names the result in the action's own words ("Item added", "Item deleted"; Undo where reversible) | 303 redirect to the list with the toast text carried as a message |
-| Cancel                  | closes, no toast, focus returns to the trigger                                                                                                     | link back to the list                                             |
+| Step                                 | With JS                                                                                                                                            | Without JS                                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Open                                 | click `a[data-drawer]` → a `FormSheet` with the same page in embed mode                                                                            | the link navigates to the page                                                                          |
+| Cannot open _(UX audit, 2026-12-23)_ | no answer, or a server error: the page stays and a toast says why, with Try again; a redirect, a 403 and a 404 are followed                        | the browser's or the app's error page                                                                   |
+| Fill                                 | fields validate on submit (never while typing); first refused field gets focus                                                                     | same, server-rendered messages                                                                          |
+| Refused                              | field messages + a form summary "Check the fields with a message."                                                                                 | same, on the re-rendered page                                                                           |
+| Failed (offline/server)              | sheet stays open, values kept, Alert "Couldn't save. {reason}", same button retries                                                                | page re-renders with the Alert and the values                                                           |
+| Saved                                | sheet closes, list refreshes in place, toast that names the result in the action's own words ("Item added", "Item deleted"; Undo where reversible) | 303 redirect to the list, which says the same: `?saved=added`, a word from a fixed list, never the text |
+| Cancel                               | closes, no toast, focus returns to the trigger                                                                                                     | link back to the list                                                                                   |
 
 Edge states: the record was deleted by someone else (toast, row removed), the record changed (the conflict sentences
 in DESIGN 8.2), the date is in the future or before the subject's start (field message).
@@ -24,14 +25,16 @@ The kit's parts:
 - **The form page** wraps its form in `FormFrame` (`documentTitle`, and a `chrome` snippet with its `PageHeader` and
   back link, shown only as a page), uses `FormCancel` (`href` of the list: a link as a page, Close in a sheet) and
   submits with `use:enhance={savedAs('Item added')}`: in a sheet a saved result closes it, refreshes the page under it
-  and toasts the message; a refusal stays with the page's answer; a failure keeps every value (`failedSave`). `isEmbed`
+  and toasts the message, as a page it toasts it after the redirect _(UX audit, 2026-12-23)_; a refusal stays with the
+  page's answer; a failure keeps every value (`failedSave`). `isEmbed`
   says whether the page is in a sheet; `closeDrawer` closes it (Back). `savedAs` also takes `SavedOptions`:
   `{ message, after, inPlace, undo }`. `after` is `'close'` (the default, as with a string), `'follow'` (close and go
   where the action redirected, a fresh page) or `'stay'` (keep the sheet open with the form reset, to add another);
   `inPlace: true` skips the refresh of the page under the sheet, which shows the change itself; `undo` (`SavedUndo`:
   `action`, `data`, `label`, `message`) puts Undo in the toast (P2), which posts that action with that data, then
   refreshes and toasts `message` ("Undone"). Without JavaScript the action redirects to a page that shows `UndoAlert`
-  (`message`, `action`, `data`): the saved sentence and an Undo form posting the same action. A form is sent once: a
+  (`message`, `action`, `data`): the saved sentence and an Undo form posting the same action. A post with JavaScript
+  (it carries the header `x-sveltekit-action`) gets the plain redirect, so nothing is said twice. A form is sent once: a
   second tap while the first waits for its answer sends nothing. `once(submit)` is that part of `savedAs`, for a submit
   function of your own, also one around `savedAs` _(UX audit, 2026-12-23)_.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and

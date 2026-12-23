@@ -1,7 +1,17 @@
 <script lang="ts">
 	import { goto, preloadData } from '$app/navigation';
-	import { page } from '$app/state';
-	import { Badge, Button, EmptyState, FormSheet, Page, PageHeader, Table } from '@hom3lab/tenant-kit-ui';
+	import { page, updated } from '$app/state';
+	import {
+		Badge,
+		Button,
+		EmptyState,
+		FormSheet,
+		Page,
+		PageHeader,
+		SENTENCES,
+		Table,
+		toast
+	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 	import EditItem from './[id]/edit/+page.svelte';
 	import NewItem from './new/+page.svelte';
@@ -20,7 +30,15 @@
 			return;
 		const a = e.currentTarget as HTMLAnchorElement;
 		e.preventDefault();
+		const online = navigator.onLine;
 		const result = await preloadData(a.href);
+		// No answer, or none from a working server: the list stays. After a deploy the page's files are gone: go there.
+		if (result.type === 'error' && result.status >= 500 && !(await updated.check())) {
+			toast.dismiss();
+			const retry = () => a.click();
+			toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, { retry });
+			return;
+		}
 		if (result.type !== 'loaded' || result.status !== 200) {
 			await goto(a.href);
 			return;

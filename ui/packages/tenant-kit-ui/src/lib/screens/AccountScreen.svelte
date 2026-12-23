@@ -6,6 +6,7 @@
 		error?: string;
 		/** The server's refusal of a field, shown under it as the screen's own are; a new object replaces them. */
 		fieldErrors?: { current?: string; next?: string; confirm?: string };
+		/** The change went through: a toast when it turns true, a line in the page that came back with it. */
 		saved?: boolean;
 		busy?: boolean;
 		onChangePassword: (change: { current: string; next: string }) => void;
@@ -29,6 +30,7 @@
 </script>
 
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import * as Alert from '../components/alert/index.js';
 	import { Badge } from '../components/badge/index.js';
 	import { Button } from '../components/button/index.js';
@@ -39,6 +41,7 @@
 	import * as Page from '../components/page/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
 	import { Spinner } from '../components/spinner/index.js';
+	import { toast } from '../components/toaster/toast.js';
 	import { passwordProblem } from '../patterns/password.js';
 	import SsoSection from '../patterns/SsoSection.svelte';
 	import { SENTENCES } from '../sentences.js';
@@ -77,9 +80,21 @@
 		FIELDS.flatMap((field) => (errors[field] ? [{ field: id(field), message: errors[field] }] : []))
 	);
 
+	// Without JavaScript the page comes back saved, and says so in place of the toast.
+	let savedLine = $state(untrack(() => saved));
+
 	// A saved change clears the form, so the passwords do not linger in the page.
 	$effect(() => {
-		if (saved) current = next = confirm = '';
+		if (!saved) {
+			savedLine = false;
+			return;
+		}
+		current = next = confirm = '';
+		untrack(() => {
+			if (savedLine) return;
+			toast.dismiss();
+			toast('Password changed');
+		});
 	});
 
 	function submit(event: SubmitEvent) {
@@ -120,7 +135,7 @@
 					<Card.Title>Change password</Card.Title>
 				</Card.Header>
 				<Card.Content class="flex flex-col gap-3.5">
-					{#if saved}
+					{#if savedLine}
 						<Alert.Root>
 							<Alert.Description>Your password has been changed.</Alert.Description>
 						</Alert.Root>

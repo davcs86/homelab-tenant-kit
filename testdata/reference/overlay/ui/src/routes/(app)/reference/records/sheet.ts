@@ -16,7 +16,8 @@ const SERVER_ERROR =
 /**
  * The submit function of a record form page. In the list's sheet a save closes it, refreshes the list and toasts
  * message; a refusal stays in the sheet; a failure keeps the sheet and every value, with the sheet's alert
- * (failedSave). As a page, SvelteKit applies the answer. A second tap sends nothing (once).
+ * (failedSave). As a page, SvelteKit applies the answer, and message is
+ * toasted after a redirect. A second tap sends nothing (once).
  */
 export function savedInSheet(message: string): SubmitFunction {
 	return once(() => async ({ result, update }) => {
@@ -26,6 +27,7 @@ export function savedInSheet(message: string): SubmitFunction {
 		}
 		if (!openRecord() || result.type === 'failure') {
 			await update({ reset: false, navigate: !openRecord() });
+			if (result.type === 'redirect') toast(message);
 			return;
 		}
 		history.back();

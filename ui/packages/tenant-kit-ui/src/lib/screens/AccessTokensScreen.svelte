@@ -13,7 +13,7 @@
 		/** Shown in the revoke dialog. */
 		revokeError?: string;
 		busy?: boolean;
-		/** Set false when a revoke starts and true when it succeeds; true closes the dialog. */
+		/** Set false when a revoke starts and true when it succeeds; true closes the dialog with a toast. */
 		revoked?: boolean;
 		/** `ttl` is the lifetime in seconds. */
 		onCreate: (token: { name: string; scopes: string[]; ttl: number }) => void;
@@ -34,10 +34,13 @@
 		revokeAction?: string;
 		/** The token whose revoke awaits confirmation without JavaScript. */
 		confirmRevoke?: { id: string; name: string };
+		/** The token whose revoke went through without JavaScript: said on the page, as the toast says it. */
+		revokedName?: string;
 	};
 </script>
 
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import * as Alert from '../components/alert/index.js';
 	import * as AlertDialog from '../components/alert-dialog/index.js';
 	import { Badge } from '../components/badge/index.js';
@@ -54,6 +57,7 @@
 	import { PageHeader } from '../components/page-header/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import * as Table from '../components/table/index.js';
+	import { toast } from '../components/toaster/toast.js';
 
 	type Token = AccessTokensScreenProps['tokens'][number];
 
@@ -72,7 +76,8 @@
 		newTokenHref,
 		createAction = '?/create',
 		revokeAction = '?/revoke',
-		confirmRevoke
+		confirmRevoke,
+		revokedName
 	}: AccessTokensScreenProps = $props();
 
 	const DAY = 24 * 60 * 60;
@@ -97,8 +102,18 @@
 		}
 	});
 
+	const revokedSaid = (name: string) => `${name} revoked`;
+
+	// Only revoked becoming true closes the dialog: it stays true until the next revoke starts.
 	$effect(() => {
-		if (revoked) revoking = null;
+		if (!revoked) return;
+		untrack(() => {
+			if (!revoking) return;
+			const { name } = revoking;
+			revoking = null;
+			toast.dismiss();
+			toast(revokedSaid(name));
+		});
 	});
 
 	function submit(event: SubmitEvent) {
@@ -154,6 +169,11 @@
 			{#if newTokenHref && canCreate && tokens.length > 0}{@render createLink()}{/if}
 		{/snippet}
 	</PageHeader>
+	{#if revokedName}
+		<Alert.Root>
+			<Alert.Description>{revokedSaid(revokedName)}</Alert.Description>
+		</Alert.Root>
+	{/if}
 	{#if created}
 		<Alert.Root>
 			<Alert.Title>Token {created.name} created</Alert.Title>

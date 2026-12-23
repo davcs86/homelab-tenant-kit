@@ -714,4 +714,15 @@ describe('UsersScreen single sign-on', () => {
 			.toHaveTextContent('Single sign-on unlinked for test-admin.');
 		await expectNoAxeViolations();
 	});
+
+	it('a save on a page of its own without JavaScript is said on the page (KIT-34)', async () => {
+		const screen = await renderInMain(UsersScreen, {
+			users,
+			roles,
+			...callbacks(),
+			savedMessage: 'User added'
+		});
+		await expect.element(screen.getByRole('status')).toHaveTextContent('User added');
+		await expectNoAxeViolations();
+	});
 });

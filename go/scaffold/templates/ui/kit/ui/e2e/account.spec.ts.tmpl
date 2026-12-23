@@ -13,7 +13,7 @@ test.describe(() => {
 		await page.getByLabel('New password', { exact: true }).fill(next);
 		await page.getByLabel('Repeat the new password').fill(next);
 		await page.getByRole('button', { name: 'Change password' }).click();
-		await expect(page.getByText('Your password has been changed.')).toBeVisible();
+		await expect(page.getByText('Password changed')).toBeVisible();
 		await expect(page.getByLabel('Current password')).toHaveValue('');
 
 		await endSession(page);

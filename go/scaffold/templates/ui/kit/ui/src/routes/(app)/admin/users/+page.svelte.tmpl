@@ -85,7 +85,8 @@ sheet too (relinkHref); Unlink single sign-on asks first, in a dialog or on this
 	{unlinked}
 	confirmUnlink={unlinkAnswer?.confirm}
 	unlinkedUsername={unlinkAnswer?.unlinked}[[end]]
-	toggled={answer && !answer.message && !answer.lockedOut
+[[if or .HasLocal .HasSSO]]	savedMessage={data.saved}
+[[end]]	toggled={answer && !answer.message && !answer.lockedOut
 		? { id: answer.id, disabled: answer.action === 'disable' }
 		: undefined}[[if .HasLocal]]
 	addUserHref="/admin/users/new"

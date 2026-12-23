@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import type { ActionResult, SubmitFunction } from '$app/forms';
 import {
 	MIN_PASSWORD_LENGTH,
+	SENTENCES,
 	SetPasswordForm,
 	SsoSection,
 	drawerRoutes,
@@ -216,6 +217,60 @@ describe('DrawerHost and FormSheet', () => {
 		link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 		await vi.waitFor(() => expect(kit.gotos).toEqual(['/users/new']));
 		expect(appPage.state.drawer).toBeUndefined();
+	});
+
+	it('a sheet that cannot open keeps the page and says so, with Try again (KIT-34)', async () => {
+		const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+		onTestFinished(() => online.mockRestore());
+		const screen = await renderInMain(DrawerHarness, {});
+		const link = screen.getByRole('link', { name: 'Add user' });
+		const said = (sentence: string) => page.getByRole('alert').filter({ hasText: sentence });
+		kit.preload = () => ({ type: 'error', status: 500, error: { message: 'Internal Error' } });
+		await link.click();
+		await expect.element(said(SENTENCES.serverError)).toBeVisible();
+		online.mockReturnValue(false);
+		await link.click();
+		await expect.element(said(SENTENCES.offline)).toBeVisible();
+		await expect.element(said(SENTENCES.serverError)).not.toBeInTheDocument();
+		expect(kit.gotos).toEqual([]);
+		expect(appPage.state.drawer).toBeUndefined();
+
+		// Try again opens the sheet, and Escape gives the focus back to the link.
+		kit.preload = () => ({ type: 'loaded', status: 200, data: { team: 'Ops' } });
+		await page.getByRole('button', { name: 'Try again' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await expect.element(sheet.getByText('Team Ops')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(link).toHaveFocus();
+	});
+
+	it('a page that is gone or forbidden is visited, and so is one of a newer version of the app (KIT-34)', async () => {
+		const screen = await renderInMain(DrawerHarness, {});
+		const link = screen.getByRole('link', { name: 'Add user' });
+		for (const status of [403, 404]) {
+			kit.preload = () => ({ type: 'error', status, error: { message: 'No' } });
+			await link.click();
+		}
+		await vi.waitFor(() => expect(kit.gotos).toEqual(['/users/new', '/users/new']));
+		// Its files are gone after a deploy, so trying again could never open it.
+		kit.updated = true;
+		kit.preload = () => ({ type: 'error', status: 500, error: { message: 'Internal Error' } });
+		await link.click();
+		await vi.waitFor(() => expect(kit.gotos).toHaveLength(3));
+		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('savedAs on a page toasts the message after the redirect, and not after a refusal (KIT-34)', async () => {
+		const screen = await renderInMain(FormPageHarness, {});
+		kit.result = { type: 'failure', status: 400, data: { message: 'Taken' }, location: '/' };
+		await screen.getByRole('button', { name: 'Add user' }).click();
+		await vi.waitFor(() => expect(appPage.form).toEqual({ message: 'Taken' }));
+		await expect.element(page.getByText('User added')).not.toBeInTheDocument();
+		kit.result = { type: 'redirect', status: 303, location: '/users' };
+		await screen.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(page.getByText('User added')).toBeVisible();
+		expect(kit.gotos).toEqual(['/users']);
 	});
 
 	it('savedAs closes the sheet, refreshes the page and toasts the message', async () => {

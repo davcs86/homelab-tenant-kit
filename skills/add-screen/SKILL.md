@@ -235,7 +235,8 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
 
    /** In the sheet, a save closes it, refreshes the list and toasts message; a refusal stays in the sheet; a
-    * failure keeps the sheet and every value. As a page, SvelteKit applies the answer. A second tap sends nothing. */
+    * failure keeps the sheet and every value. As a page, SvelteKit applies the answer, and message is toasted after a
+    * redirect. A second tap sends nothing. */
    export function savedInSheet(message: string): SubmitFunction {
    	return once(() => async ({ result, update }) => {
    		if (result.type === 'error') {
@@ -244,6 +245,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    		}
    		if (!openSheet() || result.type === 'failure') {
    			await update({ reset: false, navigate: !openSheet() });
+   			if (result.type === 'redirect') toast(message);
    			return;
    		}
    		history.back();
@@ -261,8 +263,8 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    ```svelte
    <script lang="ts">
    	import { goto, preloadData } from '$app/navigation';
-   	import { page } from '$app/state';
-   	import { Button, FormSheet, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
+   	import { page, updated } from '$app/state';
+   	import { Button, FormSheet, Page, PageHeader, SENTENCES, toast } from '@hom3lab/tenant-kit-ui';
    	import NewItem from './new/+page.svelte';
    	import { openSheet, type OpenSheet } from './sheet.js';
 
@@ -274,7 +276,15 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    			return;
    		const a = e.currentTarget as HTMLAnchorElement;
    		e.preventDefault();
+   		const online = navigator.onLine;
    		const result = await preloadData(a.href);
+   		// No answer, or none from a working server: the list stays. After a deploy the page's files are gone: go there.
+   		if (result.type === 'error' && result.status >= 500 && !(await updated.check())) {
+   			toast.dismiss();
+   			const retry = () => a.click();
+   			toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, { retry });
+   			return;
+   		}
    		if (result.type !== 'loaded' || result.status !== 200) return goto(a.href);
    		const items: OpenSheet = { href: a.pathname, title, data: result.data };
    		await goto(a.href, { state: { items } as App.PageState, shallow: true });

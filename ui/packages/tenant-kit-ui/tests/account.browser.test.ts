@@ -1,5 +1,8 @@
 import { createRawSnippet } from 'svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { Toaster, toast } from '../src/lib/index.js';
 import AccountScreen from '../src/lib/screens/AccountScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
 import { renderInMain } from './render.js';
@@ -17,6 +20,10 @@ async function fillPasswords(
 	await screen.getByLabelText('Repeat the new password').fill(repeat);
 	await screen.getByRole('button', { name: 'Change password' }).click();
 }
+
+beforeEach(() => {
+	toast.dismiss();
+});
 
 describe('AccountScreen', () => {
 	it('renders the user and roles from props and passes axe', async () => {
@@ -117,7 +124,21 @@ describe('AccountScreen', () => {
 		await expect.element(screen.getByText('Section right')).toBeVisible();
 	});
 
+	it('says in the page that the password was changed when the page came back with it, without JavaScript (KIT-34)', async () => {
+		await render(Toaster);
+		const screen = await renderInMain(AccountScreen, {
+			user,
+			saved: true,
+			onChangePassword: () => {}
+		});
+		await expect
+			.element(screen.getByRole('status'))
+			.toHaveTextContent('Your password has been changed.');
+		await expect.element(page.getByText('Password changed')).not.toBeInTheDocument();
+	});
+
 	it('shows the error, the saved and the busy states', async () => {
+		await render(Toaster);
 		const screen = await renderInMain(AccountScreen, {
 			user,
 			error: 'The current password is wrong.',
@@ -128,10 +149,10 @@ describe('AccountScreen', () => {
 			.toHaveTextContent('The current password is wrong.');
 		await expectNoAxeViolations();
 
+		// A change made with JavaScript is a toast (KIT-34).
 		await screen.rerender({ error: undefined, saved: true });
-		await expect
-			.element(screen.getByRole('status'))
-			.toHaveTextContent('Your password has been changed.');
+		await expect.element(page.getByText('Password changed')).toBeVisible();
+		await expect.element(page.getByText('Your password has been changed.')).not.toBeInTheDocument();
 		await expectNoAxeViolations();
 
 		await screen.rerender({ saved: false, busy: true });

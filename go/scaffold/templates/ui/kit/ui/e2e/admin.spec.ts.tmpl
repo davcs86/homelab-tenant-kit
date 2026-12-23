@@ -69,6 +69,16 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await editRole(page, fresh.username, false);
 	await expect(user.getByText(personRole, { exact: true })).toHaveCount(0);
 
+	// A page of its own, as in a new tab: its redirect goes to the list, and a toast says what was saved.
+	const link = page.getByRole('link', { name: `Reset password for ${fresh.username}`, exact: true });
+	await page.goto((await link.getAttribute('href'))!);
+	await page.waitForLoadState('networkidle');
+	await page.getByLabel('New password', { exact: true }).fill(fresh.password);
+	await page.getByLabel('Repeat the password').fill(fresh.password);
+	await page.getByRole('button', { name: 'Reset password', exact: true }).click();
+	await expect(page).toHaveURL('/admin/users');
+	await expect(page.getByText(`Password reset for ${fresh.username}`)).toBeVisible();
+
 	// The same without JavaScript: Add user and Reset password are pages, Disable and Enable post their forms, and
 	// each refusal comes back on the page.
 	const plainContext = await browser.newContext({
@@ -101,7 +111,8 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 		'Use at least 16 characters'
 	);
 	await create(second.password, second.password);
-	await expect(plain).toHaveURL('/admin/users');
+	await expect(plain).toHaveURL('/admin/users?saved=added');
+	await expect(plain.getByRole('status')).toHaveText('User added');
 	const plainUser = row(plain, second.username);
 	await expect(plainUser).toContainText('Active');
 
@@ -127,7 +138,8 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await plain.getByLabel('New password', { exact: true }).fill(next);
 	await plain.getByLabel('Repeat the password').fill(next);
 	await plain.getByRole('button', { name: 'Reset password', exact: true }).click();
-	await expect(plain).toHaveURL('/admin/users');
+	await expect(plain).toHaveURL('/admin/users?saved=reset');
+	await expect(plain.getByRole('status')).toHaveText('Password reset');
 	const reset = await browser.newContext({
 		baseURL: origin,
 		extraHTTPHeaders: ownAddress('admin: a reset password signs in')
@@ -243,7 +255,8 @@ test('an administrator changes and unlinks a user\'s single sign-on, with JavaSc
 	await expect(plain.getByLabel('New subject')).toHaveValue(linked.viewed.subject);
 	await plain.getByLabel('New subject').fill(subject());
 	await change.click();
-	await expect(plain).toHaveURL('/admin/users');
+	await expect(plain).toHaveURL('/admin/users?saved=relinked');
+	await expect(plain.getByRole('status')).toHaveText('Single sign-on changed');
 
 	const plainUser = row(plain, linked.withoutJs);
 	await plainUser.getByRole('button', { name: `Unlink single sign-on for ${linked.withoutJs}`, exact: true }).click();

@@ -53,6 +53,8 @@
 		confirmUnlink?: { id: string; username: string };
 		/** The user whose unlink went through without JavaScript: said on the page, as the toast says it. */
 		unlinkedUsername?: string;
+		/** What was saved on a page of its own (Add user, Reset password) without JavaScript: said on the page. */
+		savedMessage?: string;
 		/**
 		 * Each user's Change single sign-on page, offered for each user with `sso`: a link that opens it in a FormSheet
 		 * (`data-drawer`), and the page itself without JavaScript.
@@ -114,6 +116,7 @@
 		unlinked = false,
 		confirmUnlink,
 		unlinkedUsername,
+		savedMessage,
 		relinkHref
 	}: UsersScreenProps = $props();
 
@@ -309,6 +312,11 @@
 	{#if unlinkedUsername}
 		<Alert.Root>
 			<Alert.Description>{unlinkSaid(unlinkedUsername)}</Alert.Description>
+		</Alert.Root>
+	{/if}
+	{#if savedMessage}
+		<Alert.Root>
+			<Alert.Description>{savedMessage}</Alert.Description>
 		</Alert.Root>
 	{/if}
 	{@render errorAlert([

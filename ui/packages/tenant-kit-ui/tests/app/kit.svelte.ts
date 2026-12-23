@@ -12,6 +12,9 @@ export const page = $state<{ url: URL; state: PageState; form: unknown }>({
 	form: null
 });
 
+/** A new version of the app is on the server when `kit.updated` is set. */
+export const updated = { current: false, check: async () => kit.updated };
+
 /** What the fake answers, and what it was asked; `reset` restores it between tests. */
 export const kit = {
 	preload: (href: string): unknown => ({ type: 'loaded', status: 200, data: { href } }),
@@ -24,6 +27,7 @@ export const kit = {
 	submissions: [] as Record<string, FormDataEntryValue>[],
 	/** While it is set, a submission waits for it before its answer, as on a slow line. */
 	held: undefined as Promise<void> | undefined,
+	updated: false,
 	reset() {
 		this.preload = (href) => ({ type: 'loaded', status: 200, data: { href } });
 		this.result = { type: 'success', status: 200, location: '/' };
@@ -33,6 +37,7 @@ export const kit = {
 		this.errors = [];
 		this.submissions = [];
 		this.held = undefined;
+		this.updated = false;
 		page.form = null;
 	}
 };

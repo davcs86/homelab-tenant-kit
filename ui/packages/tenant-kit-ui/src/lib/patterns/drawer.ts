@@ -234,14 +234,15 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
  * The submit function (`use:enhance={savedAs('User added')}`) of a form page that may open in a sheet. In a sheet,
  * a saved result closes it, refreshes the page under it and toasts the message; a refusal stays in the sheet with
  * the page's answer; a failure keeps the sheet and its values (`failedSave`), but a 404, the record gone, renders
- * the error page. Without a sheet the result is applied as SvelteKit's own `enhance` applies it, but for a failure
- * other than a 404 (`failedSave`'s toast).
+ * the error page. Without a sheet the result is applied as SvelteKit's own `enhance` applies it, with the message in
+ * a toast after a redirect, but for a failure other than a 404 (`failedSave`'s toast).
  *
  * Options (PATTERNS P2) change what a save in a sheet does after: `after` is `close` (the default, as a string
  * message), `follow` (close and go where the action redirected, which loads that page afresh) or `stay` (keep the
  * sheet open with the form reset, for the next one); `inPlace` skips the refresh of the page under the sheet (it
  * shows the change itself); `undo` puts Undo in the toast, which posts `undo.action` with `undo.data`. Without
- * JavaScript the action's redirect lands on a page that shows `UndoAlert` with the same action.
+ * JavaScript the action's redirect lands on a page that shows `UndoAlert` with the same action; a post with
+ * JavaScript carries the header `x-sveltekit-action` and gets the plain redirect, or the page says it a second time.
  *
  * A form is sent once: a second submit while the first waits for its answer is dropped (`once`).
  */
@@ -265,6 +266,7 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 		// An open sheet keeps its refusal: its address may carry a query that the action's has not.
 		if (!drawerOf(page.state) || result.type === 'failure') {
 			await update({ reset: false, navigate: openSheet === null });
+			if (result.type === 'redirect') savedToast(message, undo, inPlace);
 			return;
 		}
 		if (after === 'stay') {

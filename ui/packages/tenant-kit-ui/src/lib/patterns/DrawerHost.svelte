@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto, preloadData } from '$app/navigation';
-	import { page } from '$app/state';
+	import { page, updated } from '$app/state';
+	import { toast } from '../components/toaster/toast.js';
+	import { SENTENCES } from '../sentences.js';
 	import { closeDrawer, drawerOf, type DrawerRoutes, type DrawerState } from './drawer.js';
 	import FormSheet from './FormSheet.svelte';
 
@@ -15,7 +17,7 @@
 	// in the sheet starts without it, and gets each answer that comes after.
 	let earlier = $state.raw<unknown>(null);
 
-	async function onclick(e: MouseEvent) {
+	function onclick(e: MouseEvent) {
 		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
 			return;
 		}
@@ -25,15 +27,27 @@
 		if (a.pathname + a.search === page.url.pathname + page.url.search) return;
 		e.preventDefault();
 		trigger = a;
-		const href = a.pathname + a.search + a.hash;
+		void show(a.pathname + a.search + a.hash, a.dataset.drawer ?? '', a.dataset.drawerFocus);
+	}
+
+	async function show(href: string, title: string, focus: string | undefined) {
+		const online = navigator.onLine;
 		const result = await preloadData(href);
-		// A page that redirects or fails to load (no access, say) is visited instead.
+		// No answer, or none from a working server: the page stays. After a deploy its files are gone, so it is visited.
+		if (result.type === 'error' && result.status >= 500 && !(await updated.check())) {
+			toast.dismiss();
+			toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, {
+				retry: () => void show(href, title, focus)
+			});
+			return;
+		}
+		// A page that redirects or refuses (no access, gone) is visited instead.
 		if (result.type !== 'loaded' || result.status !== 200) {
 			await goto(href);
 			return;
 		}
-		const state: DrawerState = { href, title: a.dataset.drawer ?? '', data: result.data };
-		if (a.dataset.drawerFocus) state.focus = a.dataset.drawerFocus;
+		const state: DrawerState = { href, title, data: result.data };
+		if (focus) state.focus = focus;
 		earlier = page.form;
 		await goto(href, { state: { drawer: state }, shallow: true });
 	}
