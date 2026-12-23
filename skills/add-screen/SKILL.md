@@ -49,12 +49,14 @@ Three files under `ui/src/lib/slots/` are yours, written once with a default tha
   `title`: `{id, title, component, column?, load?}`. From 1280 px a section stands in the right column, or in the left
   one with `column: 'main'`. `load(event, api)` runs on the server with the API's clients for the
   signed-in person, and `component` gets what it returns as `data`. The module also reaches the browser, so it never
-  imports `$lib/server`: call the API through `api` (`api.session.listSessions({})` lists the person's own sessions;
-  `api.service(...)` reaches your own). From v1.4.2 a section may also have `actions` and `visible` (the type is
-  `AccountSection` in the kit's `lib/account-sections.ts`): `actions: { save: async (event, api) => ... }` is posted as
+  imports `$lib/server`: call the API through `api` (`api.service(...)` reaches your own). `devicesSection` of the kit's
+  `lib/devices-section.ts` (v1.7.0) is the list of the person's signed-in devices, each with Sign out: a new tenant
+  lists it; an older one adds it to `sections`, in place of a list of its own. From v1.4.2 a section may also have `actions` and `visible` (the type is
+  `AccountSection` in the kit's `lib/account-sections.ts`): `actions: { save: async (event, api, httpError) => ... }` is posted as
   `?/<id>.save` (`<form method="POST" action="?/nickname.save">`, letters, digits, `_` and `-` in both names), and what
   it returns, or its `fail()`'s data, comes back to that section only, as its `form`, with `section: <id>` added; the
-  kit's password card never sees it. `visible: (user) => user.roles.includes('parent')` hides the section from anyone
+  kit's password card never sees it. `httpError(err)` (v1.7.0) gives the `status` and the fixed words (`body.message`)
+  for a call of `api` that failed, to hand to `fail()`. `visible: (user) => user.roles.includes('parent')` hides the section from anyone
   else: its `load` does not run for them and its actions answer 404. Once a section has actions, the password card posts
   `?/password` instead of the default action (SvelteKit allows no default beside named actions); nothing else changes.
 - `handle.ts` exports `handle`, which the kit runs on every request after it has read the session

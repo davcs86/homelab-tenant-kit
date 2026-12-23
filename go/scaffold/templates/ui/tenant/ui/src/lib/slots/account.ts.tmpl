@@ -1,10 +1,11 @@
 import type { AccountSection } from '../account-sections.js';
+import { devicesSection } from '../devices-section.js';
 
 export type { AccountSection };
 
 /**
- * The app's own sections of the account page, in order (AccountSection, lib/account-sections.ts): each a card after
- * the kit's, with its own load, form actions (posted as ?/<id>.<name>) and, if set, who sees it (visible) and its
- * column from 1280 px (column).
+ * The sections of the account page after the kit's own cards, in order: the kit's list of signed-in devices, then the
+ * app's (AccountSection, lib/account-sections.ts), each a card with its own load, form actions (posted as
+ * ?/<id>.<name>) and, if set, who sees it (visible) and its column from 1280 px (column).
  */
-export const sections: AccountSection[] = [];
+export const sections: AccountSection[] = [devicesSection];

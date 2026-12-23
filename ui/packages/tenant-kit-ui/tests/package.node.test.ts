@@ -81,6 +81,8 @@ const EXPORTED = [
 	// Offline status and sheet.
 	'SyncStatus',
 	'SyncSheet',
+	// The section of signed-in devices on Account.
+	'DevicesSection',
 	// The form parts of the UX audit.
 	'FormActions',
 	'Fieldset',

@@ -113,6 +113,15 @@ characters (16 in the kit; the source's 12 is below the kit's identity floor), m
 found under their fields, in the fixed sentences "Use at least 16 characters", "Use a shorter password" for more than 1024 bytes _(UX audit, 2026-12-23)_ and "The passwords do not match"); expired, used and unknown links share one message with the validity period. Sign out is
 a POST that clears the local session even when the API is unreachable.
 
+**Signed-in devices** (`DevicesSection`, a card of Account) _(UX audit, 2026-12-23)_: "Each row is a device or browser
+where you’re signed in. Signing one out ends that session only.", then a row per session: the device; "Last active 3
+hours ago", or "Signed in 3 hours ago" where the API has no later use on record; and "Sign out",
+which acts at once, with the toast "Signed out {device}". The session in use says "Active now" and has the Badge "This
+device" in place of the button. "Sign out all other devices" asks first (P2): "You’ll be signed out on 2 other devices.
+This device stays signed in.", then "Sign out 2 devices" and Cancel; its toast is "Signed out of all other devices".
+With one session only: "No other devices are signed in." Where the list cannot be read the card says so, and the rest
+of Account stays.
+
 ## P8. Theme
 
 Change theme opens a RadioGroup sheet (`ThemeSheet`: Light, Dark, Auto); the choice applies immediately and persists

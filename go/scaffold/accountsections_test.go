@@ -38,18 +38,19 @@ func TestAccountSectionsAPI(t *testing.T) {
 					}
 				}
 			}
-			has(accountSections, "actions?: Record<string, (event: RequestEvent, api: Clients) => unknown>;",
+			has(accountSections, "(event: RequestEvent, api: Clients, httpError: (err: unknown) => HttpError) => unknown",
 				"visible?: (user: AccountSectionUser) => boolean;",
 				"if (Object.keys(named).length === 0) return password ? { default: password } : {};",
 				"return password ? { password, ...named } : named;",
 				"named[`${section.id}.${name}`]", "error(404, 'Not Found')", "section: section.id")
 			has(accountServer, "const sections: AccountSection[] = tenantSections;",
 				"const visible = shown(sections, await event.locals.user);",
-				"export const actions: Actions = accountActions(sections, ")
+				"export const actions: Actions = accountActions(\n\tsections,\n")
 			has(accountPage, "const shown = $derived(sections.filter((s) => s.id in data.sections));",
 				"form={sectionForm(form, section.id)}")
 			has(accountSlot, "import type { AccountSection } from '../account-sections.js';",
-				"export const sections: AccountSection[] = [];")
+				"import { devicesSection } from '../devices-section.js';",
+				"export const sections: AccountSection[] = [devicesSection];")
 			if strings.HasPrefix(name, "local") {
 				has(accountServer, "return { saved: true, section: 'password' };", "section: 'password' });")
 				has(accountPage, "const passwordAction = namedActions(sections) ? '?/password' : undefined;",

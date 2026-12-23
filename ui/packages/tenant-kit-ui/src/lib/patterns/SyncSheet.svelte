@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import * as AlertDialog from '../components/alert-dialog/index.js';
+	import { ago } from '../ago.js';
 	import * as Alert from '../components/alert/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import { Button } from '../components/button/index.js';
@@ -84,18 +85,6 @@
 	const nameOf = (e: Entry) => names[e.method] ?? inWords(e.method.split('/').at(-1)!);
 	const inWords = (name: string) =>
 		name.charAt(0) + name.slice(1).replace(/[A-Z]+/g, (capitals) => ` ${capitals.toLowerCase()}`);
-
-	function age(createdAt: string): string {
-		const minutes = Math.floor((Date.now() - Date.parse(createdAt)) / 60_000);
-		if (!(minutes >= 1)) return 'just now';
-		const [n, unit] =
-			minutes < 60
-				? [minutes, 'minute']
-				: minutes < 1440
-					? [Math.floor(minutes / 60), 'hour']
-					: [Math.floor(minutes / 1440), 'day'];
-		return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
-	}
 
 	const refusalOf = (e: Entry) =>
 		e.refusal ? `${e.refusal.name}${e.refusal.field ? ` (${e.refusal.field})` : ''}` : '';
@@ -193,7 +182,7 @@
 						<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 							<span class="font-(--control-weight) wrap-anywhere">{nameOf(first)}</span>
 							<span class="text-(length:--font-size-secondary-sm) text-muted-foreground">
-								{age(first.createdAt)}
+								{ago(first.createdAt)}
 							</span>
 						</div>
 						{#if first.state === 'refused'}

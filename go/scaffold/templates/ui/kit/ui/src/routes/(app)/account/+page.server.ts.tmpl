@@ -1,6 +1,8 @@
 [[if .HasLocal -]]
 import { fail, type RequestEvent } from '@sveltejs/kit';
+[[end -]]
 import { toHttpError } from '@hom3lab/tenant-kit-server';
+[[if .HasLocal -]]
 import { SENTENCES, passwordProblems } from '@hom3lab/tenant-kit-ui';
 [[end -]]
 import { accountActions, shown, type AccountSection } from '../../../lib/account-sections.js';
@@ -94,6 +96,9 @@ async function changePassword(event: RequestEvent) {
 
 // The password card's action is default, or password once a section has actions of its own (SvelteKit allows no
 // default beside named actions); each section's is <id>.<name>.
-export const actions: Actions = accountActions(sections, [[if .HasLocal]]changePassword[[else]]undefined[[end]], (event) =>
-	server().api.forRequest(event)
+export const actions: Actions = accountActions(
+	sections,
+	[[if .HasLocal]]changePassword[[else]]undefined[[end]],
+	(event) => server().api.forRequest(event),
+	toHttpError
 );

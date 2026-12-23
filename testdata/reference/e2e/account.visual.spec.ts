@@ -1,10 +1,18 @@
 import { admin, expect, hydrated, signIn, test } from './reference';
 
-// /account: as it opens; after a password change (changed back afterwards, uncaptured); and linked to single sign-on,
-// from props, so no account changes.
+// /account: as it opens, with one signed-in device; after a password change (changed back afterwards, uncaptured); and
+// linked to single sign-on with three devices, from props, so no account changes.
 test('account', async ({ page, capture }) => {
 	await signIn(page, admin);
+	// The sessions of the specs before this one: their rows say how long ago they were used, by the server's clock.
+	const { origin } = new URL(page.url());
+	const ended = await page.request.post('/account?/devices.signout_others', {
+		headers: { origin },
+		form: { confirmed: 'yes' }
+	});
+	expect(ended.status()).toBe(200);
 	await hydrated(page, '/account');
+	await expect(page.getByText('No other devices are signed in.')).toBeVisible();
 	await capture('01-default');
 
 	const change = async (from: string, to: string) => {
@@ -26,5 +34,6 @@ test('account', async ({ page, capture }) => {
 
 	await hydrated(page, '/reference/account');
 	await expect(page.getByText('This account is linked to single sign-on.')).toBeVisible();
+	await expect(page.getByText('Last active 3 hours ago')).toBeVisible();
 	await capture('03-sso-linked');
 });

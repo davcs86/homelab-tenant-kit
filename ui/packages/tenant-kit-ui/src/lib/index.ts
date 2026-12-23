@@ -67,6 +67,10 @@ export {
 } from './patterns/password.js';
 export { default as SetPasswordForm } from './patterns/SetPasswordForm.svelte';
 export { default as SsoSection, type SsoSectionProps } from './patterns/SsoSection.svelte';
+export {
+	default as DevicesSection,
+	type DevicesSectionProps
+} from './patterns/DevicesSection.svelte';
 export { default as SsoOutcome } from './patterns/SsoOutcome.svelte';
 export { default as ErrorScreen, type ErrorScreenProps } from './screens/ErrorScreen.svelte';
 export { default as LoginScreen, type LoginScreenProps } from './screens/LoginScreen.svelte';
