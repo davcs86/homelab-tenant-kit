@@ -39,7 +39,7 @@
 		use:enhance={() =>
 			({ update }) =>
 				update({ reset: false })}
-		class="flex flex-col gap-3.5 xl:grid xl:grid-cols-[448px_448px] xl:grid-rows-[auto_1fr] xl:gap-x-6 xl:gap-y-4.5"
+		class="flex flex-col gap-3.5 xl:grid xl:grid-cols-[repeat(2,minmax(0,448px))] xl:grid-rows-[auto_1fr] xl:gap-x-6 xl:gap-y-4.5"
 	>
 		{#if summary.length > 0}
 			<FormErrorSummary errors={summary} class="xl:col-span-2" />
