@@ -219,8 +219,8 @@ describe('AccessTokensScreen', () => {
 	});
 });
 
-describe('AccessTokensScreen with its New token page', () => {
-	it('New token is a link that opens its page in a sheet, and the screen has no form of its own', async () => {
+describe('AccessTokensScreen with its Create token page', () => {
+	it('Create token is a link that opens its page in a sheet, and the screen has no form of its own', async () => {
 		const screen = await renderInMain(AccessTokensScreen, {
 			tokens,
 			scopes,
@@ -229,13 +229,71 @@ describe('AccessTokensScreen with its New token page', () => {
 			onRevoke: () => {},
 			onDismissCreated: () => {}
 		});
-		const link = screen.getByRole('link', { name: 'New token' });
+		const link = screen.getByRole('link', { name: 'Create token' });
 		await expect.element(link).toHaveAttribute('href', '/account/tokens/new');
-		await expect.element(link).toHaveAttribute('data-drawer', 'New access token');
+		await expect.element(link).toHaveAttribute('data-drawer', 'Create token');
 		expect(link.element().getBoundingClientRect().height).toBe(48);
 		expect(screen.getByRole('button', { name: 'Create token' }).elements()).toHaveLength(0);
 		expect(screen.getByRole('group', { name: 'Scopes' }).elements()).toHaveLength(0);
 		await expectNoAxeViolations();
+	});
+
+	it('with no token, an empty state says what one is and holds the one Create token (KIT-18)', async () => {
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens: [],
+			scopes,
+			newTokenHref: '/account/tokens/new',
+			onCreate: () => {},
+			onRevoke: () => {},
+			onDismissCreated: () => {}
+		});
+		await expect.element(screen.getByText('No access tokens yet')).toBeVisible();
+		await expect
+			.element(
+				screen.getByText(
+					'A token lets a script or another app sign in as you, with only the access you choose.'
+				)
+			)
+			.toBeVisible();
+		const link = screen.getByRole('link', { name: 'Create token' });
+		expect(link.elements()).toHaveLength(1);
+		expect(link.element().closest('[data-slot="empty-state"]')).not.toBeNull();
+		await expect.element(link).toHaveAttribute('href', '/account/tokens/new');
+		await expect.element(screen.getByRole('table')).not.toBeInTheDocument();
+		await expectNoAxeViolations();
+	});
+
+	it('without a scope to give there is no Create token, and the empty state says why (KIT-08)', async () => {
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens: [],
+			scopes: [],
+			canCreate: false,
+			newTokenHref: '/account/tokens/new',
+			onCreate: () => {},
+			onRevoke: () => {},
+			onDismissCreated: () => {}
+		});
+		await expect.element(screen.getByText('No access tokens', { exact: true })).toBeVisible();
+		await expect
+			.element(
+				screen.getByText(
+					'Your roles give no access that a token could carry. Ask an administrator for a role.'
+				)
+			)
+			.toBeVisible();
+		const none = async () => {
+			for (const role of ['link', 'button'] as const) {
+				await expect
+					.element(screen.getByRole(role, { name: 'Create token' }))
+					.not.toBeInTheDocument();
+			}
+		};
+		await none();
+		await expectNoAxeViolations();
+		// The tokens of an earlier role can still be revoked; and without its page the screen has no form either.
+		await screen.rerender({ tokens, newTokenHref: undefined });
+		await none();
+		await expect.element(screen.getByRole('button', { name: 'Revoke ci' })).toBeVisible();
 	});
 });
 

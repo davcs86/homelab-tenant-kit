@@ -136,8 +136,10 @@ Column map, a worked example (left = main, right = context). A tenant keeps its 
 | Subject settings | name, start date, time zone + Save                | optional details, thresholds     |
 | Access           | people with access                                | add a person                     |
 
-In the kit, the form pages (New token, Add user, Reset password, Change single sign-on) sit in `FormFrame`: 448 px, and the 920 px block at
-≥ 1280.
+In the kit, the form pages (Create token _(UX audit, 2026-12-23)_, Add user, Reset password, Change single sign-on) sit
+in `FormFrame`: 448 px, and the 920 px block at ≥ 1280. Its lists and Account stand in a `Page` _(UX audit,
+2026-12-23)_: a list left, and right what is said about it, if anything; on Account the roles and Change password left,
+single sign-on and the app's own sections right.
 
 Known imbalances (accepted, not bugs): a page whose right column is much shorter, or empty when an optional section is
 hidden. Do not pad them.

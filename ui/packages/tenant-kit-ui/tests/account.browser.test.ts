@@ -1,3 +1,4 @@
+import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import AccountScreen from '../src/lib/screens/AccountScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
@@ -53,10 +54,67 @@ describe('AccountScreen', () => {
 		expect(onChangePassword).not.toHaveBeenCalled();
 		const repeat = screen.getByLabelText('Repeat the new password');
 		await expect.element(repeat).toHaveAttribute('aria-invalid', 'true');
-		await expect.element(repeat).toHaveAccessibleDescription('The two new passwords do not match.');
-		const message = screen.getByText('The two new passwords do not match.');
-		await expect.element(message).toHaveAttribute('aria-live', 'polite');
+		await expect.element(repeat).toHaveAccessibleDescription('The passwords do not match');
+		await expect.element(repeat).toHaveFocus();
+		const summary = screen.getByRole('alert', { name: 'Check the fields with a message.' });
+		await expect
+			.element(summary.getByRole('link', { name: 'The passwords do not match' }))
+			.toBeVisible();
+		const id = repeat.element().getAttribute('aria-describedby')!;
+		expect(document.getElementById(id)!.getAttribute('aria-live')).toBe('polite');
 		await expectNoAxeViolations();
+	});
+
+	it('refuses each blank field under itself, with the summary above them (KIT-48, KIT-50)', async () => {
+		const onChangePassword = vi.fn();
+		const screen = await renderInMain(AccountScreen, { user, onChangePassword });
+		const change = screen.getByRole('button', { name: 'Change password' });
+		expect(change.element().closest('form')!.noValidate).toBe(true);
+		await change.click();
+		const current = screen.getByLabelText('Current password');
+		await expect.element(current).toHaveAccessibleDescription('Enter your password');
+		await expect
+			.element(screen.getByLabelText('New password'))
+			.toHaveAccessibleDescription('Use at least 16 characters');
+		await expect.element(current).toHaveFocus();
+		expect(screen.getByRole('alert').getByRole('link').elements()).toHaveLength(2);
+		expect(onChangePassword).not.toHaveBeenCalled();
+		await expectNoAxeViolations();
+	});
+
+	it("shows the server's refusal of a field under it", async () => {
+		const screen = await renderInMain(AccountScreen, {
+			user,
+			fieldErrors: { confirm: 'The passwords do not match' },
+			onChangePassword: () => {}
+		});
+		await expect
+			.element(screen.getByLabelText('Repeat the new password'))
+			.toHaveAccessibleDescription('The passwords do not match');
+		await expect.element(screen.getByLabelText('Repeat the new password')).toHaveFocus();
+		await screen.rerender({ fieldErrors: undefined });
+		await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('the account stands left and what is around it right, the sections of the app after them (KIT-06)', async () => {
+		const section = (text: string) => createRawSnippet(() => ({ render: () => `<p>${text}</p>` }));
+		const screen = await renderInMain(AccountScreen, {
+			user,
+			onChangePassword: () => {},
+			ssoLinkAvailable: true,
+			onLinkSso: () => {},
+			main: section('Section left'),
+			aside: section('Section right')
+		});
+		const column = (name: string) =>
+			[
+				...document.querySelectorAll(
+					`[data-slot="page-${name}"] h2, [data-slot="page-${name}"] > p`
+				)
+			].map((el) => el.textContent!.trim());
+		expect(column('main')).toEqual(['Roles', 'Change password', 'Section left']);
+		expect(column('aside')).toEqual(['Single sign-on', 'Section right']);
+		await expect.element(screen.getByText('Section right')).toBeVisible();
 	});
 
 	it('shows the error, the saved and the busy states', async () => {

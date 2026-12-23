@@ -27,9 +27,18 @@ describe('RolesScreen', () => {
 		await expectNoAxeViolations();
 	});
 
-	it('says so when there are no roles', async () => {
+	it('says where roles come from, in the right column (KIT-06, KIT-46)', async () => {
+		const screen = await renderInMain(RolesScreen, { roles: [{ name: 'admin', permissions: [] }] });
+		const note = screen.getByText('Roles come with the app and cannot be changed here.');
+		await expect.element(note).toBeVisible();
+		expect(note.element().closest('[data-slot="page-aside"]')).not.toBeNull();
+		expect(screen.getByRole('table').element().closest('[data-slot="page-main"]')).not.toBeNull();
+	});
+
+	it('says so when there are no roles, in an empty state', async () => {
 		const screen = await renderInMain(RolesScreen, { roles: [] });
-		await expect.element(screen.getByText('No roles are defined.')).toBeVisible();
+		await expect.element(screen.getByText('No roles are defined')).toBeVisible();
+		expect(document.querySelector('[data-slot="empty-state"]')).not.toBeNull();
 		await expectNoAxeViolations();
 	});
 });

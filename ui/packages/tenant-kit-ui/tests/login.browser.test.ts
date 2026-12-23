@@ -15,7 +15,7 @@ describe('LoginScreen', () => {
 			.element(screen.getByLabelText('Password'))
 			.toHaveAttribute('autocomplete', 'current-password');
 		await expect
-			.element(screen.getByRole('button', { name: 'Sign in with SSO' }))
+			.element(screen.getByRole('button', { name: 'Sign in with single sign-on' }))
 			.not.toBeInTheDocument();
 		await expectNoAxeViolations();
 	});
@@ -37,13 +37,53 @@ describe('LoginScreen states', () => {
 	it('shows the error as an alert', async () => {
 		const screen = await render(LoginScreen, {
 			appName: 'Reports',
-			error: 'Wrong username or password.',
+			error: 'Incorrect username or password',
 			onSubmit: () => {}
 		});
 		await expect
 			.element(screen.getByRole('alert'))
-			.toHaveTextContent('Wrong username or password.');
+			.toHaveTextContent('Incorrect username or password');
 		await expectNoAxeViolations();
+	});
+
+	it('refuses each blank field under itself, not in a bubble of the browser (KIT-48)', async () => {
+		const onSubmit = vi.fn();
+		const screen = await render(LoginScreen, { appName: 'Reports', onSubmit });
+		const username = screen.getByLabelText('Username');
+		const password = screen.getByLabelText('Password');
+		const signIn = screen.getByRole('button', { name: 'Sign in', exact: true });
+		expect(signIn.element().closest('form')!.noValidate).toBe(true);
+		await signIn.click();
+		await expect.element(username).toHaveAccessibleDescription('Enter your username');
+		await expect.element(password).toHaveAccessibleDescription('Enter your password');
+		await expect.element(username).toHaveAttribute('aria-invalid', 'true');
+		await expect.element(username).toHaveFocus();
+		await expectNoAxeViolations();
+		await username.fill('test-user');
+		await signIn.click();
+		await expect.element(username).not.toHaveAttribute('aria-invalid');
+		await expect.element(password).toHaveFocus();
+		expect(onSubmit).not.toHaveBeenCalled();
+		await password.fill('test-pass');
+		await signIn.click();
+		expect(onSubmit).toHaveBeenCalledOnce();
+		await expect.element(password).not.toHaveAttribute('aria-invalid');
+	});
+
+	it("shows the server's refusal of a field under it, until the next answer", async () => {
+		const screen = await render(LoginScreen, {
+			appName: 'Reports',
+			username: 'test-user',
+			fieldErrors: { password: 'Enter your password' },
+			onSubmit: () => {}
+		});
+		const password = screen.getByLabelText('Password');
+		await expect.element(password).toHaveAccessibleDescription('Enter your password');
+		await password.fill('test-pass');
+		await screen.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expect.element(password).not.toHaveAttribute('aria-invalid');
+		await screen.rerender({ fieldErrors: { password: 'Enter your password' } });
+		await expect.element(password).toHaveAttribute('aria-invalid', 'true');
 	});
 
 	it('while busy, the button is disabled and nothing is submitted', async () => {
@@ -58,7 +98,7 @@ describe('LoginScreen states', () => {
 		await expectNoAxeViolations();
 	});
 
-	it('offers SSO when available and reports it through onSso', async () => {
+	it('offers single sign-on when available and reports it through onSso', async () => {
 		const onSso = vi.fn();
 		const screen = await render(LoginScreen, {
 			appName: 'Reports',
@@ -66,14 +106,14 @@ describe('LoginScreen states', () => {
 			onSubmit: () => {},
 			onSso
 		});
-		await screen.getByRole('button', { name: 'Sign in with SSO' }).click();
+		await screen.getByRole('button', { name: 'Sign in with single sign-on' }).click();
 		expect(onSso).toHaveBeenCalledOnce();
 		await expectNoAxeViolations();
 	});
 });
 
 describe('LoginScreen without passwords', () => {
-	it('shows only the SSO button', async () => {
+	it('shows only the single sign-on button', async () => {
 		const onSso = vi.fn();
 		const screen = await render(LoginScreen, {
 			appName: 'Reports',
@@ -86,7 +126,7 @@ describe('LoginScreen without passwords', () => {
 		await expect
 			.element(screen.getByRole('button', { name: 'Sign in', exact: true }))
 			.not.toBeInTheDocument();
-		await screen.getByRole('button', { name: 'Sign in with SSO' }).click();
+		await screen.getByRole('button', { name: 'Sign in with single sign-on' }).click();
 		expect(onSso).toHaveBeenCalledOnce();
 		await expectNoAxeViolations();
 	});
@@ -116,13 +156,13 @@ describe('LoginScreen without JavaScript', () => {
 		});
 		await expect.element(screen.getByLabelText('Username')).toHaveValue('test-user');
 		await screen.getByLabelText('Password').fill('test-pass');
-		await screen.rerender({ error: 'The username or password is not right' });
+		await screen.rerender({ error: 'Incorrect username or password' });
 		await expect.element(screen.getByLabelText('Password')).toHaveValue('');
 		await expect.element(screen.getByLabelText('Username')).toHaveValue('test-user');
 		await expectNoAxeViolations();
 	});
 
-	it('with ssoAction the SSO button posts there; with onSso it reports instead', async () => {
+	it('with ssoAction the single sign-on button posts there; with onSso it reports instead', async () => {
 		const onSso = vi.fn();
 		const screen = await render(LoginScreen, {
 			appName: 'Reports',
@@ -131,7 +171,7 @@ describe('LoginScreen without JavaScript', () => {
 			onSubmit: () => {},
 			onSso
 		});
-		const button = screen.getByRole('button', { name: 'Sign in with SSO' });
+		const button = screen.getByRole('button', { name: 'Sign in with single sign-on' });
 		const form = button.element().closest('form')!;
 		expect(form.method).toBe('post');
 		expect(form.getAttribute('action')).toBe('/auth/login');
@@ -154,7 +194,7 @@ describe('LoginScreen on the design system', () => {
 		expect(getComputedStyle(main).paddingTop).toBe('24px');
 		expect(getComputedStyle(main).paddingLeft).toBe('20px');
 		expect(getComputedStyle(main).justifyContent).toBe('center');
-		for (const name of ['Sign in', 'Sign in with SSO']) {
+		for (const name of ['Sign in', 'Sign in with single sign-on']) {
 			const box = screen
 				.getByRole('button', { name, exact: true })
 				.element()
