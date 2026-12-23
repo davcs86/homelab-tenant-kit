@@ -31,7 +31,6 @@ describe('toHttpError', () => {
 		}
 	});
 
-	// This package does not depend on the UI package, so its copies of the fixed sentences are held equal here.
 	it('words an event as SENTENCES of tenant-kit-ui does (KIT-11)', () => {
 		const said = (code: Code) =>
 			toHttpError(new ConnectError('internal detail', code)).body.message;
