@@ -339,11 +339,12 @@ alone; `status` is the offline library's `status` store value, and `href` is the
 | Word                  | When                                                       | Icon      |
 | --------------------- | ---------------------------------------------------------- | --------- |
 | "Sign in to sync"     | the outbox waits for a sign-in; the link goes to `/login`  | log in    |
-| "N not accepted"      | refused plus stuck entries, N of them                      | alert     |
-| "Offline · N waiting" | the device is offline and N entries wait                   | no signal |
-| "N waiting"           | N entries wait                                             | clock     |
+| "N not accepted"      | refused plus stuck, N of them                              | alert     |
+| "Offline · N waiting" | the device is offline and N wait                           | no signal |
+| "N waiting"           | N wait                                                     | clock     |
 | "Synced"              | none of the above (offline with nothing waiting is Synced) | check     |
 
-The rows are tried in this order. `deferSignIn` is a sentence: where a sign-in would navigate away from a screen in the
+The rows are tried in this order. N is a number of rows of the sync sheet, so a thing sent in several parts is one
+_(UX audit, 2026-12-23)_. `deferSignIn` is a sentence: where a sign-in would navigate away from a screen in the
 middle of something, the tenant passes it, and the status shows "Sign in to sync" with that sentence under it and no
 link.

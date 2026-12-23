@@ -28,7 +28,13 @@ describe('SyncStatus', () => {
 		['stuck', { state: 'blocked', waiting: 4, stuck: 1 }, '1 not accepted'],
 		['stuck and refused', { stuck: 1, refused: 2, waiting: 1 }, '3 not accepted'],
 		['not accepted beats offline', { state: 'offline', waiting: 1, refused: 1 }, '1 not accepted'],
-		['sign in beats not accepted', { state: 'sign_in', refused: 1 }, 'Sign in to sync']
+		['sign in beats not accepted', { state: 'sign_in', refused: 1 }, 'Sign in to sync'],
+		['the rows that wait, not their parts', { waiting: 7, waitingRows: 2 }, '2 waiting'],
+		[
+			'the rows not accepted, not their parts',
+			{ refused: 6, refusedRows: 1, stuck: 4, stuckRows: 1 },
+			'2 not accepted'
+		]
 	];
 
 	for (const [name, over, word] of cases) {
@@ -139,7 +145,11 @@ describe('SyncSheet', () => {
 		const { store, outbox } = fakes(
 			[
 				entry({ id: 'a' }),
-				entry({ id: 'b', method: '/acme.v1.Rides/ArchiveRide', createdAt: new Date().toISOString() })
+				entry({
+					id: 'b',
+					method: '/acme.v1.Rides/ArchiveRide',
+					createdAt: new Date().toISOString()
+				})
 			],
 			status({ state: 'draining', waiting: 2 })
 		);
@@ -166,7 +176,7 @@ describe('SyncSheet', () => {
 		await expectNoAxeViolations('component');
 	});
 
-	it('groups entries that share a group into one row with a count', async () => {
+	it('groups entries that share a group into one row, with no count of its parts (KIT-59)', async () => {
 		const { store, outbox } = fakes(
 			[
 				entry({ id: 'a', group: 'ride-1' }),
@@ -186,8 +196,9 @@ describe('SyncSheet', () => {
 			onUpdate: noop
 		});
 		const sheet = page.getByRole('dialog', { name: 'Sync' });
-		await expect.element(sheet.getByText('3 changes')).toBeVisible();
+		await expect.element(sheet.getByText('Add a ride').first()).toBeVisible();
 		expect(sheet.getByRole('listitem').elements()).toHaveLength(3);
+		await expect.element(sheet.getByText(/changes$/)).not.toBeInTheDocument();
 		await settled(sheet.element());
 		await expectNoAxeViolations('component');
 	});
@@ -234,6 +245,9 @@ describe('SyncSheet', () => {
 		expect(store.discard).not.toHaveBeenCalled();
 		await settled(confirm.element());
 		await expect.element(confirm).toHaveAccessibleName('Discard Add a ride?');
+		await expect
+			.element(confirm)
+			.toHaveAccessibleDescription('It is removed from this phone and will not be sent.');
 		await expectNoAxeViolations('component');
 		await confirm.getByRole('button', { name: 'Keep it' }).click();
 		await expect.element(confirm).not.toBeInTheDocument();
@@ -467,7 +481,10 @@ describe('SyncSheet', () => {
 	});
 
 	it('warns that the browser may remove unsent changes only when storage is not persisted', async () => {
-		const { store, outbox } = fakes([entry({ id: 'a' })], status({ waiting: 1, persisted: false }));
+		const { store, outbox, emit } = fakes(
+			[entry({ id: 'a' })],
+			status({ waiting: 1, persisted: false })
+		);
 		await renderInMain(SyncSheet, {
 			open: true,
 			outbox,
@@ -478,8 +495,14 @@ describe('SyncSheet', () => {
 		});
 		const sheet = page.getByRole('dialog', { name: 'Sync' });
 		await expect.element(sheet.getByText('The browser may remove unsent changes')).toBeVisible();
+		const help = sheet.getByText('Open the app with a connection to send them.');
+		await expect.element(help).toBeVisible();
 		await settled(sheet.element());
 		await expectNoAxeViolations('component');
+		// A connection sends nothing that was refused.
+		emit({ waiting: 0, refused: 1 });
+		await expect.element(help).not.toBeInTheDocument();
+		await expect.element(sheet.getByText('The browser may remove unsent changes')).toBeVisible();
 	});
 
 	it('follows the status: an entry that arrives appears, an empty list says so', async () => {
@@ -517,7 +540,7 @@ describe('SyncSheet', () => {
 		await done.click();
 		await expect.element(sheet).not.toBeInTheDocument();
 	});
-	it('a group Discard states the count and removes exactly the entries it showed', async () => {
+	it('a group Discard states its parts and removes exactly the entries it showed', async () => {
 		const { store, outbox, list, emit } = fakes(
 			[
 				entry({ id: 'a', group: 'g', state: 'refused', refusal: { name: 'no' } }),
@@ -535,8 +558,12 @@ describe('SyncSheet', () => {
 		});
 		const sheet = page.getByRole('dialog', { name: 'Sync' });
 		await sheet.getByRole('button', { name: 'Discard' }).click();
-		const confirm = page.getByRole('alertdialog', { name: 'Discard 2 changes: Add a ride?' });
-		await expect.element(confirm).toBeVisible();
+		const confirm = page.getByRole('alertdialog', { name: 'Discard Add a ride?' });
+		await expect
+			.element(confirm)
+			.toHaveAccessibleDescription(
+				'2 parts of it are removed from this phone and will not be sent.'
+			);
 		// A third entry joins the group after the list was read, before the click.
 		list.push(entry({ id: 'late', group: 'g', state: 'refused', refusal: { name: 'no' } }));
 		await confirm.getByRole('button', { name: 'Discard' }).click();
@@ -589,7 +616,6 @@ describe('SyncSheet', () => {
 		expect(sheet.getByRole('listitem').elements()).toHaveLength(3);
 		await expect.element(sheet.getByText(/overlaps/)).toBeVisible();
 		await expect.element(sheet.getByText(/too_long/)).toBeVisible();
-		await expect.element(sheet.getByText('2 changes')).toBeVisible();
 		await settled(sheet.element());
 		await expectNoAxeViolations('component');
 	});

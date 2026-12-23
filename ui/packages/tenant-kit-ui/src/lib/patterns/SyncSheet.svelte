@@ -2,11 +2,11 @@
 	import { tick } from 'svelte';
 	import * as AlertDialog from '../components/alert-dialog/index.js';
 	import * as Alert from '../components/alert/index.js';
-	import { Badge } from '../components/badge/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import { Button } from '../components/button/index.js';
 	import * as Sheet from '../components/sheet/index.js';
-	import type { Entry, Outbox, OutboxStatus, Store } from '../offline/index.js';
+	import type { Entry, Outbox, OutboxStatus, Store, SyncRow } from '../offline/index.js';
+	import { syncRows } from '../offline/rows.js';
 
 	// The sync sheet (PATTERNS P15): what waits, what the API refused, what is stuck. Nothing is dropped without the person.
 	let {
@@ -32,13 +32,10 @@
 		onUpdate: (signal: AbortSignal) => void | Promise<void>;
 	} = $props();
 
-	// Entries that share a group, a state and a refusal are one row; the row's actions act on exactly the entries it shows.
-	type Row = { key: string; entries: Entry[] };
-
 	let status = $state<OutboxStatus>();
 	let entries = $state<Entry[]>([]);
 	let phase = $state<'loading' | 'ready' | 'failed'>('loading');
-	let confirming = $state<Row>();
+	let confirming = $state<SyncRow>();
 	let confirmOpen = $state(false);
 	let note = $state<{ key: string; text: string }>();
 	let title = $state<HTMLElement | null>(null);
@@ -46,19 +43,7 @@
 	let updating = $state(false);
 	let attempt: AbortController | undefined;
 
-	const rows = $derived.by(() => {
-		const out: Row[] = [];
-		for (const e of entries) {
-			const key =
-				e.group === undefined
-					? `entry:${e.id}`
-					: `group:${e.group}:${e.state}:${e.refusal?.name ?? ''}`;
-			const row = out.find((r) => r.key === key);
-			if (row) row.entries.push(e);
-			else out.push({ key, entries: [e] });
-		}
-		return out;
-	});
+	const rows = $derived(syncRows(entries));
 
 	async function load(): Promise<void> {
 		const mine = ++loads;
@@ -123,7 +108,7 @@
 		].join('\n');
 	}
 
-	async function copy(row: Row): Promise<void> {
+	async function copy(row: SyncRow): Promise<void> {
 		note = undefined;
 		const ok = await Promise.resolve()
 			.then(() => navigator.clipboard.writeText(row.entries.map(details).join('\n\n')))
@@ -132,7 +117,7 @@
 		note = { key: row.key, text: ok ? 'Copied' : "Couldn't copy" };
 	}
 
-	async function discard(row: Row): Promise<void> {
+	async function discard(row: SyncRow): Promise<void> {
 		confirmOpen = false;
 		note = undefined;
 		const done = await store
@@ -148,7 +133,7 @@
 		}
 	}
 
-	async function retry(row: Row): Promise<void> {
+	async function retry(row: SyncRow): Promise<void> {
 		note = undefined;
 		let failed = false;
 		for (const e of row.entries) {
@@ -171,6 +156,9 @@
 		{#if status?.persisted === false}
 			<Alert.Root>
 				<Alert.Description>The browser may remove unsent changes</Alert.Description>
+				{#if status.waiting > 0}
+					<Alert.Description>Open the app with a connection to send them.</Alert.Description>
+				{/if}
 			</Alert.Root>
 		{/if}
 		{#if updateReady && updateHeld}
@@ -198,9 +186,6 @@
 					<li class="grid gap-2 py-3 first:pt-0 last:pb-0">
 						<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 							<span class="font-(--control-weight) wrap-anywhere">{nameOf(first)}</span>
-							{#if row.entries.length > 1}
-								<Badge>{row.entries.length} changes</Badge>
-							{/if}
 							<span class="text-(length:--font-size-secondary-sm) text-muted-foreground">
 								{age(first.createdAt)}
 							</span>
@@ -255,14 +240,14 @@
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>
-				{#if confirming && confirming.entries.length > 1}
-					Discard {confirming.entries.length} changes: {nameOf(confirming.entries[0])}?
-				{:else if confirming}
+				{#if confirming}
 					Discard {nameOf(confirming.entries[0])}?
 				{/if}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
-				It is removed from this phone and will not be sent.
+				{confirming && confirming.entries.length > 1
+					? `${confirming.entries.length} parts of it are`
+					: 'It is'} removed from this phone and will not be sent.
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>

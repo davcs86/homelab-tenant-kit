@@ -234,7 +234,7 @@ it('Dialog and AlertDialog are one box (KIT-30)', async () => {
 
 describe('a question stands on what asked it (KIT-51)', () => {
 	it('an alert dialog opened from a sheet lies above it, and Stay leads back to its button', async () => {
-		await renderInMain(QuestionOverSheetHarness);
+		await renderInMain(QuestionOverSheetHarness, {});
 		await page.getByRole('button', { name: 'More' }).click();
 		const leave = page.getByRole('button', { name: 'Leave' });
 		await expect.element(leave).toBeVisible();

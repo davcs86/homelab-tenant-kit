@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Entry } from '@hom3lab/tenant-kit-ui/offline';
 import { routePattern } from '../src/lib/offline/route-pattern';
 import { keepLabel, planSignOut } from '../src/lib/offline/sign-out';
 import { afterReopen, lostBy, lostSentence } from '../src/lib/offline/storage-lost';
@@ -21,9 +22,21 @@ test('a route id becomes the pattern of the paths it answers', () => {
 	}
 });
 
+const entry = (id: string, group?: string): Entry => ({
+	id,
+	group,
+	userId: 'u',
+	method: '/x.v1.X/Do',
+	body: {},
+	createdAt: '2026-12-16T00:00:00.000Z',
+	state: 'waiting',
+	attempts: 0,
+	serverErrors: 0
+});
+
 type Calls = { destroyed: number; stopped: number; cleared: number };
 
-function stub(o: { kick?: () => Promise<void>; entries?: () => Promise<unknown[]> }) {
+function stub(o: { kick?: () => Promise<void>; entries?: () => Promise<Entry[]> }) {
 	const calls: Calls = { destroyed: 0, stopped: 0, cleared: 0 };
 	const deps = {
 		outbox: { kick: o.kick ?? (async () => undefined), stop: () => void calls.stopped++ },
@@ -41,8 +54,9 @@ test('sign-out deletes the local data only when the store reads back empty', asy
 	expect(await planSignOut(empty.deps)).toEqual({ kind: 'cleared' });
 	expect(empty.calls).toEqual({ destroyed: 1, stopped: 1, cleared: 1 });
 
-	const left = stub({ entries: async () => [{}, {}] });
-	expect(await planSignOut(left.deps)).toEqual({ kind: 'keep', count: 2 });
+	// Five entries, three rows of the sync sheet: the question counts what the sheet lists.
+	const left = stub({ entries: async () => [entry('a', 'g'), entry('b', 'g'), entry('c', 'g'), entry('d'), entry('e')] });
+	expect(await planSignOut(left.deps)).toEqual({ kind: 'keep', count: 3 });
 	expect(left.calls).toEqual({ destroyed: 0, stopped: 0, cleared: 0 });
 });
 
@@ -58,14 +72,14 @@ test('a store that cannot be read keeps everything and signs out', async () => {
 test('a last attempt that fails or hangs goes on to count what is left', async () => {
 	const failed = stub({
 		kick: () => Promise.reject(new Error('down')),
-		entries: async () => [{}]
+		entries: async () => [entry('a')]
 	});
 	expect(await planSignOut(failed.deps)).toEqual({ kind: 'keep', count: 1 });
 	expect(failed.calls.destroyed).toBe(0);
 
 	const hanging = stub({
 		kick: () => new Promise<void>(() => undefined),
-		entries: async () => [{}]
+		entries: async () => [entry('a')]
 	});
 	const started = Date.now();
 	expect(await planSignOut({ ...hanging.deps, timeoutMs: 50 })).toEqual({ kind: 'keep', count: 1 });

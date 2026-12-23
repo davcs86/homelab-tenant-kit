@@ -9,6 +9,7 @@ import {
 	type BusMessage,
 	type Timers
 } from './lock.js';
+import { syncRows } from './rows.js';
 import { internals, type Store, type WriteTx } from './store.js';
 
 export type OutboxState = 'idle' | 'draining' | 'offline' | 'backing_off' | 'sign_in' | 'blocked';
@@ -18,6 +19,10 @@ export type OutboxStatus = {
 	waiting: number;
 	refused: number;
 	stuck: number;
+	/** The same three as rows of the sync sheet: entries that share a group, a state and a refusal count once. */
+	waitingRows?: number;
+	refusedRows?: number;
+	stuckRows?: number;
 	persisted: boolean | null;
 	reloadNeeded: boolean;
 };
@@ -149,6 +154,16 @@ const upload = (batch: Entry[]) =>
 		}))
 	});
 
+function countOf(entries: Entry[]) {
+	const counts = { waiting: 0, refused: 0, stuck: 0, waitingRows: 0, refusedRows: 0, stuckRows: 0 };
+	for (const row of syncRows(entries)) {
+		const { state } = row.entries[0];
+		counts[state] += row.entries.length;
+		counts[`${state}Rows`]++;
+	}
+	return counts;
+}
+
 type DrainState = Exclude<OutboxState, 'sign_in'>;
 // How a batch ended: keep draining, or stop where the state now says.
 type Outcome = 'continue' | 'stop';
@@ -176,7 +191,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	// Counts the times sign_in was entered: an identity asked for before the last one cannot end it.
 	let signIns = 0;
 	let reloadNeeded = false;
-	let counts = { waiting: 0, refused: 0, stuck: 0 };
+	let counts = countOf([]);
 	let persisted: boolean | null = null;
 	let failures = 0;
 	// No server answer has named this store's user yet: start, online and visible ask.
@@ -228,12 +243,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 
 	async function refreshCounts(): Promise<void> {
 		try {
-			const all = await store.entries();
-			counts = { waiting: 0, refused: 0, stuck: 0 };
-			for (const e of all) {
-				if (e.userId !== own.userId) continue;
-				counts[e.state]++;
-			}
+			counts = countOf((await store.entries()).filter((e) => e.userId === own.userId));
 			if (persisted === null) persisted = (await readPersistAnswer(app))?.granted ?? null;
 		} catch {
 			// A store that cannot be read keeps its last counts.

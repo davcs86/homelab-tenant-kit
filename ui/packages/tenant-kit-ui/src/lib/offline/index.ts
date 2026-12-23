@@ -9,6 +9,7 @@ export {
 	type OutboxState,
 	type OutboxStatus
 } from './outbox.js';
+export { syncRows, type SyncRow } from './rows.js';
 export {
 	openStore,
 	type Collections,

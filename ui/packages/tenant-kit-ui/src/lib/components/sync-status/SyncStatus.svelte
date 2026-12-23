@@ -12,17 +12,21 @@
 	let { status, href, deferSignIn }: { status: OutboxStatus; href: string; deferSignIn?: string } =
 		$props();
 
-	const notAccepted = $derived(status.stuck + status.refused);
+	// A thing sent in several parts is one: N is the rows of the sync sheet, where the status counts them.
+	const waiting = $derived(status.waitingRows ?? status.waiting);
+	const notAccepted = $derived(
+		(status.stuckRows ?? status.stuck) + (status.refusedRows ?? status.refused)
+	);
 	const signIn = $derived(status.state === 'sign_in');
 	const word = $derived(
 		signIn
 			? 'Sign in to sync'
 			: notAccepted > 0
 				? `${notAccepted} not accepted`
-				: status.state === 'offline' && status.waiting > 0
-					? `Offline · ${status.waiting} waiting`
-					: status.waiting > 0
-						? `${status.waiting} waiting`
+				: status.state === 'offline' && waiting > 0
+					? `Offline · ${waiting} waiting`
+					: waiting > 0
+						? `${waiting} waiting`
 						: 'Synced'
 	);
 	const Icon = $derived(
@@ -30,9 +34,9 @@
 			? LogInIcon
 			: notAccepted > 0
 				? CircleAlertIcon
-				: status.state === 'offline' && status.waiting > 0
+				: status.state === 'offline' && waiting > 0
 					? WifiOffIcon
-					: status.waiting > 0
+					: waiting > 0
 						? ClockIcon
 						: CheckIcon
 	);

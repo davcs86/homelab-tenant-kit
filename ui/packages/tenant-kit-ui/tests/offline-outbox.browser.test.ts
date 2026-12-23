@@ -14,6 +14,7 @@ import {
 	createOutbox,
 	openStore,
 	readIdentity,
+	syncRows,
 	writeIdentity,
 	type Entry,
 	type Identity,
@@ -689,6 +690,35 @@ describe('lifecycle and status', () => {
 		);
 		expect(srv.posts).toHaveLength(1);
 		expect([true, false, null]).toContain(current().persisted);
+	});
+
+	it('also counts the rows of the sync sheet: a group with one state and one refusal is one (KIT-59)', async () => {
+		const { store, srv, outbox, current } = await setup();
+		await store.write((tx) => {
+			for (const text of ['a', 'b', 'c', 'd', 'e'])
+				tx.enqueue(save, note(text), { group: text === 'e' ? 'other' : 'ride' });
+			tx.enqueue(save, note('f'));
+		});
+		srv.next.push(
+			answer((e) => {
+				const { text } = e.body as { text: string };
+				if (text === 'a' || text === 'b') return { result: 'refused', refusal: { name: 'late' } };
+				if (text === 'c') return { result: 'refused', refusal: { name: 'long' } };
+				return { result: 'retry' };
+			})
+		);
+		await outbox.kick();
+		expect(current()).toMatchObject({
+			refused: 3,
+			refusedRows: 2,
+			waiting: 3,
+			waitingRows: 3,
+			stuck: 0,
+			stuckRows: 0
+		});
+		expect(syncRows(await store.entries()).map((row) => row.entries.length)).toEqual([
+			2, 1, 1, 1, 1
+		]);
 	});
 
 	it('stop removes every listener, timer and channel start created', async () => {

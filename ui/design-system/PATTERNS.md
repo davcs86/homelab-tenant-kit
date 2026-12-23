@@ -177,17 +177,18 @@ For a tenant with `ui.offline`. A screen under the `(offline)` route group saves
 | Part                  | Content                                                                                                                                                                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Waiting entry         | the display name from `names` (the method's own name in words, "Archive ride", when it has none _(UX audit, 2026-12-23)_) and its age; no actions                                                                                           |
-| Group                 | entries that share a group, a state and a refusal are one row with a `Badge` "N changes"; its actions act on all of them                                                                                                                    |
+| Group                 | entries that share a group, a state and a refusal are one row, and one in every count (the status, the question before signing out) _(UX audit, 2026-12-23)_; its actions act on all of them                                                |
 | Refused entry         | the refused sentence of `DESIGN.md` §8.2, then "Discard" and "Copy details"                                                                                                                                                                 |
 | Stuck entry           | the stuck sentence, then "Try again", "Discard" and "Copy details"; a stuck entry blocks the entries behind it                                                                                                                              |
 | Update ready          | a button "Update ready", only when `updateReady`; `onUpdate` applies the waiting update                                                                                                                                                     |
 | An update that waits  | while the screen runs something that a reload would end (`updateHeld`), the sentence of that screen in place of the button; without one of its own, "An update is ready. You can apply it when you are done here." _(UX audit, 2026-12-23)_ |
-| Storage not persisted | "The browser may remove unsent changes", only when the outbox reports storage as not persisted                                                                                                                                              |
+| Storage not persisted | "The browser may remove unsent changes", only when the outbox reports storage as not persisted; while something waits, "Open the app with a connection to send them." under it _(UX audit, 2026-12-23)_                                     |
 | Loading, unreadable   | a spinner while reading; if the entries cannot be read, the alert "Couldn't read what is saved on this phone." with "Try again"                                                                                                             |
 | Nothing to show       | "Nothing is waiting to be sent." (only after a successful read)                                                                                                                                                                             |
 
-- **Discard** asks first, in an `AlertDialog` (P2): the title names the change, and for a group row its count ("N
-  changes"), the consequence sentence follows, then "Discard" (the word of the button that opened it) and "Keep it".
+- **Discard** asks first, in an `AlertDialog` (P2): the title names the change ("Discard Start ride?"), then "It is removed from
+  this phone and will not be sent.", or for a group of N "N parts of it are removed …" _(UX audit, 2026-12-23)_, then
+  "Discard" (the word of the button that opened it) and "Keep it".
   It removes exactly the entries the row showed. Afterwards focus moves to the sheet's title. Nothing is dropped
   without the person.
 - **Copy details** copies plain text: the display name, the procedure, the created time, the state, and the refusal's
