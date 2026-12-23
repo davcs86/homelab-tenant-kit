@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 [[end -]]
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { adminSkipReason, [[if .HasSSO]]linked, [[end]]member, origin, [[if .HasLocal]]personRole, ownAddress, [[else]]memberRoleSkipReason, [[end]]openUserRow, person, signIn, userRow } from './env';
+import { adminSkipReason, [[if .HasLocal]]endSession, [[end]][[if .HasSSO]]linked, [[end]]member, origin, [[if .HasLocal]]personRole, ownAddress, [[else]]memberRoleSkipReason, [[end]]openUserRow, person, signIn, [[if .HasLocal]]signInUnder, [[end]]userRow } from './env';
 
 // One administrator at a time: the last test needs person to be the only one.
 test.describe.configure({ mode: 'serial' });
@@ -51,7 +51,7 @@ test('an answer that comes late moves nobody, and what was typed meanwhile stays
 		await page.getByLabel('Repeat the password').fill(fresh.password);
 	};
 	const add = page.getByRole('button', { name: 'Add user' });
-	const action = '**/admin/users/new?/create';
+	const action = '**/admin/users/new?/create*';
 	let added = '';
 
 	// The person leaves the page while the user is being added: the redirect to the list does not take them back.
@@ -80,14 +80,14 @@ test('an answer that comes late moves nobody, and what was typed meanwhile stays
 	}
 
 	// An action of the page itself: what became of it is said on the page they are on, and so is an Undo tapped there.
-	const disable = await holdAnswer(page, '**/admin/users?/disable');
+	const disable = await holdAnswer(page, '**/admin/users?/disable*');
 	await openUserRow(page, added);
 	await page.getByRole('button', { name: `Disable ${added}`, exact: true }).click();
 	await page.getByRole('link', { name: 'Account', exact: true }).click();
 	await expect(page).toHaveURL('/account');
 	disable();
 	await expect(page.getByText(`${added} disabled`)).toBeVisible();
-	await page.route('**/admin/users?/enable', (route) =>
+	await page.route('**/admin/users?/enable*', (route) =>
 		route.fulfill({ status: 500, json: { type: 'error', error: { status: 500, message: '' } } })
 	);
 	await page.getByRole('button', { name: 'Undo' }).click();
@@ -103,7 +103,7 @@ test('an answer that comes late moves nobody, and what was typed meanwhile stays
 	] as const) {
 		let release = () => {};
 		const held = new Promise<void>((resolve) => (release = resolve));
-		await page.route(/\/account(\?\/password)?$/, async (route) => {
+		await page.route(/\/account(\?.*)?$/, async (route) => {
 			if (route.request().method() !== 'POST') return route.fallback();
 			await held;
 			await route.fulfill({ json });
@@ -137,6 +137,44 @@ test('an answer that comes late moves nobody, and what was typed meanwhile stays
 	await add.click();
 	await expect(page.getByLabel('Repeat the password')).toHaveAttribute('aria-invalid', 'true');
 	await expect(page.getByLabel('Username')).toHaveValue('typed-meanwhile');
+});
+
+test('a page about another user is saved for the administrator who opened it, and for nobody else', async ({ page }) => {
+	const username = `e2e-${randomBytes(4).toString('hex')}`;
+	const fillPasswords = async () => {
+		for (const field of await page.locator('input[type=password]').all()) await field.fill(fresh.password);
+	};
+	await signIn(page, person);
+	const skip = await adminSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	await page.goto('/admin/users/new');
+	await page.waitForLoadState('networkidle');
+	await page.getByLabel('Username').fill(username);
+	await fillPasswords();
+	await page.getByRole('button', { name: 'Add user' }).click();
+	await expect(page).toHaveURL('/admin/users');
+	await openUserRow(page, username);
+	const reset = page.getByRole('link', { name: `Reset password for ${username}`, exact: true });
+	await page.goto((await reset.getAttribute('href'))!);
+	await page.waitForLoadState('networkidle');
+
+	// The page's own data names the other user; who is signed in is another matter.
+	await fillPasswords();
+	await endSession(page);
+	const save = page.getByRole('button', { name: 'Reset password' });
+	await save.click();
+	await expect(page.getByRole('alert')).toContainText("You've been signed out, so this wasn't saved.");
+	await signInUnder(page, person);
+	await save.click();
+	await expect(page).toHaveURL('/admin/users');
+	await expect(page.getByText(`Password reset for ${username}`)).toBeVisible();
+
+	// An action of the page asks the same.
+	await signInUnder(page, member);
+	await openUserRow(page, username);
+	await page.getByRole('button', { name: `Disable ${username}`, exact: true }).click();
+	await expect(userRow(page, username).getByRole('alert')).toContainText('Someone else is signed in on this device.');
+	await expect(disabled(userRow(page, username))).toHaveCount(0);
 });
 
 test('an administrator creates, promotes, disables and enables a user', async ({ page, browser }) => {

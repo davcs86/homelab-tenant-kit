@@ -247,7 +247,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    **A lost answer is told as one.** When no answer came, or only a 504 (it was late, or lost on the way), nobody can
    tell whether the save is stored. `saveFailure` says so (`outcome` is `no-answer`), and the list loads when the sheet
    closes: `FormSheet` knows of it through `once`. An action of the page itself whose success changes the list (Disable,
-   Remove) calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It is not
+   Remove) posts with `postAction('?/remove', { id })` and calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It is not
    awaited, so the button is free with the answer; it waits for an open sheet and for a connection. Such an action shows
    its "No answer" itself and not through `form`, which the load clears. A sheet or a form page with a list of its own
    calls `loadAgain(load)`, with a `load` that keeps what is typed; any other form that is open as a page loads nothing.

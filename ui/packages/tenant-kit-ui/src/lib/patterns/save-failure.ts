@@ -45,7 +45,7 @@ const SOMEONE_ELSE: SaveFailure = {
 };
 
 /** Whether the session had ended when the app answered: a redirect to Sign in, or a 401. Nothing was saved then. */
-export function signedOut(result: ActionResult): boolean {
+function signedOut(result: ActionResult): boolean {
 	if (result.type === 'redirect')
 		return new URL(result.location, location.href).pathname === '/login';
 	return (result.type === 'error' ? (result.status ?? result.error.status) : result.status) === 401;
@@ -62,6 +62,7 @@ export function saveFailure(result: ActionResult, online: boolean): SaveFailure 
 	const status = result.status ?? result.error.status;
 	// A request of the browser that failed is a 500 without a status of its own.
 	if (result.status === undefined && status === 500) return online ? NO_ANSWER : OFFLINE;
+	if (status === 409 && result.error.message === SENTENCES.someoneElse) return SOMEONE_ELSE;
 	// The app's own sentence says why, such as that it was saved before with other values.
 	if (status === 409 && result.error.message)
 		return { outcome: 'conflict', title, sentence: result.error.message };
@@ -83,22 +84,6 @@ export function awayFailure(result: ActionResult, online: boolean): Told | undef
 	if (unanswered(result, online)) return NO_ANSWER;
 	if (result.type !== 'failure') return saveFailure(result, online);
 	return result.status < 500 ? NOT_ACCEPTED : SERVER_ERROR;
-}
-
-/** Asks who is signed in now, before a save goes on after the session ended: undefined when `username` is back. */
-export async function whoIsBack(
-	username: string | undefined,
-	online: boolean
-): Promise<SaveFailure | undefined> {
-	try {
-		const res = await fetch('/api/session');
-		if (res.status === 401) return SIGNED_OUT;
-		if (!res.ok) return SERVER_ERROR;
-		const now = (await res.json()) as { username?: string };
-		return now.username !== undefined && now.username === username ? undefined : SOMEONE_ELSE;
-	} catch {
-		return online ? SERVER_ERROR : OFFLINE;
-	}
 }
 
 /** Tells a failure at the form that was sent, or in a toast once that form is gone. */

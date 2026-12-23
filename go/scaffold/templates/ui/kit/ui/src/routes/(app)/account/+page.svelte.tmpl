@@ -1,7 +1,7 @@
 <script lang="ts">
 	[[if .HasLocal]]import { onDestroy } from 'svelte';
-	import { applyAction, deserialize, type ActionResult } from '$app/forms';
-	[[end]]import { AccountScreen, Card[[if .HasLocal]], SENTENCES, saveFailure, stillAt, toast, type SaveFailure[[end]] } from '@hom3lab/tenant-kit-ui';
+	import { applyAction } from '$app/forms';
+	[[end]]import { AccountScreen, Card[[if .HasLocal]], SENTENCES, postAction, saveFailure, stillAt, toast, type SaveFailure[[end]] } from '@hom3lab/tenant-kit-ui';
 	import {
 		[[if .HasLocal]]namedActions,
 		passwordForm,
@@ -49,26 +49,11 @@
 		error = fieldErrors = undefined;
 		const online = navigator.onLine;
 		const here = stillAt();
-		let status = 500;
-		let result: ActionResult<{ saved: boolean }, { message?: string; errors?: typeof fieldErrors }>;
-		try {
-			const body = new FormData();
-			body.set('current', change.current);
-			body.set('next', change.next);
+		const result = await postAction<{ saved: boolean }, { message?: string; errors?: typeof fieldErrors }>(
+			`/account${passwordAction ?? ''}`,
 			// AccountScreen reports a change only once the new password was entered twice the same.
-			body.set('confirm', change.next);
-			const res = await fetch(`/account${passwordAction ?? ''}`, {
-				method: 'POST',
-				body,
-				headers: { 'x-sveltekit-action': 'true' }
-			});
-			status = res.status;
-			result = deserialize(await res.text());
-			if (result.type === 'error' || result.type === 'failure') result.status = status;
-		} catch {
-			// No answer, or not the app's: as enhance reports it.
-			result = { type: 'error', error: { status, message: '' } };
-		}
+			{ ...change, confirm: change.next }
+		);
 		try {
 			const failure = saveFailure(result, online);
 			const refused = result.type === 'failure' ? result.data?.errors : undefined;

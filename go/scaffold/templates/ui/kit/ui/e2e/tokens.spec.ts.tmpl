@@ -8,6 +8,7 @@ import {
 	ownAddress,
 	person,
 	signIn,
+	signInUnder,
 	tokenRow,
 	tokenSkipReason
 } from './env';
@@ -155,7 +156,7 @@ test('a second tap on Create token while the first waits makes one token', async
 	let release!: () => void;
 	const released = new Promise<void>((resolve) => (release = resolve));
 	let posts = 0;
-	await page.route('**/account/tokens/new?/create', async (route) => {
+	await page.route('**/account/tokens/new?/create*', async (route) => {
 		posts++;
 		await released;
 		await route.continue();
@@ -237,10 +238,11 @@ test('a save after the session ended keeps the sheet, and goes on when the same 
 }) => {
 	const name = `e2e-${randomBytes(4).toString('hex')}`;
 	const { sheet, save, alert } = await sessionEndsUnderSheet(page, name);
-	// Still nobody: the next Save only asks.
-	const asked = page.waitForResponse('**/api/session');
+	// Still nobody: the next Save is refused as well.
+	const again = page.waitForResponse('**/account/tokens/new?/create*');
 	await save.click();
-	expect((await asked).status()).toBe(401);
+	await again;
+	await expect(save).not.toHaveAttribute('aria-busy');
 	await expect(alert).toContainText(SIGNED_OUT);
 
 	const opened = page.waitForEvent('popup');
@@ -264,22 +266,66 @@ test('a save after the session ended keeps the sheet, and goes on when the same 
 	await expect(dialog.getByRole('link', { name: 'Sign in' })).toHaveAttribute('target', '_blank');
 });
 
-test('a save after somebody else signed in sends nothing', async ({ page }) => {
+const SOMEONE_ELSE = "Couldn't save. Someone else is signed in on this device.";
+
+test('a save after somebody else signed in is not made', async ({ page }) => {
 	const name = `e2e-${randomBytes(4).toString('hex')}`;
 	const { sheet, save, alert } = await sessionEndsUnderSheet(page, name);
-	const tab = await page.context().newPage();
-	await signIn(tab, member);
-	await tab.close();
-	const posts: string[] = [];
-	page.on('request', (request) => {
-		if (request.method() === 'POST') posts.push(request.url());
-	});
+	await signInUnder(page, member);
 	await save.click();
-	await expect(alert).toContainText("Couldn't save. Someone else is signed in on this device.");
+	await expect(alert).toContainText(SOMEONE_ELSE);
 	await expect(sheet.getByLabel('Name')).toHaveValue(name);
-	expect(posts).toEqual([]);
 	await alert.getByRole('button', { name: 'Reload' }).click();
 	await expectSignedInAs(page, member.username);
+	await page.goto('/account/tokens');
+	await expect(tokenRow(page, name)).toHaveCount(0);
+});
+
+test('nothing goes into the account of somebody who signed in under an open page', async ({ page }) => {
+	const name = `e2e-${randomBytes(4).toString('hex')}`;
+	await signIn(page, person);
+	await page.goto('/account/tokens');
+	await page.waitForLoadState('networkidle');
+	const skip = await tokenSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	const answers: string[] = [];
+	page.on('response', async (response) => {
+		if (response.request().method() === 'POST') answers.push(await response.text());
+	});
+	const sheet = page.getByRole('dialog', { name: 'Create token' });
+	const save = sheet.getByRole('button', { name: 'Create token' });
+	const fill = async (value: string) => {
+		await sheet.getByLabel('Name').fill(value);
+		await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
+	};
+	await fill(name);
+	await save.click();
+	await sheet.getByRole('button', { name: 'Done' }).click();
+	await expect(tokenRow(page, name)).toBeVisible();
+	await page.getByRole('link', { name: 'Create token', exact: true }).click();
+	await fill(`${name}-2`);
+
+	await signInUnder(page, member);
+	await save.click();
+	await expect(sheet.getByRole('alert')).toContainText(SOMEONE_ELSE);
+	await expect(sheet.getByLabel('Name')).toHaveValue(`${name}-2`);
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await page.getByRole('button', { name: `Revoke ${name}`, exact: true }).click();
+	const dialog = page.getByRole('alertdialog', { name: `Revoke ${name}?` });
+	const revoke = dialog.getByRole('button', { name: 'Revoke', exact: true });
+	await revoke.click();
+	await expect(dialog.getByRole('alert')).toContainText(SOMEONE_ELSE);
+
+	// The same person is back, in another session.
+	await signInUnder(page, person);
+	await revoke.click();
+	await expect(tokenRow(page, name)).toHaveCount(0);
+	expect(answers).toHaveLength(4);
+	for (const answer of answers) expect(answer).not.toContain('tk-person');
+	expect(page.url()).not.toContain('tk-person');
+	await signInUnder(page, member);
+	await page.goto('/account/tokens');
+	await expect(tokenRow(page, `${name}-2`)).toHaveCount(0);
 });
 
 const NO_ANSWER = "No answer. We can't tell whether it worked. Check before you try again.";
@@ -295,7 +341,7 @@ test('a save whose answer is lost says so, and the list shows what is stored', a
 	await sheet.getByLabel('Name').fill(name);
 	await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
 	// The server stores the token, and the connection drops before its answer arrives.
-	const create = '**/account/tokens/new?/create';
+	const create = '**/account/tokens/new?/create*';
 	await page.route(create, async (route) => {
 		await route.fetch();
 		await route.abort();
@@ -320,7 +366,7 @@ test('a save whose answer is lost says so, and the list shows what is stored', a
 	await expect(row).toBeVisible({ timeout: 15_000 });
 
 	// The answer to Revoke is lost too: the dialog says it, and the list behind it loads.
-	await page.route('**/account/tokens?/revoke', async (route) => {
+	await page.route('**/account/tokens?/revoke*', async (route) => {
 		await route.fetch();
 		await route.abort();
 	});
@@ -343,7 +389,7 @@ test('a save past the time limit says that nobody can tell', async ({ page }) =>
 	await sheet.getByLabel('Name').fill('slow');
 	await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
 	// What the page's action answers for a call that the API held too long, as fail(504, …) sends it.
-	await page.route('**/account/tokens/new?/create', (route) =>
+	await page.route('**/account/tokens/new?/create*', (route) =>
 		route.fulfill({
 			status: 504,
 			contentType: 'application/json',
@@ -404,7 +450,7 @@ test('an answer that comes after the sheet was closed touches no other sheet', a
 	await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
 	let release = () => {};
 	const held = new Promise<void>((resolve) => (release = resolve));
-	const create = '**/account/tokens/new?/create';
+	const create = '**/account/tokens/new?/create*';
 	await page.route(create, async (route) => {
 		const response = await route.fetch();
 		await held;

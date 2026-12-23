@@ -5,22 +5,19 @@ import { SENTENCES } from '../sentences.js';
 import { giveKey, keySpent } from './idempotency-key.js';
 import { loadAgain } from './load-again.js';
 import { frontForm, sheetsClosed } from './places.js';
-import { awayFailure, signedOut, tell, unanswered, whoIsBack } from './save-failure.js';
+import { withPerson } from './post-action.js';
+import { awayFailure, unanswered } from './save-failure.js';
 import { stillAt } from './still-at.js';
 import { isStored, keepTyped, sending } from './typed.js';
 
 /** The submission each form waits for, by the controller SvelteKit gave it. */
 const waiting = new WeakMap<HTMLFormElement, AbortController>();
-/** Each form whose save met an ended session, with the person who filled it in. */
-const left = new WeakMap<HTMLFormElement, string | undefined>();
-const username = () => (page.data as { user?: { username?: string } }).user?.username;
 
 /**
  * A submit function that sends its form once: while an answer is awaited, another submit of the same form is cancelled
  * and the button that sent it is `aria-busy` and `aria-disabled`, with its label and the focus. `savedAs` has it built
  * in; a helper of your own, or a page's submit function around `savedAs`, is wrapped in it:
- * `use:enhance={once(submit)}`. After an answer that the session had ended, the next submit first asks who is signed in
- * now (GET /api/session), and sends nothing unless the same person is back.
+ * `use:enhance={once(submit)}`. The kit's server lets the action run only for the person the page was rendered for.
  *
  * A form with a hidden field `idempotency-key` sends a key of its own in it: one per opening, until its save is stored.
  *
@@ -30,7 +27,7 @@ const username = () => (page.data as { user?: { username?: string } }).user?.use
  */
 export function once(submit: SubmitFunction): SubmitFunction {
 	return async (input) => {
-		const { formElement, controller, submitter } = input;
+		const { action, formElement, controller, submitter } = input;
 		const sent = waiting.get(formElement);
 		if (sent === controller) return submit(input);
 		if (sent) {
@@ -53,16 +50,6 @@ export function once(submit: SubmitFunction): SubmitFunction {
 		const here = stillAt(formElement);
 		const { search } = page.url;
 		const since = sending(formElement);
-		if (left.has(formElement)) {
-			const failure = await whoIsBack(left.get(formElement), online);
-			if (failure) {
-				tell(place, failure);
-				input.cancel();
-				end();
-				return;
-			}
-			left.delete(formElement);
-		}
 		giveKey(formElement, input.formData);
 		let cancelled = false;
 		let after: Awaited<ReturnType<SubmitFunction>>;
@@ -82,9 +69,11 @@ export function once(submit: SubmitFunction): SubmitFunction {
 			end();
 			return;
 		}
+		const query = action.search;
+		action.search = withPerson(query);
 		return async (opts) => {
+			action.search = query;
 			const failure = awayFailure(opts.result, online);
-			if (signedOut(opts.result)) left.set(formElement, username());
 			if (!failure) {
 				isStored(formElement, since);
 				keySpent(formElement);

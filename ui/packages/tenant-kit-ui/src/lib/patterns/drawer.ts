@@ -6,6 +6,7 @@ import { toast } from '../components/toaster/toast.js';
 import { once } from './once.js';
 import { loadAgain, loadNow } from './load-again.js';
 import { frontForm } from './places.js';
+import { postAction } from './post-action.js';
 import { awayFailure, saveFailure, tell, unanswered } from './save-failure.js';
 import { arrived, stillAt } from './still-at.js';
 import { keepTyped } from './typed.js';
@@ -197,27 +198,12 @@ async function goBack(): Promise<void> {
 	}
 }
 
-/**
- * Posts undo's action with its data, as SvelteKit's enhance posts a form action, and returns the answer as it does,
- * but for a refusal: an Undo has no form to open again, so that is an error.
- */
+/** Posts undo's action. An Undo has no form to open again, so a refusal is an error. */
 async function postUndo(undo: SavedUndo): Promise<ActionResult> {
-	const body = new FormData();
-	for (const [name, value] of Object.entries(undo.data ?? {})) body.set(name, value);
-	let status = 500;
-	try {
-		const res = await fetch(undo.action, {
-			method: 'POST',
-			body,
-			headers: { 'x-sveltekit-action': 'true' }
-		});
-		status = res.status;
-		const answer = (await res.json()) as ActionResult;
-		if (answer.type === 'failure') return { type: 'error', status, error: { status, message: '' } };
-		return answer.type === 'error' ? { ...answer, status } : answer;
-	} catch {
-		return { type: 'error', error: { status, message: '' } };
-	}
+	const answer = await postAction(undo.action, undo.data);
+	if (answer.type !== 'failure') return answer;
+	const { status } = answer;
+	return { type: 'error', status, error: { status, message: '' } };
 }
 
 /** The toast of a save, with Undo when undo is given: Undo posts it, refreshes unless inPlace, and toasts again. */
@@ -236,7 +222,8 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
 		if (!inPlace && (lost || !failure)) loadAgain();
 		if (failure) {
 			// The Undo of a delete adds the entry anew: without an answer, a second one could add it twice.
-			toast.failure(failure, { retry: lost ? undefined : () => void undoIt() });
+			const again = !lost && failure.offer !== 'reload';
+			toast.failure(failure, { retry: again ? () => void undoIt() : undefined });
 			return;
 		}
 		toast(undo.message ?? 'Undone');

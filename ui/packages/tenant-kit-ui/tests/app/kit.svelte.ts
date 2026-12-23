@@ -36,6 +36,8 @@ export const kit = {
 	/** The status of each error result the page applied (SvelteKit renders its error page). */
 	errors: [] as number[],
 	submissions: [] as Record<string, FormDataEntryValue>[],
+	/** The query each submission was sent with. */
+	queries: [] as string[],
 	/** While it is set, a submission waits for it before its answer, as on a slow line. */
 	held: undefined as Promise<void> | undefined,
 	updated: false,
@@ -71,6 +73,7 @@ export const kit = {
 		this.refreshes = 0;
 		this.errors = [];
 		this.submissions = [];
+		this.queries = [];
 		this.held = undefined;
 		this.updated = false;
 		this.loading = undefined;
@@ -128,6 +131,8 @@ export async function refreshAll(): Promise<void> {
 	if (moves === since) kit.loaded();
 }
 
+export const deserialize = (text: string): ActionResult => JSON.parse(text) as ActionResult;
+
 /** Posts nothing: the submission answers `kit.result`, through the page's submit function as SvelteKit's does. */
 export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 	async function onsubmit(event: SubmitEvent) {
@@ -147,6 +152,7 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 		});
 		if (cancelled) return;
 		kit.submissions.push(Object.fromEntries(formData));
+		kit.queries.push(action.search);
 		await kit.held;
 		// SvelteKit calls nothing back for an aborted request.
 		if (controller.signal.aborted) return;

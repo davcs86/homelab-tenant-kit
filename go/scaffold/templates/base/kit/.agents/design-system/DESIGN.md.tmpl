@@ -377,16 +377,17 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 | Refused after the person left the form _(UX audit, 2026-12-23)_                             | "Couldn't save." and "What you entered was not accepted. Open the form and try again."                            |
 | A new access token whose sheet was closed before the answer _(UX audit, 2026-12-23)_        | "Token <name> created, but its text was not shown. Revoke it and create another."                                 |
 | Signed out before the save _(UX audit, 2026-12-23)_                                         | "You've been signed out, so this wasn't saved. Sign in, then save again.", with Sign in, which opens in a new tab |
-| Signed out before the save, and somebody else signed in since _(UX audit, 2026-12-23)_      | "Someone else is signed in on this device.", with Reload                                                          |
+| Somebody else has signed in since the page was opened _(UX audit, 2026-12-23)_              | "Someone else is signed in on this device.", with Reload                                                          |
 | Saved before, and sent again with other values _(UX audit, 2026-12-23)_                     | "This was already saved, with the values from before your change. You can change it in the list."                 |
 
 Nothing is being saved on Sign in, Revoke, Disable and Enable. The package exports the sentences that the kit's own
 screens use as `SENTENCES`; write none of them again.
 
 Offline and server error MUST be distinguishable only by cause and keep the typed values (`savedAs` words both).
-A redirect to Sign in, and a 401, are never a save: nothing was saved, and the typed values stay. The next Save first
-asks who is signed in (GET /api/session) and sends nothing unless it is the same person. `saveFailure(result, online)`
-tells which of these an action's answer is, with its words and whether to offer Sign in _(UX audit, 2026-12-23)_.
+A redirect to Sign in, and a 401, are never a save: nothing was saved, and the typed values stay. A save, an Undo and
+an action of the page are made only for the person the page was rendered for: once somebody else is signed in the server
+refuses them, and after Sign in the same person's next Save goes through. `saveFailure(result, online)` tells which of
+these an action's answer is, with its words and whether to offer Sign in _(UX audit, 2026-12-23)_.
 
 After "No answer" the list shows what is stored: a lost answer loads what a stored one would have loaded, and never
 replaces a typed value. The page under a sheet loads when the sheet closes; an action of the page itself (Disable,
