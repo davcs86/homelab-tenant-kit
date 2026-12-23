@@ -5,8 +5,8 @@
 	import { SENTENCES } from '../sentences.js';
 	import {
 		closeDrawer,
-		drawerClosed,
 		drawerOf,
+		openOnce,
 		type DrawerRoutes,
 		type DrawerState
 	} from './drawer.js';
@@ -35,28 +35,30 @@
 		void show(a, a.pathname + a.search + a.hash, a.dataset.drawer ?? '', a.dataset.drawerFocus);
 	}
 
-	async function show(link: HTMLElement, href: string, title: string, focus: string | undefined) {
-		const online = navigator.onLine;
-		const result = await preloadData(href);
-		// No answer, or none from a working server: the page stays. After a deploy its files are gone, so it is visited.
-		if (result.type === 'error' && result.status >= 500 && !(await updated.check())) {
-			toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, {
-				retry: () => void show(link, href, title, focus)
-			});
-			return;
-		}
-		// A page that redirects or refuses (no access, gone) is visited instead.
-		if (result.type !== 'loaded' || result.status !== 200) {
-			await goto(href);
-			return;
-		}
-		const state: DrawerState = { href, title, data: result.data };
-		if (focus) state.focus = focus;
-		await drawerClosed();
-		trigger = link;
-		earlier = page.form;
-		await goto(href, { state: { drawer: state }, shallow: true });
-	}
+	const show = (link: HTMLElement, href: string, title: string, focus: string | undefined) =>
+		openOnce(href, async (latest) => {
+			const online = navigator.onLine;
+			const result = await preloadData(href);
+			// No answer, or none from a working server: the page stays. After a deploy its files are gone, so it is visited.
+			const failed = result.type === 'error' && result.status >= 500 && !(await updated.check());
+			if (!(await latest())) return;
+			if (failed) {
+				toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, {
+					retry: () => void show(link, href, title, focus)
+				});
+				return;
+			}
+			// A page that redirects or refuses (no access, gone) is visited instead.
+			if (result.type !== 'loaded' || result.status !== 200) {
+				await goto(href);
+				return;
+			}
+			const state: DrawerState = { href, title, data: result.data };
+			if (focus) state.focus = focus;
+			trigger = link;
+			earlier = page.form;
+			await goto(href, { state: { drawer: state }, shallow: true });
+		});
 
 	// Focus goes back to the link that opened the sheet, however it closed.
 	$effect(() => {

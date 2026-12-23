@@ -2,7 +2,7 @@ import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import type { ActionResult } from '$app/forms';
-import { toast } from '../src/lib/index.js';
+import { SENTENCES, toast } from '../src/lib/index.js';
 import { kit } from './app/kit.svelte.js';
 import LateAnswerHarness from './fixtures/LateAnswerHarness.svelte';
 import OwnListHarness from './fixtures/OwnListHarness.svelte';
@@ -47,11 +47,14 @@ afterEach(async () => {
 	vi.unstubAllGlobals();
 });
 
+/** Who opens the sheet, and the name of its second link. */
+const LISTS = [
+	["the shell's sheet", LateAnswerHarness, 'Add user'],
+	["a list's own sheet", OwnListHarness, 'Edit item']
+] as const;
+
 describe('the next sheet, opened while the last one closes', () => {
-	for (const [whose, list, next] of [
-		["the shell's sheet", LateAnswerHarness, 'Add user'],
-		["a list's own sheet", OwnListHarness, 'Edit item']
-	] as const) {
+	for (const [whose, list, next] of LISTS) {
 		for (const [what, close] of [
 			['a save', () => sheet('Add item').getByRole('button', { name: 'Add item' }).click()],
 			['Escape', () => userEvent.keyboard('{Escape}')]
@@ -72,9 +75,7 @@ describe('the next sheet, opened while the last one closes', () => {
 				await expect.element(sheet(next)).not.toBeInTheDocument();
 				await soon();
 				expect(page.getByRole('dialog').elements()).toEqual([]);
-				// The shell knows the link; a list's own FormSheet gives the focus back to where it was.
-				if (list === LateAnswerHarness)
-					await expect.element(page.getByRole('link', { name: next })).toHaveFocus();
+				await expect.element(page.getByRole('link', { name: next })).toHaveFocus();
 			});
 		}
 	}
@@ -107,5 +108,105 @@ describe('the next sheet, opened while the last one closes', () => {
 		expect(kit.loaded).not.toHaveBeenCalled();
 		await userEvent.keyboard('{Escape}');
 		await vi.waitFor(() => expect(kit.loaded).toHaveBeenCalledOnce());
+	});
+});
+
+describe('a tap while a sheet still loads', () => {
+	for (const [whose, list, next] of LISTS) {
+		/** Holds back every load, until those of a link's page are let go. */
+		async function holdLoads(): Promise<(name: string) => void> {
+			const held: { href: string; go: () => void }[] = [];
+			kit.preload = (href) =>
+				new Promise((resolve) => {
+					const go = () => resolve({ type: 'loaded', status: 200, data: { href } });
+					held.push({ href, go });
+				});
+			await renderInMain(list as Component, {});
+			return (name) => {
+				const link = page.getByRole('link', { name }).element() as HTMLAnchorElement;
+				for (const { href, go } of held) if (href === link.pathname) go();
+			};
+		}
+
+		it(`${whose}: a second tap on its link opens nothing more, and one Back closes it`, async () => {
+			const letGo = await holdLoads();
+			tap('Add item');
+			tap('Add item');
+			await soon();
+			tap('Add item');
+			expect(kit.preloads).toHaveLength(1);
+			const pushed = vi.spyOn(history, 'pushState');
+			letGo('Add item');
+			await expect.element(sheet('Add item')).toBeVisible();
+			await soon();
+			expect(pushed).toHaveBeenCalledOnce();
+			await userEvent.keyboard('{Escape}');
+			await soon();
+			expect(page.getByRole('dialog').elements()).toEqual([]);
+			// The next tap is a new one.
+			tap('Add item');
+			await vi.waitFor(() => expect(kit.preloads).toHaveLength(2));
+			letGo('Add item');
+			await expect.element(sheet('Add item')).toBeVisible();
+		});
+
+		it(`${whose}: two taps and a save, which closes it`, async () => {
+			const letGo = await holdLoads();
+			tap('Add item');
+			tap('Add item');
+			letGo('Add item');
+			await sheet('Add item').getByRole('button', { name: 'Add item' }).click();
+			await expect.element(page.getByText('Item added')).toBeVisible();
+			await soon();
+			expect(page.getByRole('dialog').elements()).toEqual([]);
+		});
+
+		for (const [first, second] of [
+			['Add item', next],
+			[next, 'Add item']
+		]) {
+			it(`${whose}: a tap on another link wins, also when "${first}" loads first`, async () => {
+				const letGo = await holdLoads();
+				tap('Add item');
+				tap(next);
+				await vi.waitFor(() => expect(kit.preloads).toHaveLength(2));
+				letGo(first);
+				await soon();
+				letGo(second);
+				await expect.element(sheet(next)).toBeVisible();
+				await soon();
+				await expect.element(sheet(next)).toBeVisible();
+				await userEvent.keyboard('{Escape}');
+				await soon();
+				expect(page.getByRole('dialog').elements()).toEqual([]);
+			});
+		}
+
+		it(`${whose}: back to the first link while both load: it opens once`, async () => {
+			const letGo = await holdLoads();
+			for (const name of ['Add item', next, 'Add item']) tap(name);
+			await vi.waitFor(() => expect(kit.preloads).toHaveLength(3));
+			for (const name of ['Add item', next]) letGo(name);
+			await expect.element(sheet('Add item')).toBeVisible();
+			await soon();
+			await userEvent.keyboard('{Escape}');
+			await soon();
+			expect(page.getByRole('dialog').elements()).toEqual([]);
+		});
+	}
+
+	it('a load that fails after a later tap on another link says nothing', async () => {
+		let fail!: () => void;
+		kit.preload = (href) =>
+			href === '/items/new'
+				? new Promise((resolve) => (fail = () => resolve({ type: 'error', status: 500 })))
+				: { type: 'loaded', status: 200, data: { href } };
+		await renderInMain(LateAnswerHarness, {});
+		tap('Add item');
+		tap('Add user');
+		await expect.element(sheet('Add user')).toBeVisible();
+		fail();
+		await soon();
+		expect(page.getByText(SENTENCES.serverError).elements()).toEqual([]);
 	});
 });

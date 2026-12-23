@@ -5,9 +5,9 @@
 		Badge,
 		Button,
 		closeDrawer,
-		drawerClosed,
 		EmptyState,
 		FormSheet,
+		openOnce,
 		Page,
 		PageHeader,
 		SENTENCES,
@@ -27,27 +27,33 @@
 	const open = $derived(openRecord());
 	const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 
-	async function inSheet(e: MouseEvent, title: string) {
+	function inSheet(e: MouseEvent, title: string) {
 		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
 			return;
 		const a = e.currentTarget as HTMLAnchorElement;
 		e.preventDefault();
-		const online = navigator.onLine;
-		const result = await preloadData(a.href);
-		// No answer, or none from a working server: the list stays. After a deploy the page's files are gone: go there.
-		if (result.type === 'error' && result.status >= 500 && !(await updated.check())) {
-			const retry = () => a.click();
-			toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, { retry });
-			return;
-		}
-		if (result.type !== 'loaded' || result.status !== 200) {
-			await goto(a.href);
-			return;
-		}
-		const record: OpenRecord = { href: a.pathname, title, data: result.data };
-		// A tap may come while the last sheet still closes, and that Back would take this one.
-		await drawerClosed();
-		await goto(a.href, { state: { record } as App.PageState, shallow: true });
+		void openOnce(a.href, async (latest) => {
+			const online = navigator.onLine;
+			const result = await preloadData(a.href);
+			// No answer, or none from a working server: the list stays. After a deploy the page's files are gone: go there.
+			const failed =
+				result.type === 'error' && result.status >= 500 && !(await updated.check());
+			// Another link was tapped meanwhile.
+			if (!(await latest())) return;
+			if (failed) {
+				const retry = () => a.click();
+				toast.failure(online ? SENTENCES.serverError : SENTENCES.offline, { retry });
+				return;
+			}
+			if (result.type !== 'loaded' || result.status !== 200) {
+				await goto(a.href);
+				return;
+			}
+			const record: OpenRecord = { href: a.pathname, title, data: result.data };
+			// The sheet gives the focus back to what has it now, and not every browser focuses a tapped link.
+			a.focus({ preventScroll: true });
+			await goto(a.href, { state: { record } as App.PageState, shallow: true });
+		});
 	}
 </script>
 

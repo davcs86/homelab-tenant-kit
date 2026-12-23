@@ -8,9 +8,9 @@
 		FormSheet,
 		Toaster,
 		closeDrawer,
-		drawerClosed,
 		loadAgain,
 		once,
+		openOnce,
 		toast
 	} from '../../src/lib/index.js';
 
@@ -18,13 +18,16 @@
 	type Open = { title: string };
 	const open = $derived((page.state as { items?: Open }).items);
 
-	async function inSheet(e: MouseEvent, title: string) {
+	function inSheet(e: MouseEvent, title: string) {
 		const a = e.currentTarget as HTMLAnchorElement;
 		e.preventDefault();
-		await preloadData(a.pathname);
-		const items: Open = { title };
-		await drawerClosed();
-		await goto(a.pathname, { state: { items } as App.PageState, shallow: true });
+		void openOnce(a.href, async (latest) => {
+			await preloadData(a.pathname);
+			if (!(await latest())) return;
+			const items: Open = { title };
+			a.focus({ preventScroll: true });
+			await goto(a.pathname, { state: { items } as App.PageState, shallow: true });
+		});
 	}
 	const saved: SubmitFunction = once(() => async () => {
 		await closeDrawer();

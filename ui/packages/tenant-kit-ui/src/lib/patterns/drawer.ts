@@ -144,8 +144,27 @@ export function closeDrawer(): Promise<void> {
 	return (closing ??= goBack().finally(() => (closing = undefined)));
 }
 
-/** Resolves once no sheet is on its way out: Back takes effect later, and would take a sheet opened meanwhile. */
-export const drawerClosed = (): Promise<void> => closing ?? Promise.resolve();
+let opening: { href: string } | undefined;
+
+/**
+ * Runs `open` for a tap on a link to a sheet; a tap while the same link's sheet still opens does nothing. After its load
+ * `open` awaits `latest`: false once another link was tapped. It waits for a sheet on its way out, whose Back would take this one.
+ */
+export async function openOnce(
+	href: string,
+	open: (latest: () => Promise<boolean>) => Promise<void>
+): Promise<void> {
+	if (opening?.href === href) return;
+	const mine = (opening = { href });
+	try {
+		await open(async () => {
+			await closing;
+			return opening === mine;
+		});
+	} finally {
+		if (opening === mine) opening = undefined;
+	}
+}
 
 /** savedAs's Undo: the action it posts (with data) when the person taps Undo in the toast; message is toasted after. */
 export type SavedUndo = {
