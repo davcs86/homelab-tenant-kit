@@ -7,6 +7,8 @@ import {
 	SsoSection,
 	drawerRoutes,
 	failedSave,
+	passwordProblem,
+	passwordProblems,
 	toast
 } from '../src/lib/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
@@ -459,6 +461,21 @@ describe('DrawerHost and FormSheet', () => {
 		});
 	}
 
+	it('a new refusal clears the older "Couldn\'t save" alert (KIT-50)', async () => {
+		kit.result = { type: 'error', error: { message: 'Internal Error' } } as ActionResult;
+		const screen = await renderInMain(DrawerHarness, {});
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await expect
+			.element(sheet.getByRole('alert'))
+			.toHaveTextContent(`Couldn't save. ${SERVER_ERROR}`);
+		kit.result = { type: 'failure', status: 400, data: { message: 'Taken' }, location: '/' };
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(sheet.getByText('Answer: Taken')).toBeVisible();
+		await expect.element(sheet.getByRole('alert')).not.toBeInTheDocument();
+	});
+
 	it('a sheet opens without the answer to a submission made before it', async () => {
 		kit.result = { type: 'failure', status: 400, data: { message: 'Taken' }, location: '/' };
 		const screen = await renderInMain(DrawerHarness, {});
@@ -542,6 +559,10 @@ describe('ThemeSheet', () => {
 		const sheet = page.getByRole('dialog', { name: 'Change theme' });
 		await expect.element(sheet).toBeVisible();
 		await expect.element(sheet.getByRole('group', { name: 'Theme' })).toBeVisible();
+		// The sheet's title says it; the legend only names the group.
+		expect(sheet.getByText('Theme', { exact: true }).element().getBoundingClientRect().width).toBe(
+			1
+		);
 		await expect.element(sheet.getByRole('radio', { name: 'Light' })).toBeChecked();
 		for (const [name, description] of [
 			['Light', 'Bright background.'],
@@ -585,6 +606,22 @@ describe('ThemeSheet', () => {
 	});
 });
 
+describe('passwordProblems', () => {
+	it('names every problem, the first being that of passwordProblem', () => {
+		const long = 'p'.repeat(16);
+		expect(passwordProblems(long, long)).toEqual([]);
+		expect(passwordProblems('', '')).toEqual([
+			{ field: 'password', message: 'Use at least 16 characters' }
+		]);
+		expect(passwordProblems('abc', 'abd', 4)).toEqual([
+			{ field: 'password', message: 'Use at least 4 characters' },
+			{ field: 'confirm', message: 'The passwords do not match' }
+		]);
+		expect(passwordProblem('abc', 'abd', 4)).toEqual(passwordProblems('abc', 'abd', 4)[0]);
+		expect(passwordProblem(long, long)).toBeNull();
+	});
+});
+
 describe('SetPasswordForm', () => {
 	const chars = (n: number) => 'p'.repeat(n);
 
@@ -603,13 +640,18 @@ describe('SetPasswordForm', () => {
 		expect(form.method).toBe('post');
 		expect(form.getAttribute('action')).toBe('/account?/password');
 		const next = screen.getByLabelText('New password');
-		const confirm = screen.getByLabelText('Confirm password');
+		const confirm = screen.getByLabelText('Repeat the password');
 		await expect.element(next).toHaveAccessibleDescription('At least 16 characters');
 		const save = screen.getByRole('button', { name: 'Set password' });
 
 		await save.click();
 		await expect.element(next).toHaveAttribute('aria-invalid', 'true');
-		await expect.element(next).toHaveAccessibleDescription(/Use at least 16 characters/);
+		// The message says the rule of the hint, which steps aside for it (KIT-43).
+		await expect.element(next).toHaveAccessibleDescription('Use at least 16 characters');
+		await expect.element(next).toHaveFocus();
+		await expect
+			.element(screen.getByRole('alert', { name: 'Check the fields with a message.' }))
+			.toBeVisible();
 
 		await next.fill(chars(15));
 		await confirm.fill(chars(15));
@@ -623,6 +665,8 @@ describe('SetPasswordForm', () => {
 		await expect.element(next).not.toHaveAttribute('aria-invalid');
 		await expect.element(confirm).toHaveAttribute('aria-invalid', 'true');
 		await expect.element(confirm).toHaveAccessibleDescription('The passwords do not match');
+		await expect.element(confirm).toHaveFocus();
+		await expect.element(next).toHaveAccessibleDescription('At least 16 characters');
 		expect(submit).not.toHaveBeenCalled();
 		await expectNoAxeViolations('component');
 
@@ -636,13 +680,42 @@ describe('SetPasswordForm', () => {
 		await expect.element(confirm).not.toHaveAttribute('aria-invalid');
 	});
 
+	it('shows every message at once, and focuses the first refused field (KIT-22)', async () => {
+		const screen = await renderInMain(SetPasswordForm, { action: '?/password' });
+		await screen.getByLabelText('New password').fill(chars(4));
+		await screen.getByLabelText('Repeat the password').fill(chars(5));
+		await screen.getByRole('button', { name: 'Set password' }).click();
+		const links = screen.getByRole('alert').getByRole('link');
+		await expect.element(links.nth(0)).toHaveTextContent('Use at least 16 characters');
+		await expect.element(links.nth(1)).toHaveTextContent('The passwords do not match');
+		await expect.element(screen.getByLabelText('New password')).toHaveFocus();
+		await links.nth(1).click();
+		await expect.element(screen.getByLabelText('Repeat the password')).toHaveFocus();
+	});
+
+	it('takes its footer: the submit label and Cancel, two buttons of 56 px side by side (KIT-21)', async () => {
+		const screen = await renderInMain(SetPasswordForm, {
+			action: '?/password',
+			labels: { submit: 'Reset password' },
+			cancel: '/admin/users'
+		});
+		const reset = screen.getByRole('button', { name: 'Reset password' }).element();
+		const cancel = screen.getByRole('link', { name: 'Cancel' }).element();
+		expect(cancel.getAttribute('href')).toBe('/admin/users');
+		expect(style(reset).height).toBe('56px');
+		const [a, b] = [reset.getBoundingClientRect(), cancel.getBoundingClientRect()];
+		expect(b.top).toBe(a.top);
+		expect(b.width).toBe(a.width);
+		expect(b.height).toBe(56);
+	});
+
 	it('counts characters, not UTF-16 units, as the API does', async () => {
 		const submit = vi.fn<SubmitFunction>();
 		const screen = await renderInMain(SetPasswordForm, { action: '?/password', enhance: submit });
 		// Eight emoji are sixteen UTF-16 units but eight characters.
 		const short = '\u{1F510}'.repeat(8);
 		await screen.getByLabelText('New password').fill(short);
-		await screen.getByLabelText('Confirm password').fill(short);
+		await screen.getByLabelText('Repeat the password').fill(short);
 		await screen.getByRole('button', { name: 'Set password' }).click();
 		await expect
 			.element(screen.getByLabelText('New password'))

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { AlertDialog, buttonVariants } from '../../src/lib/index.js';
 
-	let { onconfirm }: { onconfirm?: () => void } = $props();
+	let { onconfirm, confirm = 'Revoke token' }: { onconfirm?: () => void; confirm?: string } =
+		$props();
 </script>
 
 <AlertDialog.Root>
@@ -14,7 +15,7 @@
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 			<AlertDialog.Action variant="destructive" onclick={onconfirm}>
-				Revoke token
+				{confirm}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

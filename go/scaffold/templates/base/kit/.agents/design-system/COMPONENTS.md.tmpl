@@ -59,21 +59,33 @@ stays, `aria-busy="true"`, `disabled`, no spinner replacing the label (the label
 
 ## 2. Input, Select, Textarea, Label, field message
 
-| Part                  | Spec                                                                                                                                                                                                                   |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Input` (native)      | `min-height: 48px` (44 for narrow inline fields), `padding: 0 12px`, radius **8**, 1 px `--input`, `--background` fill, **16 px** text, line-height 1.4, shadow `0 1px 2px rgb(0 0 0 / .05)`; every type but `file`    |
-| Select (native)       | the same box; it hides the native arrow, `padding-right: 36px`, 16 px chevron at `right: 12px`. The kit ships no select component (its first user brings one); prefer `RadioGroup` rows for a single choice in a sheet |
-| Focus (form controls) | border `--primary` + `0 0 0 3px` ring of `--primary` at 32 %; no outline. Buttons, links, chips use the 2 px outline instead                                                                                           |
-| `Textarea`            | same box, `min-height: 96px`, `padding: 12px`, vertical resize only                                                                                                                                                    |
-| `Label`               | 13.5 / 600, 6 px above the control, always visible (placeholder is never the label)                                                                                                                                    |
-| Hint                  | 12.5 / 400 `--muted-foreground`, below the control, linked with `aria-describedby`                                                                                                                                     |
-| Field message         | 12.5 / **600**, `--destructive`, below the control, words that state the rule, linked with `aria-describedby`; no icon-only or colour-only signal                                                                      |
-| Invalid               | `aria-invalid="true"` → border `--destructive`; the message is the signal                                                                                                                                              |
+| Part                  | Spec                                                                                                                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Input` (native)      | `min-height: 48px` (44 for narrow inline fields), `padding: 0 12px`, radius **8**, 1 px `--input`, `--background` fill, **16 px** text, line-height 1.4, shadow `0 1px 2px rgb(0 0 0 / .05)`; every type but `file`        |
+| Select (native)       | `NativeSelect` _(UX audit, 2026-12-23)_: the same box, its `option`s as content; it hides the native arrow, `padding-right: 36px`, 16 px chevron at `right: 12px`; prefer `RadioGroup` rows for a single choice in a sheet |
+| Focus (form controls) | border `--primary` + `0 0 0 3px` ring of `--primary` at 32 %; no outline. Buttons, links, chips use the 2 px outline instead                                                                                               |
+| `Textarea`            | same box, `min-height: 96px`, `padding: 12px`, vertical resize only                                                                                                                                                        |
+| `Label`               | 13.5 / 600, 6 px above the control, always visible (placeholder is never the label)                                                                                                                                        |
+| Hint                  | 12.5 / 400 `--muted-foreground`, below the control, linked with `aria-describedby`; a password field leaves it out while its message says the same rule _(UX audit, 2026-12-23)_                                           |
+| Field message         | 12.5 / **600**, `--destructive`, below the control, words that state the rule, linked with `aria-describedby`; no icon-only or colour-only signal                                                                          |
+| Invalid               | `aria-invalid="true"` → border `--destructive`; the message is the signal                                                                                                                                                  |
 
 `Field` draws a label, a hint and a message around one control: it takes `label`, `hint` and `error`, and hands its
 content snippet the `FieldControl` attributes (`id`, `aria-describedby`, `aria-invalid`) to spread on the control.
-`FormErrorSummary` takes `errors` (`FormError[]`: `field`, `message`): an alert, "Check the fields with a message.",
-that takes focus and links each error to its field.
+
+`Fieldset` _(UX audit, 2026-12-23)_ is `Field` for a group of controls: a `legend` in the look of a `Label`, the controls as its content,
+then `hint` and `error`, tied to the group with `aria-describedby`. A fieldset takes no focus, so a form's summary
+links the first control of a refused group.
+
+`FormErrorSummary` stands above the fields of a refused form and takes `errors` (`FormError[]`: `field`, the id of the
+control, and `message`): an alert in the look of an error (§8), "Check the fields with a message.", each error a link
+of at least 44 px to its field. It moves the focus to the first field that its errors name, and takes the focus itself
+only when none of them names a field; so its `errors` change when a submit is refused, never while the person types.
+_(UX audit, 2026-12-23)_
+
+`FormActions` _(UX audit, 2026-12-23)_ is the last row of every form, sheet and alert dialog: its buttons side by side at equal width while
+every label fits and each has 150 px, otherwise each on its own line; a label wider than the row (200 % text) wraps
+inside its button.
 
 Forms use `novalidate`; the app's messages replace browser bubbles. Dates use `<input type="date">`, numbers
 `inputmode="decimal"` (keep `type="text"` so locales with commas work). Autocomplete tokens are set on auth fields
@@ -87,7 +99,7 @@ page.
   label, the label being part of the hit area; without, the bare box for a row the caller draws. `indeterminate`
   binds.
 - **`RadioGroup`** (single choice in a sheet: theme, role, source): `RadioGroup.Root` is a `fieldset` with a
-  `legend` (13.5 px muted) and the radios' `name`; each `RadioGroup.Item` is a `label` row, min-height 60, radius 12,
+  `legend` (13.5/600, the look of a `Label`: it is a `Fieldset`, with its `hint` and `error`; _(UX audit, 2026-12-23)_) and the radios' `name`; each `RadioGroup.Item` is a `label` row, min-height 60, radius 12,
   padding `8 12`, gap 12, 1 px `--border` on `--card`; radio 20 px (border as the checkbox, checked = `--primary`
   border and a 10 px `--primary` dot); text 15/600 + an optional one-line `description` 13.5 / 1.4 muted. Selected row =
   `--accent` fill + `--primary` border. The whole row is the target; the arrow keys move the choice; the form posts
@@ -156,14 +168,14 @@ button to carry `aria-busy`.
 system's sheet, or `right`, a full-height panel for a wide screen), `Sheet.Header`, `Sheet.Title`, `Sheet.Description`,
 `Sheet.Footer`. Dialog semantics: focus trap, Escape, overlay click, focus return.
 
-| Part    | Spec                                                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Overlay | `--overlay`                                                                                                                                                  |
-| Panel   | `--card`, max width 480 centred, `max-height: 92dvh`, scroll inside, radius `20 20 0 0`, shadow sheet, padding `10 16 20` + `env(safe-area-inset-bottom)`    |
-| Handle  | 36 × 4, radius 2, `--border`, decorative (`aria-hidden`); dragging, if added, is an enhancement with a visible Close button as the equivalent                |
-| Title   | `Sheet.Title` 18 / 600, wraps                                                                                                                                |
-| Close   | 44+ px icon button, name "Close", top-right                                                                                                                  |
-| Footer  | `Sheet.Footer`: Done/Save (56, primary) and Cancel (56, outline) side by side, equal width, while each has 150 px (from a 340 px screen); stacked below that |
+| Part    | Spec                                                                                                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Overlay | `--overlay`                                                                                                                                                                                      |
+| Panel   | `--card`, max width 480 centred, `max-height: 92dvh`, scroll inside, radius `20 20 0 0`, shadow sheet, padding `10 16 20` + `env(safe-area-inset-bottom)`                                        |
+| Handle  | 36 × 4, radius 2, `--border`, decorative (`aria-hidden`); dragging, if added, is an enhancement with a visible Close button as the equivalent                                                    |
+| Title   | `Sheet.Title` 18 / 600, wraps                                                                                                                                                                    |
+| Close   | 44+ px icon button, name "Close", top-right                                                                                                                                                      |
+| Footer  | `Sheet.Footer`, a `FormActions` row: Done/Save (56, primary) and Cancel (56, outline). Side by side while both labels fit, each at least 150 px; otherwise on two lines _(UX audit, 2026-12-23)_ |
 
 Opening moves focus to the first field (or the title when no field). The trigger keeps its name. A failed save keeps
 the sheet open with an Alert at the top of the content.
@@ -235,7 +247,8 @@ form page, on `--popover` over `--overlay`. Prefer a `Sheet` for forms.
 `AlertDialog.Root`, `AlertDialog.Trigger`, `AlertDialog.Content`, `AlertDialog.Header`, `AlertDialog.Title`,
 `AlertDialog.Description`, `AlertDialog.Footer`, `AlertDialog.Action` and `AlertDialog.Cancel` (each takes a Button
 `variant` and `size`; Cancel is `outline`): the confirm of an irreversible action (`PATTERNS.md` P2), named by its
-title, the consequence sentence first, the action keeping the trigger's word.
+title, the consequence sentence first, the action keeping the trigger's word. Its footer is a `FormActions` row, as a
+sheet's is _(UX audit, 2026-12-23)_.
 
 ## 15. Table
 

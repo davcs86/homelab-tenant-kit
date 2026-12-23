@@ -70,6 +70,7 @@ const EXPORTED = [
 	'ThemeSheet',
 	'MIN_PASSWORD_LENGTH',
 	'passwordProblem',
+	'passwordProblems',
 	'SetPasswordForm',
 	'SsoSection',
 	'SsoOutcome',
@@ -77,7 +78,11 @@ const EXPORTED = [
 	'navModel',
 	// Offline status and sheet.
 	'SyncStatus',
-	'SyncSheet'
+	'SyncSheet',
+	// The form parts of the UX audit.
+	'FormActions',
+	'Fieldset',
+	'NativeSelect'
 ];
 
 // The compound primitives and the parts each exposes.

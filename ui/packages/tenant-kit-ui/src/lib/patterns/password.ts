@@ -3,16 +3,28 @@ export const MIN_PASSWORD_LENGTH = 16;
 
 export type PasswordProblem = { field: 'password' | 'confirm'; message: string };
 
-/** The first thing wrong with a new password and its confirmation, in the design system's fixed sentences. */
+/** Everything wrong with a new password and its confirmation, in the design system's fixed sentences. */
+export function passwordProblems(
+	password: string,
+	confirm: string,
+	minLength: number = MIN_PASSWORD_LENGTH
+): PasswordProblem[] {
+	const problems: PasswordProblem[] = [];
+	// Characters (code points), as the API counts them; String.length counts an emoji twice.
+	if ([...password].length < minLength) {
+		problems.push({ field: 'password', message: `Use at least ${minLength} characters` });
+	}
+	if (password !== confirm) {
+		problems.push({ field: 'confirm', message: 'The passwords do not match' });
+	}
+	return problems;
+}
+
+/** The first of `passwordProblems`, or null. */
 export function passwordProblem(
 	password: string,
 	confirm: string,
 	minLength: number = MIN_PASSWORD_LENGTH
 ): PasswordProblem | null {
-	// Characters (code points), as the API counts them; String.length counts an emoji twice.
-	if ([...password].length < minLength) {
-		return { field: 'password', message: `Use at least ${minLength} characters` };
-	}
-	if (password !== confirm) return { field: 'confirm', message: 'The passwords do not match' };
-	return null;
+	return passwordProblems(password, confirm, minLength)[0] ?? null;
 }

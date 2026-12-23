@@ -153,19 +153,23 @@ describe('FormErrorSummary', () => {
 		expect(screen.container.querySelector('[data-slot="form-error-summary"]')).toBeNull();
 	});
 
-	it('announces the errors, takes focus and links each to its field', async () => {
+	it('announces the errors and links each to its field; one that names none is plain text', async () => {
 		const screen = await renderInMain(FormErrorSummary, {
 			errors: [
 				{ field: 'email', message: 'Enter an email address.' },
 				{ message: 'Try again later.' }
 			]
 		});
-		const summary = screen.getByRole('alert', { name: 'There is a problem' });
-		await expect.element(summary).toHaveFocus();
+		await expect
+			.element(screen.getByRole('alert', { name: 'Check the fields with a message.' }))
+			.toBeVisible();
 		await expect
 			.element(screen.getByRole('link', { name: 'Enter an email address.' }))
 			.toHaveAttribute('href', '#email');
 		await expect.element(screen.getByText('Try again later.')).toBeVisible();
+		await expect
+			.element(screen.getByRole('link', { name: 'Try again later.' }))
+			.not.toBeInTheDocument();
 		await expectNoAxeViolations('component');
 	});
 });

@@ -11,9 +11,12 @@ export * from './components/checkbox/index.js';
 export * as Collapsible from './components/collapsible/index.js';
 export * as Dialog from './components/dialog/index.js';
 export * from './components/field/index.js';
+export * from './components/fieldset/index.js';
+export * from './components/form-actions/index.js';
 export * from './components/form-error-summary/index.js';
 export * from './components/input/index.js';
 export * from './components/label/index.js';
+export * from './components/native-select/index.js';
 export * from './components/page-header/index.js';
 export * from './components/progress/index.js';
 export * as RadioGroup from './components/radio-group/index.js';
@@ -49,7 +52,12 @@ export { default as FormFrame } from './patterns/FormFrame.svelte';
 export { default as FormCancel } from './patterns/FormCancel.svelte';
 export { default as ThemeSheet } from './patterns/ThemeSheet.svelte';
 export { default as SyncSheet } from './patterns/SyncSheet.svelte';
-export { MIN_PASSWORD_LENGTH, passwordProblem, type PasswordProblem } from './patterns/password.js';
+export {
+	MIN_PASSWORD_LENGTH,
+	passwordProblem,
+	passwordProblems,
+	type PasswordProblem
+} from './patterns/password.js';
 export { default as SetPasswordForm } from './patterns/SetPasswordForm.svelte';
 export { default as SsoSection, type SsoSectionProps } from './patterns/SsoSection.svelte';
 export { default as SsoOutcome } from './patterns/SsoOutcome.svelte';
