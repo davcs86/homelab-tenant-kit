@@ -23,7 +23,23 @@ test.describe(() => {
 		await expect(page.getByText('Incorrect username or password')).toBeVisible();
 		await expect(page).toHaveURL('/login');
 		await expect(page.getByLabel('Username')).toHaveValue(person.username);
+		await expect(page.getByLabel('Password')).toHaveValue('');
 		expect((await page.context().cookies()).map((c) => c.name)).not.toContain(sessionCookie);
+	});
+
+	test('a sign-in that failed for another reason keeps the password too', async ({ page }) => {
+		await page.goto('/login');
+		await page.waitForLoadState('networkidle');
+		await page.getByLabel('Username').fill(person.username);
+		await page.getByLabel('Password').fill(person.password);
+		await page.route('**/login', (route) => route.abort());
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expect(page.getByRole('alert')).toBeVisible();
+		await expect(page.getByLabel('Username')).toHaveValue(person.username);
+		await expect(page.getByLabel('Password')).toHaveValue(person.password);
+		await page.unroute('**/login');
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expectHome(page);
 	});
 });
 [[- end]]

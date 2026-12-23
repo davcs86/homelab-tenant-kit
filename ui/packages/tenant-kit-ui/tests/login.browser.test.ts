@@ -162,6 +162,23 @@ describe('LoginScreen without JavaScript', () => {
 		await expectNoAxeViolations();
 	});
 
+	it('keeps the password when it was not the problem (KIT-49)', async () => {
+		const screen = await render(LoginScreen, {
+			appName: 'Reports',
+			username: 'test-user',
+			onSubmit: () => {}
+		});
+		const password = screen.getByLabelText('Password');
+		await password.fill('test-pass');
+		await screen.rerender({ error: 'Too many attempts', keepPassword: true });
+		await expect.element(screen.getByRole('alert')).toHaveTextContent('Too many attempts');
+		await expect.element(password).toHaveValue('test-pass');
+		// The next answer says that it is wrong.
+		await screen.rerender({ error: undefined });
+		await screen.rerender({ error: 'Incorrect username or password', keepPassword: false });
+		await expect.element(password).toHaveValue('');
+	});
+
 	it('with ssoAction the single sign-on button posts there; with onSso it reports instead', async () => {
 		const onSso = vi.fn();
 		const screen = await render(LoginScreen, {

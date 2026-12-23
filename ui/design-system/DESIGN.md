@@ -404,7 +404,8 @@ have their own copies.
 
 ### 8.4 Authentication outcomes
 
-Wrong username or password is **one** message ("Incorrect username or password"), username kept, password cleared.
+Wrong username or password is **one** message ("Incorrect username or password"), username kept, password cleared. Any
+other failure (no connection, too many attempts) keeps the password too (`keepPassword`) _(UX audit, 2026-12-23)_.
 Blank fields are refused on the field. Used, expired and unknown links are one message ("This link is no longer
 valid. Ask the person who sent it for a new one.") with how long that kind of link lasts. No "show password" toggle,
 no "forgot password" link (a manager or an administrator issues reset links). The kit's `LoginScreen` follows the

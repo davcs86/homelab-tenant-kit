@@ -2,6 +2,8 @@
 	export type LoginScreenProps = {
 		appName: string;
 		error?: string;
+		/** The password was not the problem (no connection, too many attempts), so an `error` leaves it as typed. */
+		keepPassword?: boolean;
 		/** The server's refusal of a field, shown under it as the screen's own are; a new object replaces them. */
 		fieldErrors?: { username?: string; password?: string };
 		busy?: boolean;
@@ -33,6 +35,7 @@
 	let {
 		appName,
 		error,
+		keepPassword = false,
 		fieldErrors,
 		busy = false,
 		ssoAvailable = false,
@@ -56,9 +59,9 @@
 		(errors.username ? usernameInput : errors.password ? passwordInput : null)?.focus();
 	});
 
-	// A refused sign-in keeps the username and clears the password, so the next try starts from it.
+	// A wrong password keeps the username and clears the password, so the next try starts from it.
 	$effect(() => {
-		if (error) password = '';
+		if (error && !keepPassword) password = '';
 	});
 
 	function submit(event: SubmitEvent) {

@@ -98,7 +98,7 @@ Pages outside the shell (sign in, set password, 404, 503) have their own copies 
 ## P7. Authentication
 
 Sign in (`LoginScreen`): one username field, one password field, one message for any wrong credential, username kept,
-password cleared; rate limit message fixed; no show-password toggle, no forgot-password link. Set password (invite,
+password cleared, and kept when it was not the problem _(UX audit, 2026-12-23)_; rate limit message fixed; no show-password toggle, no forgot-password link. Set password (invite,
 reset, or an administrator's Reset password page): new + confirm (`SetPasswordForm`), at least `MIN_PASSWORD_LENGTH`
 characters (16 in the kit; the source's 12 is below the kit's identity floor), mismatch on the confirm field
 (`passwordProblems` gives every problem, each a `PasswordProblem`, and `passwordProblem` the first, in the fixed
