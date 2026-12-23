@@ -2,17 +2,21 @@ import { type Page } from '@playwright/test';
 import { admin, dialog, expect, hydrated, member, signIn, test } from './reference';
 
 // /admin/users as ref-admin, the only administrator: the list, the Add user sheet, its refusal of a username that
-// is taken, the Roles sheet, and the lock-out of disabling the last administrator. None of them changes a user.
+// is taken, the Roles sheet, and the lock-out of disabling the last administrator, in that row. None of them changes a user.
 const row = (page: Page, username: string) =>
 	page
-		.getByRole('row')
-		.filter({ has: page.getByRole('rowheader', { name: username, exact: true }) });
+		.getByRole('list', { name: 'Users' })
+		.getByRole('listitem')
+		.filter({ has: page.getByText(username, { exact: true }) });
+
+/** Opens the user's row, where their actions are. */
+const open = (page: Page, username: string) => row(page, username).locator('summary').click();
 
 test('users', async ({ page, capture }) => {
 	await signIn(page, admin);
 	await hydrated(page, '/admin/users');
-	await expect(row(page, admin.username)).toContainText('Active');
-	await expect(row(page, member.username)).toContainText('Active');
+	await expect(row(page, admin.username)).toContainText('admin');
+	await expect(row(page, member.username)).toContainText('member');
 	await capture('01-list');
 
 	const add = await dialog(
@@ -31,6 +35,7 @@ test('users', async ({ page, capture }) => {
 	await capture('03-refused');
 
 	await hydrated(page, '/admin/users');
+	await open(page, member.username);
 	await dialog(
 		page,
 		() => page.getByRole('button', { name: `Edit roles for ${member.username}`, exact: true }),
@@ -39,9 +44,10 @@ test('users', async ({ page, capture }) => {
 	await capture('04-roles-sheet');
 
 	await hydrated(page, '/admin/users');
+	await open(page, admin.username);
 	await page.getByRole('button', { name: `Disable ${admin.username}`, exact: true }).click();
-	await expect(page.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
+	await expect(row(page, admin.username).getByRole('alert')).toHaveText(/would leave no one able to manage users/);
 	await capture('05-lock-out');
 	await page.reload();
-	await expect(row(page, admin.username)).toContainText('Active');
+	await expect(row(page, admin.username).getByText('Disabled', { exact: true })).toHaveCount(0);
 });

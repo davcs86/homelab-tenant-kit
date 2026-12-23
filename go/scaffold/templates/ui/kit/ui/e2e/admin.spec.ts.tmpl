@@ -1,16 +1,14 @@
 [[if or .HasLocal .HasSSO -]]
 import { randomBytes } from 'node:crypto';
 [[end -]]
-import { expect, test, type Page } from '@playwright/test';
-import { adminSkipReason, [[if .HasSSO]]linked, [[end]]member, origin, [[if .HasLocal]]personRole, ownAddress, [[else]]memberRoleSkipReason, [[end]]person, signIn } from './env';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { adminSkipReason, [[if .HasSSO]]linked, [[end]]member, origin, [[if .HasLocal]]personRole, ownAddress, [[else]]memberRoleSkipReason, [[end]]openUserRow, person, signIn, userRow } from './env';
 
 // One administrator at a time: the last test needs person to be the only one.
 test.describe.configure({ mode: 'serial' });
 
-const row = (page: Page, username: string) =>
-	page
-		.getByRole('row')
-		.filter({ has: page.getByRole('rowheader', { name: username, exact: true }) });
+/** Only a disabled user has a status on their row. */
+const disabled = (row: Locator) => row.getByText('Disabled', { exact: true });
 [[- if .HasLocal]]
 
 const fresh = {
@@ -19,6 +17,7 @@ const fresh = {
 };
 
 async function editRole(page: Page, username: string, checked: boolean) {
+	await openUserRow(page, username);
 	await page.getByRole('button', { name: `Edit roles for ${username}`, exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: `Roles for ${username}` });
 	const box = dialog.getByRole('checkbox', { name: personRole, exact: true });
@@ -35,7 +34,8 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await page.goto('/');
 	await page.getByRole('link', { name: 'Users', exact: true }).click();
 	await expect(page).toHaveURL('/admin/users');
-	await expect(row(page, person.username)).toContainText('Active');
+	await expect(userRow(page, person.username)).toContainText(personRole);
+	await expect(disabled(userRow(page, person.username))).toHaveCount(0);
 
 	await page.getByRole('link', { name: 'Add user' }).click();
 	const add = page.getByRole('dialog', { name: 'Add user' });
@@ -44,14 +44,15 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await add.getByLabel('Repeat the password').fill(fresh.password);
 	await add.getByRole('button', { name: 'Add user' }).click();
 	await expect(add).toBeHidden();
-	const user = row(page, fresh.username);
-	await expect(user).toContainText('Active');
+	const user = userRow(page, fresh.username);
+	await expect(user).toContainText('No roles');
 
 	await editRole(page, fresh.username, true);
 	await expect(user.getByText(personRole, { exact: true })).toBeVisible();
 
+	// The row stays open through its own changes.
 	await page.getByRole('button', { name: `Disable ${fresh.username}`, exact: true }).click();
-	await expect(user).toContainText('Disabled');
+	await expect(disabled(user)).toBeVisible();
 	const elsewhere = await browser.newContext({
 		baseURL: origin,
 		extraHTTPHeaders: ownAddress('admin: a disabled user cannot sign in')
@@ -65,7 +66,7 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await elsewhere.close();
 
 	await page.getByRole('button', { name: `Enable ${fresh.username}`, exact: true }).click();
-	await expect(user).toContainText('Active');
+	await expect(disabled(user)).toHaveCount(0);
 	await editRole(page, fresh.username, false);
 	await expect(user.getByText(personRole, { exact: true })).toHaveCount(0);
 
@@ -102,8 +103,8 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	);
 	await create(second.password, second.password);
 	await expect(plain).toHaveURL('/admin/users');
-	const plainUser = row(plain, second.username);
-	await expect(plainUser).toContainText('Active');
+	const plainUser = userRow(plain, second.username);
+	await expect(plainUser).toHaveCount(1);
 
 	// A blank form is refused in every field at once, and a username in use under Username.
 	await plain.goto('/admin/users/new');
@@ -117,6 +118,7 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await plain.goto('/admin/users');
 
 	const next = randomBytes(16).toString('hex');
+	await openUserRow(plain, second.username);
 	await plain.getByRole('link', { name: `Reset password for ${second.username}`, exact: true }).click();
 	await expect(plain).toHaveURL(/\/admin\/users\/[^/]+\/password$/);
 	await expect(plain.getByRole('heading', { level: 1, name: `Reset password for ${second.username}` })).toBeVisible();
@@ -135,15 +137,18 @@ test('an administrator creates, promotes, disables and enables a user', async ({
 	await signIn(await reset.newPage(), { username: second.username, password: next });
 	await reset.close();
 
+	await openUserRow(plain, second.username);
 	await plain.getByRole('button', { name: `Disable ${second.username}`, exact: true }).click();
-	await expect(plainUser).toContainText('Disabled');
+	await expect(disabled(plainUser)).toBeVisible();
 	await expect(plain.getByRole('status').filter({ hasText: `${second.username} disabled.` })).toBeVisible();
 	await plain.getByRole('button', { name: 'Undo', exact: true }).click();
-	await expect(plainUser).toContainText('Active');
+	await expect(disabled(plainUser)).toHaveCount(0);
+	await openUserRow(plain, second.username);
 	await plain.getByRole('button', { name: `Disable ${second.username}`, exact: true }).click();
-	await expect(plainUser).toContainText('Disabled');
+	await expect(disabled(plainUser)).toBeVisible();
+	await openUserRow(plain, second.username);
 	await plain.getByRole('button', { name: `Enable ${second.username}`, exact: true }).click();
-	await expect(plainUser).toContainText('Active');
+	await expect(disabled(plainUser)).toHaveCount(0);
 	await expect(plain.getByRole('status').filter({ hasText: `${second.username} enabled.` })).toBeVisible();
 	await plainContext.close();
 });
@@ -199,8 +204,7 @@ test('an administrator changes and unlinks a user\'s single sign-on, with JavaSc
 
 	// Change single sign-on opens its page in a sheet; a subject another user holds is refused there, keeping it.
 	await page.goto('/admin/users');
-	await page.waitForLoadState('networkidle');
-	const user = row(page, linked.withJs);
+	const user = await openUserRow(page, linked.withJs);
 	await page.getByRole('link', { name: `Change single sign-on for ${linked.withJs}`, exact: true }).click();
 	const sheet = page.getByRole('dialog', { name: `Change single sign-on for ${linked.withJs}` });
 	await sheet.getByLabel('New subject').fill(linked.viewed.subject);
@@ -229,6 +233,7 @@ test('an administrator changes and unlinks a user\'s single sign-on, with JavaSc
 	const plain = await plainContext.newPage();
 	await signIn(plain, person);
 	await plain.goto('/admin/users');
+	await openUserRow(plain, linked.withoutJs);
 	await plain.getByRole('link', { name: `Change single sign-on for ${linked.withoutJs}`, exact: true }).click();
 	await expect(plain).toHaveURL(/\/admin\/users\/[^/]+\/relink$/);
 	await expect(
@@ -245,7 +250,7 @@ test('an administrator changes and unlinks a user\'s single sign-on, with JavaSc
 	await change.click();
 	await expect(plain).toHaveURL('/admin/users');
 
-	const plainUser = row(plain, linked.withoutJs);
+	const plainUser = await openUserRow(plain, linked.withoutJs);
 	await plainUser.getByRole('button', { name: `Unlink single sign-on for ${linked.withoutJs}`, exact: true }).click();
 	const ask = plain.getByRole('group', { name: `Unlink single sign-on for ${linked.withoutJs}?` });
 	await expect(ask).toContainText('can no longer sign in with single sign-on');
@@ -263,20 +268,25 @@ test('disabling the last administrator shows the lock-out and changes nothing', 
 	const skip = await adminSkipReason(page);
 	test.skip(skip !== undefined, skip);
 	await page.goto('/admin/users');
+	// Said in the row it is about, in view.
+	const user = await openUserRow(page, person.username);
 	await page.getByRole('button', { name: `Disable ${person.username}`, exact: true }).click();
-	await expect(page.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
+	await expect(user.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
+	await expect(user.getByRole('alert')).toBeInViewport({ ratio: 1 });
 	await page.reload();
-	await expect(row(page, person.username)).toContainText('Active');
+	await expect(disabled(userRow(page, person.username))).toHaveCount(0);
 
-	// The same without JavaScript: the form posts and the page shows the lock-out.
+	// The same without JavaScript: the form posts and the page comes back with that row open.
 	const plainContext = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
 	const plain = await plainContext.newPage();
 	await signIn(plain, person);
 	await plain.goto('/admin/users');
+	const plainUser = await openUserRow(plain, person.username);
 	await plain.getByRole('button', { name: `Disable ${person.username}`, exact: true }).click();
-	await expect(plain.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
+	await expect(plainUser.getByRole('alert')).toBeVisible();
+	await expect(plainUser.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
 	await plain.goto('/admin/users');
-	await expect(row(plain, person.username)).toContainText('Active');
+	await expect(disabled(plainUser)).toHaveCount(0);
 [[- if and .HasSSO (not .HasPassword)]]
 
 	// Unlinking the last administrator's single sign-on would take their roles: refused the same way, in the dialog
@@ -284,14 +294,16 @@ test('disabling the last administrator shows the lock-out and changes nothing', 
 	// password source (local or ldap) person holds no single sign-on identity, so their row has no Unlink.
 	const unlink = `Unlink single sign-on for ${person.username}`;
 	await page.goto('/admin/users');
-	await page.waitForLoadState('networkidle');
+	await openUserRow(page, person.username);
 	await page.getByRole('button', { name: unlink, exact: true }).click();
 	const confirm = page.getByRole('alertdialog', { name: `${unlink}?` });
 	await confirm.getByRole('button', { name: 'Unlink', exact: true }).click();
 	await expect(confirm.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
 	await page.reload();
+	await openUserRow(page, person.username);
 	await expect(page.getByRole('button', { name: unlink, exact: true })).toBeVisible();
 
+	await openUserRow(plain, person.username);
 	await plain.getByRole('button', { name: unlink, exact: true }).click();
 	await plain
 		.getByRole('group', { name: `${unlink}?` })
@@ -299,6 +311,7 @@ test('disabling the last administrator shows the lock-out and changes nothing', 
 		.click();
 	await expect(plain.getByRole('alert')).toHaveText(/would leave no one able to manage users/);
 	await plain.goto('/admin/users');
+	await openUserRow(plain, person.username);
 	await expect(plain.getByRole('button', { name: unlink, exact: true })).toBeVisible();
 [[- end]]
 	await plainContext.close();

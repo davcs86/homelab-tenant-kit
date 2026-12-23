@@ -15,7 +15,7 @@
 	bind:this={ref}
 	data-slot="collapsible-trigger"
 	class={cn(
-		'flex min-h-13 cursor-pointer list-none items-center gap-2 font-(--control-weight) [&::-webkit-details-marker]:hidden',
+		'flex min-h-13 cursor-pointer list-none items-center gap-2 font-(--control-weight) group-data-row/collapsible:min-h-15 group-data-row/collapsible:py-2 [&::-webkit-details-marker]:hidden',
 		className
 	)}
 	{...restProps}

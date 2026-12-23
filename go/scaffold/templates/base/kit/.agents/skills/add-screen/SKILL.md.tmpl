@@ -107,7 +107,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
 
    ```svelte
    <script lang="ts">
-   	import { EmptyState, Page, PageHeader, Table } from '@hom3lab/tenant-kit-ui';
+   	import { EmptyState, Page, PageHeader, RowList } from '@hom3lab/tenant-kit-ui';
 
    	let { data } = $props();
    </script>
@@ -120,30 +120,26 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    		{#if data.items.length === 0}
    			<EmptyState title="No items yet" description="What an item is for, in one sentence." />
    		{:else}
-   			<Table.Root label="Items">
-   				<Table.Header>
-   					<Table.Row><Table.Head>Title</Table.Head></Table.Row>
-   				</Table.Header>
-   				<Table.Body>
-   					{#each data.items as item (item.id)}
-   						<Table.Row><Table.Cell>{item.title}</Table.Cell></Table.Row>
-   					{/each}
-   				</Table.Body>
-   			</Table.Root>
+   			<RowList.Root aria-label="Items">
+   				{#each data.items as item (item.id)}
+   					<RowList.Row title={item.title} />
+   				{/each}
+   			</RowList.Root>
    		{/if}
    	</Page.Main>
    </Page.Root>
    ```
 
    Use the package's components (`COMPONENTS.md` lists every one with its sizes: `Page.*`, `PageHeader`, `Card.*`,
-   `Table.*`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
+   `RowList.*`, `Table.*`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
    `AlertDialog.*`, `Sheet.*`, `Badge`, `Progress`, `FormActions`, `FormErrorSummary`, `EmptyState`) and Tailwind classes that read its tokens
    (`bg-card`, `text-muted-foreground`). Never a raw colour, a `dark:` utility or an arbitrary size; restyle only by
    the palette in `ui/src/routes/layout.css` (`PALETTE.md`). Exactly one `h1` per page: `PageHeader` renders it. Every
    page's content stands in `Page.Root`, which holds its width: 720 px at most, or 448 px with `width="form"`; from
    1280 px it is the fixed two-column block, the task in `Page.Main` on the left and its context in `Page.Aside` on
-   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). An empty
-   list is an invitation: `EmptyState`, one sentence and the action that fills it (P4, P6).
+   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). A list of
+   things to act on is a `RowList`; a comparison of records is a `Table`. An empty list is an invitation:
+   `EmptyState`, one sentence and the action that fills it (P4, P6).
 
 4. **Forms are sheets over their own pages** (`DESIGN.md` §4.1, `PATTERNS.md` P1). Each Add or Edit of a record is a
    page with a form action; with JavaScript the list opens that page in a `FormSheet` over itself, and without it

@@ -13,27 +13,44 @@ const token = (name: string) =>
 	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 describe('AccessTokensScreen', () => {
-	it('from 1280 px the table spans both columns, so Revoke is never cut off (KIT-06)', async () => {
-		await page.viewport(1280, 800);
-		try {
-			await renderInMain(AccessTokensScreen, {
-				tokens: [{ ...tokens[0], name: 'a-token-with-a-long-name-of-its-own', scopes }],
-				scopes,
-				onCreate: () => {},
-				onRevoke: () => {},
-				onDismissCreated: () => {}
-			});
-			const region = page.getByRole('region', { name: 'Access tokens' }).element();
-			expect(region.getBoundingClientRect().width).toBe(920);
-			expect(region.scrollWidth).toBe(region.clientWidth);
-		} finally {
-			await page.viewport(414, 896);
-		}
-	});
+	for (const width of [360, 390, 1280]) {
+		it(`a token is a row with Revoke in view, in one card, at ${width} px (KIT-02)`, async () => {
+			await page.viewport(width, 800);
+			try {
+				const screen = await renderInMain(AccessTokensScreen, {
+					tokens: [
+						...tokens,
+						{ ...tokens[0], id: 't2', name: 'a-token-with-a-long-name-of-its-own', scopes }
+					],
+					scopes,
+					onCreate: () => {},
+					onRevoke: () => {},
+					onDismissCreated: () => {}
+				});
+				const list = screen.getByRole('list', { name: 'Access tokens' });
+				expect(list.element().closest('[data-slot="page-main"]')).not.toBeNull();
+				const card = list.element().getBoundingClientRect();
+				const rows = list.getByRole('listitem').elements();
+				expect(rows).toHaveLength(2);
+				for (const row of rows) {
+					const revoke = row.querySelector('button')!.getBoundingClientRect();
+					const text = row.querySelector('[data-slot="row-list-text"]')!.getBoundingClientRect();
+					expect(revoke.height).toBe(48);
+					expect(revoke.right).toBeLessThanOrEqual(card.right);
+					// At the end of the row, beside the text.
+					expect(revoke.left).toBeGreaterThanOrEqual(text.right);
+					expect(revoke.top).toBeLessThan(text.bottom);
+				}
+				expect(document.documentElement.scrollWidth).toBe(width);
+			} finally {
+				await page.viewport(414, 896);
+			}
+		});
+	}
 
 	it('renders the tokens from props and passes axe', async () => {
 		const screen = await renderInMain(AccessTokensScreen, {
-			tokens,
+			tokens: [{ ...tokens[0], scopes }],
 			scopes,
 			onCreate: () => {},
 			onRevoke: () => {},
@@ -42,10 +59,11 @@ describe('AccessTokensScreen', () => {
 		await expect
 			.element(screen.getByRole('heading', { level: 1, name: 'Access tokens' }))
 			.toBeVisible();
-		const row = screen.getByRole('row', { name: /ci/ });
-		await expect.element(row.getByRole('listitem')).toHaveTextContent('report:read');
+		const row = screen.getByRole('listitem').filter({ hasText: 'ci' });
+		await expect.element(row.getByText('report:read, report:write')).toBeVisible();
+		await expect.element(row.getByText('Expires Jan 31, 2027')).toBeVisible();
 		await expect
-			.element(row.getByText('Jan 31, 2027'))
+			.element(row.getByText('Jan 31, 2027', { exact: true }))
 			.toHaveAttribute('datetime', '2027-01-31T00:00:00Z');
 		await expectNoAxeViolations();
 	});

@@ -84,6 +84,8 @@ const EXPORTED = [
 	'Fieldset',
 	'NativeSelect',
 	'EmptyState',
+	'ErrorScreen',
+	'RowList',
 	'SENTENCES'
 ];
 
@@ -103,6 +105,7 @@ const PARTS: Record<string, string[]> = {
 	Collapsible: ['Root', 'Trigger', 'Content'],
 	Page: ['Root', 'Main', 'Aside', 'Columns'],
 	RadioGroup: ['Root', 'Item'],
+	RowList: ['Root', 'Row', 'Text'],
 	Sheet: ['Root', 'Trigger', 'Close', 'Content', 'Header', 'Footer', 'Title', 'Description'],
 	Tabs: ['Root', 'List', 'Trigger', 'Content'],
 	ToggleGroup: ['Root', 'Item']

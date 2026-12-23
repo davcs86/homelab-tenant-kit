@@ -166,7 +166,7 @@ async function addItem(page: Page, context: BrowserContext, title: string, offli
 /** The server's list shows title exactly once. */
 async function listedOnce(page: Page, title: string) {
 	await page.goto('/items');
-	await expect(page.getByRole('cell', { name: title, exact: true })).toHaveCount(1);
+	await expect(page.getByRole('list', { name: 'Items' }).getByText(title, { exact: true })).toHaveCount(1);
 }
 
 /** Adds an item the API refuses: a title over the proto's 200 characters, past the field's own limit. */

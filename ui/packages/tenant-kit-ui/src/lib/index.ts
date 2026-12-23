@@ -22,6 +22,7 @@ export * as Page from './components/page/index.js';
 export * from './components/page-header/index.js';
 export * from './components/progress/index.js';
 export * as RadioGroup from './components/radio-group/index.js';
+export * as RowList from './components/row-list/index.js';
 export * from './components/separator/index.js';
 export * as Sheet from './components/sheet/index.js';
 export * from './components/spinner/index.js';

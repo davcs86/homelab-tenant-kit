@@ -12,7 +12,7 @@ test('records', async ({ page, capture }) => {
 
 	await records(page, 'seeded');
 	await hydrated(page, '/reference/records');
-	await expect(page.getByRole('rowheader', { name: 'Stock count' })).toBeVisible();
+	await expect(page.getByRole('list', { name: 'Items' }).getByText('Stock count', { exact: true })).toBeVisible();
 	await capture('02-filled');
 
 	await dialog(page, () => page.getByRole('link', { name: 'Add item', exact: true }), 'Add item');
