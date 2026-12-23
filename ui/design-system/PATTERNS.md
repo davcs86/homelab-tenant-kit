@@ -41,8 +41,12 @@ The kit's parts:
   function of your own hands `saveFailure(result, online)` (a `SaveFailure`: `outcome`, `title`, `sentence`, `offer`; or
   undefined for a save and a refusal) to `failedSave` for the same _(UX audit, 2026-12-23)_. After a save without an
   answer the page under the sheet loads when the sheet closes, and so it does after a save that keeps the sheet open:
-  what is typed there stays. An action of the page itself calls `loadAgain()` after a stored change and after no answer,
-  and a sheet or form page with a list of its own `loadAgain(load)` _(UX audit, 2026-12-23)_.
+  what is typed there stays. `once` and `savedAs` leave somebody who has gone from the form where they are, and tell
+  the outcome in a toast (DESIGN 8.2); a submit function of your own asks `stillAt(formElement)`, called as the form is
+  sent, once the answer is there, and leaves the rest to `update()`. What is typed while the save runs stays, in a
+  sheet kept open for the next one as well _(UX audit, 2026-12-23)_. An action of the page itself calls `loadAgain()`
+  after a stored change and after no answer, and a sheet or form page with a list of its own `loadAgain(load)`
+  _(UX audit, 2026-12-23)_.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
   title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment
@@ -69,11 +73,12 @@ the form was open) shows the Not found page, in a sheet or not: retrying cannot 
 
 ## P3. Toast outcomes
 
-One toast at a time, bottom, above the tab bar; a new toast replaces the old one (`toast` clears it). A toast of one phrase has no full stop
-("Item added"); a fixed failure sentence keeps its own _(UX audit, 2026-12-23)_. Success 6 s; failure with "Try again"
-9 s (`role="alert"`, `toast.failure`), used for two things only: an Undo that failed and a sheet that could not open; any
-other failure is told where it happened _(UX audit, 2026-12-23)_. Verbs are the same as the button that caused it. A toast never carries the only
-copy of an error that needs reading in a sheet (that is the Alert).
+One toast at a time, bottom, above the tab bar; a new toast replaces the old one (`toast` clears it). A toast of one
+phrase has no full stop ("Item added"); a fixed failure sentence keeps its own _(UX audit, 2026-12-23)_. Success 6 s;
+failure with "Try again" 9 s (`role="alert"`, `toast.failure`), used for three things only: an Undo that failed, a sheet
+that could not open, and a save or an action whose person has left the form or the page before the answer; any other
+failure is told where it happened _(UX audit, 2026-12-23)_. Verbs are the same as the button that caused it. A toast
+never carries the only copy of an error that needs reading in a sheet (that is the Alert).
 
 ## P4. Filters and selection
 

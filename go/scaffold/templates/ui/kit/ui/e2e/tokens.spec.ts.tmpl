@@ -369,3 +369,35 @@ test('without a connection as the button is pressed, nothing was saved', async (
 	await sheet.getByRole('button', { name: 'Done' }).click();
 	await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
 });
+
+test('an answer that comes after the sheet was closed touches no other sheet', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/account/tokens');
+	await page.waitForLoadState('networkidle');
+	const skip = await tokenSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	const name = `e2e-${randomBytes(4).toString('hex')}`;
+	const sheet = page.getByRole('dialog', { name: 'Create token' });
+	await sheet.getByLabel('Name').fill(name);
+	await sheet.getByRole('group', { name: 'Scopes' }).getByRole('checkbox').first().check();
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	const create = '**/account/tokens/new?/create';
+	await page.route(create, async (route) => {
+		const response = await route.fetch();
+		await held;
+		await route.fulfill({ response });
+	});
+	await sheet.getByRole('button', { name: 'Create token' }).click();
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await expect(sheet).toBeHidden();
+	await page.getByRole('link', { name: 'Create token', exact: true }).click();
+	await sheet.getByLabel('Name').fill('the next one');
+	release();
+	await expect(page.getByText('Token created')).toBeVisible();
+	await expect(sheet.getByLabel('Name')).toHaveValue('the next one');
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await expect(sheet).toBeHidden();
+	await expect(page).toHaveURL('/account/tokens');
+	await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
+});

@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { applyAction, deserialize, type ActionResult } from '$app/forms';
-	import { AccessTokensScreen, SENTENCES, loadAgain, saveFailure, type SaveFailure } from '@hom3lab/tenant-kit-ui';
+	import { AccessTokensScreen, SENTENCES, loadAgain, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
 	// With JavaScript, Revoke posts the action after its dialog; without it, the forms post and the answer comes back
@@ -12,18 +13,23 @@
 
 	const answer = $derived(form?.action === 'revoke' ? form : undefined);
 
+	let left = false;
+	onDestroy(() => (left = true));
+
 	async function revoke(id: string) {
 		busy = true;
 		revoked = false;
 		revokeError = undefined;
+		const name = data.tokens.find((t) => t.id === id)?.name;
 		const online = navigator.onLine;
+		const here = stillAt();
 		let status = 500;
 		let result: ActionResult<{ revoked?: string }, { message?: string }>;
 		try {
 			const body = new FormData();
 			body.set('id', id);
 			body.set('confirmed', 'yes');
-			const res = await fetch('?/revoke', {
+			const res = await fetch('/account/tokens?/revoke', {
 				method: 'POST',
 				body,
 				headers: { 'x-sveltekit-action': 'true' }
@@ -37,18 +43,25 @@
 		}
 		try {
 			const failure = saveFailure(result, online);
-			// Without an answer, a refusal with 504 included, the list shows what is stored.
-			if (failure?.outcome === 'no-answer' || (result.type === 'failure' && result.status === 504)) loadAgain();
 			if (failure?.offer || failure?.outcome === 'no-answer') revokeError = failure;
 			else if (failure)
 				// Nothing is being saved here.
 				revokeError = failure.outcome === 'offline' ? SENTENCES.offline : SENTENCES.serverError;
-			else if (result.type === 'success') {
+			else if (result.type === 'failure') revokeError = result.data?.message ?? 'The change failed';
+			// Somebody who has left stays where they are, and a toast says what became of it.
+			const away = !(await here()) || left;
+			// Without an answer, a refusal with 504 included, the list shows what is stored.
+			if (
+				result.type === 'success' ||
+				failure?.outcome === 'no-answer' ||
+				(result.type === 'failure' && result.status === 504)
+			)
 				loadAgain();
-				revoked = true;
-			} else if (result.type === 'failure') {
-				revokeError = result.data?.message ?? 'The change failed';
-			} else await applyAction(result);
+			if (away) {
+				if (revokeError) toast.failure(revokeError);
+				else toast(`${name} revoked`);
+			} else if (result.type === 'success') revoked = true;
+			else if (!revokeError) await applyAction(result);
 		} finally {
 			busy = false;
 		}

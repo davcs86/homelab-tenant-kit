@@ -222,9 +222,8 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
 
    ```ts
    import type { SubmitFunction } from '$app/forms';
-   import { refreshAll } from '$app/navigation';
    import { page } from '$app/state';
-   import { failedSave, once, saveFailure, toast } from '@hom3lab/tenant-kit-ui';
+   import { failedSave, loadAgain, once, saveFailure, stillAt, toast } from '@hom3lab/tenant-kit-ui';
 
    /** The list's open sheet: the form page's href, the sheet's title and the page's loaded data. */
    export type OpenSheet = { href: string; title: string; data: Record<string, unknown> };
@@ -233,13 +232,21 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    	(page.state as { items?: OpenSheet } | undefined)?.items;
 
    /** In the sheet, a save closes it, refreshes the list and toasts message; a refusal stays in the sheet; a
-    * failure keeps the sheet and every value, and so does a session that has ended. As a page, SvelteKit applies the answer, and message is toasted after a
-    * redirect. A second tap sends nothing. */
+    * failure keeps the sheet and every value, and so does a session that has ended. As a page, SvelteKit applies the
+    * answer, and message is toasted after a redirect. A second tap sends nothing. Somebody who has left the form
+    * before the answer stays where they are, and a toast says what became of it. */
    export function savedInSheet(message: string): SubmitFunction {
-   	return once(() => {
+   	return once(({ formElement }) => {
    		const online = navigator.onLine;
+   		const here = stillAt(formElement);
    		return async ({ result, update }) => {
    			const failure = saveFailure(result, online);
+   			if (!(await here())) {
+   				// once's update moves nobody, and says itself what did not work.
+   				if (!failure && result.type !== 'failure') toast(message);
+   				await update();
+   				return;
+   			}
    			if (failure) {
    				failedSave(failure);
    				return;
@@ -251,7 +258,7 @@ handed `sync`: the outbox's status for `SyncStatus`, the sync page's link and th
    			}
    			history.back();
    			for (let i = 0; i < 100 && openSheet(); i++) await new Promise((r) => setTimeout(r, 20));
-   			void refreshAll();
+   			loadAgain();
    			toast(message);
    		};
    	});

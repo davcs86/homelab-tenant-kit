@@ -1,19 +1,29 @@
 import { untrack } from 'svelte';
 import { toast as sonner } from 'svelte-sonner';
+import type { SaveFailure } from '../../patterns/save-failure.js';
 import FailureToast from './failure-toast.svelte';
 
 /** How long a toast stays (DESIGN §8.1); a failure that offers Try again stays longer. */
 export const TOAST_MS = 6000;
 export const FAILURE_TOAST_MS = 9000;
 
-/** A write that failed and has no place on the page: an alert toast for 9 s, with Try again (`retry`) or Sign in. */
+/**
+ * A write that failed and has no place on the page: an alert toast for 9 s, with Try again (`retry`) or Sign in, which
+ * a `saveFailure` brings itself.
+ */
 function failure(
-	message: string,
+	message: string | Pick<SaveFailure, 'title' | 'sentence' | 'offer'>,
 	{ retry, signIn }: { retry?: () => void; signIn?: boolean } = {}
 ): string | number {
+	const told = typeof message === 'string' ? undefined : message;
+	const words = typeof message === 'string' ? message : `${message.title} ${message.sentence}`;
 	return sonner.custom(FailureToast, {
 		duration: FAILURE_TOAST_MS,
-		componentProps: { message, retry, signIn }
+		componentProps: {
+			message: words,
+			retry,
+			signIn: signIn ?? told?.offer === 'sign-in'
+		}
 	});
 }
 

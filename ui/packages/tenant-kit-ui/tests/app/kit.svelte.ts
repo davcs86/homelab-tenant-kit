@@ -2,6 +2,7 @@
 // app. Shallow routing keeps its states here, with one history entry each, so Back pops them as in the browser.
 // The package test loads it on the server too, where there is no window.
 import type { ActionResult, SubmitFunction } from '$app/forms';
+import { tick } from 'svelte';
 import { SvelteURL } from 'svelte/reactivity';
 
 type PageState = Record<string, unknown>;
@@ -12,6 +13,15 @@ export const page = $state<{ url: URL; state: PageState; form: unknown; data: Pa
 	form: null,
 	data: { user: { username: 'sam' } }
 });
+
+let underWay = $state.raw<Promise<void> | null>(null);
+
+/** The navigation under way, which `kit.leave` starts. */
+export const navigating = {
+	get complete() {
+		return underWay;
+	}
+};
 
 /** A new version of the app is on the server when `kit.updated` is set. */
 export const updated = { current: false, check: async () => kit.updated };
@@ -29,6 +39,23 @@ export const kit = {
 	/** While it is set, a submission waits for it before its answer, as on a slow line. */
 	held: undefined as Promise<void> | undefined,
 	updated: false,
+	/** Runs when the page's data loads, as the page's own fields then take the stored values. */
+	loaded: () => {},
+	/** The person follows a link to pathname, whose page `arrives` puts there once `load` is over. */
+	async leave(pathname: string, arrives: () => void = () => {}, load?: Promise<void>) {
+		if (load) {
+			underWay = load;
+			await load;
+		}
+		const depth = ((history.state as Record<string, number> | null)?.[DEPTH] ?? 0) + 1;
+		page.state = states[depth] = {};
+		address = addresses[depth] = undefined;
+		history.pushState({ [DEPTH]: depth }, '');
+		page.url.pathname = pathname;
+		arrives();
+		await tick();
+		underWay = null;
+	},
 	reset() {
 		this.preload = (href) => ({ type: 'loaded', status: 200, data: { href } });
 		this.result = { type: 'success', status: 200, location: '/' };
@@ -39,6 +66,8 @@ export const kit = {
 		this.submissions = [];
 		this.held = undefined;
 		this.updated = false;
+		this.loaded = () => {};
+		underWay = null;
 		page.form = null;
 	}
 };
@@ -78,6 +107,7 @@ export async function goto(url: string | URL, opts: GotoOptions = {}): Promise<v
 
 export async function refreshAll(): Promise<void> {
 	kit.refreshes++;
+	kit.loaded();
 }
 
 /** Posts nothing: the submission answers `kit.result`, through the page's submit function as SvelteKit's does. */
@@ -103,7 +133,7 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 		// SvelteKit calls nothing back for an aborted request.
 		if (controller.signal.aborted) return;
 		const result = kit.result;
-		const update = async (opts: { navigate?: boolean } = {}) => {
+		const update = async (opts: { navigate?: boolean; reset?: boolean } = {}) => {
 			// SvelteKit goes to where the action is, unless told not to, when the address is another one, query included.
 			const lands = result.type === 'redirect' ? undefined : result.location;
 			if (opts.navigate !== false && address !== undefined && lands && lands !== address) {
@@ -113,7 +143,12 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 				address = undefined;
 			}
 			if (result.type === 'failure') page.form = result.data;
-			if (result.type === 'success') kit.refreshes++;
+			if (result.type === 'success') {
+				if (opts.reset !== false) form.reset();
+				// The load takes a while, so a bound field has the reset's value first.
+				await tick();
+				await refreshAll();
+			}
 			if (result.type === 'redirect') kit.gotos.push(result.location);
 			if (result.type === 'error') kit.errors.push(result.status ?? 0);
 		};

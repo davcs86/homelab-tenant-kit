@@ -379,6 +379,14 @@ After "No answer" the list shows what is stored: a lost answer loads what a stor
 replaces a typed value. The page under a sheet loads when the sheet closes; an action of the page itself (Disable,
 Revoke) calls `loadAgain()`. The load starts once the app says that somebody is signed in, never without a connection,
 and neither the button nor a toast waits for it _(UX audit, 2026-12-23)_.
+
+An answer moves nobody. Somebody who has left the form or the page before it came (another page, another record, the
+sheet closed) stays where they are, also when the action redirects, and a toast says what became of it: the message of
+the save, or the outcome's sentence. The page they are on then loads again. After a session that had ended the toast
+offers Sign in; nobody is taken there. An answer to a page that lies under a sheet waits until the sheet closes. And
+what is typed into a form while its save runs, or on a page while it loads again, is never replaced by the answer or
+the load _(UX audit, 2026-12-23)_.
+
 Optimistic UI is not used for writes whose refusal is possible; the control shows its busy state until the server
 answers. The one exception is a screen under the `(offline)` route group, below.
 

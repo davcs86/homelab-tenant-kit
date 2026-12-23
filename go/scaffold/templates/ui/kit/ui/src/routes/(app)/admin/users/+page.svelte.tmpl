@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { applyAction, deserialize, type ActionResult } from '$app/forms';
-	import { SENTENCES, UsersScreen, loadAgain, saveFailure, type SaveFailure } from '@hom3lab/tenant-kit-ui';
+	import { SENTENCES, UsersScreen, loadAgain, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
 	type Action = 'disable' | 'enable' | 'assign' | 'revoke'[[if .HasSSO]] | 'unlink'[[end]];
@@ -23,6 +24,9 @@
 	// Unlink without JavaScript: the question, a refusal or what went through.
 	const unlinkAnswer = $derived(form?.action === 'unlink' ? form : undefined);[[end]]
 
+	let left = false;
+	onDestroy(() => (left = true));
+
 	/** An action's failure in the fixed words: only a role is said to be saved. */
 	function words(action: Action, failure: SaveFailure): string | SaveFailure {
 		if (failure.offer || failure.outcome === 'no-answer') return failure;
@@ -35,14 +39,19 @@
 		busy = true;
 		lockedOut = false;
 		errors = {};[[if .HasSSO]]
-		if (action === 'unlink') unlinked = false;[[end]]
+		let username: string | undefined;
+		if (action === 'unlink') {
+			unlinked = false;
+			username = data.users.find((u) => u.id === fields.id)?.username;
+		}[[end]]
 		const online = navigator.onLine;
+		const here = stillAt();
 		let status = 500;
 		let result: ActionResult<{ id: string }, { message?: string; lockedOut?: boolean }>;
 		try {
 			const body = new FormData();
 			for (const [name, value] of Object.entries(fields)) body.set(name, value);
-			const res = await fetch(`?/${action}`, {
+			const res = await fetch(`/admin/users?/${action}`, {
 				method: 'POST',
 				body,
 				headers: { 'x-sveltekit-action': 'true' }
@@ -56,16 +65,25 @@
 		}
 		try {
 			const failure = saveFailure(result, online);
+			const refused = result.type === 'failure' ? (result.data?.message ?? 'The change failed') : undefined;
+			const error = failure ? words(action, failure) : refused;
+			// Somebody who has left stays where they are, and a toast says what became of it: UsersScreen has its own for
+			// Disable and Enable, whose Undo is also tapped on another page.
+			const away = !(await here()) || left;
 			// Without an answer, a refusal with 504 included, the list shows what is stored.
-			if (failure?.outcome === 'no-answer' || (result.type === 'failure' && result.status === 504)) loadAgain();
-			if (failure) errors = { [action]: words(action, failure) };
-			else if (result.type === 'success') {
-				loadAgain();[[if .HasSSO]]
-				if (action === 'unlink') unlinked = true;[[end]]
-			} else if (result.type === 'failure') {
-				if (result.data?.lockedOut) lockedOut = true;
-				else errors = { [action]: result.data?.message ?? 'The change failed' };
-			} else await applyAction(result);
+			if (
+				result.type === 'success' ||
+				failure?.outcome === 'no-answer' ||
+				(result.type === 'failure' && result.status === 504)
+			)
+				loadAgain();
+			if (away) {
+				if (error) toast.failure(error);[[if .HasSSO]]
+				else if (action === 'unlink') toast(`Single sign-on unlinked for ${username}`);[[end]]
+			} else if (result.type === 'failure' && result.data?.lockedOut) lockedOut = true;
+			else if (error) errors = { [action]: error };[[if .HasSSO]]
+			else if (result.type === 'success') unlinked = action === 'unlink';[[end]]
+			else if (result.type === 'redirect') await applyAction(result);
 		} finally {
 			busy = false;
 		}

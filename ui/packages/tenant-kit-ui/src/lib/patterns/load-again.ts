@@ -1,5 +1,6 @@
 import { refreshAll } from '$app/navigation';
 import { page } from '$app/state';
+import { keepTyped } from './typed.js';
 import { frontForm, isOpen, pageIsForm, sheetOpen, sheetsClosed, sheetsOpened } from './places.js';
 
 /** How long until the question who is signed in is asked again (DESIGN §8.2). */
@@ -41,7 +42,7 @@ async function loadPage(): Promise<void> {
 		mine.again = false;
 		const { state } = page;
 		const opened = sheetsOpened();
-		await refreshAll();
+		await keepTyped(refreshAll);
 		// SvelteKit drops a load when a sheet opens over the page meanwhile.
 		if (page.state !== state || opened !== sheetsOpened()) mine.again = true;
 	}

@@ -13,6 +13,8 @@ export const SENTENCES = {
 	noAnswerPassword: 'If your current password is refused next time, the new one is already set.',
 	signedOut: "You've been signed out, so this wasn't saved. Sign in, then save again.",
 	someoneElse: 'Someone else is signed in on this device.',
+	deletedElsewhere:
+		"Someone deleted this entry, so it can't be saved. It's been removed from your list.",
 	alreadySaved:
 		'This was already saved, with the values from before your change. You can change it in the list.',
 	tooManyAttempts: 'Too many attempts, try again in a minute',

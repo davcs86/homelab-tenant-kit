@@ -49,6 +49,7 @@ export {
 } from './patterns/drawer.js';
 export { once } from './patterns/once.js';
 export { loadAgain } from './patterns/load-again.js';
+export { stillAt } from './patterns/still-at.js';
 export { failedSave, saveFailure, type SaveFailure } from './patterns/save-failure.js';
 export { default as UndoAlert } from './patterns/UndoAlert.svelte';
 export { default as DrawerHost } from './patterns/DrawerHost.svelte';

@@ -25,7 +25,7 @@ const SERVER_ERROR: SaveFailure = {
 	title,
 	sentence: SENTENCES.notSavedServerError
 };
-export const NO_ANSWER: SaveFailure = {
+const NO_ANSWER: SaveFailure = {
 	outcome: 'no-answer',
 	title: 'No answer.',
 	sentence: "We can't tell whether it worked. Check before you try again."
@@ -71,6 +71,15 @@ export function unanswered(result: ActionResult, online: boolean): boolean {
 		: saveFailure(result, online)?.outcome === 'no-answer';
 }
 
+/**
+ * What a toast says of an answer whose form is not on the page: undefined for a save. A refusal's own words have no
+ * place in a toast.
+ */
+export function awayFailure(result: ActionResult, online: boolean): Told | undefined {
+	if (unanswered(result, online)) return NO_ANSWER;
+	return result.type === 'failure' ? SERVER_ERROR : saveFailure(result, online);
+}
+
 /** Asks who is signed in now, before a save goes on after the session ended: undefined when `username` is back. */
 export async function whoIsBack(
 	username: string | undefined,
@@ -90,12 +99,7 @@ export async function whoIsBack(
 /** Tells a failure at the form that was sent, or in a toast once that form is gone. */
 export function tell(place: FormPlace | undefined, told: Told): void {
 	if (place && isOpen(place)) place.fail(told);
-	else toastFailure(told);
-}
-
-/** Tells a failure that has no place on the page, with Try again when `retry` is given, or the Sign in it offers. */
-export function toastFailure({ title, sentence, offer }: Told, retry?: () => void): void {
-	toast.failure(`${title} ${sentence}`, offer === 'sign-in' ? { signIn: true } : { retry });
+	else toast.failure(told);
 }
 
 /**

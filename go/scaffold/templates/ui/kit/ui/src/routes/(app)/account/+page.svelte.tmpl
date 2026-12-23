@@ -1,6 +1,7 @@
 <script lang="ts">
-	[[if .HasLocal]]import { applyAction, deserialize, type ActionResult } from '$app/forms';
-	[[end]]import { AccountScreen, Card[[if .HasLocal]], SENTENCES, saveFailure, type SaveFailure[[end]] } from '@hom3lab/tenant-kit-ui';
+	[[if .HasLocal]]import { onDestroy } from 'svelte';
+	import { applyAction, deserialize, type ActionResult } from '$app/forms';
+	[[end]]import { AccountScreen, Card[[if .HasLocal]], SENTENCES, saveFailure, stillAt, toast, type SaveFailure[[end]] } from '@hom3lab/tenant-kit-ui';
 	import {
 		[[if .HasLocal]]namedActions,
 		passwordForm,
@@ -36,12 +37,15 @@
 	}
 [[- end]]
 [[- if .HasLocal]]
+	let left = false;
+	onDestroy(() => (left = true));
 
 	async function changePassword(change: { current: string; next: string }) {
 		busy = true;
 		saved = false;
 		error = undefined;
 		const online = navigator.onLine;
+		const here = stillAt();
 		let status = 500;
 		let result: ActionResult<{ saved: boolean }, { message?: string }>;
 		try {
@@ -67,9 +71,13 @@
 			if (failure?.outcome === 'no-answer')
 				error = { ...failure, sentence: `${failure.sentence} ${SENTENCES.noAnswerPassword}` };
 			else if (failure) error = failure.offer ? failure : failure.sentence;
-			else if (result.type === 'success') saved = true;
 			else if (result.type === 'failure') error = result.data?.message ?? 'The change failed';
-			else await applyAction(result);
+			// Somebody who has left stays where they are, and a toast says what became of it.
+			if (!(await here()) || left) {
+				if (error) toast.failure(error);
+				else toast('Password changed');
+			} else if (result.type === 'success') saved = true;
+			else if (!error) await applyAction(result);
 		} finally {
 			busy = false;
 		}

@@ -20,7 +20,9 @@
 		loadAgain,
 		once,
 		saveFailure,
-		savedAs
+		savedAs,
+		stillAt,
+		toast
 	} from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../../lib/app.js';
 
@@ -45,9 +47,11 @@
 	// once: savedAs is not told of a created token, so its own guard against a second tap would not end.
 	const submit: SubmitFunction = once(async (input) => {
 		const online = navigator.onLine;
+		const here = stillAt(input.formElement);
 		const after = await saved(input);
 		return async (opts) => {
-			if (opts.result.type === 'success' && opts.result.data?.created) {
+			const away = !(await here());
+			if (!away && opts.result.type === 'success' && opts.result.data?.created) {
 				copyResult = '';
 				created = opts.result.data.created as Created;
 				loadAgain();
@@ -56,7 +60,9 @@
 			const failure = saveFailure(opts.result, online);
 			// The token's text was in the answer that did not come.
 			if (failure?.outcome === 'no-answer') {
-				failedSave({ ...failure, sentence: `${failure.sentence} ${SENTENCES.noAnswerToken}` });
+				const told = { ...failure, sentence: `${failure.sentence} ${SENTENCES.noAnswerToken}` };
+				if (away) toast.failure(told);
+				else failedSave(told);
 				return;
 			}
 			if (typeof after === 'function') await after(opts);

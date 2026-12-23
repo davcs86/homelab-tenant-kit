@@ -3,11 +3,12 @@ import type { ActionResult, SubmitFunction } from '$app/forms';
 import { goto, refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import { toast } from '../components/toaster/toast.js';
-import { SENTENCES } from '../sentences.js';
 import { once } from './once.js';
 import { loadAgain } from './load-again.js';
 import { frontForm } from './places.js';
-import { NO_ANSWER, saveFailure, tell, toastFailure, unanswered } from './save-failure.js';
+import { awayFailure, saveFailure, tell, unanswered } from './save-failure.js';
+import { stillAt } from './still-at.js';
+import { keepTyped } from './typed.js';
 
 /**
  * An open sheet's `page.state.drawer`: the form page's href, the sheet's title, the page's loaded data and, from the
@@ -183,9 +184,6 @@ async function postUndo(undo: SavedUndo): Promise<ActionResult> {
 	}
 }
 
-/** An Undo that the page refused: its own words have no place in a toast. */
-const NOT_UNDONE = { title: "Couldn't save.", sentence: SENTENCES.notSavedServerError };
-
 /** The toast of a save, with Undo when undo is given: Undo posts it, refreshes unless inPlace, and toasts again. */
 function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boolean): void {
 	if (!undo) {
@@ -196,12 +194,11 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
 		const online = navigator.onLine;
 		const result = await postUndo(undo);
 		const lost = unanswered(result, online);
-		const refused = result.type === 'failure' ? NOT_UNDONE : undefined;
-		const failure = lost ? NO_ANSWER : (saveFailure(result, online) ?? refused);
+		const failure = awayFailure(result, online);
 		if (!inPlace && (lost || !failure)) loadAgain();
 		if (failure) {
 			// The Undo of a delete adds the entry anew: without an answer, a second one could add it twice.
-			toastFailure(failure, lost ? undefined : () => void undoIt());
+			toast.failure(failure, { retry: lost ? undefined : () => void undoIt() });
 			return;
 		}
 		toast(undo.message ?? 'Undone');
@@ -223,7 +220,8 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
  * JavaScript the action's redirect lands on a page that shows `UndoAlert` with the same action; a post with
  * JavaScript carries the header `x-sveltekit-action` and gets the plain redirect, or the page says it a second time.
  *
- * A form is sent once: a second submit while the first waits for its answer is dropped (`once`).
+ * A form is sent once: a second submit while the first waits for its answer is dropped (`once`). Somebody who has left
+ * the form before the answer stays where they are, and reads there in a toast what became of it.
  */
 export function savedAs(options: string | SavedOptions): SubmitFunction {
 	const {
@@ -235,7 +233,19 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 	return once(({ formElement }) => {
 		const place = frontForm();
 		const online = navigator.onLine;
+		const here = stillAt(formElement);
+		const from = page.url.href;
 		return async ({ result, update }) => {
+			if (!(await here())) {
+				// They stay where they are now, and once's update loads that page, or says what did not work.
+				if (!awayFailure(result, online)) {
+					const base = result.type === 'redirect' ? new URL(result.location, from) : from;
+					const away = undo && { ...undo, action: new URL(undo.action, base).href };
+					savedToast(message, away, inPlace);
+				}
+				await update();
+				return;
+			}
 			// A 404 is the record gone (deleted elsewhere): no retry helps, so SvelteKit renders its error page.
 			if (result.type === 'error' && result.status === 404) {
 				await update();
@@ -247,14 +257,15 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 				return;
 			}
 			// An open sheet keeps its refusal: its address may carry a query that the action's has not.
-			if (!drawerOf(page.state) || result.type === 'failure') {
-				const applied = update({ reset: false, navigate: !frontForm()?.sheet });
+			if (!place?.sheet || !drawerOf(page.state) || result.type === 'failure') {
+				const applied = update({ reset: false, navigate: !place?.sheet });
 				if (result.type === 'redirect') savedToast(message, undo, inPlace);
 				await applied;
 				return;
 			}
 			if (after === 'stay') {
-				formElement.reset();
+				// What was typed since is the next one already.
+				await keepTyped(() => formElement.reset());
 				if (!inPlace) loadAgain();
 				savedToast(message, undo, inPlace);
 				return;
@@ -262,7 +273,7 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 			await closeAndWait();
 			// The toast does not wait for the load, which can be slow or fail.
 			if (after === 'follow' && result.type === 'redirect') void goto(result.location);
-			else if (!inPlace) void refreshAll();
+			else if (!inPlace) void keepTyped(refreshAll);
 			savedToast(message, undo, inPlace);
 		};
 	});
