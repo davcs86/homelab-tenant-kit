@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import * as Alert from '../components/alert/index.js';
 	import * as Sheet from '../components/sheet/index.js';
-	import { provideEmbed, registerSheet } from './drawer.js';
+	import { provideEmbed, registerForm } from './drawer.js';
+	import FailureAlert from './FailureAlert.svelte';
 
 	// A form page in a bottom sheet (DESIGN §4.1): the page inside renders in embed mode, and a failed save shows
 	// here, above the page, with every value kept.
@@ -39,7 +39,7 @@
 	$effect(() => {
 		if (!open) return;
 		failure = null;
-		return registerSheet({ fail: (reason) => (failure = reason) });
+		return registerForm({ sheet: true, fail: (reason) => (failure = reason) });
 	});
 </script>
 
@@ -59,11 +59,7 @@
 			<Sheet.Title>{title}</Sheet.Title>
 			<Sheet.Description class="sr-only">Fill in the form, then save.</Sheet.Description>
 		</Sheet.Header>
-		{#if failure}
-			<Alert.Root variant="destructive">
-				<Alert.Description><strong>Couldn't save.</strong> {failure}</Alert.Description>
-			</Alert.Root>
-		{/if}
+		{#if failure}<FailureAlert {failure} />{/if}
 		{@render children()}
 	</Sheet.Content>
 </Sheet.Root>

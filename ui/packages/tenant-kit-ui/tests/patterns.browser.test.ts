@@ -21,12 +21,19 @@ import SavedAsHarness from './fixtures/SavedAsHarness.svelte';
 import { saved } from './fixtures/saved-options.js';
 import UndoAlertHarness from './fixtures/UndoAlertHarness.svelte';
 import ThemeSheetHarness from './fixtures/ThemeSheetHarness.svelte';
+import PageUnderSheetHarness from './fixtures/PageUnderSheetHarness.svelte';
 import NewUserPage from './fixtures/routes/(app)/users/new/+page.svelte';
 import { renderInMain } from './render.js';
 
 const OFFLINE = "No connection, so this wasn't saved. Try again when you're back online.";
 const SERVER_ERROR =
 	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
+
+const SERVER_FAILED = {
+	type: 'error',
+	status: 500,
+	error: { message: 'Internal Error' }
+} as ActionResult;
 
 const style = (el: Element) => getComputedStyle(el);
 
@@ -302,22 +309,70 @@ describe('DrawerHost and FormSheet', () => {
 			.not.toBeInTheDocument();
 	});
 
-	it('without a sheet, a 404 renders the error page and a 500 toasts failedSave', async () => {
+	it('without a sheet, a 404 renders the error page and a 500 is an alert above the form that stays (KIT-38)', async () => {
 		const screen = await renderInMain(FormPageHarness, {});
+		const name = screen.getByRole('textbox', { name: 'Username' });
+		const save = screen.getByRole('button', { name: 'Add user' });
+		await name.fill('ada');
 		kit.result = { type: 'error', status: 404, error: { message: 'Not Found' } } as ActionResult;
-		await screen.getByRole('button', { name: 'Add user' }).click();
+		await save.click();
 		await vi.waitFor(() => expect(kit.errors).toEqual([404]));
 		await expect
 			.element(page.getByText("Couldn't save.", { exact: false }))
 			.not.toBeInTheDocument();
-		kit.result = {
-			type: 'error',
-			status: 500,
-			error: { message: 'Internal Error' }
-		} as ActionResult;
-		await screen.getByRole('button', { name: 'Add user' }).click();
-		await expect.element(page.getByText(`Couldn't save. ${SERVER_ERROR}`)).toBeVisible();
+		kit.result = SERVER_FAILED;
+		await save.click();
+		const alert = screen.getByRole('alert');
+		await expect.element(alert).toHaveTextContent(`Couldn't save. ${SERVER_ERROR}`);
+		expect(document.querySelector('[data-sonner-toast]')).toBeNull();
+		const form = save.element().closest('form')!;
+		expect(
+			alert.element().compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		await expect.element(name).toHaveValue('ada');
 		expect(kit.errors).toEqual([404]);
+		await expectNoAxeViolations();
+
+		// It goes at the next submit, before the answer.
+		let answer!: () => void;
+		kit.held = new Promise((resolve) => (answer = resolve));
+		await save.click();
+		await expect.element(alert).not.toBeInTheDocument();
+		answer();
+		await expect.element(alert).toBeVisible();
+	});
+
+	it('a page tells its own failures again once a sheet over it has closed (KIT-38)', async () => {
+		const screen = await renderInMain(PageUnderSheetHarness, {});
+		kit.result = SERVER_FAILED;
+		await screen.getByRole('link', { name: 'Add item' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add item' });
+		await sheet.getByRole('button', { name: 'Add item' }).click();
+		await expect.element(sheet.getByRole('alert')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+		await screen.getByRole('button', { name: 'Add user' }).click();
+		await expect
+			.element(screen.getByRole('alert'))
+			.toHaveTextContent(`Couldn't save. ${SERVER_ERROR}`);
+	});
+
+	it('a failure of a sheet that was closed meanwhile is not told on the form under it (KIT-38)', async () => {
+		const screen = await renderInMain(PageUnderSheetHarness, {});
+		kit.result = SERVER_FAILED;
+		let answer!: () => void;
+		kit.held = new Promise((resolve) => (answer = resolve));
+		await screen.getByRole('link', { name: 'Add item' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add item' });
+		await sheet.getByRole('button', { name: 'Add item' }).click();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		answer();
+		await expect
+			.element(page.getByRole('listitem').filter({ hasText: SERVER_ERROR }))
+			.toBeVisible();
+		await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
 	});
 
 	describe('savedAs options (kit v1.4.2)', () => {
@@ -395,16 +450,27 @@ describe('DrawerHost and FormSheet', () => {
 			expect(kit.refreshes).toBe(2);
 		});
 
-		it('an undo the server refuses says so, and the save stands', async () => {
+		it('a failed undo says so, and Try again posts it again (KIT-38)', async () => {
 			kit.result = { type: 'redirect', status: 303, location: '/items' };
+			let status = 500;
 			vi.stubGlobal(
 				'fetch',
-				async () => new Response(JSON.stringify({ type: 'error', status: 500 }), { status: 500 })
+				async () =>
+					new Response(JSON.stringify({ type: status === 200 ? 'success' : 'error', status }), {
+						status
+					})
 			);
 			await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
 			await page.getByRole('button', { name: 'Undo' }).click();
-			await expect.element(page.getByText(`Couldn't save. ${SERVER_ERROR}`)).toBeVisible();
+			const failed = page.getByRole('alert').filter({ hasText: SERVER_ERROR });
+			await expect.element(failed).toBeVisible();
+			await expect.element(failed).toHaveTextContent(`Couldn't save. ${SERVER_ERROR} Try again`);
 			expect(kit.refreshes).toBe(1);
+			status = 200;
+			await failed.getByRole('button', { name: 'Try again' }).click();
+			await expect.element(page.getByText('Undone')).toBeVisible();
+			await expect.element(failed).not.toBeInTheDocument();
+			expect(kit.refreshes).toBe(2);
 		});
 
 		// Kit v1.4.2: the open sheet's modal turns pointer events off on the page; the toasts keep theirs.

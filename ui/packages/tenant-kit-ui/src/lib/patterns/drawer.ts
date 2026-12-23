@@ -2,7 +2,7 @@ import { getContext, setContext, type Component } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
 import { goto, refreshAll } from '$app/navigation';
 import { page } from '$app/state';
-import { toast } from 'svelte-sonner';
+import { toast } from '../components/toaster/toast.js';
 import { once } from './once.js';
 
 /**
@@ -137,14 +137,16 @@ export function closeDrawer(): void {
 	history.back();
 }
 
-type OpenSheet = { fail(reason: string): void };
-let openSheet: OpenSheet | null = null;
+/** Where a failed save is told: an open FormSheet, or a FormFrame that is a page. */
+type FormPlace = { sheet: boolean; fail(reason: string): void };
+// The last one is the one in front: a sheet lies over the page that opened it.
+const places: FormPlace[] = [];
 
-/** Called by an open FormSheet, so `failedSave` reaches it; the returned function lets go. */
-export function registerSheet(sheet: OpenSheet): () => void {
-	openSheet = sheet;
+/** Called by an open FormSheet and by FormFrame as a page, so `failedSave` reaches them; the returned function lets go. */
+export function registerForm(place: FormPlace): () => void {
+	places.push(place);
 	return () => {
-		if (openSheet === sheet) openSheet = null;
+		places.splice(places.indexOf(place), 1);
 	};
 }
 
@@ -171,12 +173,17 @@ const SERVER_ERROR =
 	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
 
 /**
- * A save that did not happen: an open sheet stays open with every value and an alert, "Couldn't save." and the
- * reason; with no sheet open, a toast says it.
+ * A save that did not happen: the form in front, in a sheet or as a page (`FormFrame`), keeps every value and shows an
+ * alert, "Couldn't save." and the reason, until the next submit; with no such form, a toast says it.
  */
 export function failedSave(reason: string): void {
-	if (openSheet) {
-		openSheet.fail(reason);
+	tell(places.at(-1), reason);
+}
+
+/** Tells a failure at the form that was sent, or in a toast once that form is gone. */
+function tell(place: FormPlace | undefined, reason: string): void {
+	if (place && places.includes(place)) {
+		place.fail(reason);
 		return;
 	}
 	toast.dismiss();
@@ -214,20 +221,20 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
 		toast(message);
 		return;
 	}
-	toast(message, {
-		action: {
-			label: undo.label ?? 'Undo',
-			onClick: async () => {
-				if (!(await postUndo(undo))) {
-					failedSave(navigator.onLine ? SERVER_ERROR : OFFLINE);
-					return;
-				}
-				if (!inPlace) await refreshAll();
-				toast.dismiss();
-				toast(undo.message ?? 'Undone');
-			}
+	const undoIt = async () => {
+		const online = navigator.onLine;
+		if (!(await postUndo(undo))) {
+			toast.dismiss();
+			toast.failure(`${COULD_NOT_SAVE} ${online ? SERVER_ERROR : OFFLINE}`, {
+				retry: () => void undoIt()
+			});
+			return;
 		}
-	});
+		if (!inPlace) await refreshAll();
+		toast.dismiss();
+		toast(undo.message ?? 'Undone');
+	};
+	toast(message, { action: { label: undo.label ?? 'Undo', onClick: () => void undoIt() } });
 }
 
 /**
@@ -235,7 +242,7 @@ function savedToast(message: string, undo: SavedUndo | undefined, inPlace: boole
  * a saved result closes it, refreshes the page under it and toasts the message; a refusal stays in the sheet with
  * the page's answer; a failure keeps the sheet and its values (`failedSave`), but a 404, the record gone, renders
  * the error page. Without a sheet the result is applied as SvelteKit's own `enhance` applies it, with the message in
- * a toast after a redirect, but for a failure other than a 404 (`failedSave`'s toast).
+ * a toast after a redirect, but for a failure other than a 404 (`failedSave`, in `FormFrame`'s alert).
  *
  * Options (PATTERNS P2) change what a save in a sheet does after: `after` is `close` (the default, as a string
  * message), `follow` (close and go where the action redirected, which loads that page afresh) or `stay` (keep the
@@ -253,31 +260,34 @@ export function savedAs(options: string | SavedOptions): SubmitFunction {
 		inPlace = false,
 		undo
 	}: SavedOptions = typeof options === 'string' ? { message: options } : options;
-	return once(({ formElement }) => async ({ result, update }) => {
-		// A 404 is the record gone (deleted elsewhere): no retry helps, so SvelteKit renders its error page.
-		if (result.type === 'error' && result.status === 404) {
-			await update();
-			return;
-		}
-		if (result.type === 'error') {
-			failedSave(result.status === undefined && !navigator.onLine ? OFFLINE : SERVER_ERROR);
-			return;
-		}
-		// An open sheet keeps its refusal: its address may carry a query that the action's has not.
-		if (!drawerOf(page.state) || result.type === 'failure') {
-			await update({ reset: false, navigate: openSheet === null });
-			if (result.type === 'redirect') savedToast(message, undo, inPlace);
-			return;
-		}
-		if (after === 'stay') {
-			formElement.reset();
-			if (!inPlace) await refreshAll();
+	return once(({ formElement }) => {
+		const place = places.at(-1);
+		return async ({ result, update }) => {
+			// A 404 is the record gone (deleted elsewhere): no retry helps, so SvelteKit renders its error page.
+			if (result.type === 'error' && result.status === 404) {
+				await update();
+				return;
+			}
+			if (result.type === 'error') {
+				tell(place, result.status === undefined && !navigator.onLine ? OFFLINE : SERVER_ERROR);
+				return;
+			}
+			// An open sheet keeps its refusal: its address may carry a query that the action's has not.
+			if (!drawerOf(page.state) || result.type === 'failure') {
+				await update({ reset: false, navigate: !places.at(-1)?.sheet });
+				if (result.type === 'redirect') savedToast(message, undo, inPlace);
+				return;
+			}
+			if (after === 'stay') {
+				formElement.reset();
+				if (!inPlace) await refreshAll();
+				savedToast(message, undo, inPlace);
+				return;
+			}
+			await closeAndWait();
+			if (after === 'follow' && result.type === 'redirect') await goto(result.location);
+			else if (!inPlace) await refreshAll();
 			savedToast(message, undo, inPlace);
-			return;
-		}
-		await closeAndWait();
-		if (after === 'follow' && result.type === 'redirect') await goto(result.location);
-		else if (!inPlace) await refreshAll();
-		savedToast(message, undo, inPlace);
+		};
 	});
 }
