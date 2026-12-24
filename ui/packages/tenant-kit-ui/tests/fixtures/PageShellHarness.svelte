@@ -4,5 +4,6 @@
 </script>
 
 <AppShell appName="Reports" entries={[{ href: '/', label: 'Home' }]}>
+	{#snippet actions()}<a href="/status">Status</a>{/snippet}
 	<PageHarness />
 </AppShell>

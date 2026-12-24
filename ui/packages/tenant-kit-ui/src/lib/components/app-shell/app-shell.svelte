@@ -5,6 +5,7 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { buttonVariants } from '../button/index.js';
+	import { PAGE_BLOCK } from '../page/block.js';
 	import { Toaster } from '../toaster/index.js';
 	import DrawerHost from '../../patterns/DrawerHost.svelte';
 	import ThemeSheet from '../../patterns/ThemeSheet.svelte';
@@ -186,10 +187,12 @@
 			)}
 		>
 			{#if !bare}
-				<!-- From 768 px the app name stands in the side nav, so the row is drawn only with something in it. -->
+				<!-- From 768 px the app name stands in the side nav, so the row is drawn only with something in it. From
+				     1280 px it has the edges of the page's block (DESIGN §2.1). -->
 				<header
 					data-slot="app-shell-header"
 					class={cn(
+						PAGE_BLOCK,
 						'mb-4.5 flex min-h-12 flex-wrap items-center gap-2',
 						!header && !actions && 'md:hidden'
 					)}

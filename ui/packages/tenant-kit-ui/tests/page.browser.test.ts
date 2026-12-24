@@ -69,6 +69,33 @@ describe('Page (KIT-06, KIT-16)', () => {
 			root.style.fontSize = '';
 		}
 	});
+
+	it('the header row has the edges of the block from 1280 px, at 200 % text too; below it is as wide as main', async () => {
+		const root = document.documentElement;
+		await render(PageShellHarness);
+		const edges = (r: DOMRect) => [r.left, r.right];
+		try {
+			for (const width of [1280, 1920]) {
+				await page.viewport(width, 800);
+				for (const size of ['', '200%']) {
+					root.style.fontSize = size;
+					const name = `${width} px ${size}`;
+					expect(edges(slot('app-shell-header')), name).toEqual(edges(slot('page')));
+					if (!size) expect(slot('app-shell-header').width, name).toBe(920);
+				}
+			}
+			root.style.fontSize = '';
+			for (const width of [390, 1279]) {
+				await page.viewport(width, 800);
+				const main = getComputedStyle(document.querySelector('main')!);
+				const inner =
+					document.querySelector('main')!.clientWidth - 2 * parseFloat(main.paddingLeft);
+				expect(slot('app-shell-header').width, `${width} px`).toBe(inner);
+			}
+		} finally {
+			root.style.fontSize = '';
+		}
+	});
 });
 
 describe("FormFrame's columns (KIT-06)", () => {
