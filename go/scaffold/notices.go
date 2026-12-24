@@ -28,7 +28,7 @@ func Notices(dir string) []string {
 		return nil
 	}
 	var out []string
-	if !slices.ContainsFunc(slices.Collect(maps.Values(roles)), func(perms []string) bool {
+	if !slices.ContainsFunc(slices.Collect(maps.Values(roles)), func(perms rolePermissions) bool {
 		return slices.Contains(perms, identityv1.PermTenantkitUsersRead) || slices.Contains(perms, identityv1.PermTenantkitUsersManage)
 	}) {
 		out = append(out, RolesFile+" grants "+identityv1.PermTenantkitUsersRead+" and "+identityv1.PermTenantkitUsersManage+
@@ -131,7 +131,7 @@ func grantOnlyRoles(dir string) []string {
 }
 
 // groupRoles are the names of roles, sorted, but the grant-only ones: a directory group may give each of them.
-func groupRoles(dir string, roles map[string][]string) []string {
+func groupRoles(dir string, roles map[string]rolePermissions) []string {
 	grantOnly := grantOnlyRoles(dir)
 	return slices.DeleteFunc(slices.Sorted(maps.Keys(roles)), func(r string) bool { return slices.Contains(grantOnly, r) })
 }
@@ -163,13 +163,29 @@ func grantOnlyRoleProblems(dir string) []string {
 	return out
 }
 
-func readRoles(dir string) (map[string][]string, error) {
+// rolePermissions are a role's permissions in either form RolesFile takes: the list, or the mapping that also has a
+// description.
+type rolePermissions []string
+
+func (p *rolePermissions) UnmarshalYAML(n *yaml.Node) error {
+	var f struct {
+		Permissions []string `yaml:"permissions"`
+	}
+	if n.Kind != yaml.MappingNode {
+		return n.Decode((*[]string)(p))
+	}
+	err := n.Decode(&f)
+	*p = f.Permissions
+	return err
+}
+
+func readRoles(dir string) (map[string]rolePermissions, error) {
 	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(RolesFile)))
 	if err != nil {
 		return nil, err
 	}
 	var f struct {
-		Roles map[string][]string `yaml:"roles"`
+		Roles map[string]rolePermissions `yaml:"roles"`
 	}
 	if err := yaml.Unmarshal(b, &f); err != nil {
 		return nil, err
@@ -203,8 +219,8 @@ func retiredRoleProblems(dir string) []string {
 		return nil
 	}
 	var f struct {
-		Roles   map[string][]string `yaml:"roles"`
-		Retired []string            `yaml:"retired_roles"`
+		Roles   map[string]any `yaml:"roles"`
+		Retired []string       `yaml:"retired_roles"`
 	}
 	if yaml.Unmarshal(b, &f) != nil {
 		return nil

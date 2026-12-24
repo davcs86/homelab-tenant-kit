@@ -1,8 +1,14 @@
 # Roles and the permissions each holds; permissions are the ones the contracts name, and the kit's
-# tenantkit_users:read and tenantkit_users:manage, which open user administration.
+# tenantkit_users:read and tenantkit_users:manage, which open user administration. The description says in one line
+# what the role allows, to the person who gives it; a role without one is only its list, as in
+# "member: [item:read]".
 roles:
-  admin: [item:read, item:write, tenantkit_users:read, tenantkit_users:manage]
-  member: [item:read]
+  admin:
+    description: Manages people, and reads and changes items
+    permissions: [item:read, item:write, tenantkit_users:read, tenantkit_users:manage]
+  member:
+    description: Reads items
+    permissions: [item:read]
 # Scopes a personal access token can carry, each a set of permissions.
 scopes:
   items.read: [item:read]

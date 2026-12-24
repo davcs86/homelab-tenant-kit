@@ -346,7 +346,7 @@ var generatedRoles = sync.OnceValue(func() []string {
 		panic(err)
 	}
 	var f struct {
-		Roles map[string][]string `yaml:"roles"`
+		Roles map[string]any `yaml:"roles"`
 	}
 	if err := yaml.Unmarshal(b, &f); err != nil {
 		panic(err)

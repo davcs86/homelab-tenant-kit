@@ -4,8 +4,8 @@
 	export type UsersScreenProps = {
 		/** `sso`: the user signs in with single sign-on, so Unlink and Change single sign-on are offered. */
 		users: { id: string; username: string; roles: string[]; disabled: boolean; sso?: boolean }[];
-		/** Every role a user can be given. */
-		roles: string[];
+		/** Every role a user can be given: its name, or also what it allows, in one line under the name. */
+		roles: (string | { name: string; description?: string })[];
 		/**
 		 * Each error shows with its action: create and reset in their sheets, assign and revoke in the roles sheet. What
 		 * `saveFailure` returned is shown with the step it offers.
@@ -140,6 +140,8 @@
 
 	const LOCKED_OUT =
 		'That change would leave no one able to manage users. Give another user that permission first.';
+
+	const choices = $derived(roles.map((r) => (typeof r === 'string' ? { name: r } : r)));
 
 	let rolesForId = $state<string | null>(null);
 	const rolesFor = $derived(users.find((u) => u.id === rolesForId) ?? null);
@@ -568,10 +570,11 @@
 				{/snippet}
 			</Field>
 			<Fieldset legend="Roles">
-				{#each roles as role (role)}
+				{#each choices as { name: role, description } (role)}
 					<Checkbox
 						name="roles"
 						value={role}
+						{description}
 						checked={newRoles.includes(role)}
 						onchange={(e) => {
 							const on = e.currentTarget.checked;
@@ -610,8 +613,9 @@
 			{@render errorAlert([assignError, revokeError, lockedOut ? LOCKED_OUT : undefined])}
 			<fieldset class="flex flex-col">
 				<legend class="sr-only">Roles</legend>
-				{#each roles as role (role)}
+				{#each choices as { name: role, description } (role)}
 					<Checkbox
+						{description}
 						checked={user.roles.includes(role)}
 						aria-disabled={busy}
 						onclick={(e) => toggleRole(e, user, role)}

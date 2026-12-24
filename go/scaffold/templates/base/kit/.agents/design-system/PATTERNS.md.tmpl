@@ -132,6 +132,9 @@ Roles split what a person may do (in the source: a manager role, a contributor r
 separate surface). Controls that a role cannot use are not shown (not disabled), with a one-sentence explanation where
 the absence would confuse ("Ask a manager to add one."). The server enforces everything; the UI hides. In the kit:
 Users and Roles appear for a person whose roles grant `tenantkit_users:read`, and every change is checked by the API.
+A role says what it allows _(owner decision, 2026-12-24)_: an optional `description` of one line in
+`api/acl/roles.yaml`, shown under the role's name in the Roles sheet, in Add user and on the Roles page. A role without
+one shows its name alone.
 
 ## P11. Reference data and charts
 

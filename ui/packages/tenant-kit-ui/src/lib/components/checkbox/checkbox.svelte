@@ -7,17 +7,24 @@
 
 	// A native checkbox (COMPONENTS §3), so a page without JavaScript looks and posts the same. With `children` it
 	// renders the whole 44 px row as a label, the label being part of the target; without, the bare 20 px box for a
-	// row the caller draws.
+	// row the caller draws. With `description` too, the box's name is its label alone, as a radio row's is.
 	let {
 		ref = $bindable(null),
 		checked = $bindable(false),
 		indeterminate = $bindable(false),
 		class: className,
+		description,
 		children,
 		...restProps
 	}: WithElementRef<Omit<HTMLInputAttributes, 'type' | 'children'>, HTMLInputElement> & {
+		/** One line under the label. */
+		description?: string;
 		children?: Snippet;
 	} = $props();
+
+	const uid = $props.id();
+	const labelId = `${uid}-label`;
+	const descriptionId = `${uid}-description`;
 </script>
 
 {#snippet box()}
@@ -33,6 +40,8 @@
 			)}
 			bind:checked
 			bind:indeterminate
+			aria-labelledby={children && description ? labelId : undefined}
+			aria-describedby={children && description ? descriptionId : undefined}
 			{...restProps}
 		/>
 		<CheckIcon
@@ -52,7 +61,19 @@
 		class="flex min-h-(--target-min) items-center gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:opacity-50"
 	>
 		{@render box()}
-		<span class="min-w-0 wrap-anywhere">{@render children()}</span>
+		{#if description}
+			<span class="min-w-0 py-2 wrap-anywhere">
+				<span id={labelId} class="block">{@render children()}</span>
+				<span
+					id={descriptionId}
+					class="block text-(length:--font-size-secondary-sm) text-muted-foreground"
+				>
+					{description}
+				</span>
+			</span>
+		{:else}
+			<span class="min-w-0 wrap-anywhere">{@render children()}</span>
+		{/if}
 	</label>
 {:else}
 	{@render box()}

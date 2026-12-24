@@ -60,7 +60,9 @@ services:
 const AdminRolesYAML = `roles:
   reader: [report:read]
   editor: [report:read, report:write]
-  admin: [tenantkit_users:read, tenantkit_users:manage, report:read]
+  admin:
+    description: Manages people, and reads reports
+    permissions: [tenantkit_users:read, tenantkit_users:manage, report:read]
 scopes:
   reports.read: [report:read]
   reports.write: [report:read, report:write]

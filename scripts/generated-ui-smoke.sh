@@ -73,7 +73,7 @@ role_set() {
   case "$MODE" in
     --without-member | --renamed-member)
       grep -q '^  member:' "$roles" || { echo "$MODE: $roles has no member role" >&2; exit 1; }
-      if [ "$MODE" = --without-member ]; then sed -i '/^  member:/d' "$roles"; else sed -i 's/^  member:/  viewer:/' "$roles"; fi
+      if [ "$MODE" = --without-member ]; then sed -i -e '/^  member:/,/^[^ ]\|^  [^ ]/{/^  member:/d;/^   /d}' "$roles"; else sed -i 's/^  member:/  viewer:/' "$roles"; fi
       ;;
     --renamed-admin)
       grep -q '^  admin:' "$roles" || { echo "$MODE: $roles has no admin role" >&2; exit 1; }

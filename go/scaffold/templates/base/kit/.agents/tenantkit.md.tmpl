@@ -11,7 +11,7 @@
 | `gen/` | Code generated from the contracts; never edit, regenerate | generated |
 | `api/internal/service/` | One implementation per RPC | you |
 | `api/internal/store/` | Queries[[if .Postgres]] in PostgreSQL's dialect[[end]]; migrations in `migrations/NNNN_name.sql`, applied in order, never edited once merged | you |
-| `api/acl/roles.yaml` | Roles and their permissions; applied to the database at every start | you |
+| `api/acl/roles.yaml` | Roles, their permissions and one line on what each allows; applied to the database at every start | you |
 | `api/internal/listeners/`, `api/internal/tasks/`, `api/internal/legacy/` | Your own listeners, background tasks and health checks, and the one-time import; each written with a default that does nothing | you |
 | `api/cmd/[[.Name]]-api/` | Entry point wiring: `serve`, `admin <verb>`, `migrate` | kit |
 | `platform-tenant.yml` | Manifest for the edge platform; `tenantkit check` requires the entries your parts need | you |

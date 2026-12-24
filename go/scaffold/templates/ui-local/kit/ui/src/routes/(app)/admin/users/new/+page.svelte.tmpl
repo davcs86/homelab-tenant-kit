@@ -101,9 +101,14 @@
 			</Page.Main>
 			<Page.Aside>
 				<Fieldset legend="Roles">
-					{#each data.roles as role (role)}
-						<Checkbox name="roles" value={role} checked={answer?.roles?.includes(role) ?? false}>
-							{role}
+					{#each data.roles as { name, description } (name)}
+						<Checkbox
+							name="roles"
+							value={name}
+							{description}
+							checked={answer?.roles?.includes(name) ?? false}
+						>
+							{name}
 						</Checkbox>
 					{/each}
 				</Fieldset>

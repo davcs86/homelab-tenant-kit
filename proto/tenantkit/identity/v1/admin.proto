@@ -206,6 +206,8 @@ message ListRolesRequest {}
 message Role {
   string name = 1;
   repeated string permissions = 2;
+  // One line on what the role allows, for the person who gives it; empty where roles.yaml has none.
+  string description = 3;
 }
 
 message ListRolesResponse {

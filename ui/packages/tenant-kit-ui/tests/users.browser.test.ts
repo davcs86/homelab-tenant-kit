@@ -492,6 +492,30 @@ describe('UsersScreen', () => {
 		await expect.element(viewer).toBeChecked();
 	});
 
+	it('a role says what it allows where it is given, and keeps its name (KIT-32)', async () => {
+		const cb = callbacks();
+		const described = [{ name: 'admin', description: 'Manages people' }, { name: 'viewer' }];
+		const screen = await renderOpen({ users, roles: described, ...cb });
+		await screen.getByRole('button', { name: 'Edit roles for test-viewer' }).click();
+		const sheet = screen.getByRole('dialog', { name: 'Roles for test-viewer' });
+		const admin = sheet.getByRole('checkbox', { name: 'admin', exact: true });
+		await expect.element(admin).toHaveAccessibleDescription('Manages people');
+		await expect.element(sheet.getByText('Manages people')).toBeVisible();
+		await expect
+			.element(sheet.getByRole('checkbox', { name: 'viewer', exact: true }))
+			.toHaveAccessibleDescription('');
+		await expectNoAxeViolations();
+		await sheet.getByText('Manages people').click();
+		expect(cb.onAssign).toHaveBeenCalledExactlyOnceWith({ id: 'u2', role: 'admin' });
+		await sheet.getByRole('button', { name: 'Done' }).click();
+
+		await screen.getByRole('button', { name: 'Add user' }).click();
+		const add = screen.getByRole('dialog', { name: 'Add user' });
+		await expect
+			.element(add.getByRole('checkbox', { name: 'admin', exact: true }))
+			.toHaveAccessibleDescription('Manages people');
+	});
+
 	it('with no users, an empty state holds the one Add user (KIT-18)', async () => {
 		const screen = await renderOpen({ users: [], roles, ...callbacks() });
 		await expect.element(screen.getByText('No users yet')).toBeVisible();

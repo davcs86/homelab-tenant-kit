@@ -965,9 +965,11 @@ func (*ListRolesRequest) Descriptor() ([]byte, []int) {
 }
 
 type Role struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Permissions   []string               `protobuf:"bytes,2,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Permissions []string               `protobuf:"bytes,2,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	// One line on what the role allows, for the person who gives it; empty where roles.yaml has none.
+	Description   string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1014,6 +1016,13 @@ func (x *Role) GetPermissions() []string {
 		return x.Permissions
 	}
 	return nil
+}
+
+func (x *Role) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
 }
 
 type ListRolesResponse struct {
@@ -1482,10 +1491,11 @@ const file_tenantkit_identity_v1_admin_proto_rawDesc = "" +
 	"\x06issuer\x18\x02 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\x80\x04R\x06issuer\x12%\n" +
 	"\asubject\x18\x03 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03(\xff\x01R\asubject\"\x18\n" +
 	"\x16RelinkIdentityResponse\"\x12\n" +
-	"\x10ListRolesRequest\"<\n" +
+	"\x10ListRolesRequest\"^\n" +
 	"\x04Role\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
-	"\vpermissions\x18\x02 \x03(\tR\vpermissions\"F\n" +
+	"\vpermissions\x18\x02 \x03(\tR\vpermissions\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"F\n" +
 	"\x11ListRolesResponse\x121\n" +
 	"\x05roles\x18\x01 \x03(\v2\x1b.tenantkit.identity.v1.RoleR\x05roles\"\xbf\x01\n" +
 	"\vAccessToken\x12\x0e\n" +
