@@ -49,6 +49,7 @@ export const FIXED_TOKENS = [
 	'--font-code',
 	'--font-size-title',
 	'--font-size-section',
+	'--font-size-lead',
 	'--font-size-body',
 	'--font-size-control',
 	'--font-size-input',

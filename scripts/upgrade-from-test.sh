@@ -10,21 +10,22 @@ usage="usage: $0 <git-ref> <tenantkit.yaml> | $0 --expect-only <git-ref> [ui]"
 # expected_adds <git-ref> [ui]: the tenant-owned files this kit adds to a tenant <git-ref> generated, each written only
 # when absent: every release before v1.4.0 gains v1.4.0's pre-change hook and, with ui, v1.4.0's UI slots, which only
 # a tenant with the ui part has; every release before v1.4.2 gains v1.4.2's user-created hook and tenant workflow
-# (.github/workflows/tenant.yml); a release from v1.4.2 on gains nothing (v1.5.0's files are written only when a tenant
-# is generated with ui.offline, never by an upgrade). A ref missing from the
-# table is refused, so a new release cannot be tested against a guess. They are printed sorted, as the comparison below
-# lists them.
+# (.github/workflows/tenant.yml); v1.5.0 added none (its files are written only when a tenant is generated with
+# ui.offline, never by an upgrade); every release before v1.7.0 gains, with ui, v1.7.0's error pages. A ref missing from
+# the table is refused, so a new release cannot be tested against a guess. They are printed sorted, as the comparison
+# below lists them.
 expected_adds() {
   {
     case "$1" in
       v1.0.0) printf '%s\n' api/internal/hooks/roleloss.go api/internal/legacy/import.go api/internal/listeners/listeners.go \
         api/internal/tasks/tasks.go scripts/smoke-contract.sh ;;
       v1.1.0 | v1.2.0) printf '%s\n' api/internal/hooks/roleloss.go ;;
-      v1.3.5 | v1.4.0 | v1.4.1) ;;
-      v1.4.2 | v1.5.0 | v1.5.4) return 0 ;;
+      v1.3.5 | v1.4.0 | v1.4.1 | v1.4.2 | v1.5.0 | v1.5.4 | v1.6.0) ;;
       *) echo "upgrade-from-test.sh: no expected adds for $1; add the ref to expected_adds" >&2; return 2 ;;
     esac
+    [ "${2:-}" != ui ] || printf '%s\n' ui/src/error.html ui/src/routes/+error.svelte
     case "$1" in
+      v1.4.2 | v1.5.0 | v1.5.4 | v1.6.0) return 0 ;;
       v1.4.*) ;;
       *)
         printf '%s\n' api/internal/hooks/prechange.go

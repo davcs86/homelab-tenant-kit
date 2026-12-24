@@ -1,10 +1,16 @@
 <script lang="ts">
-	import { PageHeader } from '@hom3lab/tenant-kit-ui';
+	import { EmptyState, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../lib/app.js';
-
-	let { data } = $props();
 </script>
 
-<svelte:head><title>{appName}</title></svelte:head>
+<svelte:head><title>Home · {appName}</title></svelte:head>
 
-<PageHeader title={appName} description="Signed in as {data.user.username}" />
+<Page.Root>
+	<PageHeader title="Home" />
+	<Page.Main>
+		<EmptyState
+			title="Nothing here yet"
+			description="Edit ui/src/routes/(app)/+page.svelte to build this page."
+		/>
+	</Page.Main>
+</Page.Root>

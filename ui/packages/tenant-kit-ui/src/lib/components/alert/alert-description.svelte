@@ -13,7 +13,7 @@
 <div
 	bind:this={ref}
 	data-slot="alert-description"
-	class={cn('[svg~&]:col-start-2', className)}
+	class={cn('min-w-0 wrap-anywhere [svg~&]:col-start-2', className)}
 	{...restProps}
 >
 	{@render children?.()}

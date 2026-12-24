@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import * as AlertDialog from '../components/alert-dialog/index.js';
+	import { ago } from '../ago.js';
 	import * as Alert from '../components/alert/index.js';
-	import { Badge } from '../components/badge/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import { Button } from '../components/button/index.js';
 	import * as Sheet from '../components/sheet/index.js';
-	import type { Entry, Outbox, OutboxStatus, Store } from '../offline/index.js';
+	import type { Entry, Outbox, OutboxStatus, Store, SyncRow } from '../offline/index.js';
+	import { syncRows } from '../offline/rows.js';
 
 	// The sync sheet (PATTERNS P15): what waits, what the API refused, what is stuck. Nothing is dropped without the person.
 	let {
@@ -14,42 +15,39 @@
 		outbox,
 		store,
 		names,
+		note,
 		updateReady,
+		updateHeld,
 		onUpdate
 	}: {
 		open?: boolean;
 		outbox: Outbox;
 		store: Store;
 		names: Record<string, string>;
+		/** What the status says when it opens the sheet: the sheet's first line. */
+		note?: string;
 		updateReady: boolean;
-		onUpdate: () => void;
+		/** What to say in place of "Update ready", while the page runs something that a reload would end. */
+		updateHeld?: string;
+		/**
+		 * The button is busy, and the sheet stays open, until what it returns has settled. The signal aborts when the sheet
+		 * closes after that, or when the person asks again: nothing may reload the page for this call any more.
+		 */
+		onUpdate: (signal: AbortSignal) => void | Promise<void>;
 	} = $props();
-
-	// Entries that share a group, a state and a refusal are one row; the row's actions act on exactly the entries it shows.
-	type Row = { key: string; entries: Entry[] };
 
 	let status = $state<OutboxStatus>();
 	let entries = $state<Entry[]>([]);
 	let phase = $state<'loading' | 'ready' | 'failed'>('loading');
-	let confirming = $state<Row>();
+	let confirming = $state<SyncRow>();
 	let confirmOpen = $state(false);
-	let note = $state<{ key: string; text: string }>();
+	let said = $state<{ key: string; text: string }>();
 	let title = $state<HTMLElement | null>(null);
 	let loads = 0;
+	let updating = $state(false);
+	let attempt: AbortController | undefined;
 
-	const rows = $derived.by(() => {
-		const out: Row[] = [];
-		for (const e of entries) {
-			const key =
-				e.group === undefined
-					? `entry:${e.id}`
-					: `group:${e.group}:${e.state}:${e.refusal?.name ?? ''}`;
-			const row = out.find((r) => r.key === key);
-			if (row) row.entries.push(e);
-			else out.push({ key, entries: [e] });
-		}
-		return out;
-	});
+	const rows = $derived(syncRows(entries));
 
 	async function load(): Promise<void> {
 		const mine = ++loads;
@@ -68,19 +66,25 @@
 		});
 	});
 
-	const nameOf = (e: Entry) => names[e.method] ?? e.method;
-
-	function age(createdAt: string): string {
-		const minutes = Math.floor((Date.now() - Date.parse(createdAt)) / 60_000);
-		if (!(minutes >= 1)) return 'just now';
-		const [n, unit] =
-			minutes < 60
-				? [minutes, 'minute']
-				: minutes < 1440
-					? [Math.floor(minutes / 60), 'hour']
-					: [Math.floor(minutes / 1440), 'day'];
-		return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+	async function update(): Promise<void> {
+		attempt?.abort();
+		const { signal } = (attempt = new AbortController());
+		updating = true;
+		try {
+			await onUpdate(signal);
+		} finally {
+			updating = false;
+		}
 	}
+
+	$effect(() => {
+		if (open) return () => attempt?.abort();
+	});
+
+	// "/acme.v1.Rides/ArchiveRide" is "Archive ride" where the app gives no name.
+	const nameOf = (e: Entry) => names[e.method] ?? inWords(e.method.split('/').at(-1)!);
+	const inWords = (name: string) =>
+		name.charAt(0) + name.slice(1).replace(/[A-Z]+/g, (capitals) => ` ${capitals.toLowerCase()}`);
 
 	const refusalOf = (e: Entry) =>
 		e.refusal ? `${e.refusal.name}${e.refusal.field ? ` (${e.refusal.field})` : ''}` : '';
@@ -96,23 +100,23 @@
 		].join('\n');
 	}
 
-	async function copy(row: Row): Promise<void> {
-		note = undefined;
+	async function copy(row: SyncRow): Promise<void> {
+		said = undefined;
 		const ok = await Promise.resolve()
 			.then(() => navigator.clipboard.writeText(row.entries.map(details).join('\n\n')))
 			.then(() => true)
 			.catch(() => false);
-		note = { key: row.key, text: ok ? 'Copied' : "Couldn't copy" };
+		said = { key: row.key, text: ok ? 'Copied' : "Couldn't copy" };
 	}
 
-	async function discard(row: Row): Promise<void> {
+	async function discard(row: SyncRow): Promise<void> {
 		confirmOpen = false;
-		note = undefined;
+		said = undefined;
 		const done = await store
 			.discard({ ids: row.entries.map((e) => e.id) })
 			.then(() => true)
 			.catch(() => false);
-		if (!done) note = { key: row.key, text: "Couldn't discard" };
+		if (!done) said = { key: row.key, text: "Couldn't discard" };
 		await load();
 		// The row is gone, and with it the focus.
 		if (done) {
@@ -121,32 +125,49 @@
 		}
 	}
 
-	async function retry(row: Row): Promise<void> {
-		note = undefined;
+	async function retry(row: SyncRow): Promise<void> {
+		said = undefined;
 		let failed = false;
 		for (const e of row.entries) {
 			await outbox.retryStuck(e.id).catch(() => (failed = true));
 		}
-		if (failed) note = { key: row.key, text: "Couldn't try again" };
+		if (failed) said = { key: row.key, text: "Couldn't try again" };
 		await load();
 	}
 </script>
 
-<Sheet.Root bind:open>
-	<Sheet.Content>
+<!-- What the person types on the page under a sheet closed too early is lost with the reload. -->
+<Sheet.Root bind:open={() => open, (next) => (open = next || updating)}>
+	<!-- Its first control may be out of view, under what the sheet has to say. -->
+	<Sheet.Content
+		onOpenAutoFocus={(event) => {
+			event.preventDefault();
+			title?.focus();
+		}}
+	>
 		<Sheet.Header>
 			<Sheet.Title bind:ref={title} tabindex={-1}>Sync</Sheet.Title>
 			<Sheet.Description class="sr-only">
 				Changes saved on this phone and not yet sent.
 			</Sheet.Description>
 		</Sheet.Header>
+		{#if note}
+			<p class="text-(length:--font-size-body)">{note}</p>
+		{/if}
 		{#if status?.persisted === false}
 			<Alert.Root>
 				<Alert.Description>The browser may remove unsent changes</Alert.Description>
+				{#if status.waiting > 0}
+					<Alert.Description>Open the app with a connection to send them.</Alert.Description>
+				{/if}
 			</Alert.Root>
 		{/if}
-		{#if updateReady}
-			<Button variant="outline" onclick={onUpdate}>Update ready</Button>
+		{#if updateReady && updateHeld}
+			<p class="text-(length:--font-size-body) text-muted-foreground">{updateHeld}</p>
+		{:else if updateReady}
+			<Button variant="outline" disabled={updating} aria-busy={updating} onclick={update}>
+				Update ready
+			</Button>
 		{/if}
 		{#if phase === 'loading'}
 			<Spinner />
@@ -166,11 +187,8 @@
 					<li class="grid gap-2 py-3 first:pt-0 last:pb-0">
 						<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 							<span class="font-(--control-weight) wrap-anywhere">{nameOf(first)}</span>
-							{#if row.entries.length > 1}
-								<Badge>{row.entries.length} changes</Badge>
-							{/if}
 							<span class="text-(length:--font-size-secondary-sm) text-muted-foreground">
-								{age(first.createdAt)}
+								{ago(first.createdAt)}
 							</span>
 						</div>
 						{#if first.state === 'refused'}
@@ -187,7 +205,7 @@
 						{#if first.state !== 'waiting'}
 							<div class="flex flex-wrap items-center gap-2">
 								{#if first.state === 'stuck'}
-									<Button onclick={() => retry(row)}>Try again</Button>
+									<Button variant="outline" onclick={() => retry(row)}>Try again</Button>
 								{/if}
 								<Button
 									variant="outline"
@@ -199,12 +217,12 @@
 									Discard
 								</Button>
 								<Button variant="outline" onclick={() => copy(row)}>Copy details</Button>
-								{#if note?.key === row.key}
+								{#if said?.key === row.key}
 									<span
 										role="status"
 										class="text-(length:--font-size-secondary-sm) text-muted-foreground"
 									>
-										{note.text}
+										{said.text}
 									</span>
 								{/if}
 							</div>
@@ -214,7 +232,7 @@
 			</ul>
 		{/if}
 		<Sheet.Footer>
-			<Button size="lg" onclick={() => (open = false)}>Done</Button>
+			<Button size="lg" disabled={updating} onclick={() => (open = false)}>Done</Button>
 		</Sheet.Footer>
 	</Sheet.Content>
 </Sheet.Root>
@@ -223,21 +241,21 @@
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>
-				{#if confirming && confirming.entries.length > 1}
-					Discard {confirming.entries.length} changes: {nameOf(confirming.entries[0])}?
-				{:else if confirming}
+				{#if confirming}
 					Discard {nameOf(confirming.entries[0])}?
 				{/if}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
-				It is removed from this phone and will not be sent.
+				{confirming && confirming.entries.length > 1
+					? `${confirming.entries.length} parts of it are`
+					: 'It is'} removed from this phone and will not be sent.
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 			<AlertDialog.Action variant="destructive" onclick={() => confirming && discard(confirming)}>
 				Discard
 			</AlertDialog.Action>
+			<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>

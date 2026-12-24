@@ -2,16 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { SvelteURL } from 'svelte/reactivity';
-import { navModel, toast, type NavEntry } from '../src/lib/index.js';
+import { navIcons, navModel, toast, type NavEntry } from '../src/lib/index.js';
 import type { OutboxStatus } from '../src/lib/offline/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
 import { expectNoAxeViolations } from './axe.js';
 import AppShellHarness from './fixtures/AppShellHarness.svelte';
 import PageHeaderBackHarness from './fixtures/PageHeaderBackHarness.svelte';
+import ShellBareHarness from './fixtures/ShellBareHarness.svelte';
 import ShellHarness from './fixtures/ShellHarness.svelte';
 import ShellStatusHarness from './fixtures/ShellStatusHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
-import { renderInMain } from './render.js';
+import { renderInMain, settled } from './render.js';
 
 const token = (name: string) =>
 	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -248,9 +249,151 @@ describe('AppShell with entries', () => {
 		await expect
 			.element(nav.getByRole('link', { name: 'Account' }))
 			.not.toHaveAttribute('aria-current');
-		expect(style(nav.getByRole('link', { name: 'Access tokens' }).element()).color).toBe(
+	});
+
+	// KIT-04: the look of a chosen row, whose border is seen where the fill is not (--accent on --card is 1.09:1).
+	it('the current entry has the accent fill and a primary border, in the side nav and in More', async () => {
+		const looks = (link: Element) => {
+			const s = style(link);
+			return [s.backgroundColor, s.borderTopWidth, s.borderTopColor];
+		};
+		at('/account');
+		await page.viewport(1280, 800);
+		const wide = await render(ShellHarness, { entries: ENTRIES });
+		const side = wide.getByRole('navigation', { name: 'Primary' });
+		const current = side.getByRole('link', { name: 'Account' }).element();
+		const other = side.getByRole('link', { name: 'Plans' }).element();
+		expect(looks(current)).toEqual([token('--accent'), '1px', token('--primary')]);
+		expect(looks(other).slice(0, 2)).toEqual(['rgba(0, 0, 0, 0)', '0px']);
+		// The border moves neither the label nor the row.
+		const label = (link: Element) => {
+			const range = document.createRange();
+			range.selectNodeContents(link.lastChild!);
+			return range.getBoundingClientRect().left;
+		};
+		expect(label(current)).toBe(label(other));
+		expect(current.getBoundingClientRect().height).toBe(other.getBoundingClientRect().height);
+		// Hover is the fill alone.
+		await userEvent.hover(other);
+		expect(looks(other).slice(0, 2)).toEqual([token('--accent'), '0px']);
+		await wide.unmount();
+
+		await page.viewport(390, 844);
+		const phone = await render(ShellHarness, { entries: ENTRIES });
+		await phone.getByRole('button', { name: 'More' }).click();
+		const more = page.getByRole('dialog', { name: 'More' });
+		await expect.element(more).toBeVisible();
+		expect(looks(more.getByRole('link', { name: 'Account' }).element())).toEqual([
+			token('--accent'),
+			'1px',
 			token('--primary')
-		);
+		]);
+		expect(looks(more.getByRole('link', { name: 'Plans' }).element())[1]).toBe('0px');
+		await expectNoAxeViolations();
+	});
+
+	it('a double tap on More does not tap the row that comes up under it', async () => {
+		await page.viewport(390, 844);
+		const phone = await render(ShellHarness, { entries: ENTRIES });
+		const button = phone.getByRole('button', { name: 'More' });
+		const { left, top } = button.element().getBoundingClientRect();
+		const tap = (target: Element) =>
+			target.dispatchEvent(
+				new MouseEvent('click', {
+					bubbles: true,
+					cancelable: true,
+					detail: 1,
+					clientX: left + 9,
+					clientY: top + 9
+				})
+			);
+		tap(button.element());
+		const more = page.getByRole('dialog', { name: 'More' });
+		await expect.element(more).toBeVisible();
+		const row = more.getByRole('button', { name: /^Change theme/ });
+		tap(row.element());
+		await new Promise((r) => setTimeout(r, 600));
+		await expect.element(more).toBeVisible();
+		tap(row.element());
+		await expect.element(page.getByRole('dialog', { name: 'Change theme' })).toBeVisible();
+	});
+
+	// KIT-31: colour is not the only signal, and a page of the More sheet marks More.
+	it('the icon of the current tab sits in a pill, and More has it when the page is in its sheet', async () => {
+		await page.viewport(390, 844);
+		const pill = (tab: Element) => {
+			const box = tab.querySelector('[data-tab-icon]')!;
+			const s = style(box);
+			const { width, height } = box.getBoundingClientRect();
+			return [s.borderTopWidth, s.borderTopColor, s.backgroundColor, width, height];
+		};
+		const marked = ['1px', token('--primary'), token('--accent'), 56, 28];
+		at('/reports/2026');
+		const reports = await render(ShellHarness, { entries: ENTRIES });
+		const bar = reports.getByRole('navigation', { name: 'Primary' });
+		const tab = bar.getByRole('link', { name: 'Reports' });
+		const more = bar.getByRole('button', { name: 'More', exact: true });
+		expect(pill(tab.element())).toEqual(marked);
+		expect(pill(bar.getByRole('link', { name: 'People' }).element())[0]).toBe('0px');
+		expect(pill(more.element())[0]).toBe('0px');
+		await expect.element(more).not.toHaveAttribute('aria-current');
+		expect(tab.element().getBoundingClientRect().height).toBe(52);
+		await reports.unmount();
+
+		at('/account/tokens');
+		const tokens = await render(ShellHarness, { entries: ENTRIES });
+		const moreHere = tokens
+			.getByRole('navigation', { name: 'Primary' })
+			.getByRole('button', { name: 'More', exact: true });
+		await expect.element(moreHere).toHaveAttribute('aria-current', 'true');
+		expect(pill(moreHere.element())).toEqual(marked);
+		expect(style(moreHere.element()).color).toBe(token('--primary'));
+		await expectNoAxeViolations();
+	});
+
+	// KIT-05: no hole in the column of icons.
+	it('an entry without an icon gets a dot, in the side nav, in More and in the tabs', async () => {
+		const entries: NavEntry[] = [
+			{ href: '/reports', label: 'Reports', primary: true },
+			{ href: '/', label: 'Home', primary: true, icon: navIcons.home },
+			{ href: '/plans', label: 'Plans' },
+			{ href: '/account', label: 'Account', icon: navIcons.account }
+		];
+		const mark = (item: Element) =>
+			item.querySelector('svg') ? 'icon' : item.querySelector('[data-nav-dot]') ? 'dot' : 'hole';
+		const marks = (items: Iterable<Element>) =>
+			Object.fromEntries([...items].map((i) => [i.textContent!.trim(), mark(i)]));
+		await page.viewport(1280, 800);
+		const wide = await render(ShellHarness, { entries });
+		const side = wide.getByRole('navigation', { name: 'Primary' }).element();
+		expect(marks(side.querySelectorAll('[data-entry]'))).toEqual({
+			Reports: 'dot',
+			Home: 'icon',
+			Plans: 'dot',
+			Account: 'icon',
+			'Change theme': 'icon',
+			'Sign out': 'icon'
+		});
+		const dot = side.querySelector('[data-nav-dot]')!;
+		expect(dot.closest('[aria-hidden="true"]')).not.toBeNull();
+		expect(dot.getBoundingClientRect().width).toBe(6);
+		await wide.unmount();
+
+		await page.viewport(390, 844);
+		const phone = await render(ShellHarness, { entries });
+		const bar = phone.getByRole('navigation', { name: 'Primary' });
+		expect(marks(bar.element().querySelectorAll('a, button'))).toEqual({
+			Reports: 'dot',
+			Home: 'icon',
+			More: 'icon'
+		});
+		await bar.getByRole('button', { name: 'More' }).click();
+		const more = page.getByRole('dialog', { name: 'More' });
+		await expect.element(more).toBeVisible();
+		expect(marks(more.element().querySelectorAll('li a'))).toEqual({
+			Plans: 'dot',
+			Account: 'icon'
+		});
 	});
 
 	it("an entry's match marks it current in the tab bar and the side nav", async () => {
@@ -278,9 +421,6 @@ describe('AppShell with entries', () => {
 		await expect
 			.element(side.getByRole('link', { name: 'Kids' }))
 			.not.toHaveAttribute('aria-current');
-		expect(style(side.getByRole('link', { name: 'Growth' }).element()).color).toBe(
-			token('--primary')
-		);
 	});
 
 	it('Sign out posts the sign-out form, or calls onSignOut', async () => {
@@ -322,6 +462,25 @@ describe('AppShell with entries', () => {
 		await expect.element(skip).toHaveAttribute('href', '#main');
 	});
 
+	it('from 768 px the header row is drawn only with something in it (KIT-14)', async () => {
+		await page.viewport(1024, 768);
+		const screen = await render(ShellHarness, { entries: ENTRIES });
+		const row = () => screen.container.querySelector('[data-slot="app-shell-header"]')!;
+		expect(style(row()).display).toBe('none');
+		await screen.unmount();
+		const status = await render(ShellStatusHarness, {
+			appName: 'trackstand',
+			entries: ENTRIES,
+			status: IDLE
+		});
+		const synced = status.getByRole('link', { name: 'Synced', exact: true });
+		await expect.element(synced).toBeVisible();
+		// The page's own first line, an action at its end included, stands clear of the status (KIT-53).
+		const title = status.getByRole('heading', { name: 'Page body' }).element();
+		const gap = title.getBoundingClientRect().top - synced.element().getBoundingClientRect().bottom;
+		expect(gap).toBeGreaterThanOrEqual(18);
+	});
+
 	// Kit v1.5.4: a tenant named "trackstand" with ui.offline scrolled sideways at 390 px and 200 % text.
 	for (const [name, over, word] of [
 		['in sync', {}, 'Synced'],
@@ -351,6 +510,107 @@ describe('AppShell with entries', () => {
 			} finally {
 				root.style.fontSize = '';
 			}
+		});
+	}
+
+	it('a name or a label of one long word breaks inside the side nav and the More sheet, also at 200 % text', async () => {
+		const word = 'Benachrichtigungseinstellungen';
+		const root = document.documentElement;
+		const fits = (nav: Element) => {
+			for (const size of ['', '200%']) {
+				root.style.fontSize = size;
+				expect(nav.scrollWidth, size).toBe(nav.clientWidth);
+				const { right } = nav.getBoundingClientRect();
+				for (const el of nav.querySelectorAll('a, button, a *'))
+					expect(el.getBoundingClientRect().right, el.textContent!).toBeLessThanOrEqual(right);
+			}
+			root.style.fontSize = '';
+		};
+		try {
+			await page.viewport(768, 800);
+			const screen = await render(ShellStatusHarness, {
+				appName: word,
+				entries: [...ENTRIES, { href: '/notifications', label: word }],
+				status: IDLE
+			});
+			const side = screen.getByRole('navigation', { name: 'Primary' });
+			await expect.element(side.getByRole('link', { name: word }).last()).toBeVisible();
+			fits(side.element());
+			await page.viewport(320, 640);
+			await screen.getByRole('button', { name: 'More' }).click();
+			const more = screen.getByRole('dialog', { name: 'More' });
+			await expect.element(more.getByRole('link', { name: word })).toBeVisible();
+			await settled(more.element());
+			fits(more.element());
+		} finally {
+			root.style.fontSize = '';
+		}
+	});
+});
+
+describe('the side nav in a low window', () => {
+	it('scrolls, and no entry runs into the next one, also at 200 % text', async () => {
+		await page.viewport(1280, 400);
+		document.documentElement.style.fontSize = '200%';
+		try {
+			const label = 'Reports of every place and of every plan that is there';
+			const more = [1, 2, 3].map((n) => ({ href: `/r${n}`, label: `${label} ${n}` }));
+			const screen = await render(ShellHarness, { entries: [...ENTRIES, ...more] });
+			const nav = screen.getByRole('navigation', { name: 'Primary' }).element();
+			const entries = [...nav.querySelectorAll('[data-entry]')];
+			let above = 0;
+			for (const entry of entries) {
+				const { top, bottom } = entry.getBoundingClientRect();
+				expect(top, entry.textContent!).toBeGreaterThanOrEqual(above);
+				expect(
+					entry.querySelector(':scope > span:last-child')!.getBoundingClientRect().height
+				).toBeLessThanOrEqual(bottom - top);
+				above = bottom;
+			}
+		} finally {
+			document.documentElement.style.fontSize = '';
+		}
+	});
+});
+
+describe('AppShell bare (KIT-58)', () => {
+	for (const [width, height] of [
+		[844, 390],
+		[390, 844]
+	]) {
+		it(`at ${width} by ${height} px the frame is gone and back without mounting the page again`, async () => {
+			await page.viewport(width, height);
+			const screen = await render(ShellBareHarness, { entries: ENTRIES });
+			const lap = screen.getByRole('textbox', { name: 'Lap' });
+			await lap.fill('12');
+			const input = lap.element();
+			const primary = screen.getByRole('navigation', { name: 'Primary' });
+			await expect.element(primary).toBeVisible();
+			await expect.element(screen.getByText('Online')).toBeVisible();
+
+			await screen.rerender({ bare: true });
+			await expect.element(primary).not.toBeInTheDocument();
+			await expect.element(screen.getByText('Online')).not.toBeInTheDocument();
+			expect(lap.element()).toBe(input);
+			await expect.element(lap).toHaveValue('12');
+			await expect.element(lap).toHaveFocus();
+			const main = screen.getByRole('main').element();
+			expect(main.getBoundingClientRect().left).toBe(0);
+			// No room kept for a tab bar that is not there.
+			expect(style(main).paddingBottom).toBe('16px');
+			// What stays: the skip link, the toaster and the sheets.
+			await expect
+				.element(screen.getByRole('link', { name: 'Skip to content' }))
+				.toBeInTheDocument();
+			toast('Saved');
+			const saved = page.getByRole('listitem').filter({ hasText: 'Saved' });
+			// It fades in: its contrast counts once it is there.
+			await expect.poll(() => style(saved.element()).opacity).toBe('1');
+			await expectNoAxeViolations();
+
+			await screen.rerender({ bare: false });
+			await expect.element(primary).toBeVisible();
+			expect(lap.element()).toBe(input);
 		});
 	}
 });
@@ -387,6 +647,7 @@ describe('PageHeader', () => {
 
 describe('Toaster', () => {
 	afterEach(() => {
+		vi.unstubAllGlobals();
 		vi.useRealTimers();
 	});
 
@@ -405,6 +666,117 @@ describe('Toaster', () => {
 		expect(style(undo).color).toBe(token('--toast-link'));
 		expect(undo.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 		await expectNoAxeViolations('component');
+	});
+
+	it('is at least 48 px high, with an action or without (KIT-40)', async () => {
+		await render(ToasterHarness);
+		toast('Saved');
+		const item = page.getByRole('listitem').filter({ hasText: 'Saved' });
+		await expect.element(item).toBeVisible();
+		await vi.waitFor(() => expect(item.element().getBoundingClientRect().height).toBe(48));
+		toast.failure('It did not work.');
+		const failed = page.getByRole('listitem').filter({ hasText: 'It did not work.' });
+		await vi.waitFor(() => expect(failed.element().getBoundingClientRect().height).toBe(48));
+	});
+
+	it('a new toast clears the one before, whichever way it is made (KIT-40)', async () => {
+		await render(ToasterHarness);
+		const shown = () => toast.getActiveToasts().length;
+		for (const show of [
+			() => toast('Item added'),
+			() => toast.success('Item saved'),
+			() => toast.failure('It did not work.'),
+			() => toast.message('Item moved'),
+			() => toast.promise(Promise.resolve(), { loading: 'Sending', success: 'Sent' })
+		]) {
+			show();
+			expect(shown()).toBe(1);
+		}
+		const sent = page.getByRole('listitem').filter({ hasText: 'Sent' });
+		await expect.element(sent).toBeVisible();
+		await vi.waitFor(() => expect(page.getByRole('listitem').elements()).toHaveLength(1));
+		// One that is given an id is updated in its place.
+		toast('Sending', { id: 'one' });
+		toast('Sent', { id: 'one' });
+		expect(toast.getActiveToasts().map(({ id, title }) => [id, title])).toEqual([['one', 'Sent']]);
+	});
+
+	describe('while a toast leaves (200 ms, held here), what lies there can be tapped', () => {
+		/** A button from the toast's place down to the edge of the window, as a row or the tab bar lies there. */
+		async function under() {
+			await page.viewport(390, 844);
+			await render(ToasterHarness);
+			const tapped = vi.fn();
+			const button = document.createElement('button');
+			button.textContent = 'Under it';
+			button.style.cssText = 'position: fixed; inset: auto 0 0; height: 132px';
+			button.onclick = tapped;
+			document.querySelector('main')!.append(button);
+			// svelte-sonner takes a toast out of the page 200 ms after it has left: never, here.
+			const later = window.setTimeout;
+			vi.stubGlobal('setTimeout', (...args: Parameters<typeof later>) =>
+				args[1] === 200 ? 0 : later(...args)
+			);
+			return { tapped, button };
+		}
+		const toastOf = (text: string) => page.getByRole('listitem').filter({ hasText: text });
+
+		it('once another took its place', async () => {
+			const { tapped, button } = await under();
+			toast('User disabled');
+			await expect.poll(() => toastOf('User disabled').query()).not.toBeNull();
+			toast('User enabled');
+			await expect.poll(() => toastOf('User enabled').query()).not.toBeNull();
+			expect(toastOf('User disabled').element().getAttribute('data-removed')).toBe('true');
+			// 60 px up: below the toast in view, inside the one that leaves.
+			await userEvent.click(button, { position: { x: 195, y: 72 } });
+			expect(tapped).toHaveBeenCalledOnce();
+		});
+
+		it('once its time is over, but its Undo still counts', async () => {
+			const { tapped, button } = await under();
+			const undone = vi.fn();
+			toast('User disabled', { action: { label: 'Undo', onClick: undone } });
+			await expect.poll(() => toastOf('User disabled').query()).not.toBeNull();
+			toast.dismiss();
+			await expect
+				.poll(() => toastOf('User disabled').element().getAttribute('data-removed'))
+				.toBe('true');
+			await userEvent.click(button, { position: { x: 100, y: 72 } });
+			expect(tapped).toHaveBeenCalledOnce();
+			await userEvent.click(toastOf('User disabled').getByRole('button', { name: 'Undo' }));
+			expect(undone).toHaveBeenCalledOnce();
+			expect(tapped).toHaveBeenCalledOnce();
+		});
+	});
+
+	// KIT-62: over the page's column, not across the edge of the side nav.
+	it('from 768 px a toast stands in the middle of the main column, and of the window over a sheet', async () => {
+		const middle = async (text = 'Saved') => {
+			const item = page.getByRole('listitem').filter({ hasText: text });
+			await expect.element(item).toBeVisible();
+			const { left, right } = item.element().getBoundingClientRect();
+			return (left + right) / 2;
+		};
+		await page.viewport(768, 1024);
+		const screen = await render(ShellHarness, { entries: ENTRIES });
+		toast('Saved');
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo((225 + 768) / 2, 0));
+		await page.viewport(1280, 800);
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo((225 + 1280) / 2, 0));
+		await screen.getByRole('button', { name: 'Change theme' }).click();
+		await expect.element(page.getByRole('dialog', { name: 'Change theme' })).toBeVisible();
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo(640, 0));
+		await userEvent.keyboard('{Escape}');
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo((225 + 1280) / 2, 0));
+		await page.viewport(390, 844);
+		await vi.waitFor(async () => expect(await middle()).toBeCloseTo(195, 0));
+		await screen.unmount();
+
+		await page.viewport(844, 390);
+		await render(ShellBareHarness, { entries: ENTRIES, bare: true });
+		toast('Lap 12');
+		await vi.waitFor(async () => expect(await middle('Lap 12')).toBeCloseTo(422, 0));
 	});
 
 	it('a toast is polite and leaves after 6 s', async () => {

@@ -27,6 +27,17 @@ test('a section visible to people with a role is drawn for them, with its own ac
 	await expect(page.getByText('Pinged')).toBeVisible();
 });
 
+test("a section stands right from 1280 px, and left with column 'main'", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await signIn(page, person);
+	await page.goto('/account');
+	const x = async (title: string) =>
+		(await page.getByText(title, { exact: true }).first().boundingBox())!.x;
+	const left = await x('Change password');
+	expect(await x('With a role')).toBe(left);
+	expect(await x('Nickname')).toBeGreaterThan(left + 448);
+});
+
 test('a person the section is hidden from does not see it, and its action answers 404', async ({ page }) => {
 	await signIn(page, member);
 	await page.goto('/account');

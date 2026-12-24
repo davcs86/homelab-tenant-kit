@@ -1,0 +1,1 @@
+../../tenant-kit-ui/src/lib/sentences.ts

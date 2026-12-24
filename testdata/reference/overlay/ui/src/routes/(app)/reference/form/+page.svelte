@@ -5,6 +5,7 @@
 		Button,
 		Checkbox,
 		Field,
+		FormActions,
 		FormCancel,
 		FormErrorSummary,
 		FormFrame,
@@ -38,7 +39,7 @@
 		use:enhance={() =>
 			({ update }) =>
 				update({ reset: false })}
-		class="flex flex-col gap-3.5 xl:grid xl:grid-cols-[448px_448px] xl:grid-rows-[auto_1fr] xl:gap-x-6 xl:gap-y-4.5"
+		class="flex flex-col gap-3.5 xl:grid xl:grid-cols-[repeat(2,minmax(0,448px))] xl:grid-rows-[auto_1fr] xl:gap-x-6 xl:gap-y-4.5"
 	>
 		{#if summary.length > 0}
 			<FormErrorSummary errors={summary} class="xl:col-span-2" />
@@ -55,9 +56,9 @@
 					<Input {...control} name="title" autocomplete="off" value={values?.title ?? ''} />
 				{/snippet}
 			</Field>
-			<Field id="field-starts" label="Starts" hint="As YYYY-MM-DD" error={errors.starts}>
+			<Field id="field-starts" label="Starts" error={errors.starts}>
 				{#snippet children(control)}
-					<Input {...control} name="starts" autocomplete="off" value={values?.starts ?? ''} />
+					<Input {...control} type="date" name="starts" value={values?.starts ?? ''} />
 				{/snippet}
 			</Field>
 		</fieldset>
@@ -75,9 +76,9 @@
 				{/snippet}
 			</Field>
 		</fieldset>
-		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2 xl:self-start">
+		<FormActions class="xl:self-start">
 			<Button type="submit" size="lg">Save</Button>
 			<FormCancel href="/reference/records" />
-		</div>
+		</FormActions>
 	</form>
 </FormFrame>

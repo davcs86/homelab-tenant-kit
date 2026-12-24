@@ -73,6 +73,6 @@ export function read(form: FormData): { item: Omit<Item, 'id'>; errors: Record<s
 	const errors: Record<string, string> = {};
 	if (!item.name) errors.name = 'Enter a name';
 	if (!KINDS.includes(item.kind as (typeof KINDS)[number])) errors.kind = 'Choose a kind';
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(item.due)) errors.due = 'Enter a date as YYYY-MM-DD';
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(item.due)) errors.due = 'Enter a date';
 	return { item, errors };
 }

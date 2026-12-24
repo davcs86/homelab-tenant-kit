@@ -8,6 +8,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { uploadSize } from '../src/lib/offline/entries';
 import { readPersistAnswer } from '../src/lib/offline/identity';
+import { internals } from '../src/lib/offline/store';
 import {
 	OfflineError,
 	openStore,
@@ -366,7 +367,10 @@ describe('storage failures', () => {
 		const spy = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
 			throw new DOMException('denied', 'SecurityError');
 		});
-		await expect(open(freshApp())).rejects.toMatchObject({ code: 'storage_unavailable' });
+		await expect(open(freshApp())).rejects.toMatchObject({
+			code: 'storage_unavailable',
+			reason: 'blocked'
+		});
 		spy.mockImplementation(() => {
 			const req = {} as IDBOpenDBRequest;
 			setTimeout(() => {
@@ -375,7 +379,10 @@ describe('storage failures', () => {
 			});
 			return req;
 		});
-		await expect(open(freshApp())).rejects.toMatchObject({ code: 'storage_unavailable' });
+		await expect(open(freshApp())).rejects.toMatchObject({
+			code: 'storage_unavailable',
+			reason: 'blocked'
+		});
 	});
 
 	it('rejects a write aborted by QuotaExceededError with storage_unavailable and stores nothing', async () => {
@@ -401,10 +408,40 @@ describe('storage failures', () => {
 			})
 			.catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(OfflineError);
-		expect(err).toMatchObject({ code: 'storage_unavailable' });
+		expect(err).toMatchObject({ code: 'storage_unavailable', reason: 'full' });
 		vi.restoreAllMocks();
 		expect(await store.list('notes')).toEqual([]);
 		expect(await store.entries()).toEqual([]);
+	});
+
+	it('says why a store that worked stopped: a newer version, a sign-out, or the browser (KIT-52)', async () => {
+		const settle = (request: IDBOpenDBRequest) =>
+			new Promise<void>((resolve, reject) => {
+				request.onsuccess = () => {
+					// Deleting a database gives none back.
+					(request.result as IDBDatabase | undefined)?.close();
+					resolve();
+				};
+				request.onerror = () => reject(request.error);
+			});
+		const ends: [string, (name: string) => Promise<void> | void][] = [
+			['updated', (name) => settle(indexedDB.open(name, 2))],
+			['signed_out', (name) => settle(indexedDB.deleteDatabase(name))]
+		];
+		for (const [reason, end] of ends) {
+			const app = freshApp();
+			const store = await track(open(app));
+			await end(`tk:${app}:u:u1`);
+			for (const use of [
+				() => store.write((tx) => tx.put('notes', { id: 'a' })),
+				() => store.read('notes', 'a'),
+				() => store.entries()
+			])
+				await expect(use(), reason).rejects.toMatchObject({ code: 'storage_unavailable', reason });
+		}
+		const dropped = await track(open(freshApp()));
+		internals(dropped).db.close();
+		await expect(dropped.list('notes')).rejects.toMatchObject({ reason: 'blocked' });
 	});
 });
 

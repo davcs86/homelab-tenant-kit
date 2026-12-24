@@ -67,15 +67,12 @@
 	let toggles = $state<string[]>(['read']);
 
 	function toastWithUndo() {
-		toast.dismiss();
-		toast('Item archived.', { action: { label: 'Undo', onClick: () => {} } });
+		toast('Item archived', { action: { label: 'Undo', onClick: () => {} } });
 	}
 	function plainToast() {
-		toast.dismiss();
-		toast('Item saved.');
+		toast('Item saved');
 	}
 	function failureToast() {
-		toast.dismiss();
 		toast.failure("No connection, so this wasn't saved. Try again when you're back online.", {
 			retry: () => {}
 		});
@@ -407,8 +404,8 @@
 							<AlertDialog.Description>It cannot be brought back.</AlertDialog.Description>
 						</AlertDialog.Header>
 						<AlertDialog.Footer>
-							<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 							<AlertDialog.Action variant="destructive">Delete item</AlertDialog.Action>
+							<AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
 						</AlertDialog.Footer>
 					</AlertDialog.Content>
 				</AlertDialog.Root>

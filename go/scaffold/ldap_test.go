@@ -183,7 +183,7 @@ func TestLDAPTenantsRender(t *testing.T) {
 				t.Error("no scripts/directory.sh starting the pinned directory image")
 			}
 			if login := files["ui/src/routes/login/+page.server.ts"]; slices.Contains(cfg.Parts, "ui") &&
-				!strings.Contains(string(login), "Sign-in is unavailable right now, try again later") {
+				!strings.Contains(string(login), "err.status === 503 || err.status === 504\n\t\t\t\t\t\t? SENTENCES.serverError") {
 				t.Error("the login page has no answer for an unavailable directory")
 			}
 			var m struct {

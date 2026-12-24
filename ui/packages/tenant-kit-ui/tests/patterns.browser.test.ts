@@ -1,12 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import type { ActionResult, SubmitFunction } from '$app/forms';
 import {
 	MIN_PASSWORD_LENGTH,
+	SENTENCES,
 	SetPasswordForm,
 	SsoSection,
 	drawerRoutes,
 	failedSave,
+	passwordProblem,
+	passwordProblems,
 	toast
 } from '../src/lib/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
@@ -18,25 +21,35 @@ import SavedAsHarness from './fixtures/SavedAsHarness.svelte';
 import { saved } from './fixtures/saved-options.js';
 import UndoAlertHarness from './fixtures/UndoAlertHarness.svelte';
 import ThemeSheetHarness from './fixtures/ThemeSheetHarness.svelte';
+import PageUnderSheetHarness from './fixtures/PageUnderSheetHarness.svelte';
 import NewUserPage from './fixtures/routes/(app)/users/new/+page.svelte';
-import { renderInMain } from './render.js';
+import { closeAnyDrawer, renderInMain } from './render.js';
 
 const OFFLINE = "No connection, so this wasn't saved. Try again when you're back online.";
 const SERVER_ERROR =
 	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
 
-const style = (el: Element) => getComputedStyle(el);
+const SERVER_FAILED = {
+	type: 'error',
+	status: 500,
+	error: { message: 'Internal Error' }
+} as ActionResult;
 
-/** Leaves no sheet's history entry behind: Back closes an open drawer, as it does in the browser. */
-async function closeAnyDrawer(): Promise<void> {
-	if (!appPage.state.drawer) return;
-	history.back();
-	await vi.waitFor(() => expect(appPage.state.drawer).toBeUndefined());
-}
+// As enhance reports a request that failed: a 500 without a status of its own.
+const NO_REQUEST = {
+	type: 'error',
+	error: { status: 500, message: 'Internal Error' }
+} as ActionResult;
+
+/** What a page's data answer: loadAgain asks for them before it loads the page. */
+const LOADED = () => Response.json({ type: 'data', nodes: [] });
+
+const style = (el: Element) => getComputedStyle(el);
 
 beforeEach(() => {
 	kit.reset();
 	toast.dismiss();
+	vi.stubGlobal('fetch', async () => LOADED());
 });
 afterEach(closeAnyDrawer);
 
@@ -216,6 +229,60 @@ describe('DrawerHost and FormSheet', () => {
 		expect(appPage.state.drawer).toBeUndefined();
 	});
 
+	it('a sheet that cannot open keeps the page and says so, with Try again (KIT-34)', async () => {
+		const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+		onTestFinished(() => online.mockRestore());
+		const screen = await renderInMain(DrawerHarness, {});
+		const link = screen.getByRole('link', { name: 'Add user' });
+		const said = (sentence: string) => page.getByRole('alert').filter({ hasText: sentence });
+		kit.preload = () => ({ type: 'error', status: 500, error: { message: 'Internal Error' } });
+		await link.click();
+		await expect.element(said(SENTENCES.serverError)).toBeVisible();
+		online.mockReturnValue(false);
+		await link.click();
+		await expect.element(said(SENTENCES.offline)).toBeVisible();
+		await expect.element(said(SENTENCES.serverError)).not.toBeInTheDocument();
+		expect(kit.gotos).toEqual([]);
+		expect(appPage.state.drawer).toBeUndefined();
+
+		// Try again opens the sheet, and Escape gives the focus back to the link.
+		kit.preload = () => ({ type: 'loaded', status: 200, data: { team: 'Ops' } });
+		await page.getByRole('button', { name: 'Try again' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await expect.element(sheet.getByText('Team Ops')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(link).toHaveFocus();
+	});
+
+	it('a page that is gone or forbidden is visited, and so is one of a newer version of the app (KIT-34)', async () => {
+		const screen = await renderInMain(DrawerHarness, {});
+		const link = screen.getByRole('link', { name: 'Add user' });
+		for (const status of [403, 404]) {
+			kit.preload = () => ({ type: 'error', status, error: { message: 'No' } });
+			await link.click();
+		}
+		await vi.waitFor(() => expect(kit.gotos).toEqual(['/users/new', '/users/new']));
+		// Its files are gone after a deploy, so trying again could never open it.
+		kit.updated = true;
+		kit.preload = () => ({ type: 'error', status: 500, error: { message: 'Internal Error' } });
+		await link.click();
+		await vi.waitFor(() => expect(kit.gotos).toHaveLength(3));
+		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('savedAs on a page toasts the message after the redirect, and not after a refusal (KIT-34)', async () => {
+		const screen = await renderInMain(FormPageHarness, {});
+		kit.result = { type: 'failure', status: 400, data: { message: 'Taken' }, location: '/' };
+		await screen.getByRole('button', { name: 'Add user' }).click();
+		await vi.waitFor(() => expect(appPage.form).toEqual({ message: 'Taken' }));
+		await expect.element(page.getByText('User added')).not.toBeInTheDocument();
+		kit.result = { type: 'redirect', status: 303, location: '/users' };
+		await screen.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(page.getByText('User added')).toBeVisible();
+		expect(kit.gotos).toEqual(['/users']);
+	});
+
 	it('savedAs closes the sheet, refreshes the page and toasts the message', async () => {
 		kit.result = { type: 'redirect', status: 303, location: '/users' };
 		const screen = await renderInMain(DrawerHarness, {});
@@ -227,7 +294,7 @@ describe('DrawerHost and FormSheet', () => {
 		await expect.element(page.getByText('User added')).toBeVisible();
 		expect(kit.submissions).toEqual([{ username: 'ada', note: '' }]);
 		expect(appPage.state.drawer).toBeUndefined();
-		expect(kit.refreshes).toBe(1);
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
 	});
 
 	// Kit v1.4.2: a 404 is the record gone (deleted elsewhere under an open form); retrying cannot help, so the page
@@ -245,22 +312,72 @@ describe('DrawerHost and FormSheet', () => {
 			.not.toBeInTheDocument();
 	});
 
-	it('without a sheet, a 404 renders the error page and a 500 toasts failedSave', async () => {
+	it('without a sheet, a 404 renders the error page and a 500 is an alert above the form that stays (KIT-38)', async () => {
 		const screen = await renderInMain(FormPageHarness, {});
+		const name = screen.getByRole('textbox', { name: 'Username' });
+		const save = screen.getByRole('button', { name: 'Add user' });
+		await name.fill('ada');
 		kit.result = { type: 'error', status: 404, error: { message: 'Not Found' } } as ActionResult;
-		await screen.getByRole('button', { name: 'Add user' }).click();
+		await save.click();
 		await vi.waitFor(() => expect(kit.errors).toEqual([404]));
 		await expect
 			.element(page.getByText("Couldn't save.", { exact: false }))
 			.not.toBeInTheDocument();
-		kit.result = {
-			type: 'error',
-			status: 500,
-			error: { message: 'Internal Error' }
-		} as ActionResult;
-		await screen.getByRole('button', { name: 'Add user' }).click();
-		await expect.element(page.getByText(`Couldn't save. ${SERVER_ERROR}`)).toBeVisible();
+		kit.result = SERVER_FAILED;
+		await save.click();
+		const alert = screen.getByRole('alert');
+		await expect.element(alert).toHaveTextContent(`Couldn't save. ${SERVER_ERROR}`);
+		expect(document.querySelector('[data-sonner-toast]')).toBeNull();
+		const form = save.element().closest('form')!;
+		expect(
+			alert.element().compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		await expect.element(name).toHaveValue('ada');
 		expect(kit.errors).toEqual([404]);
+		await expectNoAxeViolations();
+
+		// It goes at the next submit, before the answer.
+		let answer!: () => void;
+		kit.held = new Promise((resolve) => (answer = resolve));
+		await save.click();
+		await expect.element(alert).not.toBeInTheDocument();
+		answer();
+		await expect.element(alert).toBeVisible();
+	});
+
+	it('a page tells its own failures again once a sheet over it has closed (KIT-38)', async () => {
+		const screen = await renderInMain(PageUnderSheetHarness, {});
+		kit.result = SERVER_FAILED;
+		await screen.getByRole('link', { name: 'Add item' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add item' });
+		await sheet.getByRole('button', { name: 'Add item' }).click();
+		await expect.element(sheet.getByRole('alert')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+		await screen.getByRole('button', { name: 'Add user' }).click();
+		await expect
+			.element(screen.getByRole('alert'))
+			.toHaveTextContent(`Couldn't save. ${SERVER_ERROR}`);
+	});
+
+	it('a failure of a sheet that was closed meanwhile is not told on the form under it (KIT-38)', async () => {
+		const screen = await renderInMain(PageUnderSheetHarness, {});
+		kit.result = SERVER_FAILED;
+		let answer!: () => void;
+		kit.held = new Promise((resolve) => (answer = resolve));
+		await screen.getByRole('link', { name: 'Add item' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add item' });
+		await sheet.getByRole('button', { name: 'Add item' }).click();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		answer();
+		const failed = page.getByRole('listitem').filter({ hasText: "Couldn't save." });
+		await expect.element(failed).toBeVisible();
+		expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
+		expect(document.querySelector('[data-sonner-toast] [role="alert"]')).not.toBeNull();
+		// The alert is the one region that reads the words, not the toast around it as well.
+		await expect.element(failed).toHaveAttribute('aria-live', 'off');
 	});
 
 	describe('savedAs options (kit v1.4.2)', () => {
@@ -268,6 +385,13 @@ describe('DrawerHost and FormSheet', () => {
 			saved.options = 'Item added';
 			vi.unstubAllGlobals();
 		});
+
+		/** Answers a page's data, and the actions as `action` does. */
+		function answers(action: (url: string, init: RequestInit) => Response | Promise<Response>) {
+			vi.stubGlobal('fetch', async (url: string, init: RequestInit) =>
+				init === undefined ? LOADED() : action(url, init)
+			);
+		}
 
 		async function save(options: typeof saved.options) {
 			saved.options = options;
@@ -284,7 +408,7 @@ describe('DrawerHost and FormSheet', () => {
 			const sheet = await save({ message: 'Item added', after: 'close' });
 			await expect.element(sheet).not.toBeInTheDocument();
 			await expect.element(page.getByText('Item added')).toBeVisible();
-			expect(kit.refreshes).toBe(1);
+			await vi.waitFor(() => expect(kit.refreshes).toBe(1));
 			expect(kit.gotos).toEqual([]);
 		});
 
@@ -299,12 +423,17 @@ describe('DrawerHost and FormSheet', () => {
 
 		it("after: 'stay' keeps the sheet open with the form reset, for the next one", async () => {
 			kit.result = { type: 'success', status: 200, data: {}, location: '/' };
+			answers(() => new Response());
 			const sheet = await save({ message: 'Item added', after: 'stay' });
 			await expect.element(page.getByText('Item added')).toBeVisible();
 			await expect.element(sheet).toBeVisible();
 			await expect.element(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('');
 			expect(appPage.state.drawer).toBeDefined();
-			expect(kit.refreshes).toBe(1);
+			// The page under it loads when the sheet closes, so what is being typed stays (KIT-67).
+			expect(kit.refreshes).toBe(0);
+			await userEvent.keyboard('{Escape}');
+			await expect.element(sheet).not.toBeInTheDocument();
+			await vi.waitFor(() => expect(kit.refreshes).toBe(1));
 		});
 
 		it('inPlace saves without refreshing the page under the sheet', async () => {
@@ -322,7 +451,7 @@ describe('DrawerHost and FormSheet', () => {
 				body: Record<string, FormDataEntryValue>;
 				action: string | null;
 			}[] = [];
-			vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+			answers((url, init) => {
 				posts.push({
 					url,
 					body: Object.fromEntries(init.body as FormData),
@@ -335,26 +464,82 @@ describe('DrawerHost and FormSheet', () => {
 			await page.getByRole('button', { name: 'Undo' }).click();
 			await expect.element(page.getByText('Undone')).toBeVisible();
 			expect(posts).toEqual([{ url: '?/remove', body: { id: 'i-7' }, action: 'true' }]);
-			expect(kit.refreshes).toBe(2);
+			await vi.waitFor(() => expect(kit.refreshes).toBe(2));
 		});
 
-		it('an undo the server refuses says so, and the save stands', async () => {
+		it('a failed undo says so, and Try again posts it again (KIT-38)', async () => {
 			kit.result = { type: 'redirect', status: 303, location: '/items' };
-			vi.stubGlobal(
-				'fetch',
-				async () => new Response(JSON.stringify({ type: 'error', status: 500 }), { status: 500 })
+			let status = 500;
+			answers(() =>
+				Response.json(
+					status === 200 ? { type: 'success', status } : { type: 'error', error: { status } },
+					{ status }
+				)
 			);
 			await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
 			await page.getByRole('button', { name: 'Undo' }).click();
-			await expect.element(page.getByText(`Couldn't save. ${SERVER_ERROR}`)).toBeVisible();
+			const failed = page.getByRole('alert').filter({ hasText: SERVER_ERROR });
+			await expect.element(failed).toBeVisible();
+			await expect.element(failed).toHaveTextContent(`Couldn't save. ${SERVER_ERROR} Try again`);
 			expect(kit.refreshes).toBe(1);
+			status = 200;
+			await failed.getByRole('button', { name: 'Try again' }).click();
+			await expect.element(page.getByText('Undone')).toBeVisible();
+			await expect.element(failed).not.toBeInTheDocument();
+			await vi.waitFor(() => expect(kit.refreshes).toBe(2));
 		});
+
+		it('two taps on Undo, or on Try again, post once', async () => {
+			kit.result = { type: 'redirect', status: 303, location: '/items' };
+			let posts = 0;
+			let status = 500;
+			answers(() => {
+				posts += 1;
+				return Response.json(
+					status === 200 ? { type: 'success', status } : { type: 'error', error: { status } },
+					{ status }
+				);
+			});
+			await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
+			await page.getByRole('button', { name: 'Undo' }).dblClick();
+			const again = page.getByRole('alert').getByRole('button', { name: 'Try again' });
+			await expect.element(again).toBeVisible();
+			expect(posts).toBe(1);
+			status = 200;
+			await again.dblClick();
+			await expect.element(page.getByText('Undone')).toBeVisible();
+			expect(posts).toBe(2);
+		});
+
+		it('a refused undo has no form to open again', async () => {
+			kit.result = { type: 'redirect', status: 303, location: '/items' };
+			answers(() => Response.json({ type: 'failure', status: 409 }, { status: 409 }));
+			await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect.element(page.getByText(`Couldn't save. ${SERVER_ERROR}`)).toBeVisible();
+		});
+
+		for (const [what, lost] of [
+			['no answer', () => Promise.reject(new TypeError('Failed to fetch'))],
+			['a proxy answered', async () => new Response('<h1>Bad Gateway</h1>', { status: 502 })],
+			['the time limit', async () => Response.json({ type: 'failure' }, { status: 504 })]
+		] as [string, () => Promise<Response>][])
+			it(`an undo without an answer (${what}) cannot be tried again, and the list loads (KIT-67)`, async () => {
+				kit.result = { type: 'redirect', status: 303, location: '/items' };
+				answers(lost);
+				await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
+				await page.getByRole('button', { name: 'Undo' }).click();
+				const failed = page.getByRole('alert');
+				await expect.element(failed).toHaveTextContent(SENTENCES.noAnswer);
+				expect(failed.element().querySelector('button, a')).toBeNull();
+				await vi.waitFor(() => expect(kit.refreshes).toBe(2));
+			});
 
 		// Kit v1.4.2: the open sheet's modal turns pointer events off on the page; the toasts keep theirs.
 		it("a toast's Undo is clickable while a sheet is open, and the page behind it is not", async () => {
 			kit.result = { type: 'success', status: 200, data: {}, location: '/' };
 			const posts: string[] = [];
-			vi.stubGlobal('fetch', async (url: string) => {
+			answers((url) => {
 				posts.push(url);
 				return new Response(JSON.stringify({ type: 'success', status: 200 }));
 			});
@@ -419,20 +604,32 @@ describe('DrawerHost and FormSheet', () => {
 		expect(kit.refreshes).toBe(0);
 	});
 
+	it('a refusal stays in a sheet that was opened with a query (KIT-65)', async () => {
+		kit.result = {
+			type: 'failure',
+			status: 400,
+			data: { message: 'Taken' },
+			location: '/users/new'
+		};
+		const screen = await renderInMain(DrawerHarness, { href: '/users/new?team=2' });
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await sheet.getByRole('textbox', { name: 'Username' }).fill('ada');
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(sheet.getByText('Answer: Taken')).toBeVisible();
+		await expect.element(sheet.getByRole('textbox', { name: 'Username' })).toHaveValue('ada');
+		expect(kit.gotos).toEqual([]);
+	});
+
 	for (const [cause, online, result, reason] of [
-		['offline', false, { type: 'error', error: { message: 'Internal Error' } }, OFFLINE],
+		['offline', false, NO_REQUEST, `Couldn't save. ${OFFLINE}`],
 		[
 			'a server error',
 			true,
 			{ type: 'error', status: 500, error: { message: 'Internal Error' }, location: '/' },
-			SERVER_ERROR
+			`Couldn't save. ${SERVER_ERROR}`
 		],
-		[
-			'an unreachable server',
-			true,
-			{ type: 'error', error: { message: 'Internal Error' } },
-			SERVER_ERROR
-		]
+		['an unreachable server', true, NO_REQUEST, SENTENCES.noAnswer]
 	] as [string, boolean, ActionResult, string][]) {
 		it(`a save that fails (${cause}) keeps the sheet open with every value and says why`, async () => {
 			vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
@@ -444,7 +641,7 @@ describe('DrawerHost and FormSheet', () => {
 			await sheet.getByRole('textbox', { name: 'Note' }).fill('on call');
 			await sheet.getByRole('button', { name: 'Add user' }).click();
 			const alert = sheet.getByRole('alert');
-			await expect.element(alert).toHaveTextContent(`Couldn't save. ${reason}`);
+			await expect.element(alert).toHaveTextContent(reason);
 			await expect.element(sheet).toBeVisible();
 			await expect.element(sheet.getByRole('textbox', { name: 'Username' })).toHaveValue('ada');
 			await expect.element(sheet.getByRole('textbox', { name: 'Note' })).toHaveValue('on call');
@@ -458,6 +655,21 @@ describe('DrawerHost and FormSheet', () => {
 			await vi.waitFor(() => expect(kit.refreshes).toBe(1));
 		});
 	}
+
+	it('a new refusal clears the older "Couldn\'t save" alert (KIT-50)', async () => {
+		kit.result = SERVER_FAILED;
+		const screen = await renderInMain(DrawerHarness, {});
+		await screen.getByRole('link', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await expect
+			.element(sheet.getByRole('alert'))
+			.toHaveTextContent(`Couldn't save. ${SERVER_ERROR}`);
+		kit.result = { type: 'failure', status: 400, data: { message: 'Taken' }, location: '/' };
+		await sheet.getByRole('button', { name: 'Add user' }).click();
+		await expect.element(sheet.getByText('Answer: Taken')).toBeVisible();
+		await expect.element(sheet.getByRole('alert')).not.toBeInTheDocument();
+	});
 
 	it('a sheet opens without the answer to a submission made before it', async () => {
 		kit.result = { type: 'failure', status: 400, data: { message: 'Taken' }, location: '/' };
@@ -542,6 +754,10 @@ describe('ThemeSheet', () => {
 		const sheet = page.getByRole('dialog', { name: 'Change theme' });
 		await expect.element(sheet).toBeVisible();
 		await expect.element(sheet.getByRole('group', { name: 'Theme' })).toBeVisible();
+		// The sheet's title says it; the legend only names the group.
+		expect(sheet.getByText('Theme', { exact: true }).element().getBoundingClientRect().width).toBe(
+			1
+		);
 		await expect.element(sheet.getByRole('radio', { name: 'Light' })).toBeChecked();
 		for (const [name, description] of [
 			['Light', 'Bright background.'],
@@ -585,6 +801,31 @@ describe('ThemeSheet', () => {
 	});
 });
 
+describe('passwordProblems', () => {
+	it('refuses what the API would refuse as too long: 1024 bytes are the most', () => {
+		for (const most of ['a'.repeat(1024), 'é'.repeat(512)]) {
+			expect(passwordProblems(most, most)).toEqual([]);
+			expect(passwordProblems(`${most}a`, `${most}a`)).toEqual([
+				{ field: 'password', message: 'Use a shorter password' }
+			]);
+		}
+	});
+
+	it('names every problem, the first being that of passwordProblem', () => {
+		const long = 'p'.repeat(16);
+		expect(passwordProblems(long, long)).toEqual([]);
+		expect(passwordProblems('', '')).toEqual([
+			{ field: 'password', message: 'Use at least 16 characters' }
+		]);
+		expect(passwordProblems('abc', 'abd', 4)).toEqual([
+			{ field: 'password', message: 'Use at least 4 characters' },
+			{ field: 'confirm', message: 'The passwords do not match' }
+		]);
+		expect(passwordProblem('abc', 'abd', 4)).toEqual(passwordProblems('abc', 'abd', 4)[0]);
+		expect(passwordProblem(long, long)).toBeNull();
+	});
+});
+
 describe('SetPasswordForm', () => {
 	const chars = (n: number) => 'p'.repeat(n);
 
@@ -603,13 +844,18 @@ describe('SetPasswordForm', () => {
 		expect(form.method).toBe('post');
 		expect(form.getAttribute('action')).toBe('/account?/password');
 		const next = screen.getByLabelText('New password');
-		const confirm = screen.getByLabelText('Confirm password');
+		const confirm = screen.getByLabelText('Repeat the password');
 		await expect.element(next).toHaveAccessibleDescription('At least 16 characters');
 		const save = screen.getByRole('button', { name: 'Set password' });
 
 		await save.click();
 		await expect.element(next).toHaveAttribute('aria-invalid', 'true');
-		await expect.element(next).toHaveAccessibleDescription(/Use at least 16 characters/);
+		// The message says the rule of the hint, which steps aside for it (KIT-43).
+		await expect.element(next).toHaveAccessibleDescription('Use at least 16 characters');
+		await expect.element(next).toHaveFocus();
+		await expect
+			.element(screen.getByRole('alert', { name: 'Check the fields with a message.' }))
+			.toBeVisible();
 
 		await next.fill(chars(15));
 		await confirm.fill(chars(15));
@@ -623,6 +869,8 @@ describe('SetPasswordForm', () => {
 		await expect.element(next).not.toHaveAttribute('aria-invalid');
 		await expect.element(confirm).toHaveAttribute('aria-invalid', 'true');
 		await expect.element(confirm).toHaveAccessibleDescription('The passwords do not match');
+		await expect.element(confirm).toHaveFocus();
+		await expect.element(next).toHaveAccessibleDescription('At least 16 characters');
 		expect(submit).not.toHaveBeenCalled();
 		await expectNoAxeViolations('component');
 
@@ -636,13 +884,42 @@ describe('SetPasswordForm', () => {
 		await expect.element(confirm).not.toHaveAttribute('aria-invalid');
 	});
 
+	it('shows every message at once, and focuses the first refused field (KIT-22)', async () => {
+		const screen = await renderInMain(SetPasswordForm, { action: '?/password' });
+		await screen.getByLabelText('New password').fill(chars(4));
+		await screen.getByLabelText('Repeat the password').fill(chars(5));
+		await screen.getByRole('button', { name: 'Set password' }).click();
+		const links = screen.getByRole('alert').getByRole('link');
+		await expect.element(links.nth(0)).toHaveTextContent('Use at least 16 characters');
+		await expect.element(links.nth(1)).toHaveTextContent('The passwords do not match');
+		await expect.element(screen.getByLabelText('New password')).toHaveFocus();
+		await links.nth(1).click();
+		await expect.element(screen.getByLabelText('Repeat the password')).toHaveFocus();
+	});
+
+	it('takes its footer: the submit label and Cancel, two buttons of 56 px side by side (KIT-21)', async () => {
+		const screen = await renderInMain(SetPasswordForm, {
+			action: '?/password',
+			labels: { submit: 'Reset password' },
+			cancel: '/admin/users'
+		});
+		const reset = screen.getByRole('button', { name: 'Reset password' }).element();
+		const cancel = screen.getByRole('link', { name: 'Cancel' }).element();
+		expect(cancel.getAttribute('href')).toBe('/admin/users');
+		expect(style(reset).height).toBe('56px');
+		const [a, b] = [reset.getBoundingClientRect(), cancel.getBoundingClientRect()];
+		expect(b.top).toBe(a.top);
+		expect(b.width).toBe(a.width);
+		expect(b.height).toBe(56);
+	});
+
 	it('counts characters, not UTF-16 units, as the API does', async () => {
 		const submit = vi.fn<SubmitFunction>();
 		const screen = await renderInMain(SetPasswordForm, { action: '?/password', enhance: submit });
 		// Eight emoji are sixteen UTF-16 units but eight characters.
 		const short = '\u{1F510}'.repeat(8);
 		await screen.getByLabelText('New password').fill(short);
-		await screen.getByLabelText('Confirm password').fill(short);
+		await screen.getByLabelText('Repeat the password').fill(short);
 		await screen.getByRole('button', { name: 'Set password' }).click();
 		await expect
 			.element(screen.getByLabelText('New password'))
@@ -678,6 +955,26 @@ describe('SetPasswordForm', () => {
 		}
 	});
 
+	it("shows the server's refusal of each field, until the next submit has its own", async () => {
+		const screen = await renderInMain(SetPasswordForm, {
+			action: '?/password',
+			errors: passwordProblems('short', 'other'),
+			enhance: vi.fn<SubmitFunction>()
+		});
+		const [next, confirm] = [
+			screen.getByLabelText('New password'),
+			screen.getByLabelText('Repeat the password')
+		];
+		await expect.element(next).toHaveAccessibleDescription('Use at least 16 characters');
+		await expect.element(confirm).toHaveAccessibleDescription('The passwords do not match');
+		expect(screen.getByRole('alert').getByRole('link').elements()).toHaveLength(2);
+		await next.fill(chars(16));
+		await confirm.fill('other');
+		await screen.getByRole('button', { name: 'Set password' }).click();
+		await expect.element(next).toHaveAccessibleDescription('At least 16 characters');
+		await expect.element(confirm).toHaveAccessibleDescription('The passwords do not match');
+	});
+
 	it('shows a server error and a busy state', async () => {
 		const screen = await renderInMain(SetPasswordForm, {
 			action: '?/password',
@@ -710,8 +1007,8 @@ describe('SsoSection', () => {
 			.toBeDisabled();
 		await screen.rerender({ ssoLinkBusy: false, ssoLinked: true });
 		await expect
-			.element(screen.getByRole('status'))
-			.toHaveTextContent('Your account is linked to single sign-on.');
+			.element(screen.getByText('This account is linked to single sign-on.'))
+			.toBeVisible();
 		await screen.rerender({ ssoLinked: false, ssoLinkError: 'This account is already linked.' });
 		await expect
 			.element(screen.getByRole('alert'))

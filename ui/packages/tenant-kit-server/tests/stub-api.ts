@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { create } from '@bufbuild/protobuf';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { connectNodeAdapter } from '@connectrpc/connect-node';
@@ -49,6 +49,8 @@ export async function startStubApi() {
 		oidc: undefined as { code: Code; lastManager?: boolean } | undefined,
 		// WhoAmI's session expiry and whether it slides; unset, it answers the user only.
 		whoAmI: undefined as { expiresAt: Date; sliding: boolean } | undefined,
+		// WhoAmI's user, unless it is USER.
+		user: undefined as MessageInitShape<typeof UserSchema> | undefined,
 		// TestService.Save: its answers by Idempotency-Key, and a hook that makes a call fail.
 		saved: new Map<string, string>(),
 		saveFail: undefined as
@@ -144,9 +146,10 @@ export async function startStubApi() {
 						throw new ConnectError('no session', Code.Unauthenticated);
 					}
 					const w = state.whoAmI;
+					const user = state.user ?? USER;
 					return w
-						? { user: USER, expiresAt: timestampFromDate(w.expiresAt), sliding: w.sliding }
-						: { user: USER };
+						? { user, expiresAt: timestampFromDate(w.expiresAt), sliding: w.sliding }
+						: { user };
 				},
 				createOIDCSession(req) {
 					record('CreateOIDCSession', req);
@@ -186,6 +189,8 @@ export async function startStubApi() {
 		current = headersOf(req);
 		handler(req, res);
 	});
+	// The client may reuse an idle connection at any time: a server that closes it by then resets the call.
+	server.keepAliveTimeout = 0;
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 	const { port } = server.address() as AddressInfo;
 	return {

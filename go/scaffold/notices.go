@@ -2,9 +2,11 @@ package scaffold
 
 import (
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -17,9 +19,9 @@ import (
 const RolesFile = "api/acl/roles.yaml"
 
 // Notices returns advice that never fails check or upgrade: that RolesFile grants neither user-administration
-// permission to any role, and that a tenant with a directory source (sso, ldap) lacks keys of platform-tenant.yml the
-// platform schema supports. An
-// unreadable file is check's concern, not a notice.
+// permission to any role, that a tenant with a directory source (sso, ldap) lacks keys of platform-tenant.yml the
+// platform schema supports, and that files of the tenant open sheets with code of their own or call savedAs inside a
+// submit function of their own. An unreadable file is check's concern, not a notice.
 func Notices(dir string) []string {
 	roles, err := readRoles(dir)
 	if err != nil {
@@ -37,7 +39,80 @@ func Notices(dir string) []string {
 	if n := roleGroupNotice(dir, groupRoles(dir, roles)); n != "" {
 		out = append(out, n)
 	}
+	if n := copiedSheetNotice(dir); n != "" {
+		out = append(out, n)
+	}
+	if n := savedAsInsideNotice(dir); n != "" {
+		out = append(out, n)
+	}
 	return out
+}
+
+// copiedSheetNotice names the tenant's files that call preloadData, as the code did that the add-screen skill had a
+// list copy for its own sheet before the package's DrawerHost did it.
+func copiedSheetNotice(dir string) string {
+	files := uiSources(dir, func(src string) bool { return strings.Contains(src, "preloadData(") })
+	if len(files) == 0 {
+		return ""
+	}
+	return "these files open or load a sheet with code of their own, which misses the fixes of the kit's package. Its " +
+		"DrawerHost opens a list's form pages; .agents/tenantkit.md says what replaces a copy (\"A list's own " +
+		"sheet\"):\n    " + strings.Join(files, "\n    ")
+}
+
+// savedAsInsideNotice names the tenant's files with a submit function that calls savedAs inside, without once around
+// itself: the package then learns of an answer only if that function passes it on.
+func savedAsInsideNotice(dir string) string {
+	files := uiSources(dir, func(src string) bool { return !callsOnce.MatchString(src) && callsSavedAs(src) })
+	if len(files) == 0 {
+		return ""
+	}
+	return "these files call savedAs(...) inside a submit function of their own, which hides from the package when an " +
+		"answer has been taken: the button can stay busy for a second longer. Put once(...) around that function; " +
+		".agents/tenantkit.md says how (\"A submit function of your own\"):\n    " + strings.Join(files, "\n    ")
+}
+
+// callsOnce matches a call of the package's once, not of a method of that name.
+var callsOnce = regexp.MustCompile(`(^|[^.\w])once\(`)
+
+// callsSavedAs reports whether src calls what savedAs(...) returns.
+func callsSavedAs(src string) bool {
+	for {
+		_, rest, found := strings.Cut(src, "savedAs(")
+		if !found {
+			return false
+		}
+		end, depth := 0, 1
+		for ; end < len(rest) && depth > 0; end++ {
+			switch rest[end] {
+			case '(':
+				depth++
+			case ')':
+				depth--
+			}
+		}
+		if strings.HasPrefix(strings.TrimSpace(rest[end:]), "(") {
+			return true
+		}
+		src = rest
+	}
+}
+
+// uiSources are the .ts and .svelte files under ui/src whose content has what is asked, relative to dir.
+func uiSources(dir string, has func(src string) bool) []string {
+	var files []string
+	_ = filepath.WalkDir(filepath.Join(dir, "ui", "src"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !slices.Contains([]string{".ts", ".svelte"}, filepath.Ext(path)) {
+			return nil
+		}
+		if b, err := os.ReadFile(path); err == nil && has(string(b)) {
+			if rel, err := filepath.Rel(dir, path); err == nil {
+				files = append(files, filepath.ToSlash(rel))
+			}
+		}
+		return nil
+	})
+	return files
 }
 
 // grantOnlyRoles are the roles RolesFile's grant_only lists, sorted; none when it cannot be read.

@@ -4,8 +4,10 @@
 		/** Shows the section; onLinkSso starts the link. */
 		ssoLinkAvailable?: boolean;
 		ssoLinkBusy?: boolean;
-		/** The link just succeeded. */
+		/** @deprecated Give `ssoAccountLinked`, which stays true to the account; the section then says the same. */
 		ssoLinked?: boolean;
+		/** The account is linked, now or since an earlier visit: the section says so and offers no link. */
+		ssoAccountLinked?: boolean;
 		ssoLinkError?: string;
 		onLinkSso?: () => void;
 		/** Where Link single sign-on posts without JavaScript; with JavaScript, onLinkSso is called instead. */
@@ -23,15 +25,17 @@
 		ssoLinkAvailable = false,
 		ssoLinkBusy = false,
 		ssoLinked = false,
+		ssoAccountLinked = false,
 		ssoLinkError,
 		onLinkSso,
 		ssoLinkAction
 	}: SsoSectionProps = $props();
 
+	const linked = $derived(ssoAccountLinked || ssoLinked);
+
 	function link(event: SubmitEvent) {
-		if (!onLinkSso) return;
-		event.preventDefault();
-		if (!ssoLinkBusy) onLinkSso();
+		if (onLinkSso || ssoLinkBusy) event.preventDefault();
+		if (!ssoLinkBusy) onLinkSso?.();
 	}
 </script>
 
@@ -40,8 +44,9 @@
 		{type}
 		variant="outline"
 		class="max-w-full self-start text-center whitespace-normal"
-		disabled={ssoLinkBusy}
-		onclick={type === 'button' ? () => onLinkSso?.() : undefined}
+		aria-busy={ssoLinkBusy}
+		aria-disabled={ssoLinkBusy}
+		onclick={type === 'button' ? () => ssoLinkBusy || onLinkSso?.() : undefined}
 	>
 		{#if ssoLinkBusy}<Spinner label="Linking" />{/if}
 		Link single sign-on
@@ -53,19 +58,25 @@
 		<Card.Header>
 			<Card.Title>Single sign-on</Card.Title>
 			<Card.Description>
-				Link this account to your single sign-on account. You will be asked to sign in there again;
-				from then on your roles come from your groups there.
+				{#if linked}
+					This account is linked to single sign-on.
+				{:else}
+					Link this account to your single sign-on account. You will be asked to sign in there
+					again; from then on your roles come from your groups there.
+				{/if}
 			</Card.Description>
 		</Card.Header>
-		<Card.Content class="flex flex-col gap-4">
-			<SsoOutcome {ssoLinked} {ssoLinkError} />
-			{#if ssoLinkAction}
-				<form method="POST" action={ssoLinkAction} class="flex flex-col" onsubmit={link}>
-					{@render button('submit')}
-				</form>
-			{:else}
-				{@render button('button')}
-			{/if}
-		</Card.Content>
+		{#if !linked || ssoLinkError}
+			<Card.Content class="flex flex-col gap-4">
+				<SsoOutcome {ssoLinkError} />
+				{#if !linked && ssoLinkAction}
+					<form method="POST" action={ssoLinkAction} class="flex flex-col" onsubmit={link}>
+						{@render button('submit')}
+					</form>
+				{:else if !linked}
+					{@render button('button')}
+				{/if}
+			</Card.Content>
+		{/if}
 	</Card.Root>
 {/if}

@@ -109,7 +109,7 @@ async function signInHere(page: Page, who: typeof person) {
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 [[- else]]
 	await atProvider(who);
-	await page.getByRole('button', { name: 'Sign in with SSO' }).click();
+	await page.getByRole('button', { name: 'Sign in with single sign-on' }).click();
 [[- end]]
 }
 
@@ -166,7 +166,7 @@ async function addItem(page: Page, context: BrowserContext, title: string, offli
 /** The server's list shows title exactly once. */
 async function listedOnce(page: Page, title: string) {
 	await page.goto('/items');
-	await expect(page.getByRole('cell', { name: title, exact: true })).toHaveCount(1);
+	await expect(page.getByRole('list', { name: 'Items' }).getByText(title, { exact: true })).toHaveCount(1);
 }
 
 /** Adds an item the API refuses: a title over the proto's 200 characters, past the field's own limit. */
@@ -514,25 +514,69 @@ test("a refusal whose identity record cannot be removed still opens nothing of t
 	expect((await onDevice(page)).entries).toEqual([expect.objectContaining({ state: 'waiting' })]);
 });
 
-test('a store another tab upgraded asks for a reload in its own words', async ({ page }) => {
+// Another tab's newer build opens the database at a higher version; another tab's sign-out deletes it; a full phone
+// aborts the write.
+const stops = {
+	'This app was updated in another tab. Reload to keep saving on this device.': async (name: string) =>
+		new Promise<void>((resolve, reject) => {
+			const open = indexedDB.open(name, 1_000);
+			open.onsuccess = () => (open.result.close(), resolve());
+			open.onerror = () => reject(open.error);
+		}),
+	'You signed out in another tab. Reload to sign in.': async (name: string) =>
+		new Promise<void>((resolve, reject) => {
+			const gone = indexedDB.deleteDatabase(name);
+			gone.onsuccess = () => resolve();
+			gone.onerror = () => reject(gone.error);
+		}),
+	'This phone has no room left for this app. Free some space, then reload.': async () => {
+		const real = IDBDatabase.prototype.transaction;
+		IDBDatabase.prototype.transaction = function (...args) {
+			const tx = real.apply(this, args);
+			if (args[1] !== 'readwrite') return tx;
+			Object.defineProperty(tx, 'error', { value: new DOMException('full', 'QuotaExceededError') });
+			queueMicrotask(() => tx.abort());
+			return tx;
+		};
+		// The person has freed some space.
+		addEventListener('e2e:room', () => (IDBDatabase.prototype.transaction = real), { once: true });
+	}
+};
+
+for (const [sentence, stop] of Object.entries(stops)) {
+	test(`a store that stopped says why, and the page that nothing was saved: ${sentence}`, async ({ page }) => {
+		await signIn(page, person);
+		await page.goto('/items/new');
+		await expect(status(page, 'Synced')).toBeVisible();
+		const name = await page.evaluate(
+			async (prefix) => (await indexedDB.databases()).find((d) => d.name?.startsWith(prefix))!.name!,
+			'tk:[[.Name]]:u:'
+		);
+		await page.evaluate(stop, name);
+		const title = newTitle();
+		await page.getByLabel('Title').fill(title);
+		await page.getByRole('button', { name: 'Add item' }).click();
+		await expect(page.getByText(sentence)).toBeVisible();
+		await expect(page.getByRole('alert').filter({ hasText: "Couldn't save." })).toBeVisible();
+		await expect(page.getByLabel('Title')).toHaveValue(title);
+		for (const other of [...Object.keys(stops), 'Someone else is signed in on this device.'])
+			await expect(page.getByText(other)).toHaveCount(other === sentence ? 1 : 0);
+	});
+}
+
+test('the alert of a full phone goes with the next save that works', async ({ page }) => {
+	const [full, stop] = Object.entries(stops).at(-1)!;
 	await signIn(page, person);
 	await page.goto('/items/new');
 	await expect(status(page, 'Synced')).toBeVisible();
-	// Another tab running a newer build opens the database at a higher version: this page's connection closes.
-	await page.evaluate(async (prefix) => {
-		const name = (await indexedDB.databases()).find((d) => d.name?.startsWith(prefix))!;
-		await new Promise<void>((resolve, reject) => {
-			const open = indexedDB.open(name.name!, name.version! + 1);
-			open.onsuccess = () => (open.result.close(), resolve());
-			open.onerror = () => reject(open.error);
-		});
-	}, 'tk:[[.Name]]:u:');
+	await page.evaluate(stop, '');
 	await page.getByLabel('Title').fill(newTitle());
 	await page.getByRole('button', { name: 'Add item' }).click();
-	await expect(
-		page.getByText('This app was updated in another tab. Reload to keep saving on this device.')
-	).toBeVisible();
-	await expect(page.getByText('Someone else is signed in on this device.')).toHaveCount(0);
+	await expect(page.getByText(full)).toBeVisible();
+	await page.evaluate(() => dispatchEvent(new Event('e2e:room')));
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test("after such a refusal the first person's cached identity opens nothing, online or off", async ({
@@ -608,10 +652,24 @@ test('the identity cached for one person never opens their store on a page rende
 	await expect(page.getByLabel('Title')).toBeVisible();
 });
 
+test('the status opens the sync sheet over the page, which keeps its place and what is typed', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/items/new');
+	const title = newTitle();
+	await page.getByLabel('Title').fill(title);
+	await status(page, 'Synced').click();
+	const sheet = page.getByRole('dialog', { name: 'Sync' });
+	await expect(sheet.getByText('Nothing is waiting to be sent.')).toBeVisible();
+	await sheet.getByRole('button', { name: 'Done' }).click();
+	await expect(sheet).toHaveCount(0);
+	await expect(page).toHaveURL('/items/new');
+	await expect(page.getByLabel('Title')).toHaveValue(title);
+	await expect(status(page, 'Synced')).toBeFocused();
+});
+
 test('a change the API refuses is not accepted, and Discard removes it', async ({ page }) => {
 	await addRefused(page);
 	await status(page, '1 not accepted').click();
-	await expect(page).toHaveURL('/offline/sync');
 	await expect(page.getByText(/^This couldn't be saved to your account: /)).toHaveText(
 		/^This couldn't be saved to your account: .*title.*\. It's kept here until you discard it\.$/,
 		{ useInnerText: true }
@@ -671,6 +729,16 @@ test('signing out with a refused change asks first, and the change is still here
 	await dialog.getByRole('button', { name: 'Stay' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(status(page, '1 not accepted')).toBeVisible();
+	// On a phone the More sheet asks, and the question stands on it.
+	const size = page.viewportSize()!;
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.getByRole('button', { name: 'More' }).click();
+	const more = page.getByRole('dialog', { name: 'More' });
+	await more.getByRole('button', { name: 'Sign out' }).click();
+	await dialog.getByRole('button', { name: 'Stay' }).click();
+	await expect(more.getByRole('button', { name: 'Sign out' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await page.setViewportSize(size);
 	await signOut();
 	await dialog.getByRole('button', { name: 'Sign out and keep 1 change on this device' }).click();
 	await expect(page).toHaveURL(/\/login/);

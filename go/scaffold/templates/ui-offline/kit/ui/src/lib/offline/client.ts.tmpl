@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
 import {
 	announceIdentity,
 	createOutbox,
@@ -22,10 +22,19 @@ export type Offline = { store: Store; outbox: Outbox; identity: Identity };
 /** No one has signed in on this device; signedOut when the server answered that this browser has no session. */
 export type NoIdentity = { reason: 'no_identity'; signedOut: boolean };
 
-/** What the kit's layouts hand the Layout slot once the page runs: the outbox's status and the sign-out to use. */
-export type Sync = { status: OutboxStatus; href: string; signOut: () => void };
+/**
+ * What the kit's layouts hand the Layout slot once the page runs: the outbox's status, its page, the sign-out to use,
+ * and open, which shows the sync sheet over the page with a sentence to say first (SyncStatus's onopen).
+ */
+export type Sync = {
+	status: OutboxStatus;
+	href: string;
+	signOut: () => void;
+	open: (note?: string) => void;
+};
 
 const OPEN_TIMEOUT_MS = 3_000;
+const TAKE_OVER_TIMEOUT_MS = 3_000;
 
 /** Set, with its cause, when a store this document holds stopped answering: only a reload helps that page. */
 export const storageLost = writable<StorageLost>(false);
@@ -36,19 +45,37 @@ export const left = writable(0);
 /** Set when a newer service worker waits; applyUpdate activates it. */
 export const updateReady = writable(false);
 
+const holds = writable<{ sentence: string }[]>([]);
+
+/** The sentence of the hold that has lasted longest: the sync sheet says it in place of "Update ready". */
+export const updateHeld = derived(holds, ([first]) => first?.sentence);
+
+/** A screen calls it while something runs that a reload would end: no update reloads this tab until the release. */
+export function hold(
+	sentence = 'An update is ready. You can apply it when you are done here.'
+): () => void {
+	const mine = { sentence };
+	holds.update((all) => [...all, mine]);
+	return () => holds.update((all) => all.filter((h) => h !== mine));
+}
+
 // handle.refused is set when the store was closed because an upload was refused as another person's.
 const lostFrom = (handle: { refused: boolean }) => (e: unknown) => {
 	if (e instanceof OfflineError && e.code === 'storage_unavailable')
-		storageLost.set(lostBy(handle.refused));
+		storageLost.set(lostBy(handle.refused, e.reason));
 	throw e;
 };
 const lost = lostFrom({ refused: false });
 
-/** The store as the tenant's pages see it: a storage_unavailable refusal also sets storageLost. */
+/** The store as the tenant's pages see it: a storage_unavailable refusal also sets storageLost, a write clears it. */
 function watched(store: Store, handle: { refused: boolean }): Store {
 	const lost = lostFrom(handle);
 	return {
-		write: (fn) => store.write(fn).catch(lost),
+		write: (fn) =>
+			store.write(fn).then((result) => {
+				storageLost.set(false);
+				return result;
+			}, lost),
 		read: <T>(collection: string, key: IDBValidKey) => store.read<T>(collection, key).catch(lost),
 		list: <T>(collection: string, opts?: Parameters<Store['list']>[1]) =>
 			store.list<T>(collection, opts).catch(lost),
@@ -184,17 +211,14 @@ export function holdOutbox(outbox: Outbox): () => void {
 let asked = false;
 let watching = false;
 
-/** Watches for a waiting worker, and reloads once the one the person asked for has taken over. */
+/** Watches for a waiting worker; one the person asked for stays offered until this page has reloaded. */
 export function watchUpdates(): void {
 	const sw = navigator.serviceWorker;
 	if (watching || !sw) return;
 	watching = true;
-	sw.addEventListener('controllerchange', () => {
-		if (asked) location.reload();
-	});
 	void sw.getRegistration().then((reg) => {
 		if (!reg) return;
-		const check = () => updateReady.set(reg.waiting !== null && sw.controller !== null);
+		const check = () => updateReady.set(asked || (reg.waiting !== null && sw.controller !== null));
 		const watch = () => reg.installing?.addEventListener('statechange', check);
 		reg.addEventListener('updatefound', watch);
 		// A worker already installing announced itself before this listened.
@@ -203,12 +227,33 @@ export function watchUpdates(): void {
 	});
 }
 
-/** "Update ready": activates the waiting worker, then the page reloads; with none waiting, reloads at once. */
-export async function applyUpdate(): Promise<void> {
-	const waiting = (await navigator.serviceWorker?.getRegistration())?.waiting;
-	if (!waiting) return location.reload();
-	asked = true;
-	waiting.postMessage({ type: 'activate' });
+/**
+ * "Update ready": activates the waiting worker and reloads, unless a screen holds the page. It settles at the latest
+ * after 3 s, when a reload that has not come yet can still come: until then, or until the signal aborts, which stops it.
+ */
+export async function applyUpdate(signal?: AbortSignal): Promise<void> {
+	const limit = new Promise<void>((resolve) => setTimeout(resolve, TAKE_OVER_TIMEOUT_MS));
+	let reloading = false;
+	const leave = () => {
+		if (signal?.aborted || get(updateHeld) !== undefined) return;
+		reloading = true;
+		location.reload();
+	};
+	signal?.addEventListener('abort', () => reloading && window.stop(), { once: true });
+	const sw = navigator.serviceWorker;
+	const waiting = (await sw?.getRegistration())?.waiting;
+	if (waiting) {
+		asked = true;
+		// Also after the limit: the old worker may be stopped with the first reload unanswered.
+		const takenOver = new Promise<void>((resolve) =>
+			sw.addEventListener('controllerchange', () => resolve(), { once: true })
+		).then(leave);
+		waiting.postMessage({ type: 'activate' });
+		// Chromium restarts an old worker that a request reaches as it stops, and hands over 30 s to 5 minutes later.
+		await Promise.race([takenOver, limit]);
+	}
+	if (!reloading) leave();
+	if (reloading) await limit;
 }
 
 /** Posts the sign-out form, as the shell's control does without JavaScript. */

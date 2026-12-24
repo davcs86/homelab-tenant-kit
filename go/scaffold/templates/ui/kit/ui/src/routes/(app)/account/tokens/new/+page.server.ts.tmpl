@@ -1,23 +1,30 @@
-import { fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { toHttpError } from '@hom3lab/tenant-kit-server';
+import { SENTENCES, type FormError } from '@hom3lab/tenant-kit-ui';
 import { server } from '../../../../../lib/server/api.js';
 import type { Actions, PageServerLoad } from './$types';
+
+// toHttpError's words for a name in use, which is about the field Name.
+const NAME_TAKEN = 'That name is already taken';
 
 /** The lifetimes a token can have, in days. */
 const LIFETIMES = [7, 30, 90, 365];
 
 export const load: PageServerLoad = async (event) => {
+	let scopes;
 	try {
-		const res = await server().api.forRequest(event).accessTokens.listTokens({});
-		return { scopes: res.grantableScopes, lifetimes: LIFETIMES };
+		scopes = (await server().api.forRequest(event).accessTokens.listTokens({})).grantableScopes;
 	} catch (err) {
 		throw toHttpError(err);
 	}
+	// Access tokens offers no way here without a scope to give, and says why.
+	if (scopes.length === 0) redirect(303, '/account/tokens');
+	return { scopes, lifetimes: LIFETIMES };
 };
 
 export const actions: Actions = {
 	// The token goes back once, in this answer, and the page shows it once; it is never stored here. A refusal
-	// keeps the name, the scopes and the lifetime.
+	// names its fields (their ids on the page) and keeps the name, the scopes and the lifetime.
 	create: async (event) => {
 		const form = await event.request.formData();
 		const name = form.get('name');
@@ -29,18 +36,24 @@ export const actions: Actions = {
 			scopes,
 			days: LIFETIMES.includes(days) ? days : undefined
 		};
-		if (typeof name !== 'string' || !name || kept.days === undefined) {
-			return fail(400, { ...kept, message: 'Enter a name and choose a lifetime' });
-		}
-		if (scopes.length === 0) return fail(400, { ...kept, message: 'Choose at least one scope' });
+		const errors: FormError[] = [];
+		if (!kept.name) errors.push({ field: 'name', message: 'Enter a name' });
+		if (scopes.length === 0) errors.push({ field: 'scopes', message: 'Choose at least one scope' });
+		if (kept.days === undefined) errors.push({ field: 'days', message: 'Choose a lifetime' });
+		if (errors.length > 0) return fail(400, { ...kept, errors });
 		try {
 			const res = await server()
 				.api.forRequest(event)
-				.accessTokens.createToken({ name, scopes, ttl: { seconds: BigInt(days * 24 * 60 * 60) } });
-			return { action: 'create' as const, created: { name, token: res.token } };
+				.accessTokens.createToken({ name: kept.name, scopes, ttl: { seconds: BigInt(days * 24 * 60 * 60) } });
+			return { action: 'create' as const, created: { name: kept.name, token: res.token } };
 		} catch (err) {
 			const e = toHttpError(err);
-			return fail(e.status, { ...kept, message: e.body.message });
+			if (e.body.message === NAME_TAKEN) {
+				return fail(e.status, { ...kept, errors: [{ field: 'name', message: NAME_TAKEN }] });
+			}
+			// The token's text was in the answer that did not come.
+			const message = e.status === 504 ? `${e.body.message} ${SENTENCES.noAnswerToken}` : e.body.message;
+			return fail(e.status, { ...kept, message });
 		}
 	}
 };

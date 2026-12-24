@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import * as Alert from '../components/alert/index.js';
 	import * as Sheet from '../components/sheet/index.js';
-	import { provideEmbed, registerSheet } from './drawer.js';
+	import { provideEmbed } from './drawer.js';
+	import FormFailure from './FormFailure.svelte';
+	import { loadAgain } from './load-again.js';
+	import { registerForm, type FormPlace } from './places.js';
 
 	// A form page in a bottom sheet (DESIGN §4.1): the page inside renders in embed mode, and a failed save shows
 	// here, above the page, with every value kept.
@@ -32,14 +34,19 @@
 		field.focus();
 	}
 
-	let failure = $state<string | null>(null);
+	let failure = $state<ReturnType<typeof FormFailure>>();
 
 	provideEmbed();
 
 	$effect(() => {
 		if (!open) return;
-		failure = null;
-		return registerSheet({ fail: (reason) => (failure = reason) });
+		const place: FormPlace = { sheet: true, fail: (told) => failure?.show(told) };
+		const letGo = registerForm(place);
+		return () => {
+			letGo();
+			// The list under the sheet shows what is stored after a save that got no answer.
+			if (place.unanswered) loadAgain();
+		};
 	});
 </script>
 
@@ -49,16 +56,18 @@
 		if (!next) onClose();
 	}}
 >
-	<Sheet.Content bind:ref={content} onOpenAutoFocus={focusField}>
+	<!-- A new submit clears the failure of the last one, whoever answers it: a refusal of the page, or the server. -->
+	<Sheet.Content
+		bind:ref={content}
+		onOpenAutoFocus={focusField}
+		onsubmitcapture={(event: SubmitEvent) => failure?.submitted(event)}
+	>
 		<Sheet.Header>
 			<Sheet.Title>{title}</Sheet.Title>
 			<Sheet.Description class="sr-only">Fill in the form, then save.</Sheet.Description>
 		</Sheet.Header>
-		{#if failure}
-			<Alert.Root variant="destructive">
-				<Alert.Description><strong>Couldn't save.</strong> {failure}</Alert.Description>
-			</Alert.Root>
-		{/if}
+		<!-- -top-2.5: the sheet's own padding, or the form shows in a gap above the alert. -->
+		<FormFailure bind:this={failure} scroller={content} class="-top-2.5" />
 		{@render children()}
 	</Sheet.Content>
 </Sheet.Root>
