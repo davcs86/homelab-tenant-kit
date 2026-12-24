@@ -20,12 +20,12 @@ expected_adds() {
       v1.0.0) printf '%s\n' api/internal/hooks/roleloss.go api/internal/legacy/import.go api/internal/listeners/listeners.go \
         api/internal/tasks/tasks.go scripts/smoke-contract.sh ;;
       v1.1.0 | v1.2.0) printf '%s\n' api/internal/hooks/roleloss.go ;;
-      v1.3.5 | v1.4.0 | v1.4.1 | v1.4.2 | v1.5.0 | v1.5.4 | v1.6.0) ;;
+      v1.3.5 | v1.4.0 | v1.4.1 | v1.4.2 | v1.5.0 | v1.5.4 | v1.6.0 | v1.7.0) ;;
       *) echo "upgrade-from-test.sh: no expected adds for $1; add the ref to expected_adds" >&2; return 2 ;;
     esac
-    [ "${2:-}" != ui ] || printf '%s\n' ui/src/error.html ui/src/routes/+error.svelte
+    [ "${2:-}" != ui ] || [ "$1" = v1.7.0 ] || printf '%s\n' ui/src/error.html ui/src/routes/+error.svelte
     case "$1" in
-      v1.4.2 | v1.5.0 | v1.5.4 | v1.6.0) return 0 ;;
+      v1.4.2 | v1.5.0 | v1.5.4 | v1.6.0 | v1.7.0) return 0 ;;
       v1.4.*) ;;
       *)
         printf '%s\n' api/internal/hooks/prechange.go
