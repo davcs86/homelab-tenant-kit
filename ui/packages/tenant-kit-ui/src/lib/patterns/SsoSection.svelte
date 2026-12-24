@@ -43,7 +43,7 @@
 	<Button
 		{type}
 		variant="outline"
-		class="max-w-full self-start text-center whitespace-normal"
+		class="self-start"
 		aria-busy={ssoLinkBusy}
 		aria-disabled={ssoLinkBusy}
 		onclick={type === 'button' ? () => ssoLinkBusy || onLinkSso?.() : undefined}

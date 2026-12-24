@@ -506,10 +506,7 @@
 								{#if refusedRow === user.id}
 									<div bind:this={refusal}>{@render errorAlert(refusals)}</div>
 								{/if}
-								<!-- At 200 % text a label wraps in its button. -->
-								<div
-									class="flex flex-wrap gap-2 [&_[data-slot=button]]:max-w-full [&_[data-slot=button]]:whitespace-normal"
-								>
+								<div class="flex flex-wrap gap-2">
 									{@render userActions(user)}
 								</div>
 							</Collapsible.Content>

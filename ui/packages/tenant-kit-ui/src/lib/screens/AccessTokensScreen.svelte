@@ -204,7 +204,6 @@
 							/>
 							<Button
 								variant={copyLeads ? 'default' : 'outline'}
-								class="max-w-full text-center whitespace-normal"
 								onclick={() => copy(created.token)}
 							>
 								Copy the token
@@ -283,12 +282,7 @@
 								</NativeSelect>
 							{/snippet}
 						</Field>
-						<Button
-							type="submit"
-							class="max-w-full self-start text-center whitespace-normal"
-							aria-busy={busy}
-							aria-disabled={busy}
-						>
+						<Button type="submit" class="self-start" aria-busy={busy} aria-disabled={busy}>
 							Create token
 						</Button>
 					</form>

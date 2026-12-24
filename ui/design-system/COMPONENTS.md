@@ -50,7 +50,8 @@ _(kit owner decision, 2026-12-09: keep every v1.1 name and default (Button `defa
 the design system; only the kit's API is wider.)_ The source's Button defaults to `outline`; the kit's to `default`,
 so a v1.1 page keeps its primary button. The source's "Do not add a `sm` size. A smaller button breaks the 44 px floor"
 holds in its intent: `sm` is narrower (12 px side padding), never lower. An icon button (`size="icon"`, `outline`) has a
-stable `aria-label` and a `title`.
+stable `aria-label` and a `title`. A label wider than its place (200 % text on a phone) wraps in its button, centred, and
+the button grows; a label that fits keeps its one line _(kit 1.8.0)_.
 
 States: hover = the fill at 90 % (primary) or `--accent` fill (outline); active = same as hover; focus = global ring;
 disabled = `opacity: .5` (on a link, `aria-disabled`), still readable (never below 3:1 for the label); busy = label
