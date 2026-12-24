@@ -44,6 +44,7 @@
 		{type}
 		variant="outline"
 		class="max-w-full self-start text-center whitespace-normal"
+		aria-busy={ssoLinkBusy}
 		aria-disabled={ssoLinkBusy}
 		onclick={type === 'button' ? () => ssoLinkBusy || onLinkSso?.() : undefined}
 	>

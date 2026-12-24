@@ -54,6 +54,8 @@
 
 	// The server's refusals until the next submit, then the screen's own.
 	let errors = $derived(fieldErrors ?? {});
+	/** The last try was not sent: its messages stand alone, and the answer to the one before is over. */
+	let unsent = $state(false);
 
 	$effect(() => {
 		(errors.username ? usernameInput : errors.password ? passwordInput : null)?.focus();
@@ -71,7 +73,8 @@
 			username: username ? undefined : 'Enter your username',
 			password: password ? undefined : 'Enter your password'
 		};
-		if (errors.username || errors.password) return;
+		unsent = Boolean(errors.username || errors.password);
+		if (unsent) return;
 		onSubmit({ username, password });
 	}
 
@@ -87,6 +90,7 @@
 		size="xl"
 		variant={passwordAvailable ? 'outline' : 'default'}
 		class="w-full text-center whitespace-normal"
+		aria-busy={busy}
 		aria-disabled={busy}
 		onclick={ssoAction ? undefined : () => busy || onSso?.()}
 	>
@@ -102,7 +106,7 @@
 			<Card.Description>Sign in to continue</Card.Description>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-3.5">
-			{#if error}
+			{#if error && !unsent}
 				<Alert.Root variant="destructive">
 					<Alert.Description>{error}</Alert.Description>
 				</Alert.Root>
@@ -141,7 +145,7 @@
 							/>
 						{/snippet}
 					</Field>
-					<Button type="submit" size="xl" class="w-full" aria-disabled={busy}>
+					<Button type="submit" size="xl" class="w-full" aria-busy={busy} aria-disabled={busy}>
 						{#if busy}<Spinner label="Signing in" />{/if}
 						Sign in
 					</Button>

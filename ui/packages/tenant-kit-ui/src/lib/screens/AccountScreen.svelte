@@ -225,6 +225,7 @@
 						<Button
 							type="submit"
 							class="max-w-full self-start text-center whitespace-normal"
+							aria-busy={busy}
 							aria-disabled={busy}
 						>
 							{#if busy}<Spinner label="Saving" />{/if}

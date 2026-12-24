@@ -226,4 +226,4 @@ another page closes it too _(UX audit, 2026-12-23)_.
   another tab. Reload to keep saving on this device."; "You signed out in another tab. Reload to sign in."; "This phone
   has no room left for this app. Free some space, then reload."; and where the browser gives no other cause, "This
   device's storage is not available to this app." The page says "Couldn't save." beside its form at every try, and no
-  cause, since the shell's alert may be out of view.
+  cause, since the shell's alert may be out of view. The next save that works takes the shell's alert away.

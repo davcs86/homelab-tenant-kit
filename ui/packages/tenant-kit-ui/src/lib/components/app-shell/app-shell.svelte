@@ -90,7 +90,7 @@
 
 	// The current entry's border takes its pixel from the padding, so nothing in the row moves.
 	const SIDE_ENTRY =
-		'flex min-h-11 w-full items-center gap-2.5 rounded-(--radius-compact) px-2.5 text-left text-(length:--font-size-secondary) font-semibold hover:bg-accent aria-[current=page]:border aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:px-[calc(--spacing(2.5)-1px)] aria-[current=page]:text-accent-foreground';
+		'flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-(--radius-compact) px-2.5 text-left text-(length:--font-size-secondary) font-semibold hover:bg-accent aria-[current=page]:border aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:px-[calc(--spacing(2.5)-1px)] aria-[current=page]:text-accent-foreground';
 	const TAB =
 		'flex min-h-13 flex-col items-center justify-center gap-0.5 text-(length:--font-size-meta-sm) font-semibold';
 	// From 768 px a toast stands over the main column, half the side nav to the right; a sheet or a dialog stands in the
@@ -159,7 +159,7 @@
 			>
 				<a
 					href={homeHref}
-					class="flex min-h-11 min-w-0 items-center px-2.5 pb-3.5 text-base font-bold wrap-anywhere"
+					class="flex min-h-11 min-w-0 shrink-0 items-center px-2.5 pb-3.5 text-base font-bold wrap-anywhere"
 				>
 					{appName}
 				</a>

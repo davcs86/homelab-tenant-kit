@@ -548,6 +548,31 @@ describe('AppShell with entries', () => {
 	});
 });
 
+describe('the side nav in a low window', () => {
+	it('scrolls, and no entry runs into the next one, also at 200 % text', async () => {
+		await page.viewport(1280, 400);
+		document.documentElement.style.fontSize = '200%';
+		try {
+			const label = 'Reports of every place and of every plan that is there';
+			const more = [1, 2, 3].map((n) => ({ href: `/r${n}`, label: `${label} ${n}` }));
+			const screen = await render(ShellHarness, { entries: [...ENTRIES, ...more] });
+			const nav = screen.getByRole('navigation', { name: 'Primary' }).element();
+			const entries = [...nav.querySelectorAll('[data-entry]')];
+			let above = 0;
+			for (const entry of entries) {
+				const { top, bottom } = entry.getBoundingClientRect();
+				expect(top, entry.textContent!).toBeGreaterThanOrEqual(above);
+				expect(
+					entry.querySelector(':scope > span:last-child')!.getBoundingClientRect().height
+				).toBeLessThanOrEqual(bottom - top);
+				above = bottom;
+			}
+		} finally {
+			document.documentElement.style.fontSize = '';
+		}
+	});
+});
+
 describe('AppShell bare (KIT-58)', () => {
 	for (const [width, height] of [
 		[844, 390],

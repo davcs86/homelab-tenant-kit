@@ -87,6 +87,13 @@
   sheets over their own pages, sizes and colours come from the kit's components and tokens, and a change is done when
   `pnpm check` and `pnpm test:e2e` pass (axe in light and dark at 390, 980 and 1280 px, targets, the palette, the shell
   and the no-js project).
+- What an app from before v1.7.0 adds to its own files by hand, since an upgrade leaves those alone:
+  - the list of signed-in devices on Account: `devicesSection` of `lib/devices-section.ts` in the `sections` of
+    `ui/src/lib/slots/account.ts`, in place of a list of your own;
+[[- if .Offline]]
+  - the sync sheet over the page: `onopen={sync.open}` on the `SyncStatus` of `ui/src/lib/slots/Layout.svelte`. Without
+    it the status goes to the sheet's own page, `/offline/sync`.
+[[- end]]
 - A list's own sheet (v1.7.0): the package opens it, with `DrawerHost` (the `add-screen` skill, step 4). Replace what an
   older version of the skill had you copy; `tenantkit check` and `upgrade` name the files that may hold it:
   - the click handler with `preloadData`, the sheet's data in `page.state` and the `FormSheet` around the form page: one

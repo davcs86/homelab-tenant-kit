@@ -105,7 +105,7 @@
 		{/snippet}
 	</Field>
 	<FormActions>
-		<Button type="submit" size={cancel ? 'lg' : 'xl'} aria-disabled={busy}>
+		<Button type="submit" size={cancel ? 'lg' : 'xl'} aria-busy={busy} aria-disabled={busy}>
 			{#if busy}<Spinner label="Saving" />{/if}
 			{labels.submit ?? 'Set password'}
 		</Button>

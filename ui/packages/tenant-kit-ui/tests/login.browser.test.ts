@@ -98,6 +98,23 @@ describe('LoginScreen states', () => {
 		await expectNoAxeViolations();
 	});
 
+	it('shows one message after a second try: the last answer goes when the form was not sent', async () => {
+		const error = 'Incorrect username or password';
+		const onSubmit = vi.fn();
+		const screen = await render(LoginScreen, { appName: 'Reports', username: 'sam', onSubmit });
+		await screen.rerender({ error });
+		await expect.element(screen.getByRole('alert')).toHaveTextContent(error);
+		await screen.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expect.element(screen.getByText('Enter your password')).toBeVisible();
+		await expect.element(screen.getByText(error)).not.toBeInTheDocument();
+		await screen.getByLabelText('Password').fill('test-pass');
+		await screen.getByRole('button', { name: 'Sign in', exact: true }).click();
+		expect(onSubmit).toHaveBeenCalledOnce();
+		await screen.rerender({ error: undefined });
+		await screen.rerender({ error });
+		await expect.element(screen.getByText(error)).toBeVisible();
+	});
+
 	it('offers single sign-on when available and reports it through onSso', async () => {
 		const onSso = vi.fn();
 		const screen = await render(LoginScreen, {

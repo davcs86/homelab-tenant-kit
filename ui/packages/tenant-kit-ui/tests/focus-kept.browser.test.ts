@@ -138,6 +138,10 @@ describe('the focus stays where the person goes on (review of ux/saves 12)', () 
 			await frame();
 			await frame();
 			expect(document.activeElement).toBe(element);
+			// The second press of a double click lands on the button, not on what lies under it.
+			await expect.element(pressed).toHaveAttribute('aria-busy', 'true');
+			await userEvent.click(element!, { force: true });
+			expect(document.activeElement).toBe(element);
 			await screen.rerender({ [busy]: false });
 			expect(document.activeElement).toBe(element);
 		});

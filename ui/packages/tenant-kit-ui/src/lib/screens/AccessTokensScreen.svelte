@@ -283,6 +283,7 @@
 						<Button
 							type="submit"
 							class="max-w-full self-start text-center whitespace-normal"
+							aria-busy={busy}
 							aria-disabled={busy}
 						>
 							Create token
@@ -358,7 +359,9 @@
 			</AlertDialog.Header>
 			{@render errorAlert(revokeError)}
 			<AlertDialog.Footer>
-				<Button variant="destructive" aria-disabled={busy} onclick={revoke}>Revoke</Button>
+				<Button variant="destructive" aria-busy={busy} aria-disabled={busy} onclick={revoke}>
+					Revoke
+				</Button>
 				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 			</AlertDialog.Footer>
 		</AlertDialog.Content>

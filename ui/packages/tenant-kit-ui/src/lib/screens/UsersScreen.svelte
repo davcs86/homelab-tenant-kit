@@ -583,7 +583,7 @@
 				{/each}
 			</Fieldset>
 			<Sheet.Footer>
-				<Button type="submit" size="lg" aria-disabled={busy}>Add user</Button>
+				<Button type="submit" size="lg" aria-busy={busy} aria-disabled={busy}>Add user</Button>
 				<Sheet.Close>
 					{#snippet child({ props })}
 						<Button variant="outline" size="lg" {...props}>Cancel</Button>
@@ -675,7 +675,9 @@
 					{/snippet}
 				</Field>
 				<Sheet.Footer>
-					<Button type="submit" size="lg" aria-disabled={busy}>Reset password</Button>
+					<Button type="submit" size="lg" aria-busy={busy} aria-disabled={busy}>
+						Reset password
+					</Button>
 					<Sheet.Close>
 						{#snippet child({ props })}
 							<Button variant="outline" size="lg" {...props}>Cancel</Button>
@@ -702,7 +704,12 @@
 			</AlertDialog.Header>
 			{@render errorAlert([unlinkError, lockedOut ? LOCKED_OUT : undefined])}
 			<AlertDialog.Footer>
-				<Button variant="destructive" aria-disabled={busy} onclick={() => unlink(user)}>
+				<Button
+					variant="destructive"
+					aria-busy={busy}
+					aria-disabled={busy}
+					onclick={() => unlink(user)}
+				>
 					Unlink
 				</Button>
 				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
