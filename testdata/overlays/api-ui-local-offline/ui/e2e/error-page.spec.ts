@@ -30,15 +30,15 @@ for (const status of [503, 504]) {
 		await signIn(page, person);
 		await page.goto('/account');
 		await page.waitForLoadState('networkidle');
-		const data = /\/admin\/users\/__data\.json/;
+		const data = /\/account\/tokens\/__data\.json/;
 		await page.route(data, (route) => route.fulfill({ status, json: { message: 'No answer.' } }));
-		await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Users' }).click();
+		await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Access tokens' }).click();
 		await expect(heading(page, "Can't reach the server")).toBeVisible();
 		await expect(page.getByText('Try again in a moment.', { exact: true })).toBeVisible();
 		await expect(page.getByText('No answer.')).toHaveCount(0);
 		await page.unroute(data);
 		await page.getByRole('link', { name: 'Try again' }).click();
-		await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
+		await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Access tokens' })).toBeVisible();
 	});
 }
 
@@ -48,7 +48,7 @@ test('a page opened without a connection says so, lists what still works, and Tr
 	await identityCached(page);
 	await page.evaluate(() => Object.assign(window, { mark: 'kept' }));
 	await context.setOffline(true);
-	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Users' }).click();
+	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Access tokens' }).click();
 	await expect(heading(page, 'No connection')).toBeVisible();
 	await expect(page.getByText("Try again when you're back online.")).toBeVisible();
 	const list = page.getByRole('navigation', { name: 'Available offline' });
@@ -60,8 +60,8 @@ test('a page opened without a connection says so, lists what still works, and Tr
 	await expect(list.getByRole('link', { name: 'Vault' })).toHaveCount(0);
 	await context.setOffline(false);
 	await page.getByRole('link', { name: 'Try again' }).click();
-	await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
-	await expect(page).toHaveURL('/admin/users');
+	await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Access tokens' })).toBeVisible();
+	await expect(page).toHaveURL('/account/tokens');
 	// The data was loaded again, not the page.
 	expect(await page.evaluate(() => (window as { mark?: string }).mark)).toBe('kept');
 });
