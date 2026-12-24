@@ -701,4 +701,46 @@ describe('safeReturnTo', () => {
 		expect(safeReturnTo('/reports?x=1#y', ORIGIN)).toBe('/reports?x=1#y');
 		expect(safeReturnTo('/%2F%2Fevil.example', ORIGIN)).toBe('/%2F%2Fevil.example');
 	});
+
+	// Every form below is a path as it is written, and names another host, or /auth/, once a browser has read it.
+	it.each([
+		'/..//evil.example',
+		'/.//evil.example',
+		'/x/..//evil.example',
+		'/..///evil.example',
+		'/..//user:pw@evil.example',
+		'/%2e%2e//evil.example',
+		'/%2E%2e//evil.example',
+		'/.%2e//evil.example',
+		'/%2e//evil.example',
+		'/x/%2e%2e//evil.example',
+		'/../\\evil.example',
+		'/..\\/evil.example',
+		'/\\/evil.example',
+		'/\t/evil.example',
+		'/..\t//evil.example',
+		'/..\n//evil.example',
+		'/.//auth/callback',
+		'/x/../auth/login',
+		'/x/%2e%2e/auth/login',
+		'/%61uth/callback'
+	])('refuses %j', (value) => {
+		expect(safeReturnTo(value, ORIGIN)).toBe('/');
+	});
+
+	it.each([
+		'/..%2F/evil.example',
+		'/..%2f%2fevil.example',
+		'/%5Cevil.example',
+		'/..%5C/evil.example',
+		'/ /evil.example',
+		'/reports//2026',
+		'/?next=//evil.example',
+		'/#//evil.example',
+		'/%zz'
+	])('%j stays on the origin', (value) => {
+		const to = safeReturnTo(value, ORIGIN);
+		expect(to).not.toBe('/');
+		expect(new URL(to, `${ORIGIN}/login`).origin).toBe(ORIGIN);
+	});
 });

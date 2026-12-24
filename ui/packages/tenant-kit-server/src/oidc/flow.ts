@@ -136,9 +136,18 @@ function isSealedClaims(v: unknown): v is SealedClaims {
 	);
 }
 
+/** The path as SvelteKit reads it to find its route. */
+function routePath(pathname: string): string {
+	try {
+		return decodeURI(pathname);
+	} catch {
+		return pathname;
+	}
+}
+
 /**
  * `value` as a path on `origin`, or `fallback`: a full URL, a protocol-relative or backslash path, a control
- * character or a path under /auth/ is never returned.
+ * character or a path under /auth/ is never returned, nor one that dot segments or its encoding turn into one of these.
  */
 export function safeReturnTo(
 	value: string | null | undefined,
@@ -157,8 +166,14 @@ export function safeReturnTo(
 	}
 	if (!URL.canParse(value, origin)) return fallback;
 	const u = new URL(value, origin);
-	if (u.origin !== new URL(origin).origin || u.pathname.startsWith(`${AUTH_PATH}/`))
+	// Without its dot segments a path can start with two slashes, and then names another host.
+	if (
+		u.origin !== new URL(origin).origin ||
+		u.pathname.startsWith('//') ||
+		routePath(u.pathname).startsWith(`${AUTH_PATH}/`)
+	) {
 		return fallback;
+	}
 	return u.pathname + u.search + u.hash;
 }
 
