@@ -318,7 +318,8 @@ Not kit components. A4, 12 mm margins, a print font (the source uses Noto Sans),
 
 `Dialog.Root`, `Dialog.Trigger`, `Dialog.Close`, `Dialog.Content` (with a 48 px Close button; `closeLabel`, "Close" by
 default), `Dialog.Header`, `Dialog.Title`, `Dialog.Description`, `Dialog.Footer`: a centred dialog for what is not a
-form page. Prefer a `Sheet` for forms.
+form page. Prefer a `Sheet` for forms. The button that opens or closes a dialog, an alert dialog or a sheet never sends
+the form it stands in; one that the app draws itself keeps the `type` the app gives it _(kit 1.8.0)_.
 
 `AlertDialog.Root`, `AlertDialog.Trigger`, `AlertDialog.Content`, `AlertDialog.Header`, `AlertDialog.Title`,
 `AlertDialog.Description`, `AlertDialog.Footer`, `AlertDialog.Action` and `AlertDialog.Cancel` (each takes a Button

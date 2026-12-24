@@ -4,6 +4,7 @@ import { kit } from './app/kit.svelte.js';
 import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
 import ConfirmFormHarness from './fixtures/ConfirmFormHarness.svelte';
 import DialogHarness from './fixtures/DialogHarness.svelte';
+import DialogInFormHarness from './fixtures/DialogInFormHarness.svelte';
 import DrawerHarness from './fixtures/DrawerHarness.svelte';
 import QuestionOverSheetHarness from './fixtures/QuestionOverSheetHarness.svelte';
 import SheetHarness from './fixtures/SheetHarness.svelte';
@@ -134,6 +135,29 @@ describe('the action comes first, then Cancel (KIT-45)', () => {
 		(dialog.getByRole('button', { name: 'Cancel' }).element() as HTMLElement).click();
 		await expect.element(dialog).not.toBeInTheDocument();
 		expect(onsubmit).not.toHaveBeenCalled();
+	});
+
+	for (const kind of ['dialog', 'sheet', 'alert dialog'] as const) {
+		it(`${kind}: neither what opens it nor what closes it sends the form it stands in`, async () => {
+			const onsubmit = vi.fn();
+			const screen = await renderInMain(DialogInFormHarness, { kind, onsubmit });
+			await screen.getByRole('button', { name: 'Open' }).click();
+			const panel = page.getByRole(kind === 'alert dialog' ? 'alertdialog' : 'dialog');
+			await expect.element(panel).toBeVisible();
+			expect(onsubmit).not.toHaveBeenCalled();
+			(panel.getByRole('button', { name: 'Leave' }).element() as HTMLElement).click();
+			await expect.element(panel).not.toBeInTheDocument();
+			expect(onsubmit).not.toHaveBeenCalled();
+		});
+	}
+
+	it("a dialog's Close drawn by the app keeps the type the app gives it", async () => {
+		const onsubmit = vi.fn();
+		const screen = await renderInMain(DialogInFormHarness, { kind: 'dialog', onsubmit });
+		await screen.getByRole('button', { name: 'Open' }).click();
+		(page.getByRole('button', { name: 'Send' }).element() as HTMLElement).click();
+		expect(onsubmit).toHaveBeenCalledExactlyOnceWith('inside');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
 	it('an alert dialog opens with the focus on its Cancel', async () => {

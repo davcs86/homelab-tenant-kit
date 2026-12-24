@@ -1,7 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive } from 'bits-ui';
 
 export const Root = AlertDialogPrimitive.Root;
-export const Trigger = AlertDialogPrimitive.Trigger;
+export { default as Trigger } from './alert-dialog-trigger.svelte';
 export { default as Content } from './alert-dialog-content.svelte';
 export { default as Header } from './alert-dialog-header.svelte';
 export { default as Footer } from './alert-dialog-footer.svelte';
