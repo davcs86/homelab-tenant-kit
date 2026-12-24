@@ -133,7 +133,7 @@ Users and Roles appear for a person whose roles grant `tenantkit_users:read`, an
 
 ## P11. Reference data and charts
 
-A chart always has its data table in a `Collapsible`, a one-line source with retrieval date, a neutral "not scored"
+A chart always has its data table in a `Collapsible`, a one-line source with retrieval date (`Chart`'s `source`), a neutral "not scored"
 reason for out-of-range values, and no judgement wording (DESIGN 9.5). Reference data never says a person is behind,
 late, normal or at risk.
 

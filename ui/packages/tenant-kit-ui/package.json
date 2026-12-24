@@ -60,6 +60,7 @@
 		"@lucide/svelte": "1.75.0",
 		"bits-ui": "2.21.0",
 		"cn": "0.5.2",
+		"lightweight-charts": "5.2.1",
 		"svelte-sonner": "1.2.3",
 		"tailwind-variants": "4.0.2"
 	},

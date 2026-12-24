@@ -93,7 +93,10 @@ const EXPORTED = [
 	'SENTENCES',
 	// A form is sent once, and an update waits for what is typed.
 	'once',
-	'holdsTyped'
+	'holdsTyped',
+	// Navigation groups and the chart (v1.8).
+	'navGroups',
+	'Chart'
 ];
 
 // The compound primitives and the parts each exposes.
@@ -110,7 +113,7 @@ const PARTS: Record<string, string[]> = {
 		'Cancel'
 	],
 	Collapsible: ['Root', 'Trigger', 'Content'],
-	Page: ['Root', 'Main', 'Aside', 'Columns'],
+	Page: ['Root', 'Main', 'Aside', 'Columns', 'Grid'],
 	RadioGroup: ['Root', 'Item'],
 	RowList: ['Root', 'Row'],
 	Sheet: ['Root', 'Trigger', 'Close', 'Content', 'Header', 'Footer', 'Title', 'Description'],

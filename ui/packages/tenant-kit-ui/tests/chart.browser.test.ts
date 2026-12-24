@@ -1,0 +1,294 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import type { ChartPane } from '../src/lib/index.js';
+import { tokenColour } from '../src/lib/components/chart/colour.js';
+import { expectNoAxeViolations } from './axe.js';
+import ChartHarness from './fixtures/ChartHarness.svelte';
+import { renderInMain } from './render.js';
+
+const DAY = 86400;
+const START = 20_000 * DAY;
+const plain = (v: number) => v.toFixed(2);
+
+const candles = (n: number) =>
+	Array.from({ length: n }, (_, i) => ({
+		time: START + i * DAY,
+		open: 100 + i,
+		high: 102 + i,
+		low: 99 + i,
+		close: 100.5 + i
+	}));
+
+/** Candles, and under them a pane of two lines, the first with a gap at its head and a true zero. */
+const panes = (n = 40): ChartPane[] => [
+	{
+		series: [
+			{ type: 'candles', name: 'Price', up: '--primary', down: '--destructive', data: candles(n) }
+		]
+	},
+	{
+		name: 'Momentum',
+		series: [
+			{
+				type: 'line',
+				name: 'Fast',
+				color: '--primary',
+				data: candles(n).map((c, i) =>
+					i === 0 ? { time: c.time } : { time: c.time, value: i - 1 }
+				)
+			},
+			{
+				type: 'line',
+				name: 'Slow',
+				color: '--ring',
+				data: candles(n).map((c, i) => ({ time: c.time, value: i / 2 }))
+			}
+		]
+	}
+];
+
+const plot = () => document.querySelector<HTMLElement>('[data-slot="chart-plot"]')!;
+const ready = () =>
+	vi.waitFor(() => expect(plot().dataset.state).toBe('ready'), { timeout: 10_000 });
+/** The canvas' own pixels, as one number: it changes when what is drawn does. */
+function ink(): number {
+	let sum = 0;
+	for (const canvas of plot().querySelectorAll('canvas')) {
+		if (canvas.width === 0 || canvas.height === 0) continue;
+		const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+		for (let i = 0; i < data.length; i += 97) sum = (sum + data[i] * (i + 1)) % 2_147_483_647;
+	}
+	return sum;
+}
+const frame = () => new Promise((done) => requestAnimationFrame(() => done(undefined)));
+/** What is drawn once it has stopped changing: the library paints on a later frame, later still on a busy machine. */
+async function settledInk(): Promise<number> {
+	let last = -1;
+	for (let same = 0; same < 3;) {
+		await frame();
+		await new Promise((done) => setTimeout(done, 30));
+		const now = ink();
+		same = now === last ? same + 1 : 0;
+		last = now;
+	}
+	return last;
+}
+async function inkAfter(act: () => void | Promise<void>): Promise<number> {
+	await act();
+	return settledInk();
+}
+
+afterEach(async () => {
+	delete document.documentElement.dataset.theme;
+	await page.viewport(414, 896);
+});
+
+describe('Chart (v1.8, COMPONENTS §12)', () => {
+	it('is an image with a name and a summary, 260 px and 120 px a further pane, as wide as its card', async () => {
+		await page.viewport(980, 900);
+		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain });
+		await ready();
+		const image = screen.getByRole('img', { name: 'Price of ACME' });
+		await expect.element(image).toBeVisible();
+		await expect
+			.element(image)
+			.toHaveAccessibleDescription('ACME, 40 daily bars: the last close is 139.5.');
+		await expect
+			.element(screen.getByText('ACME, 40 daily bars: the last close is 139.5.'))
+			.toBeVisible();
+		const box = plot().getBoundingClientRect();
+		expect(box.height).toBe(380);
+		expect(box.width).toBe(plot().parentElement!.clientWidth);
+		expect(plot().querySelector('.tv-lightweight-charts')).not.toBeNull();
+		expect(ink()).toBeGreaterThan(0);
+		await expectNoAxeViolations('component');
+	});
+
+	it('names each series once in a legend, whose marks take the series token', async () => {
+		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain });
+		await ready();
+		const legend = screen.getByRole('list', { name: 'Series' });
+		expect(
+			legend
+				.getByRole('listitem')
+				.elements()
+				.map((li) => li.textContent?.trim())
+		).toEqual(['Price', 'Fast', 'Slow']);
+		const marks = [...legend.element().querySelectorAll<HTMLElement>('span[aria-hidden]')];
+		expect(marks.map((m) => m.style.getPropertyValue('--chart-mark'))).toEqual([
+			'var(--primary)',
+			'var(--destructive)',
+			'var(--primary)',
+			'var(--ring)'
+		]);
+		// A rising candle's mark is hollow, a falling one's filled: the shape tells them apart.
+		expect(getComputedStyle(marks[0]).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+		expect(getComputedStyle(marks[1]).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+	});
+
+	it('names the charting library in a link of 44 px, outside the image, which holds no link', async () => {
+		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain });
+		await ready();
+		const link = screen.getByRole('link', { name: 'TradingView Lightweight Charts™' });
+		await expect.element(link).toHaveAttribute('href', 'https://www.tradingview.com/');
+		expect(link.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+		expect(plot().contains(link.element())).toBe(false);
+		expect(plot().querySelectorAll('a, button')).toHaveLength(0);
+	});
+
+	it('one series needs no legend', async () => {
+		const screen = await renderInMain(ChartHarness, { panes: panes().slice(0, 1) });
+		await ready();
+		await expect.element(screen.getByRole('list', { name: 'Series' })).not.toBeInTheDocument();
+		expect(plot().getBoundingClientRect().height).toBe(260);
+	});
+
+	it('zooms with three 48 px icon buttons, each named and titled', async () => {
+		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain });
+		await ready();
+		for (const name of ['Zoom in', 'Zoom out', 'Show all']) {
+			const button = screen.getByRole('button', { name, exact: true });
+			await expect.element(button).toHaveAttribute('title', name);
+			const box = button.element().getBoundingClientRect();
+			expect([box.width, box.height], name).toEqual([48, 48]);
+		}
+		// The pointer may rest on the plot from the test before, and a crosshair is ink: it starts on a button.
+		const all = await inkAfter(() => screen.getByRole('button', { name: 'Zoom in' }).hover());
+		const closer = await inkAfter(() => screen.getByRole('button', { name: 'Zoom in' }).click());
+		expect(closer).not.toBe(all);
+		const back = await inkAfter(() => screen.getByRole('button', { name: 'Show all' }).click());
+		expect(back).toBe(all);
+		const wider = await inkAfter(() => screen.getByRole('button', { name: 'Zoom out' }).click());
+		expect(wider).not.toBe(all);
+	});
+
+	it('Chart data holds every value the plot draws: a row per time, candles as four columns, a gap as a dash, a zero as zero', async () => {
+		const screen = await renderInMain(ChartHarness, { panes: panes(3), format: plain });
+		await ready();
+		const details = document.querySelector<HTMLDetailsElement>('[data-slot="collapsible"]')!;
+		expect(details.open).toBe(false);
+		await screen.getByText('Chart data', { exact: true }).click();
+		const region = screen.getByRole('region', { name: 'Chart data: Price of ACME' });
+		await expect.element(region).toBeVisible();
+		const cells = (row: Element) =>
+			[...row.querySelectorAll('th, td')].map((c) => c.textContent?.trim());
+		const rows = [...region.element().querySelectorAll('tr')];
+		expect(rows.map(cells)).toEqual([
+			['Time', 'Price open', 'Price high', 'Price low', 'Price close', 'Fast', 'Slow'],
+			['2024-10-04', '100.00', '102.00', '99.00', '100.50', '—', '0.00'],
+			['2024-10-05', '101.00', '103.00', '100.00', '101.50', '0.00', '0.50'],
+			['2024-10-06', '102.00', '104.00', '101.00', '102.50', '1.00', '1.00']
+		]);
+		expect(rows[1].querySelector('th')?.getAttribute('scope')).toBe('row');
+		await expectNoAxeViolations('component');
+	});
+
+	it('reference lines are drawn and listed with the Chart data', async () => {
+		const without = await renderInMain(ChartHarness, { panes: panes(), format: plain });
+		await ready();
+		const bare = await inkAfter(() => {});
+		await without.rerender({
+			panes: panes(),
+			format: plain,
+			lines: [{ label: 'Entry', value: 120 }]
+		});
+		expect(await inkAfter(() => {})).not.toBe(bare);
+		await without.getByText('Chart data', { exact: true }).click();
+		const list = without.getByRole('list', { name: 'Reference lines' });
+		expect(list.element().textContent?.replace(/\s+/g, ' ').trim()).toBe('Entry: 120.00');
+	});
+
+	it('the source stands under the summary', async () => {
+		const screen = await renderInMain(ChartHarness, {
+			panes: panes(),
+			source: 'Daily bars, read 24 December 2026'
+		});
+		await ready();
+		const source = screen.getByText('Daily bars, read 24 December 2026').element();
+		const summary = document.querySelector('[data-slot="chart-summary"]')!;
+		expect(source.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			summary.getBoundingClientRect().bottom
+		);
+	});
+
+	it('with fewer than two points it says so in a sentence, draws no plot, and keeps the table', async () => {
+		const screen = await renderInMain(ChartHarness, {
+			panes: [{ series: [{ type: 'line', name: 'Score', data: [{ time: START, value: 3 }] }] }],
+			format: plain
+		});
+		await expect
+			.element(screen.getByText('There is not enough data to draw a chart yet.'))
+			.toBeVisible();
+		expect(document.querySelector('[data-slot="chart-plot"]')).toBeNull();
+		await expect.element(screen.getByRole('button', { name: 'Zoom in' })).not.toBeInTheDocument();
+		await expect.element(screen.getByText('Chart data', { exact: true })).toBeVisible();
+		await screen.rerender({ panes: [{ series: [{ type: 'line', name: 'Score', data: [] }] }] });
+		await expect.element(screen.getByText('Chart data', { exact: true })).not.toBeInTheDocument();
+		await expectNoAxeViolations('component');
+	});
+
+	it('new data is drawn in the same chart; a new series builds it again', async () => {
+		const screen = await renderInMain(ChartHarness, { panes: panes(20), format: plain });
+		await ready();
+		const canvas = plot().querySelector('canvas');
+		const first = await inkAfter(() => {});
+		await screen.rerender({ panes: panes(30), format: plain });
+		expect(await inkAfter(() => {})).not.toBe(first);
+		expect(plot().querySelector('canvas')).toBe(canvas);
+		await screen.rerender({ panes: panes(30).slice(0, 1), format: plain });
+		await vi.waitFor(() => expect(plot().getBoundingClientRect().height).toBe(260));
+	});
+
+	it('reads its colours again when the theme changes', async () => {
+		document.documentElement.dataset.theme = 'light';
+		await renderInMain(ChartHarness, { panes: panes(), format: plain });
+		await ready();
+		const light = await inkAfter(() => {});
+		const lightPrimary = tokenColour(plot(), '--primary');
+		const dark = await inkAfter(() => {
+			document.documentElement.dataset.theme = 'dark';
+		});
+		expect(tokenColour(plot(), '--primary')).not.toBe(lightPrimary);
+		expect(dark).not.toBe(light);
+	});
+
+	it('tokenColour gives a canvas colour in hex, alpha kept, and the fallback for a token with no value', () => {
+		const at = document.body.appendChild(document.createElement('div'));
+		try {
+			at.style.setProperty('--solid', 'oklch(1 0 0)');
+			at.style.setProperty('--half', 'rgb(0 0 0 / 50%)');
+			expect(tokenColour(at, '--solid')).toBe('#ffffff');
+			expect(tokenColour(at, '--half')).toMatch(/^#0000007f|#00000080$/);
+			expect(tokenColour(at, '--none')).toBe('gray');
+		} finally {
+			at.remove();
+		}
+	});
+
+	it('without JavaScript the plot, its legend, its zoom and its readout are not shown', () => {
+		const rules: string[] = [];
+		const walk = (list: CSSRuleList) => {
+			for (const rule of list) {
+				if (rule instanceof CSSMediaRule && /scripting:\s*none/.test(rule.conditionText)) {
+					rules.push(rule.cssText);
+				} else if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
+			}
+		};
+		for (const sheet of document.styleSheets) walk(sheet.cssRules);
+		expect(rules.join('\n')).toMatch(/\.noscript\\:hidden\s*\{\s*display:\s*none/);
+	});
+
+	it('at 390 px and 200 % text it does not scroll the page sideways', async () => {
+		await page.viewport(390, 844);
+		const root = document.documentElement;
+		try {
+			await renderInMain(ChartHarness, { panes: panes(), format: plain });
+			await ready();
+			root.style.fontSize = '200%';
+			await frame();
+			expect(root.scrollWidth).toBe(390);
+		} finally {
+			root.style.fontSize = '';
+		}
+	});
+});

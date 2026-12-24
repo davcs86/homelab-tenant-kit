@@ -207,13 +207,19 @@ first field; a name no field has falls back to the dialog's own focus.
 | More sheet             | list rows 56 px: icon 20, label, one-line note; entries from the single nav model; the current one has the side nav's look; the second tap of a double tap on More taps no row _(UX audit, 2026-12-23)_                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 `AppShell` draws all of these but the switcher. With `entries` (`NavEntry[]`: `href`, `label`, `icon`, `primary`,
-`note`, `match`, `permission`) it is the design system's shell; `navModel(entries, pathname)` returns its tabs, More list and side
+`note`, `match`, `permission`, `group`) it is the design system's shell; `navModel(entries, pathname)` returns its tabs, More list and side
 list, the current entry marked. An entry is current at or under its `href`, or at or under one of its `match` patterns
 (v1.4.2): paths whose lone `*` segment stands for exactly one path segment, the rest literal, for an entry whose page
 lives elsewhere, such as a Charts tab (`href: '/charts'`) for `/subjects/<id>/charts` with
 `match: ['/subjects/*/charts']`. A
 pattern starts with `/`, has no empty segment and no `**`; `navModel` refuses any other. Where several entries match,
 the one covering the longest part of the path is current, the earlier entry on a tie.
+An entry's `group` (v1.8, DESIGN §3.1) names the group it stands under: `navGroups(items)` cuts a list of the model
+into the runs the shell draws (`NavGroup`: `label`, `actions`, `items`), neighbours of one group together, the shell's
+two actions last. In the side nav a group is a `role="group"` named by its line (12.5/600, `--muted-foreground`,
+padding `10 10 4`), and the side list is then in the entries' own order, the hairline over the two actions only; in
+the More sheet each run is a list, named by the same line (padding `10 12 4`). Without a `group` on any entry both are
+as before.
 An entry without an `icon` shows a dot of 6 px in the icon's box; `navIcons` holds the icons of the kit's own entries
 and of Home (`home`, `account`, `tokens`, `users`, `roles`), and a tenant's own come from `@lucide/svelte`. The shell
 does not read `permission`: the generated layouts leave out an entry whose permission the person does not hold before
@@ -233,6 +239,11 @@ from 1280 px. `Page.Main` stands in its left column, what the person came to do,
 right one, what supports it. Everything else in it spans both: the `PageHeader`, an alert, controls. Its blocks stand
 18 px apart and take no width and no margin of their own.
 
+With `width="fluid"` (v1.8) `Page.Root` is a workspace (DESIGN §2.2): the whole main area at every width, its blocks
+still 18 px apart. `Page.Grid` inside it holds the panels: columns of 448 px or more, as many as fit, 24 px between
+them and 18 px between rows, filled in source order. Each block in it is one `Card.Root`; one that needs the row takes
+`col-span-full`. `Page.Main` and `Page.Aside` are not for a workspace.
+
 `FormFrame` has the same block. From 1280 px a form in it keeps to the left column. One with optional fields puts
 `Page.Columns` inside the form, under its alert and its summary: `Page.Main` with the primary fields, `Page.Aside` with
 the optional ones, then `FormActions`, which stands last in the source and under the left column. In a sheet and below
@@ -248,12 +259,34 @@ circle, `--accent` fill, `--primary-ink` 600 text, decorative.
 
 ## 12. Charts
 
-Not kit components. SVG with `role="img"` and a text summary + a "Chart data" `Collapsible` holding a real table (the
-accessible equivalent). Marks use a category's colour; reference bands use `--border` and `--muted-foreground`; ticks
-11 px; no tooltips required to read a value. Empty and single-point charts show a sentence instead of an empty plot.
-The [measurement] chart (owner decision 2026-12-02) adds [age]-axis zoom with three icon-button controls and a shared
-tooltip whose values are all also in the Chart data table. The generic rule: zoom is three 48 px icon buttons, and a
-tooltip shows nothing the table lacks.
+Every chart, whoever draws it: a name and a text summary; a "Chart data" `Collapsible` holding a real table (the
+accessible equivalent, and what there is without JavaScript); marks in a category's colour or a hue token of the
+app's; reference bands and lines in `--border` and `--muted-foreground`; ticks 11 px; no tooltip required to read a
+value, and a tooltip shows nothing the table lacks. Empty and single-point charts show a sentence instead of an empty
+plot. Zoom is three 48 px icon buttons. The [measurement] chart (owner decision 2026-12-02) adds [age]-axis zoom with
+those three controls and a shared tooltip whose values are all also in the Chart data table.
+
+`Chart` _(owner decision, 2026-12-24: "Bring lightweight-charts 5 to Kit")_ is the kit's chart of values over time,
+drawn on a canvas by TradingView's Lightweight Charts 5, which loads in the browser only. A chart that is not over
+time (shares of a whole, a comparison of categories) is still the tenant's own SVG with `role="img"`, by the rules
+above.
+
+| Part        | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data        | `panes` (`ChartPane[]`: `name`, `series`): the series of a pane share a value scale, and every pane shares the time scale and the crosshair. A `ChartSeries` is `candles` (`ChartCandle`: `time`, `open`, `high`, `low`, `close`) or `line`, `area` or `bars` (`ChartPoint`: `time`, `value`); `time` is seconds since the epoch, UTC. A point with no `value` is a gap: the line breaks, and no zero is made up. Times are drawn ascending, the last point of a time kept |
+| Colour      | a series names tokens, never colours: `color`, or `up` and `down` for candles (`--primary` and `--muted-foreground` unless told). The chart reads their values where it stands and reads them again when the theme changes. A rising candle is hollow and a falling one filled, so the shape says it and not the colour alone. Grid, scale borders and pane separators `--border`; ticks 11 px `--muted-foreground` in the body font                                       |
+| Sizes       | the first pane 260 px, each further pane 120 px; as wide as what holds it; every pane's value scale 64 px at least, so the plots line up                                                                                                                                                                                                                                                                                                                                   |
+| Name        | the plot is `role="img"`, named by `label` and described by `summary`, a sentence that stands under it for everyone; `source` under that says where the data comes from and when it was read (PATTERNS P11)                                                                                                                                                                                                                                                                |
+| Legend      | with more than one series: a list named "Series", each name once beside a 10 px mark in its token (decorative)                                                                                                                                                                                                                                                                                                                                                             |
+| Zoom        | three `ghost` icon buttons of 48 px, named and titled "Zoom in", "Zoom out" (a quarter of what shows, the newest bar kept in place) and "Show all"; dragging and pinching the plot work too, and nothing glides under `prefers-reduced-motion`                                                                                                                                                                                                                             |
+| Readout     | one 12.5 px line over the plot with each series' name and value at the crosshair, a dash for a gap; it keeps its height when empty, so nothing moves                                                                                                                                                                                                                                                                                                                       |
+| Lines       | `lines` (`ChartLine[]`: `label`, `value`, `pane`, `color`): dashed reference lines with their label on the scale, `--muted-foreground` unless told, each also listed ("Reference lines") with the Chart data                                                                                                                                                                                                                                                               |
+| Chart data  | a `Collapsible` row, closed, over a `Table.Root` named "Chart data: {label}": a row per time (UTC, to the day when every time is a midnight, to the minute otherwise; `timeFormat` changes it), a column per series, four for candles ("{name} open", "high", "low", "close"); values through `format` (two decimals at most by default) or the series' own, right-aligned, tabular; a dash for a gap                                                                      |
+| Empty       | with fewer than two points with a value: the sentence "There is not enough data to draw a chart yet." (`empty`) in place of the plot and its controls; the table stays while it has a row                                                                                                                                                                                                                                                                                  |
+| Without JS  | the plot, the legend, the zoom buttons and the readout are not shown; the summary, the source and the Chart data table are                                                                                                                                                                                                                                                                                                                                                 |
+| Attribution | under the source, "Charts by" and a 44 px link "TradingView Lightweight Charts™" to tradingview.com, which the library's licence asks for; the library's own mark is not drawn, as it is a small link inside the image                                                                                                                                                                                                                                                     |
+
+In a workspace (DESIGN §2.2) a chart stands in a card that takes the row.
 
 ## 13. Print (PDF export)
 

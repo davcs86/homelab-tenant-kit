@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { dropSecondTap } from '../alert-dialog/double-tap.js';
 	import * as Sheet from '../sheet/index.js';
-	import { navKey, type NavItem } from './nav.js';
+	import { hasNavGroups, navGroups, navKey, type NavGroup, type NavItem } from './nav.js';
 	import { ACTION_ICON } from './icons.js';
 	import NavMark from './NavMark.svelte';
 
@@ -21,6 +21,12 @@
 		ontheme: () => void;
 		onsignout: (e: MouseEvent) => void;
 	} = $props();
+
+	const uid = $props.id();
+	// Without groups it is one list, as before v1.8.
+	const runs = $derived<NavGroup[]>(
+		hasNavGroups(items) ? navGroups(items) : [{ actions: false, items }]
+	);
 
 	// The current row's border takes its pixel from the padding, so nothing in the row moves.
 	const ROW =
@@ -42,26 +48,42 @@
 			<Sheet.Description class="sr-only">Other pages and settings.</Sheet.Description>
 		</Sheet.Header>
 		<!-- The sheet comes up under the finger that opened it. -->
-		<ul class="grid grid-cols-[minmax(0,1fr)] gap-1" onclickcapture={dropSecondTap}>
-			{#each items as item (navKey(item))}
-				<li>
-					{#if item.kind === 'link'}
-						<a href={item.href} aria-current={item.current ? 'page' : undefined} class={ROW}>
-							{@render row(item, item.note)}
-						</a>
-					{:else if item.kind === 'theme'}
-						<button type="button" class={ROW} onclick={ontheme}>
-							{@render row(item, themeNote)}
-						</button>
-					{:else}
-						<form method="POST" action={signOutAction}>
-							<button type="submit" class={ROW} onclick={onsignout}>
-								{@render row(item, item.note)}
-							</button>
-						</form>
-					{/if}
-				</li>
+		<div class="grid grid-cols-[minmax(0,1fr)] gap-1" onclickcapture={dropSecondTap}>
+			{#each runs as run, i (i)}
+				{#if run.label}
+					<p
+						id="{uid}-group-{i}"
+						data-nav-group
+						class="px-3 pt-2.5 pb-1 text-(length:--font-size-meta) font-semibold wrap-anywhere text-muted-foreground"
+					>
+						{run.label}
+					</p>
+				{/if}
+				<ul
+					aria-labelledby={run.label ? `${uid}-group-${i}` : undefined}
+					class="grid grid-cols-[minmax(0,1fr)] gap-1"
+				>
+					{#each run.items as item (navKey(item))}
+						<li>
+							{#if item.kind === 'link'}
+								<a href={item.href} aria-current={item.current ? 'page' : undefined} class={ROW}>
+									{@render row(item, item.note)}
+								</a>
+							{:else if item.kind === 'theme'}
+								<button type="button" class={ROW} onclick={ontheme}>
+									{@render row(item, themeNote)}
+								</button>
+							{:else}
+								<form method="POST" action={signOutAction}>
+									<button type="submit" class={ROW} onclick={onsignout}>
+										{@render row(item, item.note)}
+									</button>
+								</form>
+							{/if}
+						</li>
+					{/each}
+				</ul>
 			{/each}
-		</ul>
+		</div>
 	</Sheet.Content>
 </Sheet.Root>
