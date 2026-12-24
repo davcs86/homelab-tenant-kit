@@ -1,6 +1,7 @@
 /**
  * The design system's fixed sentences (DESIGN §8.2 and §8.4, PATTERNS P7), one per event, so an app words an event one
- * way wherever it happens. `notSaved*` are for a write; `offline` and `serverError` for what saves nothing.
+ * way wherever it happens. `notSaved*` and `signedOut` are for a write; `offline`, `serverError` and `sessionEnded` for
+ * what saves nothing.
  */
 export const SENTENCES = {
 	notSavedOffline: "No connection, so this wasn't saved. Try again when you're back online.",
@@ -13,6 +14,7 @@ export const SENTENCES = {
 	noAnswerPassword: 'If your current password is refused next time, the new one is already set.',
 	notAccepted: 'What you entered was not accepted. Open the form and try again.',
 	signedOut: "You've been signed out, so this wasn't saved. Sign in, then save again.",
+	sessionEnded: "You've been signed out. Sign in, then try again.",
 	someoneElse: 'Someone else is signed in on this device.',
 	deletedElsewhere:
 		"Someone deleted this entry, so it can't be saved. It's been removed from your list.",

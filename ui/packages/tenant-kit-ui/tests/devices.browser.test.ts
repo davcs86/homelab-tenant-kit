@@ -42,6 +42,8 @@ let answer: Answer | Error;
 beforeEach(async () => {
 	kit.reset();
 	toast.dismiss();
+	// So a click at the place of the last test's is no double tap.
+	document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
 	posts = [];
 	answer = { type: 'success', status: 200 };
 	vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
@@ -94,6 +96,83 @@ describe('DevicesSection (KIT-63)', () => {
 			{ address: '?/devices.signout', data: { id: 'laptop', name: 'Firefox on Linux' } }
 		]);
 		await expect.element(row('Firefox on Linux')).not.toBeInTheDocument();
+	});
+
+	it('this device stands first, whenever the others signed in', async () => {
+		await show([LAPTOP, TABLET, HERE]);
+		const names = page.getByRole('list', { name: 'Signed-in devices' }).getByRole('listitem');
+		await expect.element(names.nth(2)).toBeVisible();
+		expect(names.elements().map((el) => el.querySelector('span span')!.textContent)).toEqual([
+			'Chrome on Android',
+			'Firefox on Linux',
+			'Another device'
+		]);
+	});
+
+	it('a double tap signs out one device: not the next one, whose row takes its place', async () => {
+		const screen = await show([HERE, LAPTOP, TABLET]);
+		kit.loaded = () => void screen.rerender({ data: { devices: [HERE, TABLET] } });
+		const first = page.getByRole('button', { name: /^Sign out Firefox on Linux/ }).element();
+		const { left, top } = first.getBoundingClientRect();
+		const tap = () =>
+			document.elementFromPoint(left + 10, top + 10)!.dispatchEvent(
+				new MouseEvent('click', {
+					bubbles: true,
+					cancelable: true,
+					detail: 1,
+					clientX: left + 10,
+					clientY: top + 10
+				})
+			);
+		tap();
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+		await expect.element(row('Firefox on Linux')).not.toBeInTheDocument();
+		const next = page.getByRole('button', { name: /^Sign out Another device/ });
+		expect(document.elementFromPoint(left + 10, top + 10)!.closest('button')).toBe(next.element());
+		await expect.element(next).toHaveAttribute('aria-disabled', 'false');
+		tap();
+		await new Promise((r) => setTimeout(r, 600));
+		expect(posts).toHaveLength(1);
+		tap();
+		await vi.waitFor(() => expect(posts).toHaveLength(2));
+	});
+
+	it('the buttons wait for the new list, also after the answer', async () => {
+		const screen = await show([HERE, LAPTOP, TABLET]);
+		let come = () => {};
+		kit.loading = new Promise((resolve) => (come = resolve));
+		kit.loaded = () => void screen.rerender({ data: { devices: [HERE, TABLET] } });
+		await page.getByRole('button', { name: /^Sign out Firefox on Linux/ }).click();
+		await expect.element(page.getByText('Signed out Firefox on Linux')).toBeVisible();
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+		const next = page.getByRole('button', { name: /^Sign out Another device/ });
+		await new Promise((r) => setTimeout(r, 100));
+		await expect.element(next).toHaveAttribute('aria-disabled', 'true');
+		(next.element() as HTMLElement).click();
+		come();
+		await expect.element(next).toHaveAttribute('aria-disabled', 'false');
+		expect(posts).toHaveLength(1);
+	});
+
+	it('the question keeps to the list: its number follows, and it goes with the last other device', async () => {
+		const message = 'Too many requests';
+		answer = { type: 'failure', status: 400, data: { message } };
+		const screen = await show([HERE, LAPTOP, TABLET]);
+		await page.getByRole('button', { name: 'Sign out all other devices' }).click();
+		const dialog = page.getByRole('alertdialog');
+		await new Promise((r) => setTimeout(r, 600));
+		// One of them was signed out before the refusal.
+		kit.loaded = () => void screen.rerender({ data: { devices: [HERE, TABLET] } });
+		await dialog.getByRole('button', { name: 'Sign out 2 devices' }).click();
+		await expect.element(dialog.getByRole('button', { name: 'Sign out 1 device' })).toBeVisible();
+		await expect
+			.element(dialog.getByText(/^You’ll be signed out on 1 other device\./))
+			.toBeVisible();
+		await expect.element(dialog.getByText(message)).toBeVisible();
+		kit.loaded = () => void screen.rerender({ data: { devices: [HERE] } });
+		await dialog.getByRole('button', { name: 'Sign out 1 device' }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(page.getByRole('alert').getByText(message)).toBeVisible();
 	});
 
 	for (const [n, others, consequence, answer] of [
@@ -182,7 +261,7 @@ describe('DevicesSection (KIT-63)', () => {
 		[
 			'an ended session',
 			{ type: 'redirect', status: 303, location: '/login' },
-			SENTENCES.signedOut,
+			SENTENCES.sessionEnded,
 			false
 		],
 		[
@@ -197,6 +276,8 @@ describe('DevicesSection (KIT-63)', () => {
 			await show([HERE, LAPTOP]);
 			await page.getByRole('button', { name: /^Sign out Firefox on Linux/ }).click();
 			await expect.poll(() => page.getByRole('alert').query()?.textContent).toMatch(words);
+			// Nothing was to be saved.
+			expect(page.getByRole('alert').element().textContent).not.toMatch(/save/);
 			if (loads) await vi.waitFor(() => expect(kit.refreshes).toBe(1));
 			else expect(kit.refreshes).toBe(0);
 		});

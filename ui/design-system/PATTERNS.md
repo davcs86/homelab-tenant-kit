@@ -172,8 +172,10 @@ role they need." then "Their account appears here after their first sign-in.", o
 where you’re signed in. Signing one out ends that session only.", then a row per session: the device; "Last active 3
 hours ago", or "Signed in 3 hours ago" where the API has no later use on record; and "Sign out",
 which acts at once, with the toast "Signed out {device}". The session in use says "Active now" and has the Badge "This
-device" in place of the button. "Sign out all other devices" asks first (P2): "You’ll be signed out on 2 other devices.
+device" in place of the button; it stands first. Until the new list is there no other button of the section acts, and the
+second tap of a double tap does nothing, since the next row has come under the finger. "Sign out all other devices" asks first (P2): "You’ll be signed out on 2 other devices.
 This device stays signed in.", then "Sign out 2 devices" and Cancel; its toast is "Signed out of all other devices".
+The number is that of the list, also when the list changes while the question is open.
 With one session only: "No other devices are signed in." Where the list cannot be read the card says so, and the rest
 of Account stays.
 

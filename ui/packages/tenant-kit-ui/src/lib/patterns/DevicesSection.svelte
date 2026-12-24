@@ -19,12 +19,13 @@
 	import { Badge } from '../components/badge/index.js';
 	import { Button } from '../components/button/index.js';
 	import * as Card from '../components/card/index.js';
+	import { dropSecondTap } from '../components/alert-dialog/double-tap.js';
 	import { FormActions } from '../components/form-actions/index.js';
 	import * as RowList from '../components/row-list/index.js';
 	import { toast } from '../components/toaster/toast.js';
 	import { SENTENCES } from '../sentences.js';
 	import FailureAlert from './FailureAlert.svelte';
-	import { loadAgain } from './load-again.js';
+	import { loadPage } from './load-again.js';
 	import { postAction } from './post-action.js';
 	import { saveFailure, type SaveFailure } from './save-failure.js';
 	import { stillAt } from './still-at.js';
@@ -34,7 +35,11 @@
 
 	type Device = NonNullable<typeof data.devices>[number];
 
-	const others = $derived((data.devices ?? []).filter((d) => !d.current).length);
+	/** This device first. */
+	const devices = $derived(
+		(data.devices ?? []).toSorted((a, b) => Number(b.current) - Number(a.current))
+	);
+	const others = $derived(devices.filter((d) => !d.current).length);
 	const nameOf = (d: Device) => d.label || (d.current ? 'This device' : 'Another device');
 	const seen = (d: Device) =>
 		d.lastSeenAt === d.createdAt
@@ -46,9 +51,10 @@
 	// What a post without JavaScript came back with; with JavaScript a toast or `failure` says it.
 	const answer = untrack(() => form);
 
-	/** The number of devices that the open question is about. */
-	let asking = $state<number>();
-	/** What is being signed out: one device, by its id, or true for all others. */
+	/** Whether the question is open; it goes with the last other device. */
+	let asking = $state(false);
+	const open = $derived(asking && others > 0);
+	/** What is being signed out: one device, by its id, or true for all others; until the new list is there. */
 	let ending = $state<string | true>();
 	const busy = $derived(ending !== undefined);
 	let failure = $state.raw<string | SaveFailure | undefined>(answer?.message);
@@ -71,17 +77,19 @@
 		// Nothing is being saved here.
 		if (failed?.outcome === 'offline') told = SENTENCES.offline;
 		else if (failed?.outcome === 'server-error') told = SENTENCES.serverError;
-		else if (failed)
-			told = failed.offer || failed.outcome === 'no-answer' ? failed : failed.sentence;
+		else if (failed?.outcome === 'signed-out')
+			told = { ...failed, title: '', sentence: SENTENCES.sessionEnded };
+		else if (failed?.outcome === 'no-answer') told = failed;
+		else if (failed) told = failed.offer ? { ...failed, title: '' } : failed.sentence;
 		else if (result.type === 'failure')
 			told = (result.data?.message as string | undefined) ?? SENTENCES.serverError;
-		// Without an answer the list shows what is stored; of all others, some may be signed out by then.
-		if (!told || failed?.outcome === 'no-answer' || device === true) loadAgain();
 		if (!told) {
 			toast(saidOf(device === true || nameOf(device)));
-			asking = undefined;
+			asking = false;
 		} else if (!(await here()) || left) toast.failure(told);
 		else failure = told;
+		// Without an answer the list shows what is stored; of all others, some may be signed out by then.
+		if (!left && (!told || failed?.outcome === 'no-answer' || device === true)) await loadPage();
 		ending = undefined;
 	}
 
@@ -103,7 +111,8 @@
 {/snippet}
 
 <div data-slot="devices-section" class="flex flex-col gap-3">
-	<p class="text-(length:--font-size-secondary) text-muted-foreground">
+	<!-- 4 px under the card's title, as a Card.Description. -->
+	<p class="-mt-2 text-(length:--font-size-secondary) text-muted-foreground">
 		Each row is a device or browser where you’re signed in. Signing one out ends that session only.
 	</p>
 	{#if answer?.signedOut}
@@ -111,7 +120,7 @@
 			<Alert.Description>{saidOf(answer.signedOut)}</Alert.Description>
 		</Alert.Root>
 	{/if}
-	{#if asking === undefined}{@render failed()}{/if}
+	{#if !open}{@render failed()}{/if}
 	{#if data.devices === null}
 		<Alert.Root>
 			<Alert.Description>
@@ -136,8 +145,13 @@
 				</Card.Content>
 			</Card.Root>
 		{/if}
-		<RowList.Root aria-label="Signed-in devices" class="rounded-none border-x-0 border-b-0 px-0">
-			{#each data.devices as d (d.id)}
+		<!-- The next row comes under the finger when one goes. -->
+		<RowList.Root
+			aria-label="Signed-in devices"
+			class="rounded-none border-x-0 border-b-0 px-0"
+			onclickcapture={dropSecondTap}
+		>
+			{#each devices as d (d.id)}
 				<RowList.Row title={nameOf(d)}>
 					{#snippet detail()}{d.current ? 'Active now' : seen(d)}{/snippet}
 					{#if d.current}
@@ -184,7 +198,7 @@
 					event.preventDefault();
 					if (busy) return;
 					failure = undefined;
-					asking = others;
+					asking = true;
 				}}
 			>
 				<Button
@@ -202,16 +216,18 @@
 </div>
 
 <AlertDialog.Root
-	open={asking !== undefined}
+	{open}
 	onOpenChange={(open) => {
-		if (!open) asking = failure = undefined;
+		if (open) return;
+		asking = false;
+		failure = undefined;
 	}}
 >
-	{#if asking !== undefined}
+	{#if open}
 		<AlertDialog.Content>
 			<AlertDialog.Header>
 				<AlertDialog.Title>{TITLE}</AlertDialog.Title>
-				<AlertDialog.Description>{consequence(asking)}</AlertDialog.Description>
+				<AlertDialog.Description>{consequence(others)}</AlertDialog.Description>
 			</AlertDialog.Header>
 			{@render failed()}
 			<AlertDialog.Footer>
@@ -221,7 +237,7 @@
 					aria-disabled={busy}
 					onclick={() => signOut(true)}
 				>
-					{answerWord(asking)}
+					{answerWord(others)}
 				</Button>
 				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 			</AlertDialog.Footer>

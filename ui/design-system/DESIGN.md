@@ -381,10 +381,11 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 | Refused after the person left the form _(UX audit, 2026-12-23)_                             | "Couldn't save." and "What you entered was not accepted. Open the form and try again."                            |
 | A new access token whose sheet was closed before the answer _(UX audit, 2026-12-23)_        | "Token <name> created, but its text was not shown. Revoke it and create another."                                 |
 | Signed out before the save _(UX audit, 2026-12-23)_                                         | "You've been signed out, so this wasn't saved. Sign in, then save again.", with Sign in, which opens in a new tab |
+| Signed out, and nothing was being saved _(UX audit, 2026-12-23)_                            | "You've been signed out. Sign in, then try again.", with Sign in as above                                         |
 | Somebody else has signed in since the page was opened _(UX audit, 2026-12-23)_              | "Someone else is signed in on this device.", with Reload                                                          |
 | Saved before, and sent again with other values _(UX audit, 2026-12-23)_                     | "This was already saved, with the values from before your change. You can change it in the list."                 |
 
-Nothing is being saved on Sign in, Revoke, Disable and Enable. The package exports the sentences that the kit's own
+Nothing is being saved on Sign in, Revoke, Disable, Enable and the sign-out of a device. The package exports the sentences that the kit's own
 screens use as `SENTENCES`; write none of them again.
 
 Offline and server error MUST be distinguishable only by cause and keep the typed values (`savedAs` words both).

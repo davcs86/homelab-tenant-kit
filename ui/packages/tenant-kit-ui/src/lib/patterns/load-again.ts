@@ -14,8 +14,10 @@ const NEXT_ROUND_MS = 500;
 type Answer = 'now' | 'later' | 'never';
 /** A load that waits for its moment: `now` ends the wait for the next question. */
 type Waiting = { now?: () => void };
-/** The one waiting load of the page, and whether it was asked for again since it last started. */
-let waiting: (Waiting & { path: string; again: boolean }) | undefined;
+/** A load of the page at `path`, and whether it was asked for again since it last started. */
+type Rounds = Waiting & { path: string; again: boolean; done: Promise<void> };
+/** The one waiting load of the page. */
+let waiting: Rounds | undefined;
 
 /**
  * Loads the page's data again after a change, so the list shows what is stored: also after a save without an answer.
@@ -54,15 +56,21 @@ async function refreshed(): Promise<boolean> {
 	return drawer() === under && opened === sheetsOpened();
 }
 
-/** `loadAgain()`, also on a page in FormFrame. */
-export async function loadPage(): Promise<void> {
+/** `loadAgain()`, also on a page in FormFrame. Resolves once the data are there, or no longer wanted. */
+export function loadPage(): Promise<void> {
 	const path = page.url.pathname;
 	if (waiting?.path === path) {
 		waiting.again = true;
 		waiting.now?.();
-		return;
+		return waiting.done;
 	}
-	const mine = (waiting = { path, again: true } as NonNullable<typeof waiting>);
+	const mine: Rounds = { path, again: true, done: Promise.resolve() };
+	waiting = mine;
+	return (mine.done = rounds(mine));
+}
+
+async function rounds(mine: Rounds): Promise<void> {
+	const { path } = mine;
 	const wanted = () => waiting === mine && page.url.pathname === path;
 	let wait = NEXT_ROUND_MS;
 	while (mine.again && wanted()) {
