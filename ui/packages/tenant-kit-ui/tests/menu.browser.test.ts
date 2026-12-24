@@ -145,6 +145,10 @@ describe('Badge tone (v1.8, COMPONENTS §6)', () => {
 describe("LoginScreen's options (v1.8)", () => {
 	it('each form has its own: between the password and Sign in, and over the single sign-on button', async () => {
 		const screen = await render(LoginOptionsHarness, { onSubmit: () => {} });
+		// The first field takes the app's word for it, and still posts as the username.
+		const first = screen.getByLabelText('Email');
+		await expect.element(first).toHaveAttribute('name', 'username');
+		await expect.element(screen.getByLabelText('Username')).not.toBeInTheDocument();
 		const box = screen.getByRole('checkbox', { name: 'Remember me' });
 		await expect.element(box).toBeVisible();
 		const form = box.element().closest('form')!;

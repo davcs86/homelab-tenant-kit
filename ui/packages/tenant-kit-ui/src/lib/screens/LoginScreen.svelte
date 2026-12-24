@@ -20,6 +20,8 @@
 		action?: string;
 		/** Where the single sign-on button posts without JavaScript; without it the button needs JavaScript (`onSso`). */
 		ssoAction?: string;
+		/** The first field's label where people sign in by something else than a username: "Email" (v1.8). */
+		usernameLabel?: string;
 		/** The app's own controls of the password form, between the password and Sign in: "Remember me" (v1.8). */
 		options?: Snippet;
 		/** The app's own controls of the single sign-on form, over its button; they post with `ssoAction` (v1.8). */
@@ -51,6 +53,7 @@
 		username: initialUsername,
 		action,
 		ssoAction,
+		usernameLabel = 'Username',
 		options,
 		ssoOptions
 	}: LoginScreenProps = $props();
@@ -128,7 +131,7 @@
 					onsubmit={submit}
 					aria-busy={busy}
 				>
-					<Field label="Username" error={errors.username}>
+					<Field label={usernameLabel} error={errors.username}>
 						{#snippet children(control)}
 							<Input
 								{...control}

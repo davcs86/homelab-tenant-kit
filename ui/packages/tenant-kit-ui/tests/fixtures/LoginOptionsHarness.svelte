@@ -4,7 +4,7 @@
 	let { onSubmit }: { onSubmit: (c: { username: string; password: string }) => void } = $props();
 </script>
 
-<LoginScreen appName="Reports" {onSubmit} ssoAvailable ssoAction="/sso/start">
+<LoginScreen appName="Reports" {onSubmit} ssoAvailable ssoAction="/sso/start" usernameLabel="Email">
 	{#snippet options()}
 		<Checkbox name="remember">Remember me</Checkbox>
 	{/snippet}
