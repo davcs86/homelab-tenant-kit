@@ -6,7 +6,7 @@
 	import { Spinner } from '../components/spinner/index.js';
 	import { Button } from '../components/button/index.js';
 	import * as Sheet from '../components/sheet/index.js';
-	import type { Entry, Outbox, OutboxStatus, Store, SyncRow } from '../offline/index.js';
+	import type { Entry, Outbox, OutboxStatus, Store, SyncRow, Unsent } from '../offline/index.js';
 	import { syncRows } from '../offline/rows.js';
 
 	// The sync sheet (PATTERNS P15): what waits, what the API refused, what is stuck. Nothing is dropped without the person.
@@ -16,6 +16,7 @@
 		store,
 		names,
 		refusals = {},
+		unsent,
 		note,
 		updateReady,
 		updateHeld,
@@ -27,6 +28,8 @@
 		names: Record<string, string>;
 		/** The app's sentence for a refusal, by the name the API gives it; one without is said by that name and its field. */
 		refusals?: Record<string, string>;
+		/** What the app keeps on this device alone, with no entry here to send it. */
+		unsent?: Unsent;
 		/** What the status says when it opens the sheet: the sheet's first line. */
 		note?: string;
 		updateReady: boolean;
@@ -176,6 +179,12 @@
 				Update ready
 			</Button>
 		{/if}
+		{#if unsent}
+			<div class="grid justify-items-start gap-2">
+				<p class="text-(length:--font-size-body) wrap-anywhere">{unsent.sentence}</p>
+				<Button variant="outline" href={unsent.href}>{unsent.link}</Button>
+			</div>
+		{/if}
 		{#if phase === 'loading'}
 			<Spinner />
 		{:else if phase === 'failed'}
@@ -184,9 +193,11 @@
 			</Alert.Root>
 			<Button onclick={load}>Try again</Button>
 		{:else if rows.length === 0}
-			<p class="text-(length:--font-size-body) text-muted-foreground">
-				Nothing is waiting to be sent.
-			</p>
+			{#if !unsent}
+				<p class="text-(length:--font-size-body) text-muted-foreground">
+					Nothing is waiting to be sent.
+				</p>
+			{/if}
 		{:else}
 			<ul class="grid divide-y divide-border">
 				{#each rows as row (row.key)}

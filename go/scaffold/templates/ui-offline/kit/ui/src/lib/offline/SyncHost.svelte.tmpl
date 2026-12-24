@@ -19,15 +19,18 @@
 		postSignOut,
 		signOutOffline,
 		storageLost,
+		unsent,
 		updateHeld,
 		updateReady,
 		watchUpdates,
+		written,
 		type Offline,
 		type Sync
 	} from './client.js';
 	import * as collections from './collections.js';
 	import { keepLabel } from './sign-out.js';
 	import { lostSentence } from './storage-lost.js';
+	import type { OutboxStatus, Unsent } from '@hom3lab/tenant-kit-ui/offline';
 
 	// The kit's offline wiring inside a layout: it keeps the outbox draining, hands out sync for the Layout slot, shows
 	// the sync sheet over the page, asks before a sign-out that would leave changes behind, and offers a reload when the
@@ -42,6 +45,10 @@
 	let keep = $state<number | 'unread'>(0);
 	let asking = $state(false);
 	let opened = $state.raw<Offline>();
+	let status = $state.raw<OutboxStatus>();
+	/** The app's own that is on this device alone; undefined until it was asked. */
+	let own = $state.raw<{ unsent?: Unsent } | undefined>(unsent ? undefined : {});
+	let asks = 0;
 	let note = $state<string>();
 	// The open sheet is a history entry of the page's address, as a form sheet is: Back closes it, and so does a new page.
 	const showing = $derived('sync' in page.state);
@@ -85,9 +92,7 @@
 				if (gone || 'reason' in o) return;
 				opened = o;
 				release = holdOutbox(o.outbox);
-				unsubscribe = o.outbox.status.subscribe((status) => {
-					sync = { status, href: '/offline/sync', signOut, open };
-				});
+				unsubscribe = o.outbox.status.subscribe((s) => (status = s));
 			},
 			() => undefined
 		);
@@ -96,8 +101,35 @@
 			unsubscribe?.();
 			release?.();
 			opened = undefined;
-			sync = undefined;
+			status = undefined;
+			own = unsent ? undefined : {};
+			asks++;
 		};
+	});
+
+	// Asked again after each write of this tab, each change of the status and as the sheet opens; the last asked counts.
+	$effect(() => {
+		void $written;
+		void status;
+		void showing;
+		if (!opened || !unsent) return;
+		const mine = ++asks;
+		unsent(opened.store).then(
+			(next) => {
+				if (mine === asks) own = { unsent: next?.count ? next : undefined };
+			},
+			() => {
+				if (mine === asks) own ??= {};
+			}
+		);
+	});
+
+	// No "Synced" before the app was asked.
+	$effect(() => {
+		sync =
+			status && own
+				? { status: { ...status, ...own }, href: '/offline/sync', signOut, open }
+				: undefined;
 	});
 </script>
 
@@ -117,6 +149,7 @@
 		store={opened.store}
 		{names}
 		{refusals}
+		unsent={own?.unsent}
 		{note}
 		updateReady={$updateReady || (sync?.status.reloadNeeded ?? false)}
 		updateHeld={$updateHeld}

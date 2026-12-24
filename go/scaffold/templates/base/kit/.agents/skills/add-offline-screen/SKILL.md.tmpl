@@ -193,6 +193,20 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
 
    The handler also gets the server's answer as its third argument, for a field only the server sets.
 
+   Something the person made may stay on the device with no entry left to send it: a recording whose upload was refused
+   and discarded, a draft. Export `unsent` then (v1.8.0): it counts them, and says what they are and where the person
+   sends or deletes them. The status is then "N not sent" instead of "Synced", the sync sheet shows the sentence with the
+   link, and signing out, which deletes the store, asks first. The kit asks it again after every write, so it reads
+   little. An entry that waits is not one of them: the kit counts those.
+
+   ```ts
+   export async function unsent(store: Store): Promise<Unsent | undefined> {
+   	const count = (await store.list('drafts')).length;
+   	const sentence = count === 1 ? '1 draft is on this device only.' : `${count} drafts are on this device only.`;
+   	return { count, sentence, href: '/drafts', link: 'Your drafts' };
+   }
+   ```
+
 5. **The page,** `ui/src/routes/(offline)/items/new/+page.svelte`, with the design system's components as in
    `add-screen`. It gets the store from `offline()`, which answers `{reason: 'no_identity'}` when no one has signed in
    on this device (the group's layout then shows "Sign in needs a connection"). One `store.write` keeps the row and

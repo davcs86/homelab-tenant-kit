@@ -68,6 +68,18 @@ test('a store that cannot be read keeps everything, and the person is asked', as
 	expect(unreadable.calls).toEqual({ destroyed: 0, stopped: 0, cleared: 0 });
 });
 
+test('what the app keeps on this device alone counts with the changes', async () => {
+	const own = stub({ entries: async () => [entry('a')] });
+	expect(await planSignOut({ ...own.deps, unsent: async () => 2 })).toEqual({ kind: 'keep', count: 3 });
+	const alone = stub({});
+	expect(await planSignOut({ ...alone.deps, unsent: async () => 1 })).toEqual({ kind: 'keep', count: 1 });
+	expect(alone.calls).toEqual({ destroyed: 0, stopped: 0, cleared: 0 });
+	const refused = stub({});
+	const unsent = () => Promise.reject(new Error('storage_unavailable'));
+	expect(await planSignOut({ ...refused.deps, unsent })).toEqual({ kind: 'unread' });
+	expect(refused.calls.destroyed).toBe(0);
+});
+
 test('a last attempt that fails or hangs goes on to count what is left', async () => {
 	const failed = stub({
 		kick: () => Promise.reject(new Error('down')),

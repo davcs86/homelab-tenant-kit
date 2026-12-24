@@ -7,7 +7,8 @@ export {
 	type Outbox,
 	type OutboxOptions,
 	type OutboxState,
-	type OutboxStatus
+	type OutboxStatus,
+	type Unsent
 } from './outbox.js';
 export { syncRows, type SyncRow } from './rows.js';
 export {

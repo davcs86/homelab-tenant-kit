@@ -14,6 +14,15 @@ import { internals, type Store, type WriteTx } from './store.js';
 
 export type OutboxState = 'idle' | 'draining' | 'offline' | 'backing_off' | 'sign_in' | 'blocked';
 
+/** What the app keeps on this device alone with no entry in the outbox to send it, such as a recording not uploaded. */
+export type Unsent = {
+	count: number;
+	/** What it is, as the sync sheet says it, and the link to the screen that sends or deletes it. */
+	sentence: string;
+	href: string;
+	link: string;
+};
+
 export type OutboxStatus = {
 	state: OutboxState;
 	waiting: number;
@@ -25,6 +34,8 @@ export type OutboxStatus = {
 	stuckRows?: number;
 	persisted: boolean | null;
 	reloadNeeded: boolean;
+	/** The app's own; the kit's layout adds it, the outbox does not know of it. */
+	unsent?: Unsent;
 };
 
 export type OutboxOptions = {

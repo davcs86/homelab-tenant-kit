@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { SyncSheet, SyncStatus } from '../src/lib/index.js';
-import type { Entry, Outbox, OutboxStatus, Store } from '../src/lib/offline/index.js';
+import type { Entry, Outbox, OutboxStatus, Store, Unsent } from '../src/lib/offline/index.js';
 import { expectNoAxeViolations } from './axe.js';
 import { renderInMain, settled } from './render.js';
 
@@ -13,6 +13,13 @@ const idle: OutboxStatus = {
 	persisted: true,
 	reloadNeeded: false
 };
+
+const unsent = (count: number): Unsent => ({
+	count,
+	sentence: 'A ride on this phone was not uploaded.',
+	href: '/rides',
+	link: 'Your rides'
+});
 
 const status = (over: Partial<OutboxStatus>): OutboxStatus => ({ ...idle, ...over });
 
@@ -30,6 +37,9 @@ describe('SyncStatus', () => {
 		['not accepted beats offline', { state: 'offline', waiting: 1, refused: 1 }, '1 not accepted'],
 		['sign in beats not accepted', { state: 'sign_in', refused: 1 }, 'Sign in to sync'],
 		['the rows that wait, not their parts', { waiting: 7, waitingRows: 2 }, '2 waiting'],
+		['only something of the app’s own', { unsent: unsent(1) }, '1 not sent'],
+		['something of the app’s own, offline', { state: 'offline', unsent: unsent(2) }, '2 not sent'],
+		['what waits beats the app’s own', { waiting: 1, unsent: unsent(2) }, '1 waiting'],
 		[
 			'the rows not accepted, not their parts',
 			{ refused: 6, refusedRows: 1, stuck: 4, stuckRows: 1 },
@@ -646,6 +656,28 @@ describe('SyncSheet', () => {
 		emit({ state: 'draining', waiting: 1 });
 		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
 		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).not.toBeInTheDocument();
+	});
+
+	it('says what only the app holds, with the way to it, and not that nothing waits', async () => {
+		const { store, outbox } = fakes([], status({}));
+		const screen = await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			unsent: unsent(1),
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect.element(sheet.getByText('A ride on this phone was not uploaded.')).toBeVisible();
+		const link = sheet.getByRole('link', { name: 'Your rides' });
+		expect(link.element().getAttribute('href')).toBe('/rides');
+		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).not.toBeInTheDocument();
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+		await screen.rerender({ unsent: undefined });
+		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).toBeVisible();
 	});
 
 	it('Done closes the sheet', async () => {

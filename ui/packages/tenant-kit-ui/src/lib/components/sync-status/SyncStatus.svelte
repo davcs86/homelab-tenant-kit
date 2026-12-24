@@ -27,6 +27,7 @@
 	const notAccepted = $derived(
 		(status.stuckRows ?? status.stuck) + (status.refusedRows ?? status.refused)
 	);
+	const unsent = $derived(status.unsent?.count ?? 0);
 	const signIn = $derived(status.state === 'sign_in');
 	const word = $derived(
 		signIn
@@ -37,7 +38,9 @@
 					? `Offline · ${waiting} waiting`
 					: waiting > 0
 						? `${waiting} waiting`
-						: 'Synced'
+						: unsent > 0
+							? `${unsent} not sent`
+							: 'Synced'
 	);
 	const Icon = $derived(
 		signIn
@@ -48,7 +51,9 @@
 					? WifiOffIcon
 					: waiting > 0
 						? ClockIcon
-						: CheckIcon
+						: unsent > 0
+							? CircleAlertIcon
+							: CheckIcon
 	);
 
 	function open(event: MouseEvent) {

@@ -4,8 +4,8 @@ import { syncRows, type Entry } from '@hom3lab/tenant-kit-ui/offline';
 export const KICK_TIMEOUT_MS = 10_000;
 
 /**
- * What a sign-out leaves on the device: nothing; a known number of changes (the sync sheet's rows); what could not be
- * read; or nothing unsent, in a store that could not be deleted.
+ * What a sign-out leaves on the device: nothing; a known number of changes (the sync sheet's rows and the app's own);
+ * what could not be read; or nothing unsent, in a store that could not be deleted.
  */
 export type SignOutPlan =
 	{ kind: 'cleared' } | { kind: 'keep'; count: number } | { kind: 'unread' } | { kind: 'undeleted' };
@@ -17,6 +17,8 @@ export type SignOutPlan =
 export async function planSignOut(o: {
 	outbox: { kick(): Promise<void>; stop(): void };
 	store: { entries(): Promise<Entry[]>; destroy(): Promise<void> };
+	/** How many things the app keeps on this device alone (collections.ts's unsent). */
+	unsent?: () => Promise<number>;
 	clearIdentity: () => Promise<void>;
 	timeoutMs?: number;
 }): Promise<SignOutPlan> {
@@ -30,7 +32,7 @@ export async function planSignOut(o: {
 	clearTimeout(timer);
 	let count: number;
 	try {
-		count = syncRows(await o.store.entries()).length;
+		count = syncRows(await o.store.entries()).length + ((await o.unsent?.()) ?? 0);
 	} catch {
 		return { kind: 'unread' };
 	}
