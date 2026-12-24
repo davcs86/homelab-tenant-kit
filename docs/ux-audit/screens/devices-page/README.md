@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-63](../../README.md#kit-63) Every app builds its own list of signed-in devices, or has none | open |
+| minor | [KIT-63](../../README.md#kit-63) Every app builds its own list of signed-in devices, or has none | fixed |
 
 ## Screenshots
 

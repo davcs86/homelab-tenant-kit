@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-64](../../README.md#kit-64) A failed save in a long sheet is told out of sight | open |
+| major | [KIT-64](../../README.md#kit-64) A failed save in a long sheet is told out of sight | fixed |
 
 ## Screenshots
 

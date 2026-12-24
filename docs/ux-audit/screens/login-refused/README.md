@@ -12,8 +12,8 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-11](../../README.md#kit-11) Fixed sentences are not used, and one event has several | open |
-| minor | [KIT-37](../../README.md#kit-37) One thing has several names | open |
+| minor | [KIT-11](../../README.md#kit-11) Fixed sentences are not used, and one event has several | fixed |
+| minor | [KIT-37](../../README.md#kit-37) One thing has several names | fixed |
 
 ## Screenshots
 

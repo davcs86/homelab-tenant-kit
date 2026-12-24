@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-37](../../README.md#kit-37) One thing has several names | open |
+| minor | [KIT-37](../../README.md#kit-37) One thing has several names | fixed |
 
 ## Screenshots
 

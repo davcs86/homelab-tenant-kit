@@ -12,13 +12,13 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | open |
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | open |
-| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | open |
-| minor | [KIT-21](../../README.md#kit-21) Reset password lays its buttons out unlike other sheets | open |
-| minor | [KIT-43](../../README.md#kit-43) A field says its rule twice when it is broken | open |
-| minor | [KIT-50](../../README.md#kit-50) Refused forms have no summary | open |
+| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | fixed |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | fixed |
+| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | fixed |
+| minor | [KIT-21](../../README.md#kit-21) Reset password lays its buttons out unlike other sheets | fixed |
+| minor | [KIT-43](../../README.md#kit-43) A field says its rule twice when it is broken | fixed |
+| minor | [KIT-50](../../README.md#kit-50) Refused forms have no summary | fixed |
 
 ## Screenshots
 

@@ -12,14 +12,14 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [KIT-61](../../README.md#kit-61) A second tap on Save sends the form again | open |
-| minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | open |
-| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | open |
-| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [KIT-20](../../README.md#kit-20) Two styles of label for one kind of group | open |
-| minor | [KIT-46](../../README.md#kit-46) Words from the code on people's screens | open |
-| minor | [KIT-48](../../README.md#kit-48) Blank fields are refused by the browser's bubble, not by the page | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| major | [KIT-61](../../README.md#kit-61) A second tap on Save sends the form again | fixed |
+| minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | fixed |
+| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | fixed |
+| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [KIT-20](../../README.md#kit-20) Two styles of label for one kind of group | fixed |
+| minor | [KIT-46](../../README.md#kit-46) Words from the code on people's screens | fixed |
+| minor | [KIT-48](../../README.md#kit-48) Blank fields are refused by the browser's bubble, not by the page | fixed |
 
 ## Screenshots
 

@@ -12,11 +12,11 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [KIT-20](../../README.md#kit-20) Two styles of label for one kind of group | open |
-| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | open |
-| polish | [KIT-29](../../README.md#kit-29) Pressed and disabled states differ between controls of one family | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [KIT-20](../../README.md#kit-20) Two styles of label for one kind of group | fixed |
+| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | fixed |
+| polish | [KIT-29](../../README.md#kit-29) Pressed and disabled states differ between controls of one family | fixed |
 
 ## Screenshots
 

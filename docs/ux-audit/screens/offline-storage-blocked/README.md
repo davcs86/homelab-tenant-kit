@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-56](../../README.md#kit-56) The offline pages are bare | open |
+| minor | [KIT-56](../../README.md#kit-56) The offline pages are bare | fixed |
 
 ## Screenshots
 

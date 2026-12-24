@@ -12,11 +12,11 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| critical | [KIT-01](../../README.md#kit-01) On a phone the actions of a user are off screen, and scrolling to them hides whose they are | open |
-| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | open |
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | open |
-| polish | [KIT-40](../../README.md#kit-40) Toasts end with and without a full stop, and differ in height | open |
+| critical | [KIT-01](../../README.md#kit-01) On a phone the actions of a user are off screen, and scrolling to them hides whose they are | fixed |
+| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | fixed |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| major | [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | fixed |
+| polish | [KIT-40](../../README.md#kit-40) Toasts end with and without a full stop, and differ in height | fixed |
 
 ## Screenshots
 

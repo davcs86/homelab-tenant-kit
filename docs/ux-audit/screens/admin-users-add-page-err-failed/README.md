@@ -12,11 +12,11 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | open |
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | open |
-| minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | open |
-| minor | [KIT-38](../../README.md#kit-38) A failed save on a page is told in a toast that leaves | open |
+| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | fixed |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| major | [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | fixed |
+| minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | fixed |
+| minor | [KIT-38](../../README.md#kit-38) A failed save on a page is told in a toast that leaves | fixed |
 
 ## Screenshots
 

@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-55](../../README.md#kit-55) "Sign in to sync" moves the page down in the middle of something | open |
+| minor | [KIT-55](../../README.md#kit-55) "Sign in to sync" moves the page down in the middle of something | fixed |
 
 ## Screenshots
 

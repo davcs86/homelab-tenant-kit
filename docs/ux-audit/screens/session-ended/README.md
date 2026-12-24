@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| critical | [KIT-66](../../README.md#kit-66) After the session has ended, a save that was lost is announced as saved | open |
+| critical | [KIT-66](../../README.md#kit-66) After the session has ended, a save that was lost is announced as saved | fixed |
 
 ## Screenshots
 

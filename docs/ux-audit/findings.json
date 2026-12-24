@@ -853,7 +853,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-02",
@@ -886,7 +887,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-03",
@@ -904,7 +906,8 @@
     "error-no-access": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-04",
@@ -1042,7 +1045,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-05",
@@ -1358,7 +1362,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-06",
@@ -1458,7 +1463,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. With enlarged text both columns narrow alike, by a new decision of the owner (DESIGN 2.1)."
   },
   {
    "id": "KIT-07",
@@ -1486,7 +1492,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-08",
@@ -1503,7 +1510,8 @@
     "tokens-new-no-scopes": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-09",
@@ -1520,7 +1528,8 @@
     "form-refused": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-10",
@@ -1537,7 +1546,8 @@
     "form-refused": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-11",
@@ -1560,7 +1570,8 @@
     "tokens-revoke-err": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-12",
@@ -1590,7 +1601,8 @@
     "tokens-created": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-13",
@@ -1624,7 +1636,8 @@
     "tokens-created": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-14",
@@ -1843,7 +1856,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-15",
@@ -1866,7 +1880,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-16",
@@ -1886,7 +1901,8 @@
     "tokens-list": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-17",
@@ -1902,7 +1918,8 @@
     "admin-users": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-18",
@@ -1918,7 +1935,8 @@
     "tokens": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-19",
@@ -1934,7 +1952,8 @@
     "admin-roles": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. The rows of Roles start open."
   },
   {
    "id": "KIT-20",
@@ -1955,7 +1974,8 @@
     "tokens-new-err-blank": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-21",
@@ -1972,7 +1992,8 @@
     "admin-users-password-err": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-22",
@@ -1988,7 +2009,8 @@
     "admin-users-add-refused": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-23",
@@ -2004,7 +2026,8 @@
     "home": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-24",
@@ -2139,7 +2162,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-25",
@@ -2161,7 +2185,8 @@
     "more-sheet": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-26",
@@ -2178,7 +2203,8 @@
     "records-toast-saved": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-27",
@@ -2194,7 +2220,8 @@
     "sync-sheet": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. A change without a name of its own shows its method in words, \"Archive ride\"."
   },
   {
    "id": "KIT-28",
@@ -2210,7 +2237,8 @@
     "sync-sheet": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-29",
@@ -2226,7 +2254,8 @@
     "gallery-choices": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-30",
@@ -2242,7 +2271,8 @@
     "gallery-dialog": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-31",
@@ -2270,7 +2300,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-32",
@@ -2314,7 +2345,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-34",
@@ -2331,7 +2363,8 @@
     "tokens-revoked": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-35",
@@ -2350,7 +2383,8 @@
     "tokens-new-err-blank": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-36",
@@ -2367,7 +2401,8 @@
     "account-err-current": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. A new password over 1024 bytes is refused at its own field, \"Use a shorter password\"."
   },
   {
    "id": "KIT-37",
@@ -2391,7 +2426,8 @@
     "login-err-rate": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-38",
@@ -2407,7 +2443,8 @@
     "admin-users-add-page-err-failed": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-39",
@@ -2423,7 +2460,8 @@
     "tokens-created": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-40",
@@ -2445,7 +2483,8 @@
     "records-toast-saved": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-41",
@@ -2461,7 +2500,8 @@
     "account-sso-linked": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. Whether an account is linked comes from the API only, never from the address."
   },
   {
    "id": "KIT-42",
@@ -2482,7 +2522,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-43",
@@ -2500,7 +2541,8 @@
     "admin-users-password-err": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. The hint is left out only while the message says the same rule."
   },
   {
    "id": "KIT-44",
@@ -2518,7 +2560,8 @@
     "form-refused": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-45",
@@ -2549,7 +2592,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-46",
@@ -2569,7 +2613,8 @@
     "tokens-new-err-blank": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-47",
@@ -2604,7 +2649,8 @@
     "tokens-new": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-49",
@@ -2621,7 +2667,8 @@
     "login-err-rate": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-50",
@@ -2640,7 +2687,8 @@
     "admin-users-password-err": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-51",
@@ -2659,7 +2707,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. The second tap of a double tap on what opened a question answers nothing."
   },
   {
    "id": "KIT-52",
@@ -2676,7 +2725,8 @@
     "offline-storage-updated": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. The page says \"Couldn’t save.\" at every try, and the shell gives the cause."
   },
   {
    "id": "KIT-53",
@@ -2692,7 +2742,8 @@
     "offline-header": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-54",
@@ -2708,7 +2759,8 @@
     "offline-sync": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-55",
@@ -2727,7 +2779,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-56",
@@ -2746,7 +2799,8 @@
     "offline-storage-blocked": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. \"You are offline\" keeps Try again under the rows."
   },
   {
    "id": "KIT-57",
@@ -2762,7 +2816,8 @@
     "offline-sync": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. The page reloads within 3 seconds, only after a tap, and nothing typed is lost."
   },
   {
    "id": "KIT-58",
@@ -2780,7 +2835,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. With `bare`, the More list for pages without JavaScript stays."
   },
   {
    "id": "KIT-59",
@@ -2796,7 +2852,8 @@
     "offline-sync-refused": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-60",
@@ -2812,7 +2869,8 @@
     "offline-page": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-61",
@@ -2834,7 +2892,8 @@
     "form-saving": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. The button stays busy until the answer; a list’s own pages open in the package’s own `DrawerHost`."
   },
   {
    "id": "KIT-62",
@@ -2850,7 +2909,8 @@
     "toast-position": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-63",
@@ -2867,7 +2927,8 @@
     "devices-page": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. \"Each asks for your password the next time\" is left out, because it is not true with single sign-on. An app that is upgraded adds `devicesSection` itself."
   },
   {
    "id": "KIT-64",
@@ -2885,7 +2946,8 @@
     ]
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-65",
@@ -2901,7 +2963,8 @@
     "sheet-lost": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built as written."
   },
   {
    "id": "KIT-66",
@@ -2917,7 +2980,8 @@
     "session-ended": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built, and more strictly: the server refuses a save, an Undo or an action once somebody else has signed in. A plain `use:enhance`, a `fetch` of the app and a page without JavaScript are not covered."
   },
   {
    "id": "KIT-67",
@@ -2933,7 +2997,8 @@
     "answer-lost": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. Only a refusal by the API, or a connection that was never made, proves that nothing was stored; everything else is told as no answer."
   },
   {
    "id": "KIT-68",
@@ -2949,7 +3014,8 @@
     "offline-sync": "all"
    },
    "same_as": [],
-   "status": "open"
+   "status": "fixed",
+   "resolution": "Built. The page reloads after 3 seconds even if the browser holds the new version back, and offers the update again."
   }
  ]
 }

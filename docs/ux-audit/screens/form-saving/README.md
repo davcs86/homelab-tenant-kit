@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-61](../../README.md#kit-61) A second tap on Save sends the form again | open |
+| major | [KIT-61](../../README.md#kit-61) A second tap on Save sends the form again | fixed |
 
 ## Screenshots
 

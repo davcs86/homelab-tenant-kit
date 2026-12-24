@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-59](../../README.md#kit-59) The sync status counts parts, not things | open |
+| minor | [KIT-59](../../README.md#kit-59) The sync status counts parts, not things | fixed |
 
 ## Screenshots
 

@@ -12,11 +12,11 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| critical | [KIT-02](../../README.md#kit-02) On a phone the Revoke button of an access token is off screen | open |
-| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | open |
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| minor | [KIT-11](../../README.md#kit-11) Fixed sentences are not used, and one event has several | open |
-| minor | [KIT-45](../../README.md#kit-45) Buttons change sides between dialogs and sheets | open |
+| critical | [KIT-02](../../README.md#kit-02) On a phone the Revoke button of an access token is off screen | fixed |
+| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | fixed |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| minor | [KIT-11](../../README.md#kit-11) Fixed sentences are not used, and one event has several | fixed |
+| minor | [KIT-45](../../README.md#kit-45) Buttons change sides between dialogs and sheets | fixed |
 
 ## Screenshots
 

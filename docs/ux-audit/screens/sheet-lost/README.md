@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-65](../../README.md#kit-65) A refused form leaves its sheet when the sheet was opened with a query | open |
+| minor | [KIT-65](../../README.md#kit-65) A refused form leaves its sheet when the sheet was opened with a query | fixed |
 
 ## Screenshots
 

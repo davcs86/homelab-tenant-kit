@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-53](../../README.md#kit-53) The sync status touches the page's own button | open |
+| minor | [KIT-53](../../README.md#kit-53) The sync status touches the page's own button | fixed |
 
 ## Screenshots
 

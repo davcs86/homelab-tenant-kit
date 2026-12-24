@@ -12,9 +12,9 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-57](../../README.md#kit-57) Update ready reloads the page in the middle of something | open |
-| major | [KIT-68](../../README.md#kit-68) Update ready can do nothing at all on a busy device | open |
-| minor | [KIT-54](../../README.md#kit-54) The sync status leaves the page to open a sheet over nothing | open |
+| major | [KIT-57](../../README.md#kit-57) Update ready reloads the page in the middle of something | fixed |
+| major | [KIT-68](../../README.md#kit-68) Update ready can do nothing at all on a busy device | fixed |
+| minor | [KIT-54](../../README.md#kit-54) The sync status leaves the page to open a sheet over nothing | fixed |
 
 ## Screenshots
 
