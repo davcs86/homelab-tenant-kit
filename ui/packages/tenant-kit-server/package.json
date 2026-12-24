@@ -42,13 +42,13 @@
 	},
 	"devDependencies": {
 		"@connectrpc/connect-node": "2.3.0",
-		"@sveltejs/kit": "3.3.1",
-		"@sveltejs/vite-plugin-svelte": "7.3.1",
+		"@sveltejs/kit": "3.5.1",
+		"@sveltejs/vite-plugin-svelte": "7.3.3",
 		"@types/node": "24.19.2",
-		"svelte": "5.57.3",
+		"svelte": "5.60.2",
 		"typescript": "6.0.3",
-		"vite": "8.3.8",
-		"vitest": "5.1.1"
+		"vite": "8.4.1",
+		"vitest": "5.1.2"
 	},
 	"engines": {
 		"node": ">=24"
