@@ -59,7 +59,7 @@ them as an artefact.
   - `ui/src/routes/(app)/reference/sync`: the offline components from fixed props, one section per `?section=`:
     every word of `SyncStatus`, with and without `deferSignIn`, and `SyncSheet` over a fake outbox and store holding
     a waiting entry, a group of three, a refused entry and a stuck one whose method has no name (shown by its
-    procedure), with "Update ready" and the unpersisted-storage
+    procedure), with a sentence for the refusal, something of the app's own, "Update ready" and the unpersisted-storage
     note (VERIFICATION §2 item 7). The reference tenant has no `ui.offline`; nothing here is stored.
   - `ui/src/routes/reference/set-password` and `reference/sign-in`: outside the shell, signed in. The second renders
     `LoginScreen` from props, since `/login` is kit-owned.
