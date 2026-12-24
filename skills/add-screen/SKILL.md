@@ -145,7 +145,7 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). A list of
    things to act on is a `RowList`; a comparison of records is a `Table`. An empty list is an invitation:
    `EmptyState`, one sentence and the action that fills it (P4, P6). A date or a time is written by the package
-   (`DESIGN.md` §9, rule 9): `const reader = readerZone()`, then `when(item.at, Date.now(), reader.current ?? 'UTC')`
+   (`DESIGN.md` §9, rule 9): with `reader` from `readerZone()`, `when(item.at, Date.now(), reader.current ?? 'UTC')`
    with the instant itself in `<time datetime>`, and `dayHeading` over the entries of a day.
 
 4. **Forms are sheets over their own pages** (`DESIGN.md` §4.1, `PATTERNS.md` P1). Each Add or Edit of a record is a
@@ -259,8 +259,8 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    closes: `FormSheet` knows of it through `once`. An action of the page itself whose success changes the list (Disable,
    Remove) posts with `postAction('?/remove', { id })` and calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It
    waits for an open sheet and for a connection. Do not await it, so the button is free with the answer, but where a
-   second tap would store another entry, such as a dose given with one tap: there `await loadAgain()` in the submit
-   function inside `once` keeps the button busy until the page shows the first, 5 s at most. It asks for the
+   second tap would store another entry, such as a dose given with one tap: there `loadAgain()`, awaited in the
+   submit function inside `once`, keeps the button busy until the page shows the first, 5 s at most. It asks for the
    page's data before it loads them, so a `load` may run twice: it must not use up what it reads, such as a message that
    a cookie holds for one time. Such an action shows its "No answer" itself and not through `form`, which the load
    clears. A sheet or a form page with a list of its own calls `loadAgain(load)`, with a `load` that keeps what is typed;
