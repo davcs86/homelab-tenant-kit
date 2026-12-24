@@ -209,7 +209,8 @@ first field; a name no field has falls back to the dialog's own focus.
 
 `AppShell` draws all of these but the switcher. With `entries` (`NavEntry[]`: `href`, `label`, `icon`, `primary`,
 `note`, `match`, `permission`) it is the design system's shell; `navModel(entries, pathname)` returns its tabs, More list and side
-list, the current entry marked. An entry is current at or under its `href`, or at or under one of its `match` patterns
+list, the current entry marked; without a `primary` entry the tab is Users, or else the first entry _(kit 1.8.0)_.
+An entry is current at or under its `href`, or at or under one of its `match` patterns
 (v1.4.2): paths whose lone `*` segment stands for exactly one path segment, the rest literal, for an entry whose page
 lives elsewhere, such as a Charts tab (`href: '/charts'`) for `/subjects/<id>/charts` with
 `match: ['/subjects/*/charts']`. A

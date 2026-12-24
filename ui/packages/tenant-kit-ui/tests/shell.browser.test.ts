@@ -72,6 +72,33 @@ describe('navModel', () => {
 		expect(nav.side.at(-1)?.kind).toBe('signout');
 	});
 
+	it('More is never the only tab: without a primary entry it is Users, or else the first entry', () => {
+		const kitOnly = [
+			{ href: '/account', label: 'Account' },
+			{ href: '/account/tokens', label: 'Access tokens' },
+			{ href: '/admin/users', label: 'Users' },
+			{ href: '/admin/roles', label: 'Roles' }
+		];
+		const labels = (entries: NavEntry[]) => {
+			const { tabs, more } = navModel(entries, '/');
+			return [tabs, more].map((list) => list.map((e) => e.label));
+		};
+		expect(labels(kitOnly)).toEqual([
+			['Users'],
+			['Account', 'Access tokens', 'Roles', 'Change theme', 'Sign out']
+		]);
+		expect(labels(kitOnly.slice(0, 2))[0]).toEqual(['Account']);
+		expect(labels([{ href: '/people', label: 'People' }, ...kitOnly.slice(0, 2)])[0]).toEqual([
+			'People'
+		]);
+		expect(labels([])[0]).toEqual([]);
+		// One primary entry is enough, the kit's own among them.
+		expect(labels([{ href: '/', label: 'Home', primary: true }, ...kitOnly])[0]).toEqual(['Home']);
+		expect(
+			labels(kitOnly.map((e) => (e.label === 'Roles' ? { ...e, primary: true } : e)))[0]
+		).toEqual(['Roles']);
+	});
+
 	it('a child route counts as its section, and only the closest section is current', () => {
 		const current = (pathname: string) =>
 			navModel(ENTRIES, pathname)

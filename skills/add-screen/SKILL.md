@@ -325,7 +325,14 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    phone's tabs (up to three); `icon` is a Lucide icon, the default export of `@lucide/svelte/icons/<name>` (add
    `@lucide/svelte` to `ui/package.json` at the version the kit's package uses), and an entry without one gets a dot;
    `note` is its line in More. `permission: 'item:read'` leaves an entry out for a person who does not hold it; the
-   API still refuses the page's calls.
+   API still refuses the page's calls. One of the kit's entries becomes a tab in `ui/src/lib/slots/Layout.svelte`
+   (v1.8.0), where the shell gets `entries={shown}`:
+
+   ```ts
+   const shown = $derived(entries.map((e) => (e.href === '/admin/users' ? { ...e, primary: true } : e)));
+   ```
+
+   The first three `primary` entries are the tabs, so it is one for a person with at most two of yours.
 
 6. **Test it** against the verification matrix (`VERIFICATION.md`): axe in light and dark at 390, 980 and 1280 px,
    the sheet with JavaScript and the page without. `ui/e2e/items.spec.ts`:

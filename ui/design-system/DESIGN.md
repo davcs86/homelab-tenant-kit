@@ -155,7 +155,10 @@ hidden. Do not pad them.
 
 - **Phone:** bottom tab bar: up to three entries marked `primary`, then More. 22 px icons, 12 px labels (floor).
   Current item: `aria-current="page"`, primary colour, its icon in a pill with the look of a chosen row; More has the
-  same mark, and `aria-current="true"`, while the current page is in its sheet _(UX audit, 2026-12-23)_.
+  same mark, and `aria-current="true"`, while the current page is in its sheet _(UX audit, 2026-12-23)_. A tenant marks
+  its own entries, and may mark one of the kit's, such as Users for its administrators. More never stands alone: where
+  none of a person's entries is `primary`, the tab is Users, or the first entry for a person who may not read users
+  _(kit 1.8.0)_.
 - **Side nav (≥ 768, including wide):** the primary entries, a hairline, then every More entry inline, so each is one
   click. "More" does not exist at ≥ 768. _(owner decision: two fewer clicks.)_
 - **One source of both lists.** A single function (`navModel`) returns the tabs, the More list and the side list from
