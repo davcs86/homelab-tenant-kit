@@ -106,7 +106,7 @@
 			.then(() => navigator.clipboard.writeText(row.entries.map(details).join('\n\n')))
 			.then(() => true)
 			.catch(() => false);
-		said = { key: row.key, text: ok ? 'Copied' : "Couldn't copy" };
+		said = { key: row.key, text: ok ? 'Copied' : 'Couldn’t copy' };
 	}
 
 	async function discard(row: SyncRow): Promise<void> {
@@ -116,7 +116,7 @@
 			.discard({ ids: row.entries.map((e) => e.id) })
 			.then(() => true)
 			.catch(() => false);
-		if (!done) said = { key: row.key, text: "Couldn't discard" };
+		if (!done) said = { key: row.key, text: 'Couldn’t discard' };
 		await load();
 		// The row is gone, and with it the focus.
 		if (done) {
@@ -131,7 +131,7 @@
 		for (const e of row.entries) {
 			await outbox.retryStuck(e.id).catch(() => (failed = true));
 		}
-		if (failed) said = { key: row.key, text: "Couldn't try again" };
+		if (failed) said = { key: row.key, text: 'Couldn’t try again' };
 		await load();
 	}
 </script>
@@ -173,7 +173,7 @@
 			<Spinner />
 		{:else if phase === 'failed'}
 			<Alert.Root variant="destructive">
-				<Alert.Description>Couldn't read what is saved on this phone.</Alert.Description>
+				<Alert.Description>Couldn’t read what is saved on this phone.</Alert.Description>
 			</Alert.Root>
 			<Button onclick={load}>Try again</Button>
 		{:else if rows.length === 0}
@@ -193,12 +193,12 @@
 						</div>
 						{#if first.state === 'refused'}
 							<p class="text-(length:--font-size-secondary-sm) wrap-anywhere">
-								This couldn't be saved to your account: {refusalOf(first)}. It's kept here until you
+								This couldn’t be saved to your account: {refusalOf(first)}. It’s kept here until you
 								discard it.
 							</p>
 						{:else if first.state === 'stuck'}
 							<p class="text-(length:--font-size-secondary-sm)">
-								Something went wrong on our side and this hasn't been sent. Try again, or discard
+								Something went wrong on our side and this hasn’t been sent. Try again, or discard
 								it.
 							</p>
 						{/if}

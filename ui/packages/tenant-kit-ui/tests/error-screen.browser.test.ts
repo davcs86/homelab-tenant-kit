@@ -44,14 +44,14 @@ describe('ErrorScreen (KIT-03)', () => {
 			const onRetry = vi.fn();
 			const screen = await render(ErrorScreen, { appName: 'reports', status, onRetry });
 			await expect
-				.element(screen.getByRole('heading', { level: 1, name: "Can't reach the server" }))
+				.element(screen.getByRole('heading', { level: 1, name: 'Can’t reach the server' }))
 				.toBeVisible();
 			await expect
 				.element(screen.getByText('Try again in a moment.', { exact: true }))
 				.toBeVisible();
 			await screen.getByRole('link', { name: 'Try again' }).click();
 			expect(onRetry).toHaveBeenCalledOnce();
-			expect(document.title).toBe("Can't reach the server · reports");
+			expect(document.title).toBe('Can’t reach the server · reports');
 			await expectNoAxeViolations();
 		});
 	}
@@ -103,7 +103,7 @@ describe('ErrorScreen (KIT-03)', () => {
 		await expect
 			.element(screen.getByRole('heading', { level: 1, name: 'No connection' }))
 			.toBeVisible();
-		await expect.element(screen.getByText("Try again when you're back online.")).toBeVisible();
+		await expect.element(screen.getByText('Try again when you’re back online.')).toBeVisible();
 		const list = screen.getByRole('navigation', { name: 'Available offline' });
 		await expect
 			.element(list.getByRole('link', { name: 'Items' }))
@@ -152,7 +152,7 @@ describe('ErrorScreen (KIT-03)', () => {
 		const onRetry = vi.fn();
 		await screen.rerender({
 			notice: {
-				title: "This screen can't open here",
+				title: 'This screen can’t open here',
 				text: 'Reload to sign in.',
 				action: 'Reload'
 			},
@@ -160,7 +160,7 @@ describe('ErrorScreen (KIT-03)', () => {
 			onRetry
 		});
 		await expect
-			.element(screen.getByRole('heading', { level: 1, name: "This screen can't open here" }))
+			.element(screen.getByRole('heading', { level: 1, name: 'This screen can’t open here' }))
 			.toBeVisible();
 		await screen.getByRole('link', { name: 'Reload' }).click();
 		expect(onRetry).toHaveBeenCalledOnce();

@@ -64,7 +64,7 @@ apply.
    screen reads (one entry list, `navModel`, feeds the phone's tabs, its More sheet and the side nav). Two
    hand-written copies of the same thing are a defect.
 6. **Failure is a designed state.** Every write has an offline, server-error and conflict outcome with fixed wording
-   (section 8). Every page has an empty state, a not-found state and a "can't reach the server" state.
+   (section 8). Every page has an empty state, a not-found state and a "can’t reach the server" state.
 7. **No hidden truth.** A fact is never available only through colour, hover, long-press or a tooltip.
 
 ## 2. Platform and layout
@@ -260,7 +260,7 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
 - A form-level summary alert ("Check the fields with a message.") appears above the fields when any field is refused
   (`FormErrorSummary`).
 - A **failed save** (offline/server) keeps the form, in a sheet or as a page, with every value, and shows an alert
-  "Couldn't save. {reason}" above it (`failedSave`, `FormSheet`, `FormFrame`), which goes at the next submit. Retry is
+  "Couldn’t save. {reason}" above it (`failedSave`, `FormSheet`, `FormFrame`), which goes at the next submit. Retry is
   the same button. The alert sticks to the top of what scrolls, the sheet or the page, so it is seen from a Save at the
   end of a long form; Save stays where it was pressed, the focus does not move, and a focused field is never under the
   alert. A refusal about no field (`FormFrame`'s `answer`) and too many attempts are told there too, with their own
@@ -270,7 +270,7 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
   the session had ended, and Reload when somebody else has signed in (`toast.failure`) _(UX audit, 2026-12-23)_.
 - **Conflicts** (another device changed the thing) show the fixed sentences in 8.2 and refresh the list in place.
 - Dates: never in the future beyond a 5-minute tolerance; never before the subject's start date; error words state the
-  rule ("The date can't be in the future.").
+  rule ("The date can’t be in the future.").
 - Passwords: at least `MIN_PASSWORD_LENGTH` characters (16, the kit's identity floor; the source product's 12 is below
   it) and at most 1024 bytes, more than anybody types _(UX audit, 2026-12-23)_; mismatch is refused on the confirm field
   (`passwordProblem`).
@@ -356,7 +356,7 @@ one exception to "text label").
 | Kind              | Anatomy                                                                                                                                                                                                                                                                                                      | Use                                                                                                                                  |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | **Toast**         | inverse surface (`--foreground` background, `--background` text), radius 12, 14 px, shadow menu, `z` above sheets, auto-dismiss 6 s (9 s for a failure that offers Try again, announced as `role="alert"`; others `role="status"`); actions are 44 px: Undo, Try again, View, or the next step a flow offers | result of a write when no sheet is open (`Toaster`, `toast`); of the failures only the three of PATTERNS P3 _(UX audit, 2026-12-23)_ |
-| **Alert** (error) | `role="alert"`, 1.5 px solid `--foreground` border, `--background` fill, radius 12, 13.5 px, bold lead ("Couldn't save.")                                                                                                                                                                                    | a failure the user must read; inside the sheet or page where it happened                                                             |
+| **Alert** (error) | `role="alert"`, 1.5 px solid `--foreground` border, `--background` fill, radius 12, 13.5 px, bold lead ("Couldn’t save.")                                                                                                                                                                                    | a failure the user must read; inside the sheet or page where it happened                                                             |
 | **Status**        | `role="status"`, same box, muted                                                                                                                                                                                                                                                                             | a neutral outcome ("Marked as done: ...")                                                                                            |
 | **Field message** | under the field, 12.5/600, words                                                                                                                                                                                                                                                                             | a refused field                                                                                                                      |
 
@@ -367,21 +367,21 @@ Toast action colour is its own token (`--toast-link`) because the toast surface 
 
 | Outcome                                                                                     | Sentence                                                                                                          |
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Offline                                                                                     | "No connection, so this wasn't saved. Try again when you're back online."                                         |
-| Server error                                                                                | "Something went wrong on our side and this wasn't saved. Try again in a moment."                                  |
-| Already running (another device started it)                                                 | "Someone else already started this on another phone. It's shown now."                                             |
-| Already ended                                                                               | "Someone else already ended this on another phone. It's updated now."                                             |
-| Deleted by someone else                                                                     | "Someone deleted this entry, so it can't be saved. It's been removed from your list."                             |
+| Offline                                                                                     | "No connection, so this wasn’t saved. Try again when you’re back online."                                         |
+| Server error                                                                                | "Something went wrong on our side and this wasn’t saved. Try again in a moment."                                  |
+| Already running (another device started it)                                                 | "Someone else already started this on another phone. It’s shown now."                                             |
+| Already ended                                                                               | "Someone else already ended this on another phone. It’s updated now."                                             |
+| Deleted by someone else                                                                     | "Someone deleted this entry, so it can’t be saved. It’s been removed from your list."                             |
 | Rate limited                                                                                | "Too many attempts, try again in a minute"                                                                        |
-| Offline, and nothing was being saved _(UX audit, 2026-12-23)_                               | "No connection. Try again when you're back online."                                                               |
+| Offline, and nothing was being saved _(UX audit, 2026-12-23)_                               | "No connection. Try again when you’re back online."                                                               |
 | Server error, and nothing was being saved _(UX audit, 2026-12-23)_                          | "Something went wrong on our side. Try again in a moment."                                                        |
-| No answer, or only a 504 (late, or lost): it may be stored _(UX audit, 2026-12-23)_         | "No answer. We can't tell whether it worked. Check before you try again."                                         |
+| No answer, or only a 504 (late, or lost): it may be stored _(UX audit, 2026-12-23)_         | "No answer. We can’t tell whether it worked. Check before you try again."                                         |
 | The same for a new access token, whose text was in the lost answer _(UX audit, 2026-12-23)_ | after it: "If the token is in the list, revoke it and create another."                                            |
 | The same for Change password, which leaves nothing to check _(UX audit, 2026-12-23)_        | after it: "If your current password is refused next time, the new one is already set."                            |
-| Refused after the person left the form _(UX audit, 2026-12-23)_                             | "Couldn't save." and "What you entered was not accepted. Open the form and try again."                            |
+| Refused after the person left the form _(UX audit, 2026-12-23)_                             | "Couldn’t save." and "What you entered was not accepted. Open the form and try again."                            |
 | A new access token whose sheet was closed before the answer _(UX audit, 2026-12-23)_        | "Token <name> created, but its text was not shown. Revoke it and create another."                                 |
-| Signed out before the save _(UX audit, 2026-12-23)_                                         | "You've been signed out, so this wasn't saved. Sign in, then save again.", with Sign in, which opens in a new tab |
-| Signed out before a device was signed out _(UX audit, 2026-12-23)_                          | "You've been signed out. Sign in, then try again.", with Sign in as above                                         |
+| Signed out before the save _(UX audit, 2026-12-23)_                                         | "You’ve been signed out, so this wasn’t saved. Sign in, then save again.", with Sign in, which opens in a new tab |
+| Signed out before a device was signed out _(UX audit, 2026-12-23)_                          | "You’ve been signed out. Sign in, then try again.", with Sign in as above                                         |
 | Somebody else has signed in since the page was opened _(UX audit, 2026-12-23)_              | "Someone else is signed in on this device.", with Reload                                                          |
 | Saved before, and sent again with other values _(UX audit, 2026-12-23)_                     | "This was already saved, with the values from before your change. You can change it in the list."                 |
 
@@ -420,10 +420,10 @@ above.
 
 | Outcome                          | Sentence                                                                                  |
 | -------------------------------- | ----------------------------------------------------------------------------------------- |
-| Saved on the device              | "Saved on this phone. It will be sent when you're back online."                           |
+| Saved on the device              | "Saved on this phone. It will be sent when you’re back online."                           |
 | Sent                             | no message: the sync status changes (section 8.7)                                         |
-| Refused later                    | "This couldn't be saved to your account: <refusal>. It's kept here until you discard it." |
-| Stuck (the server keeps failing) | "Something went wrong on our side and this hasn't been sent. Try again, or discard it."   |
+| Refused later                    | "This couldn’t be saved to your account: <refusal>. It’s kept here until you discard it." |
+| Stuck (the server keeps failing) | "Something went wrong on our side and this hasn’t been sent. Try again, or discard it."   |
 
 `<refusal>` is the name the API gave, and the field when it named one. A refused or stuck change is kept until the
 person discards it: nothing is dropped without them (`PATTERNS.md` P15).
@@ -431,7 +431,7 @@ person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 ### 8.3 Page states
 
 Every page defines: **normal**, **empty**, **module off**, **not found** (one page for unknown, no grant and wrong
-role, never revealing existence), **can't reach the server** (503, or 504 when no answer came: session kept, "Try
+role, never revealing existence), **can’t reach the server** (503, or 504 when no answer came: session kept, "Try
 again"). Pages outside the shell have their own copies. `ErrorScreen` has the words for each: 404 and 403 are one page;
 503 and 504 say only that the server can't be reached, since nobody could check the session; without a connection the
 page says so whatever the status is, and lists the screens that work offline. _(UX audit, 2026-12-23)_
@@ -470,11 +470,11 @@ count, with an icon, never colour alone (principle 2): "Synced", "N waiting", "O
 or "N not accepted" (`SyncStatus`, `COMPONENTS.md` §19). It opens the sync sheet (`SyncSheet`, `PATTERNS.md` P15).
 Offline with nothing waiting reads "Synced": there is nothing to say. The offline shell's own notices, each in the
 card of the pages outside the shell (`ErrorScreen`) with a sentence and one action, are "You are offline", "Sign in needs
-a connection" and, where the device's storage does not open, "This screen can't open here" _(UX audit, 2026-12-23)_.
+a connection" and, where the device's storage does not open, "This screen can’t open here" _(UX audit, 2026-12-23)_.
 
 ## 9. Copy and voice
 
-1. Sentence case everywhere, plain verbs, no filler, no exclamation marks, no apologising ("Couldn't save." not
+1. Sentence case everywhere, plain verbs, no filler, no exclamation marks, no apologising ("Couldn’t save." not
    "Sorry!").
 2. Actions say what happens ("Save changes", "Add item now"). **An action keeps one name through the whole flow** (a
    button "Publish" produces a toast "Published").
@@ -486,7 +486,8 @@ a connection" and, where the device's storage does not open, "This screen can't 
    warning. No colour, status icon, check, count or progress on such an item. Reached and not reached differ only by
    the "Reached on {d Month yyyy}" line. Required reference sentences and attributions stay visible. A test asserts
    the denylist. A tenant with such content keeps its own list and test.
-6. Typographic apostrophes (’) in prose; straight only in code.
+6. Typographic apostrophes (’) in every sentence a person reads, the fixed sentences of section 8 included _(owner
+   decision, 2026-12-24)_; straight only in code.
 7. Numbers: durations as "4 months 13 days", any corrected figure on the next line, stated with its basis; times in
    the subject's time zone (rule 9).
 8. Names of people and subjects are user data: they wrap anywhere, never truncate except the switcher button.

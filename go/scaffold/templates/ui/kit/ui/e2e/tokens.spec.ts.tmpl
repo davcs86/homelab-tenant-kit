@@ -235,7 +235,7 @@ test('a sheet that cannot open keeps the page and says so, and Try again opens i
 });
 
 const SIGNED_OUT =
-	"Couldn't save. You've been signed out, so this wasn't saved. Sign in, then save again.";
+	'Couldn’t save. You’ve been signed out, so this wasn’t saved. Sign in, then save again.';
 
 /** Fills in Create token in its sheet, then ends the session under it; undefined with the reason when it cannot. */
 async function sessionEndsUnderSheet(page: Page, name: string) {
@@ -291,7 +291,7 @@ test('a save after the session ended keeps the sheet, and goes on when the same 
 	await expect(dialog.getByRole('link', { name: 'Sign in' })).toHaveAttribute('target', '_blank');
 });
 
-const SOMEONE_ELSE = "Couldn't save. Someone else is signed in on this device.";
+const SOMEONE_ELSE = 'Couldn’t save. Someone else is signed in on this device.';
 
 test('a save after somebody else signed in is not made', async ({ page }) => {
 [[- if not .HasLocal]]
@@ -361,7 +361,7 @@ test('nothing goes into the account of somebody who signed in under an open page
 	await expect(tokenRow(page, `${name}-2`)).toHaveCount(0);
 });
 
-const NO_ANSWER = "No answer. We can't tell whether it worked. Check before you try again.";
+const NO_ANSWER = 'No answer. We can’t tell whether it worked. Check before you try again.';
 const NO_TOKEN = `${NO_ANSWER} If the token is in the list, revoke it and create another.`;
 
 test('a save whose answer is lost says so, and the list shows what is stored', async ({ page }) => {
@@ -462,7 +462,7 @@ test('without a connection as the button is pressed, nothing was saved', async (
 	await context.setOffline(true);
 	await sheet.getByRole('button', { name: 'Create token' }).click();
 	await expect(sheet.getByRole('alert')).toHaveText(
-		"Couldn't save. No connection, so this wasn't saved. Try again when you're back online."
+		'Couldn’t save. No connection, so this wasn’t saved. Try again when you’re back online.'
 	);
 	await context.setOffline(false);
 	await sheet.getByRole('button', { name: 'Create token' }).click();

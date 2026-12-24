@@ -81,12 +81,12 @@
 		{#if saved}
 			<Alert.Root>
 				<Alert.Description>
-					Saved on this phone. It will be sent when you're back online.
+					Saved on this phone. It will be sent when you’re back online.
 				</Alert.Description>
 			</Alert.Root>
 		{:else if failed}
 			<Alert.Root variant="destructive">
-				<Alert.Title>Couldn't save.</Alert.Title>
+				<Alert.Title>Couldn’t save.</Alert.Title>
 				{#if failed === 'too_large'}
 					<Alert.Description>This is too long to send. Shorten it, then try again.</Alert.Description>
 				{/if}

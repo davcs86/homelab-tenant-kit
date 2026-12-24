@@ -289,7 +289,7 @@ describe('SyncSheet', () => {
 		await expect
 			.element(
 				sheet.getByText(
-					"This couldn't be saved to your account: ride_overlaps (started_at). It's kept here until you discard it."
+					'This couldn’t be saved to your account: ride_overlaps (started_at). It’s kept here until you discard it.'
 				)
 			)
 			.toBeVisible();
@@ -340,7 +340,7 @@ describe('SyncSheet', () => {
 		await expect
 			.element(
 				sheet.getByText(
-					"Something went wrong on our side and this hasn't been sent. Try again, or discard it."
+					'Something went wrong on our side and this hasn’t been sent. Try again, or discard it.'
 				)
 			)
 			.toBeVisible();
@@ -769,7 +769,7 @@ describe('SyncSheet', () => {
 		const sheet = page.getByRole('dialog', { name: 'Sync' });
 		await expect
 			.element(sheet.getByRole('alert'))
-			.toHaveTextContent("Couldn't read what is saved on this phone.");
+			.toHaveTextContent('Couldn’t read what is saved on this phone.');
 		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).not.toBeInTheDocument();
 		await settled(sheet.element());
 		await expectNoAxeViolations('component');
@@ -794,7 +794,7 @@ describe('SyncSheet', () => {
 		const sheet = page.getByRole('dialog', { name: 'Sync' });
 		await sheet.getByRole('button', { name: 'Discard' }).click();
 		await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
-		await expect.element(sheet.getByText("Couldn't discard")).toBeVisible();
+		await expect.element(sheet.getByText('Couldn’t discard')).toBeVisible();
 		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
 	});
 
@@ -818,7 +818,7 @@ describe('SyncSheet', () => {
 		await sheet.getByRole('button', { name: 'Try again' }).click();
 		expect(outbox.retryStuck).toHaveBeenCalledTimes(2);
 		expect(outbox.retryStuck).toHaveBeenCalledWith('d');
-		await expect.element(sheet.getByText("Couldn't try again")).toBeVisible();
+		await expect.element(sheet.getByText('Couldn’t try again')).toBeVisible();
 	});
 
 	it('says "Couldn\'t copy" when the clipboard is missing or refuses', async () => {
@@ -836,6 +836,6 @@ describe('SyncSheet', () => {
 		const sheet = page.getByRole('dialog', { name: 'Sync' });
 		vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined as unknown as Clipboard);
 		await sheet.getByRole('button', { name: 'Copy details' }).click();
-		await expect.element(sheet.getByText("Couldn't copy")).toBeVisible();
+		await expect.element(sheet.getByText('Couldn’t copy')).toBeVisible();
 	});
 });

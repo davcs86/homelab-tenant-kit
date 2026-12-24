@@ -340,6 +340,8 @@ the kit's pages by them. Each change since v1.1:
   opens its form; on the Reset password page of Users, "Set password" is "Reset password". `SetPasswordForm` keeps "Set
   password" elsewhere, and its second field is "Repeat the password" in place of "Confirm password".
 - **Sign in with SSO is "Sign in with single sign-on"** (UX audit, 2026-12-23).
+- **Every apostrophe is curved** (owner decision, 2026-12-24): the headings "Can’t reach the server", "This screen can’t
+  open here" and "This page can’t be shown", and each fixed sentence of `ui/design-system/DESIGN.md` §8.
 
 ## Code generation
 

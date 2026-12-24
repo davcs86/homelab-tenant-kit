@@ -851,15 +851,15 @@ describe('Toaster', () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
 		await render(ToasterHarness);
 		const retry = vi.fn();
-		toast.failure("Couldn't save.", { retry });
-		const alert = page.getByRole('alert').filter({ hasText: "Couldn't save." });
+		toast.failure('Couldn’t save.', { retry });
+		const alert = page.getByRole('alert').filter({ hasText: 'Couldn’t save.' });
 		await expect.poll(() => alert.query()).not.toBeNull();
 		await vi.advanceTimersByTimeAsync(8_900);
 		expect(alert.query()).not.toBeNull();
 		await vi.advanceTimersByTimeAsync(1_000);
 		await expect.poll(() => alert.query()).toBeNull();
 
-		toast.failure("Couldn't save.", { retry });
+		toast.failure('Couldn’t save.', { retry });
 		await expect.poll(() => alert.query()).not.toBeNull();
 		// Clicked directly: the timers are fake.
 		(alert.getByRole('button', { name: 'Try again' }).element() as HTMLElement).click();

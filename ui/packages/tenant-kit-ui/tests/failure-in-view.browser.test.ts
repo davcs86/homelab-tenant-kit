@@ -8,7 +8,7 @@ import LongFormHarness from './fixtures/LongFormHarness.svelte';
 import { renderInMain, settled } from './render.js';
 
 const FAILED = { type: 'error', status: 500, error: { message: 'x' } } as ActionResult;
-const FAILED_WORDS = `Couldn't save. ${SENTENCES.notSavedServerError}`;
+const FAILED_WORDS = `Couldn’t save. ${SENTENCES.notSavedServerError}`;
 const box = (el: Element) => el.getBoundingClientRect();
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -73,10 +73,10 @@ for (const sheet of [true, false])
 		});
 
 		for (const [status, message, told] of [
-			[503, SENTENCES.serverError, `Couldn't save. ${SENTENCES.notSavedServerError}`],
+			[503, SENTENCES.serverError, `Couldn’t save. ${SENTENCES.notSavedServerError}`],
 			[504, SENTENCES.noAnswer, SENTENCES.noAnswer],
-			[429, SENTENCES.tooManyAttempts, `Couldn't save. ${SENTENCES.tooManyAttempts}`],
-			[403, 'You do not have access to this', "Couldn't save. You do not have access to this"]
+			[429, SENTENCES.tooManyAttempts, `Couldn’t save. ${SENTENCES.tooManyAttempts}`],
+			[403, 'You do not have access to this', 'Couldn’t save. You do not have access to this']
 		] as const)
 			it(`an action's fail(${status}) is told there too, on a phone on its side`, async () => {
 				const { save } = await open(844, 390);

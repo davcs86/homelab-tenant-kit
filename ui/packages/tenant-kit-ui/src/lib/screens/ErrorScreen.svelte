@@ -41,7 +41,7 @@
 	const missing = $derived(!notice && !offline && (status === 404 || status === 403));
 	const words = $derived.by((): { title: string; text: string } => {
 		if (notice) return notice;
-		if (offline) return { title: 'No connection', text: "Try again when you're back online." };
+		if (offline) return { title: 'No connection', text: 'Try again when you’re back online.' };
 		if (missing)
 			return {
 				title: 'Page not found',
@@ -49,7 +49,7 @@
 			};
 		if (status === 503 || status === 504)
 			return {
-				title: "Can't reach the server",
+				title: 'Can’t reach the server',
 				text: 'Try again in a moment.'
 			};
 		return {

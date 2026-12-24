@@ -142,7 +142,7 @@ describe('UsersScreen rows (KIT-01, KIT-17, KIT-33)', () => {
 					{ type: 'error', status: 401, error: { status: 401, message: '' } },
 					true
 				),
-				said: `Couldn't save. ${SENTENCES.signedOut} Sign in`
+				said: `Couldn’t save. ${SENTENCES.signedOut} Sign in`
 			}
 		]) {
 			const { said, ...props } = refusal;

@@ -13,7 +13,7 @@ of `DESIGN.md` §0.1.
 | Cannot open _(UX audit, 2026-12-23)_ | no answer, or a server error: the page stays and a toast says why, with Try again; a redirect, a 403 and a 404 are followed                                                                                              | the browser's or the app's error page                                                                   |
 | Fill                                 | fields validate on submit (never while typing); first refused field gets focus                                                                                                                                           | same, server-rendered messages                                                                          |
 | Refused                              | field messages + a form summary "Check the fields with a message."; one about no field stands where a failure does _(UX audit, 2026-12-23)_                                                                              | same, on the re-rendered page                                                                           |
-| Failed (offline/server)              | sheet or page stays, values kept, Alert "Couldn't save. {reason}" above the form until the next submit, in view at the top of what scrolls _(UX audit, 2026-12-23)_; same button retries, and stays where it was pressed | page re-renders with the Alert and the values                                                           |
+| Failed (offline/server)              | sheet or page stays, values kept, Alert "Couldn’t save. {reason}" above the form until the next submit, in view at the top of what scrolls _(UX audit, 2026-12-23)_; same button retries, and stays where it was pressed | page re-renders with the Alert and the values                                                           |
 | Saved                                | sheet closes, list refreshes in place, toast that names the result in the action's own words ("Item added", "Item deleted"; Undo where reversible)                                                                       | 303 redirect to the list, which says the same: `?saved=added`, a word from a fixed list, never the text |
 | Cancel                               | closes, no toast, focus returns to the trigger                                                                                                                                                                           | link back to the list                                                                                   |
 
@@ -200,7 +200,7 @@ another page closes it too _(UX audit, 2026-12-23)_.
 | Update ready          | a button "Update ready", only when `updateReady`; `onUpdate` applies the waiting update                                                                                                                                                                                                                                                            |
 | An update that waits  | while the screen runs something that a reload would end (`updateHeld`), the sentence of that screen in place of the button; without one of its own, "An update is ready. You can apply it when you are done here."; the same while a form of the page under the sheet holds something typed and not stored (`holdsTyped`) _(UX audit, 2026-12-23)_ |
 | Storage not persisted | "The browser may remove unsent changes", only when the outbox reports storage as not persisted; while something waits, "Open the app with a connection to send them." under it _(UX audit, 2026-12-23)_                                                                                                                                            |
-| Loading, unreadable   | a spinner while reading; if the entries cannot be read, the alert "Couldn't read what is saved on this phone." with "Try again"                                                                                                                                                                                                                    |
+| Loading, unreadable   | a spinner while reading; if the entries cannot be read, the alert "Couldn’t read what is saved on this phone." with "Try again"                                                                                                                                                                                                                    |
 | Nothing to show       | "Nothing is waiting to be sent." (only after a successful read)                                                                                                                                                                                                                                                                                    |
 
 - **Discard** asks first, in an `AlertDialog` (P2): the title names the change ("Discard Start ride?"), then "It is removed from
@@ -209,7 +209,7 @@ another page closes it too _(UX audit, 2026-12-23)_.
   It removes exactly the entries the row showed. Afterwards focus moves to the sheet's title. Nothing is dropped
   without the person.
 - **Copy details** copies plain text: the display name, the procedure, the created time, the state, and the refusal's
-  name and field. Never the request body. "Copied" or "Couldn't copy" appears beside the button; a failed Discard or Try again says "Couldn't discard" or "Couldn't try again" the same way.
+  name and field. Never the request body. "Copied" or "Couldn’t copy" appears beside the button; a failed Discard or Try again says "Couldn’t discard" or "Couldn’t try again" the same way.
 - **Try again** asks the outbox to send a stuck entry again; the status and the list follow the outbox.
 - **Update ready** is busy from the tap until the page reloads, which is at most 3 seconds: the page does not wait for a
   browser that holds the new version back, and offers "Update ready" again if it still waits. Until then the sheet stays
@@ -220,12 +220,12 @@ another page closes it too _(UX audit, 2026-12-23)_.
 - **Offline shell notices** are cards outside the shell (`ErrorScreen` with a `notice`): "You are offline", "These screens
   work without a connection.", the screens as rows of 48 px with their icon and a chevron, and "Try again"; "Sign in needs
   a connection" when no one has signed in on the device, "Connect this device once to sign in." and "Try again"; "This
-  screen can't open here" when the device's storage does not open, the reason in the words below and "Reload"
+  screen can’t open here" when the device's storage does not open, the reason in the words below and "Reload"
   _(UX audit, 2026-12-23)_.
   A list of the screens that work offline holds exactly those that the person signed in on this device may open. Where
   nobody has signed in, "You are offline" lists none and is "Sign in needs a connection" _(UX audit, 2026-12-23)_.
 - **The device's storage stopped** _(UX audit, 2026-12-23)_: the shell says why, with Reload: "This app was updated in
   another tab. Reload to keep saving on this device."; "You signed out in another tab. Reload to sign in."; "This phone
   has no room left for this app. Free some space, then reload."; and where the browser gives no other cause, "This
-  device's storage is not available to this app." The page says "Couldn't save." beside its form at every try, and no
+  device’s storage is not available to this app." The page says "Couldn’t save." beside its form at every try, and no
   cause, since the shell's alert may be out of view. The next save that works takes the shell's alert away.

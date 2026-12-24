@@ -102,7 +102,7 @@ test('each cause of a store that stopped has its own sentence, and nothing known
 		updated: 'This app was updated in another tab. Reload to keep saving on this device.',
 		signed_out: 'You signed out in another tab. Reload to sign in.',
 		full: 'This phone has no room left for this app. Free some space, then reload.',
-		blocked: "This device's storage is not available to this app."
+		blocked: 'This device’s storage is not available to this app.'
 	};
 	for (const [cause, sentence] of Object.entries(sentences))
 		expect(lostSentence(cause as keyof typeof sentences)).toBe(sentence);

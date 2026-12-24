@@ -21,7 +21,7 @@ export type SaveFailure = {
 	offer?: 'sign-in' | 'reload';
 };
 
-const title = "Couldn't save.";
+const title = 'Couldn’t save.';
 const OFFLINE: SaveFailure = {
 	outcome: 'offline',
 	title,
@@ -36,7 +36,7 @@ const NOT_ACCEPTED: Told = { title, sentence: SENTENCES.notAccepted };
 const NO_ANSWER: SaveFailure = {
 	outcome: 'no-answer',
 	title: 'No answer.',
-	sentence: "We can't tell whether it worked. Check before you try again."
+	sentence: 'We can’t tell whether it worked. Check before you try again.'
 };
 const TOO_MANY_ATTEMPTS: SaveFailure = {
 	outcome: 'too-many-attempts',
@@ -107,7 +107,7 @@ export function tell(place: FormPlace | undefined, told: Told): void {
 
 /**
  * A save that did not happen: the form in front, in a sheet or as a page (`FormFrame`), keeps every value and shows an
- * alert until the next submit; with no such form, a toast says it. `reason` is a sentence, which "Couldn't save."
+ * alert until the next submit; with no such form, a toast says it. `reason` is a sentence, which "Couldn’t save."
  * leads, or what `saveFailure` returned.
  */
 export function failedSave(reason: string | SaveFailure): void {

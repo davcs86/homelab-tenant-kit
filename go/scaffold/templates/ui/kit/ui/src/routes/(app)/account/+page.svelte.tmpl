@@ -63,7 +63,7 @@
 			else if (result.type === 'failure' && !refused) error = result.data?.message ?? 'The change failed';
 			// Somebody who has left stays where they are, and a toast says what became of it.
 			if (!(await here()) || left) {
-				if (refused) toast.failure({ title: "Couldn't save.", sentence: SENTENCES.notAccepted });
+				if (refused) toast.failure({ title: 'Couldn’t save.', sentence: SENTENCES.notAccepted });
 				else if (error) toast.failure(error);
 				else toast('Password changed');
 			} else if (result.type === 'success') saved = true;

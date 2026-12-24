@@ -25,7 +25,7 @@ const SOMEONE_ELSE = {
 	status: 409,
 	error: { status: 409, message: SENTENCES.someoneElse }
 } as ActionResult;
-const SIGNED_OUT = `Couldn't save. ${SENTENCES.signedOut}`;
+const SIGNED_OUT = `Couldn’t save. ${SENTENCES.signedOut}`;
 
 /** Gives every request the same answer, and keeps the addresses of the posts. */
 function session(answer: Response) {
@@ -84,7 +84,7 @@ describe('saveFailure (KIT-66)', () => {
 			for (const online of [true, false])
 				expect(saveFailure(result, online)).toEqual({
 					outcome: 'signed-out',
-					title: "Couldn't save.",
+					title: 'Couldn’t save.',
 					sentence: SENTENCES.signedOut,
 					offer: 'sign-in'
 				});
@@ -95,7 +95,7 @@ describe('saveFailure (KIT-66)', () => {
 		const followed = (location: string) => ({ type: 'redirect', status: 303, location }) as const;
 		expect(saveFailure(followed(`${location.origin}/gate?rd=x`), true)).toEqual({
 			outcome: 'server-error',
-			title: "Couldn't save.",
+			title: 'Couldn’t save.',
 			sentence: SENTENCES.notSavedServerError
 		});
 		expect(saveFailure(followed('https://sso.example.com/authorize'), true)).toBeUndefined();
@@ -104,7 +104,7 @@ describe('saveFailure (KIT-66)', () => {
 	it('without a connection as the button was pressed, nothing was saved', () => {
 		expect(saveFailure(error(undefined), false)).toEqual({
 			outcome: 'offline',
-			title: "Couldn't save.",
+			title: 'Couldn’t save.',
 			sentence: SENTENCES.notSavedOffline
 		});
 	});
@@ -132,7 +132,7 @@ describe('saveFailure (KIT-66)', () => {
 			const result = { type: 'error', status: 409, error: { status: 409, message: sentence } };
 			expect(saveFailure(result as ActionResult, true)).toEqual({
 				outcome: 'conflict',
-				title: "Couldn't save.",
+				title: 'Couldn’t save.',
 				sentence
 			});
 		}
@@ -143,7 +143,7 @@ describe('saveFailure (KIT-66)', () => {
 			const result = { type: 'error', error: { status: 409, message } } as ActionResult;
 			expect(saveFailure(result, true)).toEqual({
 				outcome: 'server-error',
-				title: "Couldn't save.",
+				title: 'Couldn’t save.',
 				sentence: SENTENCES.notSavedServerError
 			});
 		}
@@ -158,7 +158,7 @@ describe('saveFailure (KIT-66)', () => {
 		for (const result of [refusal(429), error(429)])
 			expect(saveFailure(result, true)).toEqual({
 				outcome: 'too-many-attempts',
-				title: "Couldn't save.",
+				title: 'Couldn’t save.',
 				sentence: SENTENCES.tooManyAttempts
 			});
 	});
@@ -168,7 +168,7 @@ describe('saveFailure (KIT-66)', () => {
 			for (const online of [true, false])
 				expect(saveFailure(result, online)).toEqual({
 					outcome: 'server-error',
-					title: "Couldn't save.",
+					title: 'Couldn’t save.',
 					sentence: SENTENCES.notSavedServerError
 				});
 	});
@@ -215,7 +215,7 @@ describe('a save after the session ended (KIT-66)', () => {
 		const alert = sheet.getByRole('alert');
 		await expect
 			.element(alert)
-			.toHaveTextContent("Couldn't save. Someone else is signed in on this device. Reload");
+			.toHaveTextContent('Couldn’t save. Someone else is signed in on this device. Reload');
 		await expect.element(alert.getByRole('button', { name: 'Reload' })).toBeVisible();
 		await expect.element(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('lamp');
 		await expectNoAxeViolations('component');
@@ -365,7 +365,7 @@ describe("the answer to a page's own action and to an Undo", () => {
 		);
 		await expect
 			.element(page.getByRole('alert'))
-			.toHaveTextContent("Couldn't save. The name is taken by now Try again");
+			.toHaveTextContent('Couldn’t save. The name is taken by now Try again');
 	});
 });
 
