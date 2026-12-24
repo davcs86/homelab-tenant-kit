@@ -108,6 +108,7 @@
   `use:enhance={once((input) => { ... })}`. `savedAs` sends a form once, and is told that its answer has come by the
   function that it returns; where yours does not call that one for every answer, the form is free again only a second
   after the request has ended, or after 30 s where the browser reports no request that failed (Safari).
+  Its `idempotency-key` is not renewed either, so the save after a stored one is refused as already saved.
   `tenantkit check` and `upgrade` name such files.
 - Whose words a failed save has (v1.7.0): a `fail` below 500, but for a 429, is a refusal, and the page shows its
   `message`; an Undo shows that of a 409. For a 429 and from 500 up `savedAs` says the fixed sentences of DESIGN 8.2,
