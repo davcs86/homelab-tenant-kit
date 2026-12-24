@@ -184,6 +184,17 @@ EOF
     fi
     expected="$(sed '/^$/d' <<<"$expected")"
   fi
+  # An app from before v1.7.0, or with sections of its own only, does not list the kit's section of signed-in devices.
+  if [ -f e2e/devices.spec.ts ] && ! grep -q devicesSection src/lib/slots/account.ts; then
+    expected="$(sort <<EOF | sed '/^$/d'
+$expected
+devices.spec.ts › Account lists the signed-in devices, and signing one out ends that session only
+devices.spec.ts › a double tap on Sign out does not sign out the device whose row takes its place
+devices.spec.ts › signing out a device whose session is over already says that it is signed out
+devices.spec.ts › without JavaScript a device is signed out, and all others once the page has asked
+EOF
+)"
+  fi
   if [ "$skipped" != "$expected" ]; then
     echo "skipped tests differ from what this role set allows:" >&2
     diff <(echo "$expected") <(echo "$skipped") >&2 || true
