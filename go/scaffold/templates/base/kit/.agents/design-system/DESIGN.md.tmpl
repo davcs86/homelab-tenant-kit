@@ -58,8 +58,8 @@ apply.
    that works by navigation or a form POST. The enhanced behaviour (sheet, toast, live theme) must not change what
    the server accepts or refuses. _(owner decision: a screen under the `(offline)` route group is client-rendered and
    needs JavaScript; with JavaScript off it shows one notice, "This screen needs JavaScript", and links to the screens
-   that work (kit 1.8.0). Every screen outside the group keeps this rule, and so do the kit's own forms. What the API accepts is unchanged by where
-   a command was queued.)_
+   that work (kit 1.8.0). Every screen outside the group keeps this rule, and so do the kit's own forms. What the API
+   accepts is unchanged by where a command was queued.)_
 5. **One definition, many views.** Data, dates, copy, navigation lists and tokens each have one definition that every
    screen reads (one entry list, `navModel`, feeds the phone's tabs, its More sheet and the side nav). Two
    hand-written copies of the same thing are a defect.
@@ -99,9 +99,10 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
 - **Three layouts, not two.** Phone (< 768, designed at 390), side-nav (768 to 1279, designed at 980, one column) and
   wide (≥ 1280, designed at 1280). Nothing changes below 1280.
 - **Fixed block.** At ≥ 1280 the content block beside the 225 px side nav is **920 px** wide (448 + 24 gap + 448),
-  centred in the main area, and the header row above it has its edges _(kit 1.8.0)_. It does not grow above 1280; extra width is empty margin. Columns are 448 px; row gap 18,
-  column gap 24. `main` padding is unchanged. Enlarged text widens the side nav; the two columns then narrow alike, so
-  the page never scrolls sideways at 200 % text _(owner decision, 2026-12-23)_.
+  centred in the main area, and the header row above it has its edges _(kit 1.8.0)_. It does not grow above 1280; extra
+  width is empty margin. Columns are 448 px; row gap 18, column gap 24. `main` padding is unchanged. Enlarged text
+  widens the side nav; the two columns then narrow alike, so the page never scrolls sideways at 200 % text
+  _(owner decision, 2026-12-23)_.
 - **Left = the task, right = context.** The left column holds what the person came to do (the form, the list, the
   current state); the right column holds what supports it (optional fields, history, people, help). **Source order =
   reading order = tab order:** the left column is always earlier in the DOM; the layout never reorders with `order`
