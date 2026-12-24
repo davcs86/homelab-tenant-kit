@@ -6,19 +6,15 @@ import { giveKey, keySpent } from './idempotency-key.js';
 import { loadAgain } from './load-again.js';
 import { frontForm, sheetsClosed } from './places.js';
 import { withPerson } from './post-action.js';
-import { watchRequest } from './request-end.js';
+import { type SentRequest, watchRequest } from './request-end.js';
 import { awayFailure, unanswered } from './save-failure.js';
 import { stillAt } from './still-at.js';
 import { isStored, keepTyped, sending } from './typed.js';
 
 /** The submission each form waits for, by the controller SvelteKit gave it. */
-type Waiting = {
-	controller: AbortController;
-	/** The request, until its answer is taken. */
-	request?: ReturnType<typeof watchRequest>;
-	end: () => void;
-};
-const waiting = new WeakMap<HTMLFormElement, Waiting>();
+const waiting = new WeakMap<HTMLFormElement, AbortController>();
+/** The last request of each form, which can be that of a submission that waits for the one before it. */
+const last = new WeakMap<HTMLFormElement, SentRequest>();
 
 /**
  * A submit function that sends its form once: while an answer is awaited, another submit of the same form is cancelled
@@ -27,7 +23,7 @@ const waiting = new WeakMap<HTMLFormElement, Waiting>();
  * `use:enhance={once(submit)}`. The kit's server lets the action run only for the person the page was rendered for.
  *
  * The guard ends with the function it returns. A submit function around it that never calls that one gets the form
- * back a second after the request has ended, so wrap that function too.
+ * back a second after the request has ended, and a submit in that second waits for its end: so wrap that function too.
  *
  * A form with a hidden field `idempotency-key` sends a key of its own in it: one per opening, until its save is stored.
  *
@@ -39,32 +35,45 @@ export function once(submit: SubmitFunction): SubmitFunction {
 	return async (input) => {
 		const { action, formElement, controller, submitter } = input;
 		const sent = waiting.get(formElement);
-		if (sent?.controller === controller) return submit(input);
-		// An answer that nobody took: a submit function of the app's own around this one never called it back.
-		if (sent?.request?.over()) sent.end();
-		else if (sent) {
+		if (sent === controller) return submit(input);
+		const before = sent && last.get(formElement);
+		if (sent && !before?.over()) {
 			input.cancel();
 			return;
 		}
-		submitter?.setAttribute('aria-busy', 'true');
-		submitter?.setAttribute('aria-disabled', 'true');
+		let request: SentRequest | undefined;
 		const end = () => {
-			mine.request?.taken();
-			if (waiting.get(formElement) !== mine) return;
+			request?.taken();
+			if (waiting.get(formElement) !== controller) return;
 			waiting.delete(formElement);
 			submitter?.removeAttribute('aria-busy');
 			submitter?.removeAttribute('aria-disabled');
 		};
-		const mine: Waiting = { controller, end };
-		waiting.set(formElement, mine);
-		// SvelteKit calls nothing back for a submit that was cancelled or aborted.
-		controller.signal.addEventListener('abort', end, { once: true });
+		const watch = () => last.set(formElement, (request = watchRequest(action, end)));
 		const place = frontForm();
 		const online = navigator.onLine;
 		const here = stillAt(formElement);
 		const { search } = page.url;
 		const since = sending(formElement);
 		giveKey(formElement, input.formData);
+		// SvelteKit still reads that answer, or a submit function of the app's own never calls back for it.
+		if (before) {
+			const own = action.search;
+			// Such a function may not wait for this one either: its request goes out now.
+			action.search = withPerson(own);
+			watch();
+			if (await before.settled) {
+				request?.taken();
+				input.cancel();
+				return;
+			}
+			action.search = own;
+		}
+		submitter?.setAttribute('aria-busy', 'true');
+		submitter?.setAttribute('aria-disabled', 'true');
+		waiting.set(formElement, controller);
+		// SvelteKit calls nothing back for a submit that was cancelled or aborted.
+		controller.signal.addEventListener('abort', end, { once: true });
 		let cancelled = false;
 		let after: Awaited<ReturnType<SubmitFunction>>;
 		try {
@@ -85,9 +94,9 @@ export function once(submit: SubmitFunction): SubmitFunction {
 		}
 		const query = action.search;
 		action.search = withPerson(query);
-		mine.request = watchRequest(action, end);
+		if (!request) watch();
 		return async (opts) => {
-			mine.request?.taken();
+			request?.taken();
 			action.search = query;
 			const failure = awayFailure(opts.result, online);
 			if (!failure) {
