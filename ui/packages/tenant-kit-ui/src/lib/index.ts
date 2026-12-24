@@ -35,6 +35,8 @@ export * from './components/toaster/index.js';
 export * from './components/toggle/index.js';
 export * as ToggleGroup from './components/toggle-group/index.js';
 export { SENTENCES } from './sentences.js';
+export { clock, dayHeading, dayLabel, when, zoneLine, type DateLike } from './dates.js';
+export { readerZone } from './reader-zone.svelte.js';
 export {
 	drawerRoutes,
 	isEmbed,

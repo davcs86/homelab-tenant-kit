@@ -317,20 +317,22 @@ linked to single sign-on." and offers no link _(UX audit, 2026-12-23)_. `SsoOutc
 
 ## 18. Theme, palette and helpers
 
-| Export                                           | What it is                                                                                       |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `THEMES`, `Theme`                                | `light`, `dark`, `auto`, and their type                                                          |
-| `THEME_COOKIE`                                   | `tenantkit_theme`                                                                                |
-| `readTheme(cookieHeader)`, `parseTheme(value)`   | the theme a cookie header or a value names; anything else is `auto`                              |
-| `setTheme(theme)`, `getTheme()`                  | in the browser: store the choice (cookie and `localStorage`) and apply it; read it back          |
-| `themeCookie(theme, secure)`                     | the cookie string `setTheme` writes                                                              |
-| `resolvedTheme()`                                | in the browser: `light` or `dark`, what the page shows                                           |
-| `THEME_RESOLVE_SCRIPT`                           | the inline script that sets `data-resolved` before first paint (DESIGN §7)                       |
-| `ThemeSheet`                                     | Change theme: a `RadioGroup` of Light, Dark and Auto in a sheet (`open` binds; `PATTERNS.md` P8) |
-| `PALETTE_TOKENS`, `PaletteToken`, `FIXED_TOKENS` | the tokens a tenant may override, and those it may not (`PALETTE.md`)                            |
-| `CONTRAST_PAIRS`, `contrastRatio`, `Srgb`        | the pairs a palette keeps, and WCAG 2's ratio of two sRGB colours                                |
-| `SENTENCES`                                      | the fixed sentences of DESIGN §8.2 and §8.4 and PATTERNS P7, by event, for the app's own screens |
-| `cn`                                             | class-name merging for Tailwind                                                                  |
+| Export                                                | What it is                                                                                                              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `THEMES`, `Theme`                                     | `light`, `dark`, `auto`, and their type                                                                                 |
+| `THEME_COOKIE`                                        | `tenantkit_theme`                                                                                                       |
+| `readTheme(cookieHeader)`, `parseTheme(value)`        | the theme a cookie header or a value names; anything else is `auto`                                                     |
+| `setTheme(theme)`, `getTheme()`                       | in the browser: store the choice (cookie and `localStorage`) and apply it; read it back                                 |
+| `themeCookie(theme, secure)`                          | the cookie string `setTheme` writes                                                                                     |
+| `resolvedTheme()`                                     | in the browser: `light` or `dark`, what the page shows                                                                  |
+| `THEME_RESOLVE_SCRIPT`                                | the inline script that sets `data-resolved` before first paint (DESIGN §7)                                              |
+| `ThemeSheet`                                          | Change theme: a `RadioGroup` of Light, Dark and Auto in a sheet (`open` binds; `PATTERNS.md` P8)                        |
+| `PALETTE_TOKENS`, `PaletteToken`, `FIXED_TOKENS`      | the tokens a tenant may override, and those it may not (`PALETTE.md`)                                                   |
+| `CONTRAST_PAIRS`, `contrastRatio`, `Srgb`             | the pairs a palette keeps, and WCAG 2's ratio of two sRGB colours                                                       |
+| `SENTENCES`                                           | the fixed sentences of DESIGN §8.2 and §8.4 and PATTERNS P7, by event, for the app's own screens                        |
+| `when`, `dayHeading`, `dayLabel`, `clock`, `zoneLine` | a date or a time in the one form of every app (DESIGN §9, rule 9), from the instant (`DateLike`), now and the time zone |
+| `readerZone()`                                        | the time zone of the browser, `current`, once the component is mounted; undefined before that and on the server         |
+| `cn`                                                  | class-name merging for Tailwind                                                                                         |
 
 ## 19. SyncStatus
 

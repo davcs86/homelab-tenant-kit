@@ -488,8 +488,16 @@ a connection" and, where the device's storage does not open, "This screen can't 
    the denylist. A tenant with such content keeps its own list and test.
 6. Typographic apostrophes (’) in prose; straight only in code.
 7. Numbers: durations as "4 months 13 days", any corrected figure on the next line, stated with its basis; times in
-   the subject's time zone, stated once on the page ("Times are in America/Los_Angeles").
+   the subject's time zone (rule 9).
 8. Names of people and subjects are user data: they wrap anywhere, never truncate except the switcher button.
+9. **Dates and times have one form in every app** _(owner decision, 2026-12-24)_: "09:37" today, "Yesterday 09:37",
+   "22 Dec, 09:37" this year, "22 Dec 2026" before that; a time of a later year is still to come and keeps both,
+   "5 Jan 2028, 09:37". A day at the head of a list is "Today", "Yesterday", "Tomorrow", or its date. The clock has 24
+   hours, and no seconds unless the seconds are the point. A time is in the zone of its reader, or in that of its
+   subject; where that is not the reader's, one line on the page names it: "Times are in America/Los_Angeles". Without
+   JavaScript the reader's zone is not known: the times are in UTC and the line says so. The functions are `when`,
+   `dayHeading`, `dayLabel`, `clock`, `zoneLine` and `readerZone` of the UI package; no screen formats a date by itself.
+   How long ago something was ("3 hours ago") is an age, not a date.
 
 ## 10. Accessibility contract
 

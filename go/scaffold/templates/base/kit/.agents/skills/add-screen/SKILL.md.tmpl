@@ -144,7 +144,9 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    1280 px it is the fixed two-column block, the task in `Page.Main` on the left and its context in `Page.Aside` on
    the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). A list of
    things to act on is a `RowList`; a comparison of records is a `Table`. An empty list is an invitation:
-   `EmptyState`, one sentence and the action that fills it (P4, P6).
+   `EmptyState`, one sentence and the action that fills it (P4, P6). A date or a time is written by the package
+   (`DESIGN.md` §9, rule 9): `const reader = readerZone()`, then `when(item.at, Date.now(), reader.current ?? 'UTC')`
+   with the instant itself in `<time datetime>`, and `dayHeading` over the entries of a day.
 
 4. **Forms are sheets over their own pages** (`DESIGN.md` §4.1, `PATTERNS.md` P1). Each Add or Edit of a record is a
    page with a form action; with JavaScript the list opens that page in a `FormSheet` over itself, and without it
