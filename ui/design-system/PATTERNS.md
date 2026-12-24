@@ -105,7 +105,9 @@ Pages outside the shell (sign in, set password, 404, 503, 504) have their own co
 
 ## P7. Authentication
 
-Sign in (`LoginScreen`): one username field, one password field, one message for any wrong credential, username kept,
+Sign in (`LoginScreen`): one username field (`usernameLabel` names it where people sign in by something else, an
+email, and its message then asks for that: "Enter your email"), one password field, then the app's own `options` where it has any
+("Remember me"; `ssoOptions` are those of the single sign-on form, over its button), one message for any wrong credential, username kept,
 password cleared, and kept when it was not the problem _(UX audit, 2026-12-23)_; rate limit message fixed; no show-password toggle, no forgot-password link. Set password (invite,
 reset, or an administrator's Reset password page): new + confirm (`SetPasswordForm`), at least `MIN_PASSWORD_LENGTH`
 characters (16 in the kit; the source's 12 is below the kit's identity floor), mismatch on the confirm field
@@ -133,7 +135,7 @@ Users and Roles appear for a person whose roles grant `tenantkit_users:read`, an
 
 ## P11. Reference data and charts
 
-A chart always has its data table in a `Collapsible`, a one-line source with retrieval date, a neutral "not scored"
+A chart always has its data table in a `Collapsible`, a one-line source with retrieval date (`Chart`'s `source`), a neutral "not scored"
 reason for out-of-range values, and no judgement wording (DESIGN 9.5). Reference data never says a person is behind,
 late, normal or at risk.
 

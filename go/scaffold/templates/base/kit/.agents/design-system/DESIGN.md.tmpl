@@ -74,7 +74,8 @@ apply.
   nav; between 768 and 1279 content is one column, left-aligned in the content area: **720 px at most** for list and
   detail pages, **448 px** for full-page forms (the pages behind sheets, settings pages, the subject chooser). The side
   nav is 225 px wide (200 content + 12 px padding each side + 1 px border); the main area takes the rest. At ≥ 1280
-  the content becomes a fixed two-column block (§2.1); there are no fluid multi-column dashboards.
+  the content becomes a fixed two-column block (§2.1). The one fluid layout is the workspace (§2.2), for a page that
+  is read as several panels side by side; every list, detail, form and settings page keeps these widths.
 - **Frame.** `main` is the scroll container (`role="main"`); the tab bar or side nav is `role="navigation"` named
   "Primary"; only one of the two is in the accessibility tree at a time. `AppShell` draws both. The exception is
   `bare`: no side nav, tab bar or header row, only while one timed activity runs and is used at a glance (a ride, a
@@ -149,6 +150,27 @@ single sign-on and the app's own sections right.
 Known imbalances (accepted, not bugs): a page whose right column is much shorter, or empty when an optional section is
 hidden. Do not pad them.
 
+### 2.2 Fluid workspace
+
+_(owner decision, 2026-12-24: "Take fluid design to kit as well", with cards used strictly.)_
+
+- **What it is for.** A page a person works in rather than reads down: several panels watched side by side (a
+  dashboard, a chart beside what acts on it, a wide table with its filters). A list, a detail page, a form and a
+  settings page are not workspaces; they keep §2 and §2.1. A form is never fluid: an Add or an Edit on a workspace
+  still opens in a sheet (§4.1).
+- **Fluid block.** The content fills the main area at every width (`Page.Root` with `width="fluid"`); `main`'s padding
+  is unchanged, and nothing is centred or capped. The title line, an alert and a banner take the whole width.
+- **Columns.** The panels stand in `Page.Grid`: equal columns of 448 px or more, as many as the main area holds, so
+  one column on a phone and at 980 px, two at 1280 px, three from about 1700 px. Row gap 18, column gap 24. A panel
+  that needs the row (a chart, a table) takes it whole; a panel never spans some columns and not others.
+- **Every panel is a card.** Each block of the grid is one `Card.Root` (the `section` tier) with a `Card.Title`
+  that names it; nothing stands loose in the grid, and no card stands in a card. What a panel repeats (rows, items) is
+  rows in it, not cards of its own.
+- **Source order = reading order = tab order.** The grid fills row by row in DOM order and is never reordered; what a
+  person acts on first is first in the source.
+- **Text scales.** Enlarged text widens the side nav and the columns give way, down to one, so the page never scrolls
+  sideways at 200 % text. A table in a panel scrolls inside its own region (`Table.Root`).
+
 ## 3. Navigation
 
 ### 3.1 Primary
@@ -164,6 +186,14 @@ hidden. Do not pad them.
   who may read users), then Change theme, then **Sign out** (last): what is used daily stands first _(UX audit, 2026-12-23)_.
   Every entry has an icon, or a dot in its place, so the column has no hole _(UX audit, 2026-12-23)_. An entry only some roles may use is left out for
   the others.
+- **Groups.** _(owner decision, 2026-12-24: "Add groups to the kit shell".)_ An app with more entries than a side
+  nav reads at a glance names groups (`NavEntry`'s `group`). Entries that follow one another with the same group
+  stand under its name, a 12.5/600 `--muted-foreground` line, named once; an entry with no group stands alone, without
+  one. With a group on any entry the side nav keeps the entries' own order: the primary entries are not lifted above
+  the hairline, which then stands only over Change theme and Sign out. The phone is unchanged but for the names: its
+  tabs are still the first three `primary` entries, and More lists the rest under the names of their groups. A group
+  is a name over entries, never a control: it does not fold, and it is not a link. `navGroups` gives the runs both
+  views draw, so they cannot drift. An app with no group is drawn as before.
 - **Module on/off.** An entry for a module that is switched off for the subject is hidden only where the owner decided
   so. A page reached directly for a switched-off module MUST show its off state (section 8.5), never an empty list.
 - **Current page.** In the side nav and in More the current entry has the look of a chosen row: `--accent` fill and

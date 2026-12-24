@@ -1,10 +1,10 @@
 <script lang="ts" module>
 	import { type VariantProps, tv } from 'tailwind-variants';
 
-	// The design system's badge (COMPONENTS §6) never carries a status colour: the state is in its words. v1.1's
-	// variants are kept and all draw it.
+	// The design system's badge (COMPONENTS §6): the state is in its words, and v1.1's variants all draw it. A class
+	// of the app's that sets --badge-tone to a token gives its text and border that colour (v1.8).
 	export const badgeVariants = tv({
-		base: 'inline-flex h-6 w-fit shrink-0 items-center gap-1 rounded-(--radius-pill) border border-border bg-card px-2 text-(length:--font-size-meta-sm) font-(--control-weight) whitespace-nowrap text-muted-foreground [&>svg]:size-3 [&>svg]:shrink-0',
+		base: 'inline-flex h-6 w-fit shrink-0 items-center gap-1 rounded-(--radius-pill) border border-(--badge-tone,var(--border)) bg-card px-2 text-(length:--font-size-meta-sm) font-(--control-weight) whitespace-nowrap text-(--badge-tone,var(--muted-foreground)) [&>svg]:size-3 [&>svg]:shrink-0',
 		variants: {
 			variant: { default: '', secondary: '', outline: '', destructive: '' }
 		},

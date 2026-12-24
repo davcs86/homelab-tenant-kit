@@ -7,6 +7,7 @@ export * from './components/app-shell/index.js';
 export * from './components/badge/index.js';
 export * from './components/button/index.js';
 export * as Card from './components/card/index.js';
+export * from './components/chart/index.js';
 export * from './components/checkbox/index.js';
 export * as Collapsible from './components/collapsible/index.js';
 export * as Dialog from './components/dialog/index.js';
@@ -17,6 +18,7 @@ export * from './components/form-actions/index.js';
 export * from './components/form-error-summary/index.js';
 export * from './components/input/index.js';
 export * from './components/label/index.js';
+export * as Menu from './components/menu/index.js';
 export * from './components/native-select/index.js';
 export * as Page from './components/page/index.js';
 export * from './components/page-header/index.js';
@@ -39,6 +41,7 @@ export {
 	drawerRoutes,
 	isEmbed,
 	closeDrawer,
+	openDrawer,
 	savedAs,
 	type DrawerLoader,
 	type DrawerMatcher,

@@ -4,6 +4,8 @@ import { render } from 'vitest-browser-svelte';
 import { expectNoAxeViolations } from './axe.js';
 import FormColumnsHarness from './fixtures/FormColumnsHarness.svelte';
 import FormColumnsSheetHarness from './fixtures/FormColumnsSheetHarness.svelte';
+import PageFluidHarness from './fixtures/PageFluidHarness.svelte';
+import PageFluidShellHarness from './fixtures/PageFluidShellHarness.svelte';
 import PageHarness from './fixtures/PageHarness.svelte';
 import PageHeaderHarness from './fixtures/PageHeaderHarness.svelte';
 import PageShellHarness from './fixtures/PageShellHarness.svelte';
@@ -68,6 +70,76 @@ describe('Page (KIT-06, KIT-16)', () => {
 		} finally {
 			root.style.fontSize = '';
 		}
+	});
+});
+
+describe('Page, fluid: a workspace (v1.8, DESIGN §2.2)', () => {
+	const CARDS = ['one', 'two', 'three', 'four'];
+	/** The cards' left edges, in order, as the columns they stand in. */
+	const columns = () => {
+		const lefts = [...new Set(CARDS.map((id) => rect(id).left))].sort((a, b) => a - b);
+		return CARDS.map((id) => lefts.indexOf(rect(id).left));
+	};
+
+	it('fills the main area at every width: one column at 390 and 980 px, two at 1280, three at 1920', async () => {
+		for (const [width, height, cols] of [
+			[390, 844, [0, 0, 0, 0]],
+			[980, 780, [0, 0, 0, 0]],
+			[1280, 800, [0, 1, 0, 1]],
+			[1920, 1080, [0, 1, 2, 0]]
+		] as const) {
+			await page.viewport(width, height);
+			const screen = await render(PageFluidShellHarness);
+			const main = document.querySelector('main')!;
+			const inner =
+				main.clientWidth -
+				parseFloat(getComputedStyle(main).paddingLeft) -
+				parseFloat(getComputedStyle(main).paddingRight);
+			expect(slot('page').width, `${width}`).toBe(inner);
+			expect(slot('page-header').width, `${width}`).toBe(inner);
+			expect(rect('alert').width, `${width}`).toBe(inner);
+			// A panel that takes the row has it whole (three tracks of a third each round under a pixel).
+			expect(rect('chart').width, `${width}`).toBeCloseTo(inner, 0);
+			expect(columns(), `${width}`).toEqual(cols);
+			for (const id of CARDS) {
+				expect(rect(id).width, `${width} ${id}`).toBeCloseTo(rect('one').width, 0);
+				expect(rect(id).width, `${width} ${id}`).toBeGreaterThanOrEqual(Math.min(448, inner));
+			}
+			expect(document.documentElement.scrollWidth, `${width}`).toBe(width);
+			await expectNoAxeViolations('component');
+			await screen.unmount();
+		}
+	});
+
+	it('18 px between its blocks and its rows, 24 px between its columns, in source order', async () => {
+		await page.viewport(1280, 800);
+		await render(PageFluidShellHarness);
+		expect(rect('alert').top - slot('page-header').bottom).toBe(18);
+		expect(slot('page-grid').top - rect('alert').bottom).toBe(18);
+		expect(rect('one').top - rect('chart').bottom).toBe(18);
+		expect(rect('two').top).toBe(rect('one').top);
+		expect(rect('two').left - rect('one').right).toBe(24);
+		expect(rect('three').top - rect('one').bottom).toBe(18);
+	});
+
+	it('at 200 % text the columns give way to one rather than scroll sideways', async () => {
+		await page.viewport(1280, 800);
+		const root = document.documentElement;
+		try {
+			await render(PageFluidShellHarness);
+			expect(columns()).toEqual([0, 1, 0, 1]);
+			root.style.fontSize = '200%';
+			expect(root.scrollWidth).toBe(1280);
+			expect(columns()).toEqual([0, 0, 0, 0]);
+		} finally {
+			root.style.fontSize = '';
+		}
+	});
+
+	it('outside a shell, in a narrow container, it is one column of the container', async () => {
+		await page.viewport(390, 844);
+		await renderInMain(PageFluidHarness, {});
+		expect(rect('one').width).toBe(slot('page').width);
 	});
 });
 
