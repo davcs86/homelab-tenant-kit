@@ -234,26 +234,26 @@
   },
   {
    "title": "May a refusal in the sync sheet be a sentence?",
-   "text": "DESIGN 8.2 fixes \"This couldn't be saved to your account: {refusal}.\" with the refusal's name and field, for example `title_taken (title)`, by owner decision. A person has to decide from it whether to discard their own work. Proposal: a tenant may give a sentence per refusal, as it gives display names for methods, and the code stays in Copy details. Not changed.",
+   "text": "**Decided by the owner on 2026-12-24: yes.** Built for v1.8.0.\n\nThe sentence stays \"This couldn’t be saved to your account: {refusal}. It’s kept here until you discard it.\" {refusal} is now the sentence that the tenant gives for it, as it gives display names for methods: `refusals` in `lib/offline/collections.ts`, by the name the API gives. A refusal without a sentence is told as before, by its name and its field, for example `title_taken (title)`. Copy details always has the name. DESIGN 8.2 and PATTERNS P15 say so.\n\nA tenant that exports no `refusals` sees no change.",
    "closes": [
     "KIT-47"
    ]
   },
   {
    "title": "Should a role say what it allows?",
-   "text": "The Roles sheet and Add user list only names. Proposal: one line per role in `api/acl/roles.yaml`, an additive `description` on `tenantkit.identity.v1.Role`, shown under the name. It is a new input that every tenant has to write, so it is not built.",
+   "text": "**Decided by the owner on 2026-12-24: yes.** Built for v1.8.0.\n\nA role in `api/acl/roles.yaml` may have a `description` of one line. It is an additive field on `tenantkit.identity.v1.Role`, and it stands under the role's name in the Roles sheet, in Add user and on the Roles page. The kit's own `admin` and `member` come with one in a new tenant. It is optional: a role without one shows its name alone, and a tenant that writes none sees no change. PATTERNS P10 says so.",
    "closes": [
     "KIT-32"
    ]
   },
   {
    "title": "One format for dates in every app?",
-   "text": "Four tenants write dates in four ways, and some in several (CG-02, CG-17, GB-21, HB-20, TS-18). The design has no rule. Proposal: \"09:37\" today, \"22 Dec, 09:37\" this year, \"22 Dec 2026\" before that, \"Today\" and \"Yesterday\" as headings, and one line that names the time zone where it is not the reader's. Not built in the kit without an answer; each tenant settles its own format as its findings say.",
+   "text": "**Decided by the owner on 2026-12-24: yes, one format, built in the kit.** Built for v1.8.0 as rule 9 of DESIGN 9.\n\n\"09:37\" today, \"Yesterday 09:37\", \"22 Dec, 09:37\" this year, \"22 Dec 2026\" before that. \"Today\" and \"Yesterday\" as headings. One line names the time zone where it is not the reader's: \"Times are in America/Los_Angeles\".\n\nThe functions are `when`, `dayHeading`, `dayLabel`, `clock`, `zoneLine` and `readerZone` of the UI package, and the kit's own screens use them. The dates of a tenant's own screens (CG-02, CG-17, GB-21, HB-20, TS-18) change when the tenant takes the functions.",
    "closes": []
   },
   {
    "title": "Which apostrophe?",
-   "text": "DESIGN 9 (6) asks for a curved apostrophe, and the fixed sentences of DESIGN 8.2 are written with a straight one (GB-47, TS-42). Proposal: curved everywhere, in one change of the exported sentences. End-to-end specs that read a sentence change with it. Without an answer the fixed sentences stay as they are written.",
+   "text": "**Decided by the owner on 2026-12-24: curved everywhere.** Built for v1.8.0 in one change of the exported sentences, the kit's screens and the generated pages. DESIGN 9 (6) covers the fixed sentences of DESIGN 8 too, and a test of the kit keeps them so.\n\nAn end-to-end spec that reads one of the kit's sentences changes with it. The files that are a tenant's own, such as `error.html`, keep what is in them.",
    "closes": []
   }
  ],
@@ -292,12 +292,12 @@
   [
    "Dates in four formats",
    "CG-02, CG-17, GB-21, HB-20, TS-18",
-   "A question for the owner, below"
+   "Rule 9 of DESIGN 9 and the functions of v1.8.0, decided below"
   ],
   [
    "Straight and curved apostrophes",
    "GB-47, TS-42",
-   "A question for the owner, below"
+   "Curved everywhere since v1.8.0, decided below"
   ]
  ]
 }

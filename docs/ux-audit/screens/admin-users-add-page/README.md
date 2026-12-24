@@ -6,7 +6,7 @@
 
 **What works:** The no-JavaScript route has the same fields, order and actions as the sheet.
 
-**Verdict:** Good to 1279 px; fields of 920 px at 1280 and up.
+**Verdict before the fixes:** Good to 1279 px; fields of 920 px at 1280 and up.
 
 ## Findings on this screen
 
@@ -18,7 +18,7 @@
 | minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | fixed |
 | minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
 | minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | fixed |
-| polish | [KIT-32](../../README.md#kit-32) Nothing says what a role allows where it is given | deferred |
+| polish | [KIT-32](../../README.md#kit-32) Nothing says what a role allows where it is given | fixed |
 
 ## Screenshots
 
@@ -27,14 +27,18 @@
 - **minor:** [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form; [KIT-24](../../README.md#kit-24) A phone tab bar with one tab
 - **polish:** [KIT-32](../../README.md#kit-32) Nothing says what a role allows where it is given
 
-<img src="before/phone-390-light.webp" width="260" alt="Add user, as a page, phone-390-light">
+| Before | After |
+|---|---|
+| <img src="before/phone-390-light.webp" width="260" alt="Add user, as a page, phone-390-light, before"> | <img src="after/phone-390-light.webp" width="260" alt="Add user, as a page, phone-390-light, after"> |
 
 ### phone-390-dark
 
 - **minor:** [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form; [KIT-24](../../README.md#kit-24) A phone tab bar with one tab
 - **polish:** [KIT-32](../../README.md#kit-32) Nothing says what a role allows where it is given
 
-<img src="before/phone-390-dark.webp" width="260" alt="Add user, as a page, phone-390-dark">
+| Before | After |
+|---|---|
+| <img src="before/phone-390-dark.webp" width="260" alt="Add user, as a page, phone-390-dark, before"> | <img src="after/phone-390-dark.webp" width="260" alt="Add user, as a page, phone-390-dark, after"> |
 
 ### phone-360-light
 
@@ -57,7 +61,9 @@
 - **minor:** [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form; [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up
 - **polish:** [KIT-32](../../README.md#kit-32) Nothing says what a role allows where it is given
 
-<img src="before/desktop-1280-light.webp" width="720" alt="Add user, as a page, desktop-1280-light">
+| Before | After |
+|---|---|
+| <img src="before/desktop-1280-light.webp" width="420" alt="Add user, as a page, desktop-1280-light, before"> | <img src="after/desktop-1280-light.webp" width="420" alt="Add user, as a page, desktop-1280-light, after"> |
 
 ### desktop-1280-dark
 
@@ -65,7 +71,9 @@
 - **minor:** [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form; [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up
 - **polish:** [KIT-32](../../README.md#kit-32) Nothing says what a role allows where it is given
 
-<img src="before/desktop-1280-dark.webp" width="720" alt="Add user, as a page, desktop-1280-dark">
+| Before | After |
+|---|---|
+| <img src="before/desktop-1280-dark.webp" width="420" alt="Add user, as a page, desktop-1280-dark, before"> | <img src="after/desktop-1280-dark.webp" width="420" alt="Add user, as a page, desktop-1280-dark, after"> |
 
 ### desktop-1920-light
 
