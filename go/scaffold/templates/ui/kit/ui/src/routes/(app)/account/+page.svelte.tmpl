@@ -8,7 +8,7 @@
 		[[end]]sectionForm,
 		type AccountSection
 	} from '../../../lib/account-sections.js';
-	import { appName } from '../../../lib/app.js';
+	import { productName } from '../../../lib/app.js';
 	import { sections as tenantSections } from '../../../lib/slots/account.js';
 
 	// With JavaScript the callbacks post the action; without it the forms post and the answer comes back as form.
@@ -76,7 +76,7 @@
 [[- end]]
 </script>
 
-<svelte:head><title>Account · {appName}</title></svelte:head>
+<svelte:head><title>Account · {productName}</title></svelte:head>
 
 [[if .HasSSO -]]
 <AccountScreen

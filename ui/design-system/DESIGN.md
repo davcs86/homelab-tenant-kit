@@ -224,6 +224,9 @@ pages that are its own from then on: `src/routes/+error.svelte` draws `ErrorScre
 the session check itself fails, before a page is chosen: the same card, in the device's own colours, with words that hold
 for every status. _(UX audit, 2026-12-23)_
 
+The name on these pages, in every title ("Users · Happy baby") and in the side nav is the one people know the app by: the
+tenant's `ui.product_name`, or its `name` without one _(owner decision, 2026-12-24)_.
+
 ## 4. Forms and sheets
 
 ### 4.1 Sheet first, page as the no-JS route _(owner decision)_

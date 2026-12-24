@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { AppShell, [[if .Offline]]SyncStatus, [[end]]type DrawerRoutes, type NavEntry } from '@hom3lab/tenant-kit-ui';
+	import { productName } from '../app.js';
 [[- if .Offline]]
 	import type { Sync } from '../offline/client.js';
 [[- end]]
@@ -15,7 +16,6 @@
 	// signed-in user. This default draws the kit's AppShell; draw the app's own here instead.
 [[- end]]
 	let {
-		appName,
 		entries,
 		drawer,
 [[- if .Offline]]
@@ -34,14 +34,14 @@
 	} = $props();
 </script>
 [[if .Offline]]
-<AppShell {appName} {entries} {drawer} onSignOut={sync?.signOut}>
+<AppShell appName={productName} {entries} {drawer} onSignOut={sync?.signOut}>
 	{#snippet actions()}
 		{#if sync}<SyncStatus status={sync.status} href={sync.href} onopen={sync.open} />{/if}
 	{/snippet}
 	{@render children()}
 </AppShell>
 [[- else]]
-<AppShell {appName} {entries} {drawer}>
+<AppShell appName={productName} {entries} {drawer}>
 	{@render children()}
 </AppShell>
 [[- end]]

@@ -17,7 +17,7 @@ test('an unknown address and a page without permission are one Not found page, w
 	] as const) {
 		expect((await page.goto(path))?.status()).toBe(status);
 		await expect(heading(page, 'Page not found')).toBeVisible();
-		await expect(page).toHaveTitle(/^Page not found · /);
+		await expect(page).toHaveTitle('Page not found · Happy reports');
 		await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
 	}
 	await page.getByRole('link', { name: 'Go to the home page' }).click();

@@ -2,7 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import { applyAction } from '$app/forms';
 	import { AccessTokensScreen, SENTENCES, loadAgain, postAction, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../../../lib/app.js';
+	import { productName } from '../../../../lib/app.js';
 
 	// With JavaScript, Revoke posts the action after its dialog; without it, the forms post and the answer comes back
 	// as form. A Create token sheet's answer reaches form too, so only this page's own action is read from it.
@@ -49,7 +49,7 @@
 	}
 </script>
 
-<svelte:head><title>Access tokens · {appName}</title></svelte:head>
+<svelte:head><title>Access tokens · {productName}</title></svelte:head>
 
 <!-- Create token opens its page in a sheet (newTokenHref), so the screen's own form and callbacks for it are unused. -->
 <AccessTokensScreen

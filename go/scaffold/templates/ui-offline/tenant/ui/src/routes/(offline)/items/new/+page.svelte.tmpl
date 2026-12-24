@@ -12,7 +12,7 @@
 		PageHeader
 	} from '@hom3lab/tenant-kit-ui';
 	import { OfflineError } from '@hom3lab/tenant-kit-ui/offline';
-	import { appName } from '../../../../lib/app.js';
+	import { productName } from '../../../../lib/app.js';
 	import {
 		[[.Service]],
 		CreateItemRequestSchema
@@ -72,7 +72,7 @@
 	}
 </script>
 
-<FormFrame documentTitle="Add item · {appName}">
+<FormFrame documentTitle="Add item · {productName}">
 	{#snippet chrome()}
 		<PageHeader title="Add item" back={{ href: '/items', label: 'Items' }} />
 	{/snippet}

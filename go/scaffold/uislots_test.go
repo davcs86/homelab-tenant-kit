@@ -57,7 +57,7 @@ func TestUISlots(t *testing.T) {
 				{server, "account/+page.server.ts", "import { sections as tenantSections } from '../../../lib/slots/account.js';"},
 				{server, "account/+page.server.ts", "s.load?.(event, api)"},
 				{server, "account/+page.server.ts", "sections: await sectionData(event)"},
-				{files["ui/src/lib/slots/Layout.svelte"], "Layout.svelte", "<AppShell {appName} {entries} {drawer}>"},
+				{files["ui/src/lib/slots/Layout.svelte"], "Layout.svelte", "<AppShell appName={productName} {entries} {drawer}>"},
 				{files["ui/src/lib/slots/account.ts"], "account.ts", "import { devicesSection } from '../devices-section.js';"},
 				{files["ui/src/lib/slots/account.ts"], "account.ts", "export const sections: AccountSection[] = [devicesSection];"},
 				{files["ui/src/lib/slots/handle.ts"], "handle.ts", "export const handle: Handle = ({ event, resolve }) => resolve(event);"},

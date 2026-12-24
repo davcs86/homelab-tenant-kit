@@ -560,7 +560,7 @@ test('an (offline) page whose storage does not open says why, with a title and R
 		page.getByRole('heading', { level: 1, name: 'This screen can’t open here' })
 	).toBeVisible();
 	await expect(page.getByText('This device’s storage is not available to this app.')).toBeVisible();
-	await expect(page).toHaveTitle(`This screen can’t open here · ${APP}`);
+	await expect(page).toHaveTitle('This screen can’t open here · [[js .ProductName]]');
 	await page.evaluate(() => sessionStorage.setItem('e2e-blocked', '0'));
 	await page.getByRole('link', { name: 'Reload' }).click();
 	await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();

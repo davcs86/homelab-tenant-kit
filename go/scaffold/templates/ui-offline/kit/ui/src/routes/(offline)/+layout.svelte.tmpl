@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { ErrorScreen, navIcons, Spinner, type NavEntry } from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../lib/app.js';
+	import { appName, productName } from '../../lib/app.js';
 	import { nav } from '../../lib/nav.js';
 	import { left, offline, storageLost, type Sync } from '../../lib/offline/client.js';
 	import { lostSentence } from '../../lib/offline/storage-lost.js';
@@ -55,7 +55,7 @@
 	<main id="main" class="grid min-h-dvh place-items-center"><Spinner /></main>
 {:else if phase === 'no_identity'}
 	<ErrorScreen
-		{appName}
+		appName={productName}
 		notice={{
 			title: 'Sign in needs a connection',
 			text: 'Connect this device once to sign in.'
@@ -63,7 +63,7 @@
 	/>
 {:else}
 	<ErrorScreen
-		{appName}
+		appName={productName}
 		notice={{
 			title: 'This screen can’t open here',
 			text: lostSentence($storageLost || 'blocked'),

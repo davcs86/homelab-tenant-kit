@@ -58,6 +58,8 @@ var v11Coverage = []v11Key{
 	{"ui.e2e_role", nil, [][]string{{"api", "ui"}}},
 	// v1.5 (offline outbox Task 8): api-ui-local-offline, the kit's offline shell and routes (spec 2026-12-15 §11).
 	{"ui.offline", []string{"true"}, [][]string{{"api", "ui"}}},
+	// v1.8 (owner, 2026-12-24): api-ui-local-offline, whose overlay's tests read the name on the pages.
+	{"ui.product_name", nil, [][]string{{"api", "ui"}}},
 }
 
 type v11Key struct {

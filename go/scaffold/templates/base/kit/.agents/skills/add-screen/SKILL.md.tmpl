@@ -42,7 +42,8 @@ there when it is a path of this app; v1.4.2), and the `(app)` layout gives each 
 Three files under `ui/src/lib/slots/` are yours, written once with a default that changes nothing (by
 `tenantkit upgrade` too, when absent); the kit's own files call them:
 
-- `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName`, `entries`
+- `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName` (the tenant's
+  `name`; the name people read is `productName` of `lib/app.ts`, v1.8.0), `entries`
   (`lib/nav.ts`, then the kit's), `drawer` (the kit's pages a drawer link opens in a sheet), the signed-in `user` and
   `children`. The default draws the kit's `AppShell`; draw your own there, following the design system.
 - `account.ts` exports `sections`, drawn in order after the kit's own on the account page, each in a card titled

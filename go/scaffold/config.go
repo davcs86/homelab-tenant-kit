@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -215,13 +216,18 @@ func (c Config) UnlinkOff() bool { return c.AdminCLI.Unlink != nil && !*c.AdminC
 // user administration scripts/ui-e2e.sh gives the people its tests sign in: the member's, and the person's when no
 // role manages users; unset, the first such role api/acl/roles.yaml lists. offline (v1.5, spec 2026-12-15 §1) adds the
 // kit's service worker, the (offline) route group and the outbox's routes; it is set at tenantkit new only.
+// product_name (v1.8.0) is the name people read on the kit's screens and in page titles, the tenant's unless set.
 type UI struct {
 	UserScreens *bool    `yaml:"user_screens"`
 	TokenScreen *bool    `yaml:"token_screen"`
 	PublicPaths []string `yaml:"public_paths"`
 	E2ERole     string   `yaml:"e2e_role"`
 	Offline     *bool    `yaml:"offline"`
+	ProductName string   `yaml:"product_name"`
 }
+
+// ProductName is the name people read: ui.product_name, or the tenant's name.
+func (c Config) ProductName() string { return cmp.Or(c.UI.ProductName, c.Name) }
 
 // Offline reports whether ui.offline is true.
 func (c Config) Offline() bool { return c.UI.Offline != nil && *c.UI.Offline }
@@ -475,7 +481,7 @@ func (c Config) validate() error {
 	for _, k := range []struct {
 		key string
 		set bool
-	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}, {"ui.public_paths", c.UI.PublicPaths != nil}, {"ui.e2e_role", c.UI.E2ERole != ""}, {"ui.offline", c.UI.Offline != nil}} {
+	}{{"ui.user_screens", c.UI.UserScreens != nil}, {"ui.token_screen", c.UI.TokenScreen != nil}, {"ui.public_paths", c.UI.PublicPaths != nil}, {"ui.e2e_role", c.UI.E2ERole != ""}, {"ui.offline", c.UI.Offline != nil}, {"ui.product_name", c.UI.ProductName != ""}} {
 		if k.set && !slices.Contains(c.Parts, "ui") {
 			errs = append(errs, fmt.Errorf("%s is set but parts has no ui", k.key))
 		}
@@ -483,6 +489,9 @@ func (c Config) validate() error {
 	errs = append(errs, c.publicPathProblems()...)
 	if r := c.UI.E2ERole; r != "" && !roleName.MatchString(r) {
 		errs = append(errs, fmt.Errorf("ui.e2e_role %q must be a role name of api/acl/roles.yaml, matching %s", r, roleName))
+	}
+	if p := c.UI.ProductName; p != strings.TrimSpace(p) || strings.ContainsFunc(p, unicode.IsControl) {
+		errs = append(errs, fmt.Errorf("ui.product_name %q must be one line with no space at either end", p))
 	}
 	errs = append(errs, c.sessionProblems()...)
 	switch {

@@ -2,7 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import { applyAction } from '$app/forms';
 	import { SENTENCES, UsersScreen, loadAgain, postAction, saveFailure, stillAt, toast, type SaveFailure } from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../../../lib/app.js';
+	import { productName } from '../../../../lib/app.js';
 
 	type Action = 'disable' | 'enable' | 'assign' | 'revoke'[[if .HasSSO]] | 'unlink'[[end]];
 
@@ -81,7 +81,7 @@
 	}
 </script>
 
-<svelte:head><title>Users · {appName}</title></svelte:head>
+<svelte:head><title>Users · {productName}</title></svelte:head>
 
 <!-- [[if .HasLocal]]Add user and Reset password open their pages in a sheet (addUserHref, resetPasswordHref), so the
 screen's own sheets and callbacks for them are unused.[[else]]Every user signs in through [[if .HasSSO]]single sign-on[[else]]the directory[[end]]: there is no

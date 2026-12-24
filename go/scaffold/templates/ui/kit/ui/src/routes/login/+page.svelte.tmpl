@@ -4,7 +4,7 @@
 [[- end]]
 	import { page } from '$app/state';
 	import { LoginScreen[[if .HasPassword]], SENTENCES[[end]] } from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../lib/app.js';
+	import { productName } from '../../lib/app.js';
 
 	// With JavaScript the callbacks post the action; without it the forms post and the answer comes back as form.
 	let { [[if .HasSSO]]data[[end]][[if and .HasSSO .HasPassword]], [[end]][[if .HasPassword]]form[[end]] } = $props();
@@ -60,11 +60,11 @@
 [[- end]]
 </script>
 
-<svelte:head><title>Sign in · {appName}</title></svelte:head>
+<svelte:head><title>Sign in · {productName}</title></svelte:head>
 
 [[if .HasSSO -]]
 <LoginScreen
-	{appName}
+	appName={productName}
 	{busy}
 	error={error ?? [[if .HasPassword]]form?.message ?? [[end]]data.message}[[if .HasPassword]]
 	fieldErrors={form?.errors}
@@ -78,7 +78,7 @@
 />
 [[- else -]]
 <LoginScreen
-	{appName}
+	appName={productName}
 	{busy}
 	error={error ?? form?.message}
 	fieldErrors={form?.errors}

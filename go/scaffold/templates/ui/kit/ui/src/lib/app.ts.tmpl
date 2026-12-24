@@ -1,5 +1,7 @@
-/** The app's name: shown in the UI and naming its session cookie. */
+/** The app's name in tenantkit.yaml: it names the session cookie and what the app keeps on a device. */
 export const appName = '[[.Name]]';
+/** The name people read: tenantkit.yaml's ui.product_name, or else the app's name. */
+export const productName = '[[js .ProductName]]';
 [[- if .HasSSO]]
 
 /** local (passwords), oidc (single sign-on) or both. */

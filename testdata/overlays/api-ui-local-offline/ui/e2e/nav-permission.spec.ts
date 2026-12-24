@@ -31,8 +31,8 @@ test('the entries of nav.ts stand before the kit\'s, the kit\'s before Change th
 	await signIn(page, person);
 	const own = ['Home', 'Items', 'Add item', 'Stock'];
 	const users = (await adminSkipReason(page)) === undefined ? ['Users', 'Roles'] : [];
-	expect(await entries(page, '/account')).toEqual(['reports', ...own, 'Account', 'Access tokens', ...users]);
-	expect(await entries(page, '/offline/sync')).toEqual(['reports', ...own, 'Account']);
+	expect(await entries(page, '/account')).toEqual(['Happy reports', ...own, 'Account', 'Access tokens', ...users]);
+	expect(await entries(page, '/offline/sync')).toEqual(['Happy reports', ...own, 'Account']);
 	const nav = page.getByRole('navigation', { name: 'Primary' });
 	await expect(nav.getByRole('button')).toHaveText(['Change theme', 'Sign out']);
 });
