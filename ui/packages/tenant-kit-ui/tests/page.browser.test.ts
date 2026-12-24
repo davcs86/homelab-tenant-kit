@@ -83,7 +83,10 @@ describe('Page (KIT-06, KIT-16)', () => {
 					root.style.fontSize = size;
 					const name = `${width} px ${size}`;
 					expect(edges(slot('app-shell-header')), name).toEqual(edges(slot('page')));
-					if (!size) expect(slot('app-shell-header').width, name).toBe(920);
+					if (!size) {
+						const row = slot('app-shell-header');
+						expect([row.top, row.height, row.width], name).toEqual([16, 48, 920]);
+					}
 				}
 			}
 			root.style.fontSize = '';
@@ -147,6 +150,26 @@ describe('Page, fluid: a workspace (v1.8, DESIGN §2.2)', () => {
 		expect(rect('two').top).toBe(rect('one').top);
 		expect(rect('two').left - rect('one').right).toBe(24);
 		expect(rect('three').top - rect('one').bottom).toBe(18);
+	});
+
+	it('the header row has the edges of the workspace at every width, 48 px high and 16 px from the top', async () => {
+		const root = document.documentElement;
+		await render(PageFluidShellHarness);
+		const edges = (r: DOMRect) => [r.left, r.right];
+		try {
+			for (const width of [390, 1279, 1280, 1920]) {
+				await page.viewport(width, 800);
+				for (const size of ['', '200%']) {
+					root.style.fontSize = size;
+					const [row, name] = [slot('app-shell-header'), `${width} px ${size}`];
+					expect(edges(row), name).toEqual(edges(slot('page')));
+					expect(edges(row), name).toEqual(edges(slot('page-grid')));
+					if (!size) expect([row.top, row.height], name).toEqual([16, 48]);
+				}
+			}
+		} finally {
+			root.style.fontSize = '';
+		}
 	});
 
 	it('at 200 % text the columns give way to one rather than scroll sideways', async () => {

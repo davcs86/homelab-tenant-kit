@@ -215,11 +215,12 @@
 		>
 			{#if !bare}
 				<!-- From 768 px the app name stands in the side nav, so the row is drawn only with something in it. From
-				     1280 px it has the edges of the page's block (DESIGN §2.1). -->
+				     1280 px it has the edges of the page's block (DESIGN §2.1), of a workspace too (§2.2). -->
 				<header
 					data-slot="app-shell-header"
 					class={cn(
 						PAGE_BLOCK,
+						'xl:[main:has([data-slot=page][data-width=fluid])_&]:w-full',
 						'mb-4.5 flex min-h-12 flex-wrap items-center gap-2',
 						!header && !actions && 'md:hidden'
 					)}

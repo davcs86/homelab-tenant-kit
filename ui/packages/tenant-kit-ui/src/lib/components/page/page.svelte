@@ -24,6 +24,7 @@
 <div
 	bind:this={ref}
 	data-slot="page"
+	data-width={width}
 	class={cn(
 		'flex flex-col gap-y-4.5 [&>[data-slot=page-header]]:mb-0',
 		width === 'fluid'

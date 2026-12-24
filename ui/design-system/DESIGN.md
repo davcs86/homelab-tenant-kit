@@ -160,7 +160,8 @@ _(owner decision, 2026-12-24: "Take fluid design to kit as well", with cards use
   settings page are not workspaces; they keep §2 and §2.1. A form is never fluid: an Add or an Edit on a workspace
   still opens in a sheet (§4.1).
 - **Fluid block.** The content fills the main area at every width (`Page.Root` with `width="fluid"`); `main`'s padding
-  is unchanged, and nothing is centred or capped. The title line, an alert and a banner take the whole width.
+  is unchanged, and nothing is centred or capped. The title line, an alert and a banner take the whole width, and so
+  does the header row above the page.
 - **Columns.** The panels stand in `Page.Grid`: equal columns of 448 px or more, as many as the main area holds, so
   one column on a phone and at 980 px, two at 1280 px, three from about 1700 px. Row gap 18, column gap 24. A panel
   that needs the row (a chart, a table) takes it whole; a panel never spans some columns and not others.
