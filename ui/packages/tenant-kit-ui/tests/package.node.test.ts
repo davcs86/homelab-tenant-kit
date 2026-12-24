@@ -97,7 +97,8 @@ const EXPORTED = [
 	// Navigation groups and the chart (v1.8).
 	'navGroups',
 	'Chart',
-	'Menu'
+	'Menu',
+	'openDrawer'
 ];
 
 // The compound primitives and the parts each exposes.

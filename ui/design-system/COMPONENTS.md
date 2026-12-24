@@ -411,5 +411,7 @@ actions shows them as buttons; a list of things to act on that has room keeps th
 Keys: Enter, Space or Arrow Down on the trigger opens it with the first row current; the arrows, Home and End move;
 Enter or Space chooses; Escape closes. Closing gives focus back to the trigger; an action that removes its own row
 puts focus on the page's main region. A destructive action still asks in an `AlertDialog` (DESIGN 4.5): the menu
-closes first, and the question stands alone over the page. Without JavaScript a menu does not open, so on a page
+closes first, and the question stands alone over the page. An action that opens a form calls
+`openDrawer(href, title, { from })` in its `onSelect`: the page opens in a sheet as its `data-drawer` link would, and
+`from`, the menu's trigger, gets the focus back when the sheet closes, since the row of the menu is gone by then. Without JavaScript a menu does not open, so on a page
 that works without it every action is also reachable from the thing's own page.

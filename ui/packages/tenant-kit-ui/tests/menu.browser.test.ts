@@ -1,11 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { expectNoAxeViolations } from './axe.js';
 import BadgeToneHarness from './fixtures/BadgeToneHarness.svelte';
 import LoginOptionsHarness from './fixtures/LoginOptionsHarness.svelte';
+import MenuDrawerHarness from './fixtures/MenuDrawerHarness.svelte';
 import MenuHarness from './fixtures/MenuHarness.svelte';
 import { render } from 'vitest-browser-svelte';
-import { renderInMain } from './render.js';
+import { kit } from './app/kit.svelte.js';
+import { closeAnyDrawer, renderInMain } from './render.js';
 
 const token = (name: string) => {
 	const probe = document.body.appendChild(document.createElement('span'));
@@ -82,6 +84,38 @@ describe('Menu (v1.8, COMPONENTS §20)', () => {
 		expect(choice.element().querySelector('svg')).not.toBeNull();
 		await expect.element(page.getByRole('menu')).toBeVisible();
 		await userEvent.keyboard('{Escape}');
+	});
+});
+
+describe('openDrawer (v1.8): a sheet from an action of a menu', () => {
+	beforeEach(() => kit.reset());
+	afterEach(async () => {
+		await closeAnyDrawer();
+		await page.viewport(414, 896);
+	});
+
+	it('opens the page in a sheet as its link would, and closing gives focus back to the menu trigger', async () => {
+		await page.viewport(1280, 800);
+		const screen = await render(MenuDrawerHarness);
+		const trigger = screen.getByRole('button', { name: 'Actions for users' });
+		await trigger.click();
+		await page.getByRole('menuitem', { name: 'Add user' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add user' });
+		await expect.element(sheet).toBeVisible();
+		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
+		expect(kit.preloads).toEqual(['/users/new']);
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+		await vi.waitFor(() => expect(document.activeElement).toBe(trigger.element()));
+	});
+
+	it('a page that is not one of the host routes is visited instead', async () => {
+		await page.viewport(1280, 800);
+		const screen = await render(MenuDrawerHarness);
+		await screen.getByRole('button', { name: 'Actions for users' }).click();
+		await page.getByRole('menuitem', { name: 'Elsewhere' }).click();
+		await vi.waitFor(() => expect(kit.gotos.at(-1)).toBe('/elsewhere'));
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 });
 

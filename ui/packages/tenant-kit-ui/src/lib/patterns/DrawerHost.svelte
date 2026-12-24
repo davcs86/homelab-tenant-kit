@@ -7,6 +7,7 @@
 		closeDrawer,
 		drawerOf,
 		openOnce,
+		registerDrawerHost,
 		type DrawerRoutes,
 		type DrawerState
 	} from './drawer.js';
@@ -36,7 +37,7 @@
 		void show(a, a.pathname + a.search + a.hash, a.dataset.drawer ?? '', a.dataset.drawerFocus);
 	}
 
-	const show = (link: HTMLElement, href: string, title: string, focus: string | undefined) =>
+	const show = (link: HTMLElement | null, href: string, title: string, focus: string | undefined) =>
 		openOnce(href, async (latest) => {
 			const online = navigator.onLine;
 			const result = await preloadData(href);
@@ -60,6 +61,16 @@
 			earlier = page.form;
 			await goto(href, { state: { drawer: state }, shallow: true });
 		});
+
+	// What openDrawer asks: this host opens the pages of its routes, and only those.
+	$effect(() =>
+		registerDrawerHost(async (from, href, title, focus) => {
+			const url = new URL(href, location.href);
+			if (url.origin !== location.origin || !routes.match(url.pathname)) return false;
+			await show(from, url.pathname + url.search + url.hash, title, focus);
+			return true;
+		})
+	);
 
 	// Focus goes back to the link that opened the sheet, however it closed.
 	$effect(() => {
