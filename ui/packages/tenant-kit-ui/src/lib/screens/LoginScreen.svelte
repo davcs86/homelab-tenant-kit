@@ -20,7 +20,7 @@
 		action?: string;
 		/** Where the single sign-on button posts without JavaScript; without it the button needs JavaScript (`onSso`). */
 		ssoAction?: string;
-		/** The first field's label where people sign in by something else than a username: "Email" (v1.8). */
+		/** The first field's label, and its name in the kit's sentences, where that is no username: "Email" (v1.8). */
 		usernameLabel?: string;
 		/** The app's own controls of the password form, between the password and Sign in: "Remember me" (v1.8). */
 		options?: Snippet;
@@ -37,6 +37,7 @@
 	import { Field } from '../components/field/index.js';
 	import { Input } from '../components/input/index.js';
 	import { Spinner } from '../components/spinner/index.js';
+	import { SENTENCES } from '../sentences.js';
 
 	// The design system's standalone page (DESIGN §3.4): a centred card, 24 px down and 20 px in, with a 52 px
 	// primary. Each form posts without JavaScript; with it, the callbacks report instead.
@@ -57,6 +58,15 @@
 		options,
 		ssoOptions
 	}: LoginScreenProps = $props();
+
+	const BLANK_USERNAME = 'Enter your username';
+	/** The label inside a sentence: "email", "employee ID". */
+	const word = $derived(usernameLabel.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase()));
+	/** The kit's own two sentences about the first field name it by its label; a sentence of the app's stays. */
+	const named = (text: string | undefined) =>
+		text === BLANK_USERNAME || text === SENTENCES.wrongCredentials
+			? text.replace('username', () => word)
+			: text;
 
 	let username = $state(untrack(() => initialUsername ?? ''));
 	let password = $state('');
@@ -81,8 +91,7 @@
 		event.preventDefault();
 		if (busy) return;
 		errors = {
-			// The label's own word, in the sentence: "Enter your username", "Enter your email".
-			username: username ? undefined : `Enter your ${usernameLabel.toLowerCase()}`,
+			username: username ? undefined : BLANK_USERNAME,
 			password: password ? undefined : 'Enter your password'
 		};
 		unsent = Boolean(errors.username || errors.password);
@@ -120,7 +129,7 @@
 		<Card.Content class="flex flex-col gap-3.5">
 			{#if error && !unsent}
 				<Alert.Root variant="destructive">
-					<Alert.Description>{error}</Alert.Description>
+					<Alert.Description>{named(error)}</Alert.Description>
 				</Alert.Root>
 			{/if}
 			{#if passwordAvailable}
@@ -132,7 +141,7 @@
 					onsubmit={submit}
 					aria-busy={busy}
 				>
-					<Field label={usernameLabel} error={errors.username}>
+					<Field label={usernameLabel} error={named(errors.username)}>
 						{#snippet children(control)}
 							<Input
 								{...control}
