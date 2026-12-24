@@ -66,7 +66,8 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
 - **A screen that runs something a reload would end** (a recording, a timer) calls `hold(sentence)` of
   `lib/offline/client.ts` when it starts, and the release it returns when it stops. Until then the sync sheet says the
   sentence in place of "Update ready", and no update reloads this tab. Name what runs: "An update is ready. Finish
-  your ride first." Without a sentence it is "An update is ready. You can apply it when you are done here."
+  your ride first." Without a sentence it is "An update is ready. You can apply it when you are done here." What is typed
+  in a form holds the update by itself, until the form is stored or the page empties its fields.
 - An entry the API refuses stays on the device, shown in the sync sheet until the person discards it; one that fails
   on the server 5 times in a row is stuck and blocks the entries behind it. Network failures, timeouts and
   `unavailable` never count: an outage of any length loses nothing. The words are fixed (`PATTERNS.md` P15,

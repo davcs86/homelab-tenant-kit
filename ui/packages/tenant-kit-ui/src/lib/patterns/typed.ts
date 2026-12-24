@@ -11,6 +11,8 @@ const typed = new WeakMap<Field, Typed>();
 const stored = new WeakMap<HTMLFormElement, number>();
 /** The forms of `once`, which knows from the answer whether they are stored; any other counts as stored when sent. */
 const guarded = new WeakSet<HTMLFormElement>();
+/** The password and file fields that the person has filled in: what is in them is not kept here. */
+const secret = new WeakSet<Element>();
 
 const isField = (target: unknown): target is Field =>
 	(target instanceof HTMLInputElement && !['file', 'password'].includes(target.type)) ||
@@ -27,7 +29,14 @@ function cursorOf(field: Field): Typed['cursor'] {
 }
 
 if (typeof document !== 'undefined') {
-	const note = ({ target }: Event) => {
+	const note = (event: Event) => {
+		const { target } = event;
+		// A browser that fills in a saved password names no inputType.
+		if (
+			target instanceof HTMLInputElement &&
+			(target.type === 'file' || (event as InputEvent).inputType)
+		)
+			secret.add(target);
 		if (!isField(target)) return;
 		const path = page.url.pathname;
 		typed.set(target, { at: ++clock, path, value: valueOf(target), cursor: cursorOf(target) });
@@ -46,6 +55,21 @@ export function sending(form: HTMLFormElement): number {
 
 export function isStored(form: HTMLFormElement, since: number): void {
 	stored.set(form, since);
+}
+
+/**
+ * Whether a form of the page holds what the person typed and nothing has stored, which a reload would lose. Only `once`
+ * knows that what it sent is stored: another form that was sent holds it until the page takes it out of the fields.
+ */
+export function holdsTyped(): boolean {
+	const path = page.url.pathname;
+	const unstored = (form: HTMLFormElement, field: Element) => {
+		if (!isField(field)) return secret.has(field) && (field as HTMLInputElement).value !== '';
+		const was = typed.get(field);
+		if (!was || was.path !== path || was.value !== valueOf(field)) return false;
+		return !guarded.has(form) || was.at > (stored.get(form) ?? 0);
+	};
+	return [...document.forms].some((form) => [...form.elements].some((f) => unstored(form, f)));
 }
 
 /**

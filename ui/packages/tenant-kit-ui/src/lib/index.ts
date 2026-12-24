@@ -50,6 +50,7 @@ export {
 } from './patterns/drawer.js';
 export { once } from './patterns/once.js';
 export { loadAgain } from './patterns/load-again.js';
+export { holdsTyped } from './patterns/typed.js';
 export { postAction } from './patterns/post-action.js';
 export { stillAt } from './patterns/still-at.js';
 export { failedSave, saveFailure, type SaveFailure } from './patterns/save-failure.js';

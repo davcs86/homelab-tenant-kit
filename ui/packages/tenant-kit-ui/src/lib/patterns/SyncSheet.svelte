@@ -138,7 +138,13 @@
 
 <!-- What the person types on the page under a sheet closed too early is lost with the reload. -->
 <Sheet.Root bind:open={() => open, (next) => (open = next || updating)}>
-	<Sheet.Content>
+	<!-- Its first control may be out of view, under what the sheet has to say. -->
+	<Sheet.Content
+		onOpenAutoFocus={(event) => {
+			event.preventDefault();
+			title?.focus();
+		}}
+	>
 		<Sheet.Header>
 			<Sheet.Title bind:ref={title} tabindex={-1}>Sync</Sheet.Title>
 			<Sheet.Description class="sr-only">

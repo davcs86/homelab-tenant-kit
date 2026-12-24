@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { SyncSheet, SyncStatus } from '../src/lib/index.js';
 import type { Entry, Outbox, OutboxStatus, Store } from '../src/lib/offline/index.js';
@@ -678,6 +678,35 @@ describe('SyncSheet', () => {
 		await expect.element(confirm).not.toBeInTheDocument();
 		await expect.element(sheet.getByText('Sync', { exact: true })).toHaveFocus();
 		expect(document.body.textContent).not.toContain('Discard ?');
+	});
+
+	it('opens with the focus on its title, in view on a small window too', async () => {
+		await page.viewport(320, 400);
+		document.documentElement.style.fontSize = '200%';
+		onTestFinished(async () => {
+			document.documentElement.style.fontSize = '';
+			await page.viewport(414, 896);
+		});
+		const many = Array.from({ length: 6 }, (_, i) => entry({ id: `w${i}` }));
+		const { store, outbox } = fakes(many, status({ waiting: 6, persisted: false }));
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect
+			.element(sheet.getByText('Open the app with a connection to send them.'))
+			.toBeInTheDocument();
+		await new Promise((r) => setTimeout(r, 300));
+		const title = sheet.getByText('Sync', { exact: true });
+		await expect.element(title).toHaveFocus();
+		const { top, bottom } = title.element().getBoundingClientRect();
+		expect(top).toBeGreaterThanOrEqual(0);
+		expect(bottom).toBeLessThanOrEqual(400);
 	});
 
 	it('splits a group by state and by refusal, so a row never mixes them', async () => {

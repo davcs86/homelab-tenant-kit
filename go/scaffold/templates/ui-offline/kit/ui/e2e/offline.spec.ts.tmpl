@@ -350,6 +350,68 @@ test('an update whose reload gets no answer is called off when the sheet closes'
 	expect(await page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark)).toBe(1);
 });
 
+test('an update waits while a form of the page under the sync sheet holds what the person typed', async ({ page }) => {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/account');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	await newerWorkerWaits(page);
+	// A form of any page of the app.
+	await page.evaluate(() => {
+		(window as unknown as { e2eMark: number }).e2eMark = 1;
+		const label = Object.assign(document.createElement('label'), { textContent: 'Draft' });
+		label.append(document.createElement('input'));
+		const form = document.createElement('form');
+		form.append(label);
+		document.querySelector('main')!.prepend(form);
+	});
+	const draft = page.getByRole('textbox', { name: 'Draft' });
+	const status = page.getByRole('link', { name: 'Synced' });
+	const sheet = page.getByRole('dialog', { name: 'Sync' });
+	const update = sheet.getByRole('button', { name: 'Update ready' });
+	await draft.fill('half a sentence');
+	await status.click();
+	await expect(sheet.getByText('An update is ready. You can apply it when you are done here.')).toBeVisible();
+	await expect(update).toHaveCount(0);
+	await sheet.getByRole('button', { name: 'Done' }).click();
+	await expect(sheet).toHaveCount(0);
+	await expect(draft).toHaveValue('half a sentence');
+	expect(await page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark)).toBe(1);
+
+	// The page has put it away: nothing is left to lose.
+	await draft.evaluate((field: HTMLInputElement) => (field.value = ''));
+	await status.click();
+	await Promise.all([page.waitForEvent('load'), update.click()]);
+});
+
+test('Back closes the sync sheet and stays on the page under it, and another page closes it too', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/account');
+	await page.waitForLoadState('networkidle');
+	const status = page.getByRole('link', { name: 'Synced' });
+	const sheet = page.getByRole('dialog', { name: 'Sync' });
+	await status.click();
+	await expect(sheet).toBeVisible();
+	await page.goBack();
+	await expect(sheet).toHaveCount(0);
+	await expect(page).toHaveURL('/account');
+	await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
+
+	// Done takes the sheet's entry with it, however often it is tapped.
+	await status.click();
+	await sheet.getByRole('button', { name: 'Done' }).dblclick();
+	await expect(sheet).toHaveCount(0);
+	await expect(page).toHaveURL('/account');
+
+	await status.click();
+	await expect(sheet).toBeVisible();
+	await page.evaluate(() => document.querySelector<HTMLAnchorElement>('nav a[href="/"], nav a:not([href="/account"])')!.click());
+	await expect(page).not.toHaveURL('/account');
+	await expect(sheet).toHaveCount(0);
+});
+
 test('"Update ready" shows for a worker that was already installing when the page first looked', async ({
 	page
 }) => {

@@ -1,8 +1,18 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Alert, AlertDialog, Button, SyncSheet } from '@hom3lab/tenant-kit-ui';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import {
+		Alert,
+		AlertDialog,
+		Button,
+		closeDrawer,
+		holdsTyped,
+		SyncSheet
+	} from '@hom3lab/tenant-kit-ui';
 	import {
 		applyUpdate,
+		hold,
 		holdOutbox,
 		left,
 		offline,
@@ -28,8 +38,10 @@
 	let keep = $state(0);
 	let asking = $state(false);
 	let opened = $state.raw<Offline>();
-	let showing = $state(false);
 	let note = $state<string>();
+	// The open sheet is a history entry of the page's address, as a form sheet is: Back closes it, and so does a new page.
+	const showing = $derived('sync' in page.state);
+	let opening = false;
 
 	async function signOut() {
 		if (!opened) return postSignOut();
@@ -40,12 +52,23 @@
 		}
 	}
 
-	function open(sentence?: string) {
+	async function open(sentence?: string) {
+		if (showing || opening) return;
+		opening = true;
 		note = sentence;
-		showing = true;
+		try {
+			await goto(location.href, { state: { ...page.state, sync: true }, shallow: true });
+		} finally {
+			opening = false;
+		}
 	}
 
 	onMount(watchUpdates);
+
+	// Nothing is typed under the sheet while it is open.
+	$effect(() => {
+		if (showing && holdsTyped()) return hold();
+	});
 
 	// Runs again when the server names another user, or refuses this one: the first person's store is let go.
 	$effect(() => {
@@ -69,7 +92,6 @@
 			unsubscribe?.();
 			release?.();
 			opened = undefined;
-			showing = false;
 			sync = undefined;
 		};
 	});
@@ -86,7 +108,7 @@
 
 {#if opened}
 	<SyncSheet
-		bind:open={showing}
+		bind:open={() => showing, (next) => void (next || !showing || closeDrawer())}
 		outbox={opened.outbox}
 		store={opened.store}
 		{names}

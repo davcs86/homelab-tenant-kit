@@ -91,8 +91,9 @@ const EXPORTED = [
 	'ErrorScreen',
 	'RowList',
 	'SENTENCES',
-	// A form is sent once.
-	'once'
+	// A form is sent once, and an update waits for what is typed.
+	'once',
+	'holdsTyped'
 ];
 
 // The compound primitives and the parts each exposes.
