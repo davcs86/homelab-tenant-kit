@@ -448,6 +448,16 @@ The rules that saving, sheets and toasts need beyond the first table:
 | PATTERNS P15 | The sync sheet stays while the update runs; closing it afterwards calls the update off | K13 |
 | PATTERNS P15 | When storage fails the page says "Couldn't save." and the shell gives the cause | K13 |
 | PATTERNS P15 | A waiting change without a name shows its method in words | K11 |
+| DESIGN 4.3; COMPONENTS 8 | A failure toast offers Reload when somebody else has signed in | K8 |
+| DESIGN 8.2 | Signing a device out after one's own session has ended: "You've been signed out. Sign in, then try again." | K16 |
+| PATTERNS P14 | One's own device first. While one is signed out no other button acts, and a second tap does nothing | K16 |
+| COMPONENTS 5 | The lead text stands 4 px under a section's title on Account too | K4 |
+| COMPONENTS 8 | An alert's own button stands 12 px under its text | K8 |
+| COMPONENTS 9 | A second tap on More taps no row of its sheet | K3 |
+| PATTERNS P15 | The sync sheet opens with the focus on its title; Back or another page closes it | K13 |
+| PATTERNS P15 | An update also waits while a form under the sheet holds something typed and not stored | K13 |
+| PATTERNS P15 | "You are offline" lists what the signed-in person may open, and nothing where nobody has signed in | K13 |
+| PATTERNS P15 | The next save that works takes the storage alert away | K13 |
 
 ### May a refusal in the sync sheet be a sentence?
 
