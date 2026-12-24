@@ -424,7 +424,7 @@ describe('the design system sizes of the existing components', () => {
 		expect(card('section').boxShadow).toBe('none');
 	});
 
-	it('Badge: 24 px, 12/600, a pill with a border, muted text on the card, never a status colour', async () => {
+	it('Badge: 24 px, 12/600, a pill with a border, muted text on the card, no colour of its own', async () => {
 		const screen = await renderInMain(BadgesHarness, {});
 		await inBothThemes(() => {
 			for (const name of ['Default', 'Secondary', 'Outline', 'Destructive']) {

@@ -18,6 +18,7 @@ export * from './components/form-actions/index.js';
 export * from './components/form-error-summary/index.js';
 export * from './components/input/index.js';
 export * from './components/label/index.js';
+export * as Menu from './components/menu/index.js';
 export * from './components/native-select/index.js';
 export * as Page from './components/page/index.js';
 export * from './components/page-header/index.js';

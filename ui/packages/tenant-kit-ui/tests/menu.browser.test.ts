@@ -1,0 +1,139 @@
+import { describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { expectNoAxeViolations } from './axe.js';
+import BadgeToneHarness from './fixtures/BadgeToneHarness.svelte';
+import LoginOptionsHarness from './fixtures/LoginOptionsHarness.svelte';
+import MenuHarness from './fixtures/MenuHarness.svelte';
+import { render } from 'vitest-browser-svelte';
+import { renderInMain } from './render.js';
+
+const token = (name: string) => {
+	const probe = document.body.appendChild(document.createElement('span'));
+	probe.style.color = `var(${name})`;
+	const colour = getComputedStyle(probe).color;
+	probe.remove();
+	return colour;
+};
+
+describe('Menu (v1.8, COMPONENTS §20)', () => {
+	it('the trigger is a 48 px icon button named and titled by its label; the menu is closed at first', async () => {
+		const screen = await renderInMain(MenuHarness, { onSelect: () => {} });
+		const trigger = screen.getByRole('button', { name: 'Actions for order 7' });
+		await expect.element(trigger).toHaveAttribute('title', 'Actions for order 7');
+		const box = trigger.element().getBoundingClientRect();
+		expect([box.width, box.height]).toEqual([48, 48]);
+		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
+		await expectNoAxeViolations('component');
+	});
+
+	it('opens on a click: rows of 44 px on the popover surface; choosing an action calls it, closes the menu and gives focus back to the trigger', async () => {
+		const onSelect = vi.fn();
+		const screen = await renderInMain(MenuHarness, { onSelect });
+		const trigger = screen.getByRole('button', { name: 'Actions for order 7' });
+		await trigger.click();
+		const menu = page.getByRole('menu');
+		await expect.element(menu).toBeVisible();
+		expect(getComputedStyle(menu.element()).backgroundColor).toBe(tokenBg('--popover'));
+		for (const row of menu.element().querySelectorAll('[role^=menuitem]')) {
+			expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+		}
+		expect(
+			getComputedStyle(menu.getByRole('menuitem', { name: 'Cancel order' }).element()).color
+		).toBe(token('--destructive'));
+		await expectNoAxeViolations('component');
+		await menu.getByRole('menuitem', { name: 'Edit' }).click();
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith('edit');
+		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
+		await vi.waitFor(() => expect(document.activeElement).toBe(trigger.element()));
+		// Nothing is left over the page: the next click lands.
+		await screen.getByRole('button', { name: 'After' }).click();
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }).element());
+	});
+
+	it('works from the keyboard: Enter opens it, End goes to the last action, Enter chooses it, Escape closes it', async () => {
+		const onSelect = vi.fn();
+		const screen = await renderInMain(MenuHarness, { onSelect });
+		const trigger = screen.getByRole('button', { name: 'Actions for order 7' }).element();
+		trigger.focus();
+		await userEvent.keyboard('{Enter}');
+		await expect.element(page.getByRole('menu')).toBeVisible();
+		await userEvent.keyboard('{End}');
+		await vi.waitFor(() =>
+			expect(document.activeElement?.textContent?.trim()).toBe('Cancel order')
+		);
+		await userEvent.keyboard('{Enter}');
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith('cancel');
+		await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+		await userEvent.keyboard('{Enter}');
+		await expect.element(page.getByRole('menu')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
+		await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+	});
+
+	it('a choice that is on or off shows a check when on, and ticking it keeps the menu open', async () => {
+		const screen = await renderInMain(MenuHarness, { onSelect: () => {} });
+		await screen.getByRole('button', { name: 'Actions for order 7' }).click();
+		const choice = page.getByRole('menuitemcheckbox', { name: 'Only mine' });
+		await expect.element(choice).toHaveAttribute('aria-checked', 'false');
+		expect(choice.element().querySelector('svg')).toBeNull();
+		await choice.click();
+		await expect.element(choice).toHaveAttribute('aria-checked', 'true');
+		expect(choice.element().querySelector('svg')).not.toBeNull();
+		await expect.element(page.getByRole('menu')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+	});
+});
+
+function tokenBg(name: string): string {
+	const probe = document.body.appendChild(document.createElement('span'));
+	probe.style.backgroundColor = `var(${name})`;
+	const colour = getComputedStyle(probe).backgroundColor;
+	probe.remove();
+	return colour;
+}
+
+describe('Badge tone (v1.8, COMPONENTS §6)', () => {
+	it('a class that sets --badge-tone gives the text and the border that token; without one it is as before', async () => {
+		const screen = await renderInMain(BadgeToneHarness, {});
+		const plain = getComputedStyle(screen.getByText('Plain').element());
+		expect(plain.color).toBe(token('--muted-foreground'));
+		expect(plain.borderTopColor).toBe(token('--border'));
+		const toned = getComputedStyle(screen.getByText('Sell').element());
+		expect(toned.color).toBe(token('--destructive'));
+		expect(toned.borderTopColor).toBe(token('--destructive'));
+		expect(toned.backgroundColor).toBe(plain.backgroundColor);
+		expect(toned.height).toBe('24px');
+		await expectNoAxeViolations('component');
+	});
+});
+
+describe("LoginScreen's options (v1.8)", () => {
+	it('each form has its own: between the password and Sign in, and over the single sign-on button', async () => {
+		const screen = await render(LoginOptionsHarness, { onSubmit: () => {} });
+		const box = screen.getByRole('checkbox', { name: 'Remember me' });
+		await expect.element(box).toBeVisible();
+		const form = box.element().closest('form')!;
+		expect(form.contains(screen.getByLabelText('Password').element())).toBe(true);
+		const top = (el: Element) => el.getBoundingClientRect().top;
+		expect(top(box.element())).toBeGreaterThan(top(screen.getByLabelText('Password').element()));
+		expect(top(box.element())).toBeLessThan(
+			top(screen.getByRole('button', { name: 'Sign in', exact: true }).element())
+		);
+		await box.click();
+		expect(new FormData(form).get('remember')).toBe('on');
+
+		// The single sign-on form has its own, over its button, and posts them to ssoAction.
+		const keep = screen.getByRole('checkbox', { name: 'Keep me signed in for 14 days' });
+		const ssoForm = keep.element().closest('form')!;
+		expect(ssoForm).not.toBe(form);
+		expect(ssoForm.getAttribute('action')).toBe('/sso/start');
+		expect(top(keep.element())).toBeLessThan(
+			top(screen.getByRole('button', { name: 'Sign in with single sign-on' }).element())
+		);
+		await keep.click();
+		expect(new FormData(ssoForm).get('keep')).toBe('on');
+		expect(new FormData(form).get('keep')).toBeNull();
+		await expectNoAxeViolations();
+	});
+});
