@@ -19,6 +19,6 @@
 </script>
 
 <AppShell {appName} {entries} {drawer}>
-	<p data-testid="tenant-layout" class="text-sm text-muted-foreground">Tenant layout for {user.username}</p>
+	<p data-testid="tenant-layout" class="text-sm wrap-anywhere text-muted-foreground">Tenant layout for {user.username}</p>
 	{@render children()}
 </AppShell>
