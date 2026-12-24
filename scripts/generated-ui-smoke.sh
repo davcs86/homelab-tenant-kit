@@ -187,6 +187,14 @@ admin.spec.ts › without the permission there is no admin navigation and the pa
 EOF
 )"
     fi
+    if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml" && [ -f e2e/tokens.spec.ts ]; then
+      expected="$(sort <<EOF
+$expected
+tokens.spec.ts › a save after somebody else signed in is not made
+tokens.spec.ts › nothing goes into the account of somebody who signed in under an open page
+EOF
+)"
+    fi
     # The offline sample's tests that sign a second person in, the member, where no local account can be one.
     if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml" && [ -f e2e/offline-items.spec.ts ]; then
       expected="$(sort <<EOF

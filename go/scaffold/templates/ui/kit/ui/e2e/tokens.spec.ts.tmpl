@@ -4,6 +4,9 @@ import {
 	endSession,
 	expectSignedInAs,
 	member,
+[[- if not .HasLocal]]
+	memberRoleSkipReason,
+[[- end]]
 	origin,
 	ownAddress,
 	person,
@@ -291,6 +294,10 @@ test('a save after the session ended keeps the sheet, and goes on when the same 
 const SOMEONE_ELSE = "Couldn't save. Someone else is signed in on this device.";
 
 test('a save after somebody else signed in is not made', async ({ page }) => {
+[[- if not .HasLocal]]
+	const reason = memberRoleSkipReason();
+	test.skip(reason !== undefined, reason);
+[[- end]]
 	const name = `e2e-${randomBytes(4).toString('hex')}`;
 	const { sheet, save, alert } = await sessionEndsUnderSheet(page, name);
 	await signInUnder(page, member);
@@ -304,6 +311,10 @@ test('a save after somebody else signed in is not made', async ({ page }) => {
 });
 
 test('nothing goes into the account of somebody who signed in under an open page', async ({ page }) => {
+[[- if not .HasLocal]]
+	const reason = memberRoleSkipReason();
+	test.skip(reason !== undefined, reason);
+[[- end]]
 	const name = `e2e-${randomBytes(4).toString('hex')}`;
 	await signIn(page, person);
 	await page.goto('/account/tokens');
