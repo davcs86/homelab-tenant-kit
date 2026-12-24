@@ -15,6 +15,7 @@
 		outbox,
 		store,
 		names,
+		refusals = {},
 		note,
 		updateReady,
 		updateHeld,
@@ -24,6 +25,8 @@
 		outbox: Outbox;
 		store: Store;
 		names: Record<string, string>;
+		/** The app's sentence for a refusal, by the name the API gives it; one without is said by that name and its field. */
+		refusals?: Record<string, string>;
 		/** What the status says when it opens the sheet: the sheet's first line. */
 		note?: string;
 		updateReady: boolean;
@@ -86,8 +89,12 @@
 	const inWords = (name: string) =>
 		name.charAt(0) + name.slice(1).replace(/[A-Z]+/g, (capitals) => ` ${capitals.toLowerCase()}`);
 
-	const refusalOf = (e: Entry) =>
-		e.refusal ? `${e.refusal.name}${e.refusal.field ? ` (${e.refusal.field})` : ''}` : '';
+	// The sentence stands inside another, which has the full stop.
+	const refusalOf = ({ refusal }: Entry) =>
+		refusal
+			? (refusals[refusal.name]?.replace(/\.$/, '') ??
+				`${refusal.name}${refusal.field ? ` (${refusal.field})` : ''}`)
+			: '';
 
 	function details(e: Entry): string {
 		return [

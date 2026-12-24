@@ -25,7 +25,7 @@
 		type Offline,
 		type Sync
 	} from './client.js';
-	import { names } from './collections.js';
+	import * as collections from './collections.js';
 	import { keepLabel } from './sign-out.js';
 	import { lostSentence } from './storage-lost.js';
 
@@ -34,6 +34,10 @@
 	// device's storage stopped.
 	// userId is the user the server rendered the page for; the (offline) pages have none.
 	let { sync = $bindable(), userId }: { sync?: Sync; userId?: string } = $props();
+
+	// refusals is newer than collections.ts, which an upgrade does not write again.
+	const { names, refusals }: { names: Record<string, string>; refusals?: Record<string, string> } =
+		collections;
 
 	let keep = $state(0);
 	let asking = $state(false);
@@ -112,6 +116,7 @@
 		outbox={opened.outbox}
 		store={opened.store}
 		{names}
+		{refusals}
 		{note}
 		updateReady={$updateReady || (sync?.status.reloadNeeded ?? false)}
 		updateHeld={$updateHeld}

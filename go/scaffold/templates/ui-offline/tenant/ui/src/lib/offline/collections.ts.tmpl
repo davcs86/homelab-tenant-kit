@@ -17,6 +17,14 @@ export const names: Record<string, string> = {
 };
 
 /**
+ * The sync sheet's sentence for a change the API refused, by the refusal's name (rpc.Refuse); one without a sentence
+ * is shown by its name, which stays in Copy details either way.
+ */
+export const refusals: Record<string, string> = {
+	item_exists: 'This item is already in your list'
+};
+
+/**
  * Runs in the transaction that deletes an applied entry, whichever page drains (lib/offline/client.ts registers each).
  * Its operations commit with that delete; a handler that throws keeps the entry and counts as a server error.
  */

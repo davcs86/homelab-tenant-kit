@@ -323,6 +323,45 @@ describe('SyncSheet', () => {
 		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
 	});
 
+	it('says a refusal in the sentence the app gives for it, and copies the code all the same (KIT-47)', async () => {
+		const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+		const refused = (id: string, name: string, field?: string) =>
+			entry({ id, state: 'refused', refusal: { name, field } });
+		const { store, outbox } = fakes(
+			[refused('r1', 'ride_overlaps', 'started_at'), refused('r2', 'title_taken', 'title')],
+			status({ state: 'draining', refused: 2 })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			refusals: { ride_overlaps: 'Another ride was recorded at this time.' },
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		const rows = sheet.getByRole('listitem');
+		await expect
+			.element(
+				rows
+					.nth(0)
+					.getByText(
+						'This couldn’t be saved to your account: Another ride was recorded at this time. It’s kept here until you discard it.',
+						{ exact: true }
+					)
+			)
+			.toBeVisible();
+		await expect.element(sheet.getByText(/ride_overlaps/)).not.toBeInTheDocument();
+		// One without a sentence is said by its code, as before.
+		await expect
+			.element(rows.nth(1).getByText(/account: title_taken \(title\)\. It’s kept/))
+			.toBeVisible();
+		await rows.nth(0).getByRole('button', { name: 'Copy details' }).click();
+		await expect.element(rows.nth(0).getByText('Copied')).toBeVisible();
+		expect(writeText.mock.calls[0][0]).toMatch(/Refusal: ride_overlaps\nField: started_at$/);
+	});
+
 	it('shows a stuck entry with its sentence and Try again, Discard and Copy details', async () => {
 		const { store, outbox } = fakes(
 			[entry({ id: 's1', state: 'stuck', serverErrors: 5 })],

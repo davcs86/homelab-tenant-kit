@@ -23,7 +23,7 @@ it in a tenant generated without it: the kit's offline files import tenant files
 |---|---|---|
 | Pages that work offline | `ui/src/routes/(offline)/<screen>/+page.svelte` | you |
 | The group's layout (client-rendered, the shell from the cached identity) and the sync page `/offline/sync` | `ui/src/routes/(offline)/+layout.svelte`, `+layout.ts`, `(offline)/offline/` | kit |
-| What the device keeps: collections, schema version and migration, the sync sheet's names, the applied handlers | `ui/src/lib/offline/collections.ts` | you |
+| What the device keeps: collections, schema version and migration, the sync sheet's names and refusals, the applied handlers | `ui/src/lib/offline/collections.ts` | you |
 | The app's name on the device, and `startUrl`, the page the installed app starts on (web manifest) | `ui/src/lib/offline/app.ts` | you |
 | The store and outbox, opened once per page | `ui/src/lib/offline/client.ts` (`offline()`) | kit |
 | JSON endpoints an offline page reads | `ui/src/routes/api/<name>/+server.ts` | you |
@@ -164,8 +164,10 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
 
 4. **The collection, its name and its applied handler,** in `ui/src/lib/offline/collections.ts`. Add the object
    store (key path, indexes) and raise `version`; `migrate(db, from)` runs in the upgrade. `names` gives the sync
-   sheet's words for the method; a method without one shows its procedure. `applied` runs, for each entry of that
-   procedure the server applied, in the transaction that deletes the entry (`lib/offline/client.ts` registers each
+   sheet's words for the method; a method without one shows its procedure. `refusals` gives its sentence for each
+   refusal of the method, by the name `rpc.Refuse` has: "This couldn’t be saved to your account: {sentence}.", so that
+   the person can decide whether to discard their work; one without a sentence shows its name. `applied` runs, for each
+   entry of that procedure the server applied, in the transaction that deletes the entry (`lib/offline/client.ts` registers each
    before the outbox starts): reconcile or prune the local row there, now that the server has it. A handler that
    throws keeps the entry and counts as a server error.
 
@@ -175,6 +177,10 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
 
    export const names: Record<string, string> = {
    	'/reports.v1.ReportsService/CreateItem': 'Add item'
+   };
+
+   export const refusals: Record<string, string> = {
+   	item_exists: 'This item is already in your list'
    };
 
    export const applied: Record<string, Parameters<Outbox['onApplied']>[1]> = {

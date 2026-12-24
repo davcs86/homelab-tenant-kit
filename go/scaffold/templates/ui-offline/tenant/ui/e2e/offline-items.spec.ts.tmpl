@@ -679,6 +679,29 @@ test('a change the API refuses is not accepted, and Discard removes it', async (
 	await expect(page.getByText('Nothing is waiting to be sent.')).toBeVisible();
 });
 
+test('a refusal the app has a sentence for is said in it', async ({ page, context }) => {
+	// The API refuses an id it has, which the page never sends twice: the route's answer stands in for it.
+	await context.route('**/offline/outbox', async (route) => {
+		const { entries } = route.request().postDataJSON() as { entries: { id: string }[] };
+		await route.fulfill({
+			json: {
+				results: entries.map(({ id }) => ({
+					id,
+					result: 'refused',
+					refusal: { name: 'item_exists', field: 'id' }
+				}))
+			}
+		});
+	});
+	await addItem(page, context, newTitle(), false);
+	await status(page, '1 not accepted').click();
+	await expect(
+		page.getByText(
+			'This couldn’t be saved to your account: This item is already in your list. It’s kept here until you discard it.'
+		)
+	).toBeVisible();
+});
+
 test('a change whose upload keeps failing on the server is stuck after five attempts, and Try again sends it', async ({
 	page,
 	context

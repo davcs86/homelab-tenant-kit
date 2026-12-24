@@ -425,7 +425,9 @@ above.
 | Refused later                    | "This couldn’t be saved to your account: <refusal>. It’s kept here until you discard it." |
 | Stuck (the server keeps failing) | "Something went wrong on our side and this hasn’t been sent. Try again, or discard it."   |
 
-`<refusal>` is the name the API gave, and the field when it named one. A refused or stuck change is kept until the
+`<refusal>` is the sentence the app gives for that refusal, as it gives display names for methods; one without a
+sentence is the name the API gave, and the field when it named one. The name always stays in Copy details _(owner
+decision, 2026-12-24)_. A refused or stuck change is kept until the
 person discards it: nothing is dropped without them (`PATTERNS.md` P15).
 
 ### 8.3 Page states

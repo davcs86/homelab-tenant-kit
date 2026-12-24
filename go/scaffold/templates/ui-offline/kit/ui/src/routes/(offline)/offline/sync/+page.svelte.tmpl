@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { SyncSheet } from '@hom3lab/tenant-kit-ui';
-	import { names } from '../../../../lib/offline/collections.js';
+	import * as collections from '../../../../lib/offline/collections.js';
 	import {
 		applyUpdate,
 		offline,
@@ -12,6 +12,9 @@
 	} from '../../../../lib/offline/client.js';
 
 	// The sync sheet's page (PATTERNS P15): SyncStatus's address, in a new tab or without onopen. Done goes back.
+	// refusals is newer than collections.ts, which an upgrade does not write again.
+	const { names, refusals }: { names: Record<string, string>; refusals?: Record<string, string> } =
+		collections;
 	let opened = $state<Offline>();
 	let open = $state(true);
 	let reloadNeeded = $state(false);
@@ -50,6 +53,7 @@
 		outbox={opened.outbox}
 		store={opened.store}
 		{names}
+		{refusals}
 		updateReady={$updateReady || reloadNeeded}
 		updateHeld={$updateHeld}
 		onUpdate={applyUpdate}
