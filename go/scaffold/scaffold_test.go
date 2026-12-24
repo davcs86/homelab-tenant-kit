@@ -966,6 +966,41 @@ func TestNoticeOfACopiedSheet(t *testing.T) {
 	}
 }
 
+// A submit function of the tenant that calls savedAs inside is told to put once around itself.
+func TestNoticeOfSavedAsInside(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-ui-local-sso.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := newRepo(t, string(b))
+	write := func(name, content string) {
+		t.Helper()
+		path := filepath.Join(dir, "ui", "src", "lib", name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("plain.svelte", "<form use:enhance={savedAs(`Renamed (${name})`)}>\n")
+	write("guarded.ts", "const submit = once((input) => savedAs('Renamed')(input));\n")
+	if n := Notices(dir); len(n) != 0 {
+		t.Fatalf("notices %v, want none", n)
+	}
+	write("card.svelte.ts", "submit = (input) => { const failed = savedAs('')(input); };\n")
+	write("rename.svelte", "const renamed = savedAs({ message: told(name), after: 'stay' })(input);\ntiles.once('load', go);\n")
+	n := Notices(dir)
+	if len(n) != 1 {
+		t.Fatalf("notices %v, want one", n)
+	}
+	for _, want := range []string{"ui/src/lib/card.svelte.ts\n", "ui/src/lib/rename.svelte", "once(", ".agents/tenantkit.md"} {
+		if !strings.Contains(n[0], want) {
+			t.Errorf("the notice names no %q: %s", want, n[0])
+		}
+	}
+}
+
 // image.repositories replaces <registry>/<name>-<key> in every place the repository is written (spec 2026-12-09 G7).
 func TestRepositoryOverrideReachesManifestAndCI(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-ui-local-repos.yaml"))

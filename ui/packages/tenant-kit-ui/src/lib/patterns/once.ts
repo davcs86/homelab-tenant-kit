@@ -6,18 +6,28 @@ import { giveKey, keySpent } from './idempotency-key.js';
 import { loadAgain } from './load-again.js';
 import { frontForm, sheetsClosed } from './places.js';
 import { withPerson } from './post-action.js';
+import { watchRequest } from './request-end.js';
 import { awayFailure, unanswered } from './save-failure.js';
 import { stillAt } from './still-at.js';
 import { isStored, keepTyped, sending } from './typed.js';
 
 /** The submission each form waits for, by the controller SvelteKit gave it. */
-const waiting = new WeakMap<HTMLFormElement, AbortController>();
+type Waiting = {
+	controller: AbortController;
+	/** The request, until its answer is taken. */
+	request?: ReturnType<typeof watchRequest>;
+	end: () => void;
+};
+const waiting = new WeakMap<HTMLFormElement, Waiting>();
 
 /**
  * A submit function that sends its form once: while an answer is awaited, another submit of the same form is cancelled
  * and the button that sent it is `aria-busy` and `aria-disabled`, with its label and the focus. `savedAs` has it built
  * in; a helper of your own, or a page's submit function around `savedAs`, is wrapped in it:
  * `use:enhance={once(submit)}`. The kit's server lets the action run only for the person the page was rendered for.
+ *
+ * The guard ends with the function it returns. A submit function around it that never calls that one gets the form
+ * back a second after the request has ended, so wrap that function too.
  *
  * A form with a hidden field `idempotency-key` sends a key of its own in it: one per opening, until its save is stored.
  *
@@ -29,20 +39,24 @@ export function once(submit: SubmitFunction): SubmitFunction {
 	return async (input) => {
 		const { action, formElement, controller, submitter } = input;
 		const sent = waiting.get(formElement);
-		if (sent === controller) return submit(input);
-		if (sent) {
+		if (sent?.controller === controller) return submit(input);
+		// An answer that nobody took: a submit function of the app's own around this one never called it back.
+		if (sent?.request?.over()) sent.end();
+		else if (sent) {
 			input.cancel();
 			return;
 		}
-		waiting.set(formElement, controller);
 		submitter?.setAttribute('aria-busy', 'true');
 		submitter?.setAttribute('aria-disabled', 'true');
 		const end = () => {
-			if (waiting.get(formElement) !== controller) return;
+			mine.request?.taken();
+			if (waiting.get(formElement) !== mine) return;
 			waiting.delete(formElement);
 			submitter?.removeAttribute('aria-busy');
 			submitter?.removeAttribute('aria-disabled');
 		};
+		const mine: Waiting = { controller, end };
+		waiting.set(formElement, mine);
 		// SvelteKit calls nothing back for a submit that was cancelled or aborted.
 		controller.signal.addEventListener('abort', end, { once: true });
 		const place = frontForm();
@@ -71,7 +85,9 @@ export function once(submit: SubmitFunction): SubmitFunction {
 		}
 		const query = action.search;
 		action.search = withPerson(query);
+		mine.request = watchRequest(action, end);
 		return async (opts) => {
+			mine.request?.taken();
 			action.search = query;
 			const failure = awayFailure(opts.result, online);
 			if (!failure) {

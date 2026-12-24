@@ -97,6 +97,11 @@
   - your own `fetch` of an action: `postAction`; your own load after a change: `loadAgain()`, or `loadAgain(load)` in a
     sheet or form page with a list of its own;
   - an alert of your own for the action's `message`: `<FormFrame answer={form}>`.
+- A submit function of your own (v1.7.0): one that calls `savedAs('...')(input)` inside goes into `once`, as in
+  `use:enhance={once((input) => { ... })}`. `savedAs` sends a form once, and is told that its answer has come by the
+  function that it returns; where yours does not call that one for every answer, the form is free again only a second
+  after the request has ended, or after 30 s where the browser reports no request that failed (Safari).
+  `tenantkit check` and `upgrade` name such files.
 - With JavaScript an action's address ends in `tk-person=...`, by which the server refuses a save for somebody else than
   the page was opened for. A test of yours that intercepts an exact address, such as `**/items/new?/create`, needs a `*`
   at its end.

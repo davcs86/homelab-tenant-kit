@@ -40,6 +40,8 @@ export const kit = {
 	queries: [] as string[],
 	/** While it is set, a submission waits for it before its answer, as on a slow line. */
 	held: undefined as Promise<void> | undefined,
+	/** Whether a submission is also requested from its action's address, so that the browser reports its end. */
+	requests: false,
 	updated: false,
 	/** While it is set, a load of the page's data waits for it, as on a slow line. */
 	loading: undefined as Promise<void> | undefined,
@@ -75,6 +77,7 @@ export const kit = {
 		this.submissions = [];
 		this.queries = [];
 		this.held = undefined;
+		this.requests = false;
 		this.updated = false;
 		this.loading = undefined;
 		this.loaded = () => {};
@@ -154,6 +157,10 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 		kit.submissions.push(Object.fromEntries(formData));
 		kit.queries.push(action.search);
 		await kit.held;
+		if (kit.requests)
+			await fetch(action, { method: 'POST', signal: controller.signal })
+				.then((answer) => answer.text())
+				.catch(() => {});
 		// SvelteKit calls nothing back for an aborted request.
 		if (controller.signal.aborted) return;
 		const result = kit.result;

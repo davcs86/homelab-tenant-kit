@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import type { ActionResult, SubmitFunction } from '$app/forms';
-import { once, toast } from '../src/lib/index.js';
-import { kit } from './app/kit.svelte.js';
+import { once, savedAs, SENTENCES, toast } from '../src/lib/index.js';
+import { enhance, kit } from './app/kit.svelte.js';
+import SettingsCard from './fixtures/card/SettingsCard.svelte';
 import DrawerHarness from './fixtures/DrawerHarness.svelte';
 import { renderInMain } from './render.js';
 
@@ -18,6 +19,29 @@ function hold(): () => void {
 	let answer!: () => void;
 	kit.held = new Promise((resolve) => (answer = resolve));
 	return answer;
+}
+
+type Input = Parameters<SubmitFunction>[0];
+
+/** One submission of form, as SvelteKit makes it. */
+function submission(form: HTMLFormElement): Input & { cancelled: boolean } {
+	const input = {
+		action: new URL(form.action),
+		formData: new FormData(form),
+		formElement: form,
+		controller: new AbortController(),
+		submitter: form.querySelector('button'),
+		cancelled: false,
+		cancel: () => void (input.cancelled = true)
+	};
+	return input;
+}
+
+function aForm(): HTMLFormElement {
+	const form = document.body.appendChild(document.createElement('form'));
+	form.append(document.createElement('button'));
+	onTestFinished(() => form.remove());
+	return form;
 }
 
 beforeEach(() => {
@@ -54,29 +78,6 @@ describe('a form is sent once (KIT-61)', () => {
 		await save.click();
 		await vi.waitFor(() => expect(kit.submissions).toHaveLength(2));
 	});
-
-	type Input = Parameters<SubmitFunction>[0];
-
-	/** One submission of form, as SvelteKit makes it. */
-	function submission(form: HTMLFormElement): Input & { cancelled: boolean } {
-		const input = {
-			action: new URL(form.action),
-			formData: new FormData(form),
-			formElement: form,
-			controller: new AbortController(),
-			submitter: form.querySelector('button'),
-			cancelled: false,
-			cancel: () => void (input.cancelled = true)
-		};
-		return input;
-	}
-
-	function aForm(): HTMLFormElement {
-		const form = document.body.appendChild(document.createElement('form'));
-		form.append(document.createElement('button'));
-		onTestFinished(() => form.remove());
-		return form;
-	}
 
 	it('ends when the submit is cancelled, aborted or throws, for which SvelteKit calls nothing back', async () => {
 		const form = aForm();
@@ -138,5 +139,126 @@ describe('a form is sent once (KIT-61)', () => {
 		const after = (await once(() => {})(submission(form)))!;
 		await after({ update, result: REFUSED } as unknown as Parameters<typeof after>[0]);
 		expect(update).toHaveBeenCalledOnce();
+	});
+});
+
+describe("a submit function of the app's own that calls savedAs inside, as v1.6.0 let it", () => {
+	const LOST = { type: 'error', error: { status: 500, message: '' } } as ActionResult;
+	const card = async (action?: string) => {
+		const screen = await renderInMain(SettingsCard, { action });
+		return screen.getByRole('button', { name: 'Save' });
+	};
+	const free = async (save: Awaited<ReturnType<typeof card>>) => {
+		await vi.waitFor(
+			() => {
+				const { ariaBusy, ariaDisabled } = save.element();
+				expect([ariaBusy, ariaDisabled]).not.toContain('true');
+			},
+			{ timeout: 2500 }
+		);
+	};
+
+	for (const [what, result, told, action] of [
+		[
+			'stored',
+			{ type: 'success', status: 200, data: { saved: true }, location: '' },
+			'Wheel saved'
+		],
+		[
+			'refused',
+			{ type: 'failure', status: 400, data: { refused: 'Too large' }, location: '' },
+			'Too large'
+		],
+		// Nothing listens there, so the browser reports a request that failed.
+		['without an answer', LOST, SENTENCES.noAnswer, 'http://127.0.0.1:9/items?/wheel']
+	] as [string, ActionResult, string, string?][]) {
+		it(`${what}: the next save goes out at once, and the button is free`, async () => {
+			kit.requests = true;
+			kit.result = result;
+			const save = await card(action);
+			await save.click();
+			await expect.element(page.getByText(told)).toBeVisible();
+			await page.getByRole('textbox').click();
+			for (const times of [2, 3]) {
+				await userEvent.keyboard('{Enter}');
+				await vi.waitFor(() => expect(kit.submissions).toHaveLength(times));
+				await vi.waitFor(() => expect(save.element().ariaBusy).toBe('false'));
+			}
+			await free(save);
+		});
+	}
+
+	it('a second submit is dropped while the first request runs', async () => {
+		kit.requests = true;
+		const answer = hold();
+		const form = document.body.appendChild(document.createElement('form'));
+		onTestFinished(() => form.remove());
+		// No guard of its own, and it passes no answer on.
+		const { destroy } = enhance(form, (input) => {
+			void savedAs('Ride renamed')(input);
+			return async () => {};
+		});
+		onTestFinished(destroy);
+		form.requestSubmit();
+		form.requestSubmit();
+		await new Promise((r) => setTimeout(r, 50));
+		expect(kit.submissions).toHaveLength(1);
+		answer();
+		await vi.waitFor(() => {
+			form.requestSubmit();
+			expect(kit.submissions.length).toBeGreaterThan(1);
+		});
+	});
+
+	it('a callback that has started keeps the guard until it ends, however long the list loads', async () => {
+		kit.requests = true;
+		let loaded!: () => void;
+		kit.loading = new Promise((resolve) => (loaded = resolve));
+		const form = document.body.appendChild(document.createElement('form'));
+		onTestFinished(() => form.remove());
+		const { destroy } = enhance(
+			form,
+			once(() => {})
+		);
+		onTestFinished(destroy);
+		form.requestSubmit();
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+		await new Promise((r) => setTimeout(r, 1300));
+		form.requestSubmit();
+		await new Promise((r) => setTimeout(r, 50));
+		expect(kit.submissions).toHaveLength(1);
+		loaded();
+		await vi.waitFor(() => {
+			form.requestSubmit();
+			expect(kit.submissions).toHaveLength(2);
+		});
+	});
+
+	it('in a browser that does not report a request that failed, the form is free after 30 s', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		onTestFinished(() => void vi.useRealTimers());
+		vi.stubGlobal(
+			'PerformanceObserver',
+			class {
+				observe() {}
+				disconnect() {}
+				takeRecords = () => [];
+			}
+		);
+		onTestFinished(() => void vi.unstubAllGlobals());
+		const form = aForm();
+		const button = form.querySelector('button')!;
+		const first = submission(form);
+		await savedAs('Saved')(first);
+		await vi.advanceTimersByTimeAsync(29_000);
+		const second = submission(form);
+		void savedAs('Saved')(second);
+		expect([second.cancelled, button.ariaBusy]).toEqual([true, 'true']);
+		await vi.advanceTimersByTimeAsync(1_100);
+		expect([button.ariaBusy, button.ariaDisabled]).toEqual([null, null]);
+		const third = submission(form);
+		void savedAs('Saved')(third);
+		expect(third.cancelled).toBe(false);
+		third.controller.abort();
 	});
 });
