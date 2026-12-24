@@ -95,14 +95,14 @@ role_set() {
   rm -f "$E2E_LOG"
   expected=""
   if [ -n "$LEGACY" ]; then
-    # The kit's views (e2e/views.ts) that need user administration, then the one that needs a token: a11y.spec.ts
+    # The kit's views (e2e/views.ts) that need user administration, then those that need a token: a11y.spec.ts
     # checks each in both themes, targets.spec.ts at a phone's width. With local passwords there are also the pages
     # and sheets that give a user a password, and the roles sheet; with single sign-on the Change single sign-on page
     # and sheet and the Unlink single sign-on dialog. A screen tenantkit.yaml's ui switches off renders neither its
     # views nor its tests (no e2e/admin.spec.ts, no e2e/tokens.spec.ts).
     views=()
     if [ -f e2e/admin.spec.ts ]; then
-      views+=("/admin/users" "/admin/roles")
+      views+=("/admin/users" "a user's open row" "/admin/roles")
       if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
         views+=("/admin/users/new" "/admin/users/[id]/password" "the Add user sheet" "the Reset password sheet" "the Roles sheet")
       fi
@@ -110,7 +110,7 @@ role_set() {
         views+=("/admin/users/[id]/relink" "the Change single sign-on sheet" "the Unlink single sign-on dialog")
       fi
     fi
-    [ ! -f e2e/tokens.spec.ts ] || views+=("the Revoke token dialog")
+    [ ! -f e2e/tokens.spec.ts ] || views+=("/account/tokens/new" "the Create token sheet" "the Revoke token dialog")
     expected="$(
       for view in "${views[@]}"; do
         for theme in light dark; do echo "a11y.spec.ts › $theme theme › $view passes axe at 390, 980 and 1280 px"; done
@@ -118,23 +118,41 @@ role_set() {
       done
       if [ -f e2e/admin.spec.ts ]; then
         cat <<'EOF'
-admin.spec.ts › an administrator creates, promotes, disables and enables a user
 admin.spec.ts › disabling the last administrator shows the lock-out and changes nothing
 admin.spec.ts › the users page says where people are added only when it cannot add them
 EOF
+        # Without local passwords there is no user to create, so these tests do not exist.
+        if grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
+          cat <<'EOF'
+admin.spec.ts › an administrator creates, promotes, disables and enables a user
+admin.spec.ts › an answer that comes late moves nobody, and what was typed meanwhile stays
+admin.spec.ts › a stored save whose list cannot be loaded keeps the list and its toast
+admin.spec.ts › a refusal about no field is the one alert, in view on a phone on its side, and drawn without JavaScript
+admin.spec.ts › a page about another user is saved for the administrator who opened it, and for nobody else
+EOF
+        fi
       fi
       if [ -d "src/routes/(app)/admin/users/[id]/relink" ]; then
         echo "admin.spec.ts › an administrator changes and unlinks a user's single sign-on, with JavaScript and without"
       fi
       if [ -f e2e/tokens.spec.ts ]; then
-        echo "tokens.spec.ts › a person creates an access token, sees it once, and revokes it"
-        echo "tokens.spec.ts › Done before the list under the sheet has refreshed still shows the new token in it"
+        cat <<'EOF'
+tokens.spec.ts › a person creates an access token, sees it once, and revokes it
+tokens.spec.ts › on its own page Create token leaves the focus on the new token
+tokens.spec.ts › Done before the list under the sheet has refreshed still shows the new token in it
+tokens.spec.ts › a refusal stays in a sheet that was opened with a query
+tokens.spec.ts › a second tap on Create token while the first waits makes one token
+tokens.spec.ts › a sheet that cannot open keeps the page and says so, and Try again opens it
+tokens.spec.ts › a save after the session ended keeps the sheet, and goes on when the same person is back
+tokens.spec.ts › a save after somebody else signed in is not made
+tokens.spec.ts › nothing goes into the account of somebody who signed in under an open page
+tokens.spec.ts › a save whose answer is lost says so, and the list shows what is stored
+tokens.spec.ts › a save past the time limit says that nobody can tell
+tokens.spec.ts › without a connection as the button is pressed, nothing was saved
+tokens.spec.ts › an answer that comes after the sheet was closed touches no other sheet
+EOF
       fi
     )"
-    # Without local passwords there is no user to create, so that test does not exist.
-    if ! grep -Eq '^identity: *\[.*\blocal\b' "$TENANT/tenantkit.yaml"; then
-      expected="$(grep -v 'creates, promotes' <<<"$expected")"
-    fi
     expected="$(sort <<<"$expected")"
   fi
   # Without a role that lacks user administration, the tests that need one skip: single sign-on's, and, where no
