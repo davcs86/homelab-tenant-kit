@@ -422,6 +422,33 @@ The rules that saving, sheets and toasts need beyond the first table:
 | DESIGN 8.2 | adds | A list that cannot load again after a save gives way to an error page | The old list stays, and the load is tried again | K8 |
 | PATTERNS P1 | adds | No rule | A form shows one alert at a time, the newest | K8 |
 
+**Small rules that followed.** Under the same answer: each directly fixes a fault that the audit or a review found, and none touches an owner decision. The release notes list them too.
+
+| Rule | New | Change |
+|---|---|---|
+| DESIGN 8.2; PATTERNS P1 | A page's own action posts with `postAction`, and `saveFailure` words its result | K8 |
+| DESIGN 8.2 | A redirect that a proxy sent is no save either | K8 |
+| DESIGN 8.2 | A second press that finds the first still running, and is not answered by it, is "No answer" | K8 |
+| DESIGN 4.3 | A refusal about no field, and too many attempts, stand in the alert above the form; Change password does the same | K8 |
+| DESIGN 4.3; COMPONENTS 8 | A failure toast offers Sign in or Reload by itself, and its button gives the focus back | K8 |
+| DESIGN 10 | A list that comes back without the row that had the focus gives it to the page's title | K8 |
+| COMPONENTS 1 | A busy button is `aria-disabled` on every screen of the kit, so it keeps the focus | K8 |
+| PATTERNS P1 | A sheet waits for a page that was tapped after it, and opens only if the person stayed | K14 |
+| PATTERNS P1 | A list's own pages open in a `DrawerHost` of its own | K14 |
+| PATTERNS P7 | Reset password tells every problem, each under its field | K5 |
+| DESIGN 8.3 | 503 and 504 say only that the server can't be reached | K2 |
+| COMPONENTS, Badge | A name wider than its row wraps inside the badge | K1 |
+| COMPONENTS, Tab bar | The mark is never wider than its tab | K3 |
+| COMPONENTS, `FormActions` | A label that wraps stays 6 px clear of its button's edge | K5 |
+| COMPONENTS, `AlertDialog` | The focus is on the title where Cancel does not fit into the window | K13 |
+| COMPONENTS, `SsoSection` | "Linked" comes from the API only | K10 |
+| DESIGN 2 | 18 px under the header row, as between blocks | K13 |
+| DESIGN 8.7; PATTERNS P15; COMPONENTS 17 | Each offline notice is the centred card with one sentence and one action; "You are offline" lists the screens with icon and chevron | K13 |
+| PATTERNS P15 | A list of offline screens leaves out those that the person may not open | K13 |
+| PATTERNS P15 | The sync sheet stays while the update runs; closing it afterwards calls the update off | K13 |
+| PATTERNS P15 | When storage fails the page says "Couldn't save." and the shell gives the cause | K13 |
+| PATTERNS P15 | A waiting change without a name shows its method in words | K11 |
+
 ### May a refusal in the sync sheet be a sentence?
 
 DESIGN 8.2 fixes "This couldn't be saved to your account: {refusal}." with the refusal's name and field, for example `title_taken (title)`, by owner decision. A person has to decide from it whether to discard their own work. Proposal: a tenant may give a sentence per refusal, as it gives display names for methods, and the code stays in Copy details. Not changed.
