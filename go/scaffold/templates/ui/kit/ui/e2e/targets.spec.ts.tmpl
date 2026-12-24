@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { personRole } from './env';
+import { endSession, personRole } from './env';
 import { reach, viewport, views } from './views';
 
 // The design system's layout floor at a phone's width (390 px), on every kit page and every sheet and dialog open:
@@ -185,11 +185,10 @@ test('no kit page, sheet or dialog is wider than its window, from 320 to 1280 px
 	test.setTimeout(views.length * 20_000);
 	const wide: string[] = [];
 	for (const view of views.filter((v) => v.title !== '/')) {
-		await page.goto('about:blank');
-		await page.context().clearCookies();
 		await page.setViewportSize(viewport(1280));
-		if ((await reach(page, view)) !== undefined) continue;
+		const skip = await reach(page, view);
 		try {
+			if (skip !== undefined) continue;
 			// Opened as a phone and as a wide window, since what opens a sheet differs.
 			for (const [from, widths] of [
 				[390, SWEEP_WIDTHS.filter((w) => w < 768)],
@@ -216,8 +215,12 @@ test('no kit page, sheet or dialog is wider than its window, from 320 to 1280 px
 				}
 			}
 		} finally {
-			await page.evaluate(() => (document.documentElement.style.fontSize = ''));
-			await view.cleanup?.(page);
+			if (skip === undefined) {
+				await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+				await view.cleanup?.(page);
+			}
+			// The next view signs in again, or needs nobody signed in.
+			if (view.who !== 'nobody') await endSession(page);
 		}
 	}
 	expect(wide).toEqual([]);
