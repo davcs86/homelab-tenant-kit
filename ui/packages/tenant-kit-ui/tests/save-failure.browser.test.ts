@@ -263,6 +263,7 @@ describe('a save after the session ended (KIT-66)', () => {
 		await page.getByRole('button', { name: 'Undo' }).click();
 		const failed = page.getByRole('alert').filter({ hasText: SENTENCES.someoneElse });
 		await expect.element(failed).toBeVisible();
+		await expect.element(failed.getByRole('button', { name: 'Reload' })).toBeVisible();
 		await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 		const result = await postAction('/account', { id: 'i-7' });
 		expect(saveFailure(result, true)?.outcome).toBe('someone-else');

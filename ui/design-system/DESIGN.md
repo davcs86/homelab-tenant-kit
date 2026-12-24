@@ -266,8 +266,8 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
   alert. A refusal about no field (`FormFrame`'s `answer`) and too many attempts are told there too, with their own
   words. A form shows one alert at a time, the newest: it takes the place of an earlier submit's summary. Change
   password, a section of its page, does all of this _(UX audit, 2026-12-23)_. Of the failures, a toast tells only an Undo that failed, a sheet that could not open, and a save or an
-  action whose person has left (8.2): they have no place on the page. The toast offers Try again for the first two, and Sign in when
-  the session had ended (`toast.failure`) _(UX audit, 2026-12-23)_.
+  action whose person has left (8.2): they have no place on the page. The toast offers Try again for the first two, Sign in when
+  the session had ended, and Reload when somebody else has signed in (`toast.failure`) _(UX audit, 2026-12-23)_.
 - **Conflicts** (another device changed the thing) show the fixed sentences in 8.2 and refresh the list in place.
 - Dates: never in the future beyond a 5-minute tolerance; never before the subject's start date; error words state the
   rule ("The date can't be in the future.").
