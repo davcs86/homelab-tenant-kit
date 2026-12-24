@@ -108,7 +108,9 @@ test('an answer that comes late moves nobody, and what was typed meanwhile stays
 			await held;
 			await route.fulfill({ json });
 		});
-		await page.getByRole('link', { name: 'Account', exact: true }).click();
+		// Not by its link: a navigation that ends while a field is filled takes the focus, and the text, from it.
+		await page.goto('/account');
+		await page.waitForLoadState('networkidle');
 		await page.getByLabel('Current password').fill(fresh.password);
 		await page.getByLabel('New password', { exact: true }).fill(fresh.password);
 		await page.getByLabel('Repeat the new password').fill(fresh.password);
