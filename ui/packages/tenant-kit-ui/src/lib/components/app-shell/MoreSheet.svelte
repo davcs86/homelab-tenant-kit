@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dropSecondTap } from '../alert-dialog/double-tap.js';
 	import * as Sheet from '../sheet/index.js';
 	import { navKey, type NavItem } from './nav.js';
 	import { ACTION_ICON } from './icons.js';
@@ -40,7 +41,8 @@
 			<Sheet.Title>More</Sheet.Title>
 			<Sheet.Description class="sr-only">Other pages and settings.</Sheet.Description>
 		</Sheet.Header>
-		<ul class="grid grid-cols-[minmax(0,1fr)] gap-1">
+		<!-- The sheet comes up under the finger that opened it. -->
+		<ul class="grid grid-cols-[minmax(0,1fr)] gap-1" onclickcapture={dropSecondTap}>
 			{#each items as item (navKey(item))}
 				<li>
 					{#if item.kind === 'link'}

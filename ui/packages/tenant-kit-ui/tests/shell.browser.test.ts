@@ -292,6 +292,32 @@ describe('AppShell with entries', () => {
 		await expectNoAxeViolations();
 	});
 
+	it('a double tap on More does not tap the row that comes up under it', async () => {
+		await page.viewport(390, 844);
+		const phone = await render(ShellHarness, { entries: ENTRIES });
+		const button = phone.getByRole('button', { name: 'More' });
+		const { left, top } = button.element().getBoundingClientRect();
+		const tap = (target: Element) =>
+			target.dispatchEvent(
+				new MouseEvent('click', {
+					bubbles: true,
+					cancelable: true,
+					detail: 1,
+					clientX: left + 9,
+					clientY: top + 9
+				})
+			);
+		tap(button.element());
+		const more = page.getByRole('dialog', { name: 'More' });
+		await expect.element(more).toBeVisible();
+		const row = more.getByRole('button', { name: /^Change theme/ });
+		tap(row.element());
+		await new Promise((r) => setTimeout(r, 600));
+		await expect.element(more).toBeVisible();
+		tap(row.element());
+		await expect.element(page.getByRole('dialog', { name: 'Change theme' })).toBeVisible();
+	});
+
 	// KIT-31: colour is not the only signal, and a page of the More sheet marks More.
 	it('the icon of the current tab sits in a pill, and More has it when the page is in its sheet', async () => {
 		await page.viewport(390, 844);

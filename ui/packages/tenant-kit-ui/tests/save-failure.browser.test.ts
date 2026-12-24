@@ -184,6 +184,9 @@ describe('a save after the session ended (KIT-66)', () => {
 		const link = alert.getByRole('link', { name: 'Sign in' });
 		await expect.element(link).toHaveAttribute('href', '/login');
 		await expect.element(link).toHaveAttribute('target', '_blank');
+		const words = alert.element().querySelector('[data-slot="alert-description"]')!;
+		const below = words.getBoundingClientRect().bottom;
+		expect(link.element().getBoundingClientRect().top - below).toBeCloseTo(12, 0);
 		await expect.element(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('lamp');
 		expect(document.querySelector('[data-sonner-toast]')).toBeNull();
 		expect(kit.gotos).toEqual([]);
