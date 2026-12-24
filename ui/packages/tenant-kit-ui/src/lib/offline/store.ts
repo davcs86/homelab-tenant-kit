@@ -8,7 +8,14 @@ import {
 	type EntryFilter,
 	type EntryState
 } from './entries.js';
-import { assertApp, classify, done, OfflineError, request } from './errors.js';
+import {
+	assertApp,
+	classify,
+	done,
+	OfflineError,
+	request,
+	type OfflineErrorReason
+} from './errors.js';
 import { persistOnce } from './identity.js';
 import { notifyChanged } from './lock.js';
 
@@ -90,7 +97,11 @@ function createStores(db: IDBDatabase, tx: IDBTransaction, collections: Collecti
 	}
 }
 
-function openDatabase(o: OpenOptions): Promise<IDBDatabase> {
+/** Opens the database; another tab that closes it later is told to `onClosed`. */
+function openDatabase(
+	o: OpenOptions,
+	onClosed: (reason: OfflineErrorReason) => void
+): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
 		let open: IDBOpenDBRequest;
 		let settled = false;
@@ -113,14 +124,21 @@ function openDatabase(o: OpenOptions): Promise<IDBDatabase> {
 		open.onsuccess = () => {
 			// A blocked open already told the caller it failed: nobody would close this connection.
 			if (settled) return open.result.close();
-			// A newer tab upgrading the schema must not wait on this one.
-			open.result.onversionchange = () => open.result.close();
+			// A newer tab upgrading the schema, or a sign-out that deletes the database, must not wait on this one.
+			open.result.onversionchange = (event) => {
+				onClosed(event.newVersion === null ? 'signed_out' : 'updated');
+				open.result.close();
+			};
 			resolve(open.result);
 		};
 		open.onerror = () => reject(classify(open.error));
 		open.onblocked = () => {
 			settled = true;
-			reject(new OfflineError('storage_unavailable', 'the database is blocked by another tab'));
+			reject(
+				new OfflineError('storage_unavailable', 'the database is blocked by another tab', {
+					reason: 'blocked'
+				})
+			);
 		};
 	});
 }
@@ -132,7 +150,8 @@ function openDatabase(o: OpenOptions): Promise<IDBDatabase> {
 export async function openStore(o: OpenOptions): Promise<Store> {
 	if (OUTBOX_STORE in o.collections)
 		throw new OfflineError('schema', `${OUTBOX_STORE} is reserved for the outbox`);
-	const db = await openDatabase(o);
+	let closed: OfflineErrorReason | undefined;
+	const db = await openDatabase(o, (reason) => (closed = reason));
 	const declared = new Set(Object.keys(o.collections));
 	const known = (name: string) => {
 		if (!declared.has(name)) throw new OfflineError('schema', `unknown collection ${name}`);
@@ -143,7 +162,11 @@ export async function openStore(o: OpenOptions): Promise<Store> {
 		try {
 			return await fn();
 		} catch (e) {
-			throw classify(e);
+			const error = classify(e);
+			// A closed connection says only that it is closed.
+			if (closed && error instanceof OfflineError && error.code === 'storage_unavailable')
+				throw new OfflineError(error.code, error.message, { cause: e, reason: closed });
+			throw error;
 		}
 	};
 

@@ -10,8 +10,8 @@ test('with the directory down, sign-in says it is unavailable, not that the pass
 	await page.getByLabel('Username').fill(who.username);
 	await page.getByLabel('Password').fill(who.password);
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-	await expect(page.getByText('Sign-in is unavailable right now, try again later')).toBeVisible();
-	await expect(page.getByText('The username or password is not right')).toHaveCount(0);
+	await expect(page.getByText('Something went wrong on our side. Try again in a moment.')).toBeVisible();
+	await expect(page.getByText('Incorrect username or password')).toHaveCount(0);
 	await expect(page).toHaveURL('/login');
 	expect((await page.context().cookies()).map((c) => c.name)).not.toContain(sessionCookie);
 	expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

@@ -67,7 +67,8 @@
 			data-slot="sheet-close"
 			class={cn(
 				buttonVariants({ variant: 'ghost', size: 'icon' }),
-				'absolute top-2 right-2 text-foreground'
+				'absolute right-2 text-foreground',
+				side === 'bottom' ? 'top-7' : 'top-4'
 			)}
 		>
 			<XIcon aria-hidden="true" />

@@ -4,12 +4,14 @@
 		Alert,
 		Button,
 		Field,
+		FormActions,
 		FormCancel,
 		FormErrorSummary,
 		FormFrame,
 		Input,
 		PageHeader
 	} from '@hom3lab/tenant-kit-ui';
+	import { OfflineError } from '@hom3lab/tenant-kit-ui/offline';
 	import { appName } from '../../../../lib/app.js';
 	import {
 		[[.Service]],
@@ -27,7 +29,7 @@
 	let title = $state('');
 	let titleError = $state<string>();
 	let saved = $state(false);
-	let failed = $state(false);
+	let failed = $state<'too_large' | 'lost'>();
 	let busy = $state(false);
 
 	/** 128 random bits, base64url: the form CreateItem's id takes. */
@@ -43,7 +45,7 @@
 		event.preventDefault();
 		if (busy) return;
 		saved = false;
-		failed = false;
+		failed = undefined;
 		const value = title.trim();
 		titleError = value === '' ? 'Enter a title' : undefined;
 		if (titleError) return;
@@ -61,8 +63,9 @@
 			});
 			title = '';
 			saved = true;
-		} catch {
-			failed = true;
+		} catch (e) {
+			// The layout says why the device's storage stopped; only the page can say that an entry is too large.
+			failed = e instanceof OfflineError && e.code === 'too_large' ? 'too_large' : 'lost';
 		} finally {
 			busy = false;
 		}
@@ -74,10 +77,7 @@
 		<PageHeader title="Add item" back={{ href: '/items', label: 'Items' }} />
 	{/snippet}
 	<form class="flex flex-col gap-3.5" novalidate onsubmit={submit}>
-		<FormErrorSummary
-			title="Check the fields with a message."
-			errors={titleError ? [{ field: 'title', message: titleError }] : []}
-		/>
+		<FormErrorSummary errors={titleError ? [{ field: 'title', message: titleError }] : []} />
 		{#if saved}
 			<Alert.Root>
 				<Alert.Description>
@@ -86,9 +86,10 @@
 			</Alert.Root>
 		{:else if failed}
 			<Alert.Root variant="destructive">
-				<Alert.Description>
-					Couldn't save. This device's storage is not available to this app.
-				</Alert.Description>
+				<Alert.Title>Couldn't save.</Alert.Title>
+				{#if failed === 'too_large'}
+					<Alert.Description>This is too long to send. Shorten it, then try again.</Alert.Description>
+				{/if}
 			</Alert.Root>
 		{/if}
 		<Field label="Title" id="title" error={titleError}>
@@ -96,9 +97,9 @@
 				<Input {...control} bind:value={title} name="title" autocomplete="off" maxlength={200} />
 			{/snippet}
 		</Field>
-		<div class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2">
+		<FormActions>
 			<Button type="submit" size="lg" disabled={busy}>Add item</Button>
 			<FormCancel href="/items" />
-		</div>
+		</FormActions>
 	</form>
 </FormFrame>

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { Toaster } from '../src/lib/index.js';
 import AccessTokensScreen from '../src/lib/screens/AccessTokensScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
 import { renderInMain } from './render.js';
@@ -9,11 +11,48 @@ const tokens = [
 ];
 const scopes = ['report:read', 'report:write'];
 const DAY = 24 * 60 * 60;
+const token = (name: string) =>
+	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 describe('AccessTokensScreen', () => {
+	for (const width of [360, 390, 1280]) {
+		it(`a token is a row with Revoke in view, in one card, at ${width} px (KIT-02)`, async () => {
+			await page.viewport(width, 800);
+			try {
+				const screen = await renderInMain(AccessTokensScreen, {
+					tokens: [
+						...tokens,
+						{ ...tokens[0], id: 't2', name: 'a-token-with-a-long-name-of-its-own', scopes }
+					],
+					scopes,
+					onCreate: () => {},
+					onRevoke: () => {},
+					onDismissCreated: () => {}
+				});
+				const list = screen.getByRole('list', { name: 'Access tokens' });
+				expect(list.element().closest('[data-slot="page-main"]')).not.toBeNull();
+				const card = list.element().getBoundingClientRect();
+				const rows = list.getByRole('listitem').elements();
+				expect(rows).toHaveLength(2);
+				for (const row of rows) {
+					const revoke = row.querySelector('button')!.getBoundingClientRect();
+					const text = row.querySelector('[data-slot="row-list-text"]')!.getBoundingClientRect();
+					expect(revoke.height).toBe(48);
+					expect(revoke.right).toBeLessThanOrEqual(card.right);
+					// At the end of the row, beside the text.
+					expect(revoke.left).toBeGreaterThanOrEqual(text.right);
+					expect(revoke.top).toBeLessThan(text.bottom);
+				}
+				expect(document.documentElement.scrollWidth).toBe(width);
+			} finally {
+				await page.viewport(414, 896);
+			}
+		});
+	}
+
 	it('renders the tokens from props and passes axe', async () => {
 		const screen = await renderInMain(AccessTokensScreen, {
-			tokens,
+			tokens: [{ ...tokens[0], scopes }],
 			scopes,
 			onCreate: () => {},
 			onRevoke: () => {},
@@ -22,10 +61,11 @@ describe('AccessTokensScreen', () => {
 		await expect
 			.element(screen.getByRole('heading', { level: 1, name: 'Access tokens' }))
 			.toBeVisible();
-		const row = screen.getByRole('row', { name: /ci/ });
-		await expect.element(row.getByRole('listitem')).toHaveTextContent('report:read');
+		const row = screen.getByRole('listitem').filter({ hasText: 'ci' });
+		await expect.element(row.getByText('report:read, report:write')).toBeVisible();
+		await expect.element(row.getByText('Expires Jan 31, 2027')).toBeVisible();
 		await expect
-			.element(row.getByText('Jan 31, 2027'))
+			.element(row.getByText('Jan 31, 2027', { exact: true }))
 			.toHaveAttribute('datetime', '2027-01-31T00:00:00Z');
 		await expectNoAxeViolations();
 	});
@@ -84,8 +124,16 @@ describe('AccessTokensScreen', () => {
 		await expect.element(screen.getByLabelText('New token')).toHaveValue('tok-secret-value');
 		await expect.element(screen.getByText(/not shown again/)).toBeVisible();
 		await expectNoAxeViolations();
+		const fill = (name: string) =>
+			getComputedStyle(screen.getByRole('button', { name }).element()).backgroundColor;
+		// Copy is the filled button until it was used, then Done is (KIT-39).
+		const [filled, plain] = [fill('Copy the token'), fill('Done')];
+		expect(filled).toBe(token('--primary'));
+		expect(plain).not.toBe(filled);
 		await screen.getByRole('button', { name: 'Copy the token' }).click();
 		expect(writeText).toHaveBeenCalledExactlyOnceWith('tok-secret-value');
+		await expect.poll(() => fill('Done')).toBe(filled);
+		expect(fill('Copy the token')).not.toBe(filled);
 		await expect.element(screen.getByText('Copied')).toBeVisible();
 		expect(localStorage.length).toBe(0);
 		expect(sessionStorage.length).toBe(0);
@@ -112,6 +160,9 @@ describe('AccessTokensScreen', () => {
 			.toBeVisible();
 		const input = screen.getByLabelText('New token').element() as HTMLInputElement;
 		await expect.element(input).toHaveFocus();
+		expect(
+			getComputedStyle(screen.getByRole('button', { name: 'Done' }).element()).backgroundColor
+		).toBe(token('--primary'));
 		expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe('tok-secret-value');
 	});
 
@@ -182,18 +233,27 @@ describe('AccessTokensScreen', () => {
 		await expect.element(screen.getByRole('checkbox', { name: 'report:write' })).not.toBeChecked();
 	});
 
-	it('a failed revoke keeps the dialog open with the error; success closes it', async () => {
+	it('a failed revoke keeps the dialog open with the error; success closes it with a toast (KIT-34)', async () => {
+		await render(Toaster);
+		const onRevoke = vi.fn();
 		const screen = await renderInMain(AccessTokensScreen, {
 			tokens,
 			scopes,
 			onCreate: () => {},
-			onRevoke: () => {},
+			onRevoke,
 			onDismissCreated: () => {}
 		});
 		await screen.getByRole('button', { name: 'Revoke ci' }).click();
 		const dialog = screen.getByRole('alertdialog', { name: 'Revoke ci?' });
-		await dialog.getByRole('button', { name: 'Revoke' }).click();
-		await screen.rerender({ revokeError: 'The token could not be revoked.' });
+		const confirm = dialog.getByRole('button', { name: 'Revoke' });
+		await confirm.click();
+		// While it is revoked the button keeps the focus, and takes no second press.
+		await screen.rerender({ busy: true });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		await expect.element(confirm).toHaveFocus();
+		await userEvent.keyboard('{Enter}');
+		expect(onRevoke).toHaveBeenCalledOnce();
+		await screen.rerender({ busy: false, revokeError: 'The token could not be revoked.' });
 		await expect.element(dialog).toBeVisible();
 		await expect
 			.element(dialog.getByRole('alert'))
@@ -201,6 +261,20 @@ describe('AccessTokensScreen', () => {
 		await expectNoAxeViolations();
 		await screen.rerender({ revokeError: undefined, revoked: true });
 		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(page.getByText('ci revoked')).toBeVisible();
+	});
+
+	it('says in the page which token was revoked without JavaScript (KIT-34)', async () => {
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens,
+			scopes,
+			revokedName: 'deploy',
+			onCreate: () => {},
+			onRevoke: () => {},
+			onDismissCreated: () => {}
+		});
+		await expect.element(screen.getByRole('status')).toHaveTextContent('deploy revoked');
+		await expectNoAxeViolations();
 	});
 
 	it('the created token stays until the user says Done', async () => {
@@ -219,8 +293,8 @@ describe('AccessTokensScreen', () => {
 	});
 });
 
-describe('AccessTokensScreen with its New token page', () => {
-	it('New token is a link that opens its page in a sheet, and the screen has no form of its own', async () => {
+describe('AccessTokensScreen with its Create token page', () => {
+	it('Create token is a link that opens its page in a sheet, and the screen has no form of its own', async () => {
 		const screen = await renderInMain(AccessTokensScreen, {
 			tokens,
 			scopes,
@@ -229,13 +303,71 @@ describe('AccessTokensScreen with its New token page', () => {
 			onRevoke: () => {},
 			onDismissCreated: () => {}
 		});
-		const link = screen.getByRole('link', { name: 'New token' });
+		const link = screen.getByRole('link', { name: 'Create token' });
 		await expect.element(link).toHaveAttribute('href', '/account/tokens/new');
-		await expect.element(link).toHaveAttribute('data-drawer', 'New access token');
+		await expect.element(link).toHaveAttribute('data-drawer', 'Create token');
 		expect(link.element().getBoundingClientRect().height).toBe(48);
 		expect(screen.getByRole('button', { name: 'Create token' }).elements()).toHaveLength(0);
 		expect(screen.getByRole('group', { name: 'Scopes' }).elements()).toHaveLength(0);
 		await expectNoAxeViolations();
+	});
+
+	it('with no token, an empty state says what one is and holds the one Create token (KIT-18)', async () => {
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens: [],
+			scopes,
+			newTokenHref: '/account/tokens/new',
+			onCreate: () => {},
+			onRevoke: () => {},
+			onDismissCreated: () => {}
+		});
+		await expect.element(screen.getByText('No access tokens yet')).toBeVisible();
+		await expect
+			.element(
+				screen.getByText(
+					'A token lets a script or another app sign in as you, with only the access you choose.'
+				)
+			)
+			.toBeVisible();
+		const link = screen.getByRole('link', { name: 'Create token' });
+		expect(link.elements()).toHaveLength(1);
+		expect(link.element().closest('[data-slot="empty-state"]')).not.toBeNull();
+		await expect.element(link).toHaveAttribute('href', '/account/tokens/new');
+		await expect.element(screen.getByRole('table')).not.toBeInTheDocument();
+		await expectNoAxeViolations();
+	});
+
+	it('without a scope to give there is no Create token, and the empty state says why (KIT-08)', async () => {
+		const screen = await renderInMain(AccessTokensScreen, {
+			tokens: [],
+			scopes: [],
+			canCreate: false,
+			newTokenHref: '/account/tokens/new',
+			onCreate: () => {},
+			onRevoke: () => {},
+			onDismissCreated: () => {}
+		});
+		await expect.element(screen.getByText('No access tokens', { exact: true })).toBeVisible();
+		await expect
+			.element(
+				screen.getByText(
+					'Your roles give no access that a token could carry. Ask an administrator for a role.'
+				)
+			)
+			.toBeVisible();
+		const none = async () => {
+			for (const role of ['link', 'button'] as const) {
+				await expect
+					.element(screen.getByRole(role, { name: 'Create token' }))
+					.not.toBeInTheDocument();
+			}
+		};
+		await none();
+		await expectNoAxeViolations();
+		// The tokens of an earlier role can still be revoked; and without its page the screen has no form either.
+		await screen.rerender({ tokens, newTokenHref: undefined });
+		await none();
+		await expect.element(screen.getByRole('button', { name: 'Revoke ci' })).toBeVisible();
 	});
 });
 

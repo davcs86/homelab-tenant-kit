@@ -12,8 +12,8 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-37](../../README.md#kit-37) One thing has several names | open |
-| minor | [KIT-48](../../README.md#kit-48) Blank fields are refused by the browser's bubble, not by the page | open |
+| minor | [KIT-37](../../README.md#kit-37) One thing has several names | fixed |
+| minor | [KIT-48](../../README.md#kit-48) Blank fields are refused by the browser's bubble, not by the page | fixed |
 
 ## Screenshots
 

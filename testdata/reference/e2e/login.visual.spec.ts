@@ -10,7 +10,7 @@ test('login', async ({ page, capture }, info) => {
 
 	const [a, b] = createHash('sha256').update(`login: ${info.project.name}`).digest();
 	await page.setExtraHTTPHeaders({ 'x-forwarded-for': `198.18.${a}.${b}` });
-	const refused = page.getByText('The username or password is not right');
+	const refused = page.getByText('Incorrect username or password');
 	const tooMany = page.getByText(/too many/i);
 	// The API refuses a sixth failed sign-in of one username within a minute; with only this page selected the six
 	// projects come that quickly, so the test waits the minute out once.

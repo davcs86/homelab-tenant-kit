@@ -1,18 +1,28 @@
 <script lang="ts" module>
+	import type { SaveFailure } from '../patterns/save-failure.js';
+
 	export type UsersScreenProps = {
 		/** `sso`: the user signs in with single sign-on, so Unlink and Change single sign-on are offered. */
 		users: { id: string; username: string; roles: string[]; disabled: boolean; sso?: boolean }[];
 		/** Every role a user can be given. */
 		roles: string[];
-		/** Each error shows with its action: create and reset in their sheets, assign and revoke in the roles sheet. */
+		/**
+		 * Each error shows with its action: create and reset in their sheets, assign and revoke in the roles sheet. What
+		 * `saveFailure` returned is shown with the step it offers.
+		 */
 		createError?: string;
-		disableError?: string;
-		enableError?: string;
-		assignError?: string;
-		revokeError?: string;
+		disableError?: string | SaveFailure;
+		enableError?: string | SaveFailure;
+		assignError?: string | SaveFailure;
+		revokeError?: string | SaveFailure;
 		resetPasswordError?: string;
 		/** The last disable or role revocation was refused: no enabled user would be left to manage users. */
 		lockedOut?: boolean;
+		/**
+		 * The user whose change disableError, enableError or lockedOut refused: it is said in that row, which opens and
+		 * comes into view. Without it, it is said above the list.
+		 */
+		refusedId?: string;
 		busy?: boolean;
 		/** Set false when a create starts and true when it succeeds; true closes and clears the form. */
 		created?: boolean;
@@ -23,8 +33,12 @@
 		/** Set false when a reset starts and true when it succeeds; true closes and clears the form. */
 		passwordReset?: boolean;
 		onCreate: (user: { username: string; password: string; roles: string[] }) => void;
-		onDisable: (id: string) => void;
-		onEnable: (id: string) => void;
+		/**
+		 * Disable and Enable. Each may return a promise of whether the change is stored: the toast then follows the answer
+		 * at once, and not the changed `users`.
+		 */
+		onDisable: (id: string) => unknown;
+		onEnable: (id: string) => unknown;
 		onAssign: (grant: { id: string; role: string }) => void;
 		onRevoke: (grant: { id: string; role: string }) => void;
 		onResetPassword: (reset: { id: string; password: string }) => void;
@@ -46,13 +60,15 @@
 		 */
 		onUnlink?: (id: string) => void;
 		/** Shown in the unlink dialog, or with confirmUnlink. */
-		unlinkError?: string;
+		unlinkError?: string | SaveFailure;
 		/** Set false when an unlink starts and true when it succeeds; true closes the dialog with a toast. */
 		unlinked?: boolean;
 		/** The user whose unlink awaits confirmation without JavaScript. */
 		confirmUnlink?: { id: string; username: string };
 		/** The user whose unlink went through without JavaScript: said on the page, as the toast says it. */
 		unlinkedUsername?: string;
+		/** What was saved on a page of its own (Add user, Reset password) without JavaScript: said on the page. */
+		savedMessage?: string;
 		/**
 		 * Each user's Change single sign-on page, offered for each user with `sso`: a link that opens it in a FormSheet
 		 * (`data-drawer`), and the page itself without JavaScript.
@@ -69,13 +85,21 @@
 	import { Button } from '../components/button/index.js';
 	import * as Card from '../components/card/index.js';
 	import { Checkbox } from '../components/checkbox/index.js';
+	import * as Collapsible from '../components/collapsible/index.js';
+	import { EmptyState } from '../components/empty-state/index.js';
 	import { Field } from '../components/field/index.js';
+	import { Fieldset } from '../components/fieldset/index.js';
+	import { FormActions } from '../components/form-actions/index.js';
 	import { Input } from '../components/input/index.js';
+	import * as Page from '../components/page/index.js';
 	import { PageHeader } from '../components/page-header/index.js';
+	import * as RowList from '../components/row-list/index.js';
+	import RowListText from '../components/row-list/row-list-text.svelte';
 	import * as Sheet from '../components/sheet/index.js';
 	import { Spinner } from '../components/spinner/index.js';
-	import * as Table from '../components/table/index.js';
 	import { toast } from '../components/toaster/toast.js';
+	import FailureAlert from '../patterns/FailureAlert.svelte';
+	import { SENTENCES } from '../sentences.js';
 
 	type User = UsersScreenProps['users'][number];
 
@@ -89,6 +113,7 @@
 		revokeError,
 		resetPasswordError,
 		lockedOut = false,
+		refusedId,
 		busy = false,
 		created = false,
 		localAccounts = true,
@@ -109,10 +134,10 @@
 		unlinked = false,
 		confirmUnlink,
 		unlinkedUsername,
+		savedMessage,
 		relinkHref
 	}: UsersScreenProps = $props();
 
-	const MISMATCH = 'The two passwords do not match.';
 	const LOCKED_OUT =
 		'That change would leave no one able to manage users. Give another user that permission first.';
 
@@ -181,25 +206,50 @@
 		onResetPassword({ id: resetFor.id, password: resetPassword });
 	}
 
+	// Whether the last change was made in the Roles sheet or the unlink dialog: a lock-out is said there, and not again
+	// in the row behind it.
+	let fromSheet = $state(false);
+
 	// The users prop is the only source of truth: the click is cancelled, so a box shows a role only once the app
 	// confirms it, and the change is reported.
 	function toggleRole(event: MouseEvent, user: User, role: string) {
 		event.preventDefault();
 		if (busy) return;
+		fromSheet = true;
 		(user.roles.includes(role) ? onRevoke : onAssign)({ id: user.id, role });
 	}
 
-	// Disable and Enable are direct (P2): no confirm; once the users prop shows the change, a toast says so with
-	// Undo, which makes the opposite change. An undo's own toast offers no further Undo.
-	let pending = $state<{ id: string; disabled: boolean; undo: boolean } | null>(null);
+	// Disable and Enable are direct (P2): no confirm; once the callback says the change is stored, or else the users
+	// prop shows it, a toast says so with Undo, the opposite change. An undo's own toast offers no further Undo.
+	type Change = { id: string; disabled: boolean; undo: boolean };
+	let pending = $state.raw<Change | null>(null);
+	let asked: Change | null = null;
 
-	function setDisabled(user: User, disabled: boolean, undo = false) {
-		pending = { id: user.id, disabled, undo };
-		(disabled ? onDisable : onEnable)(user.id);
+	async function setDisabled(user: User, disabled: boolean, undo = false) {
+		fromSheet = false;
+		const change = (asked = { id: user.id, disabled, undo });
+		const stored = await (disabled ? onDisable : onEnable)(user.id);
+		if (stored === true) toggledToast(user, disabled, undo);
+		// Only now: the list from before the change can already show what an Undo asks for.
+		else if (stored !== false && asked === change) pending = change;
+	}
+
+	function toggledToast(user: User, disabled: boolean, undo: boolean) {
+		if (undo) {
+			toast(said(user.username, disabled));
+			return;
+		}
+		// A leaving toast still takes a tap.
+		let undone = false;
+		const onClick = () => {
+			if (!undone) void setDisabled(user, !disabled, true);
+			undone = true;
+		};
+		toast(said(user.username, disabled), { action: { label: 'Undo', onClick } });
 	}
 
 	const said = (username: string, disabled: boolean) =>
-		`${username} ${disabled ? 'disabled' : 'enabled'}.`;
+		`${username} ${disabled ? 'disabled' : 'enabled'}`;
 
 	$effect(() => {
 		if (!pending) return;
@@ -207,17 +257,12 @@
 		const user = users.find((u) => u.id === p.id);
 		if (!user || user.disabled !== p.disabled) return;
 		pending = null;
-		toast.dismiss();
-		if (p.undo) toast(said(user.username, p.disabled));
-		else
-			toast(said(user.username, p.disabled), {
-				action: { label: 'Undo', onClick: () => setDisabled(user, !p.disabled, true) }
-			});
+		toggledToast(user, p.disabled, p.undo);
 	});
 
 	// A refused change makes no toast.
 	$effect(() => {
-		if (lockedOut || disableError || enableError) pending = null;
+		if (lockedOut || disableError || enableError) asked = pending = null;
 	});
 
 	const toggledUser = $derived(toggled ? users.find((u) => u.id === toggled.id) : undefined);
@@ -234,11 +279,17 @@
 	const UNLINK_CONSEQUENCE =
 		'They are signed out and can no longer sign in with single sign-on. If it was their only single sign-on or directory sign-in, they also lose their roles.';
 	const unlinkTitle = (username: string) => `Unlink single sign-on for ${username}?`;
-	const unlinkSaid = (username: string) => `Single sign-on unlinked for ${username}.`;
+	const unlinkSaid = (username: string) => `Single sign-on unlinked for ${username}`;
 
 	function askUnlink(event: SubmitEvent, user: User) {
 		event.preventDefault();
 		if (!busy) unlinking = user;
+	}
+
+	function unlink(user: User) {
+		if (busy) return;
+		fromSheet = true;
+		onUnlink?.(user.id);
 	}
 
 	// Only unlinked becoming true closes the dialog: it stays true until the next unlink starts.
@@ -248,20 +299,43 @@
 			if (!unlinking) return;
 			const username = unlinking.username;
 			unlinking = null;
-			toast.dismiss();
 			toast(unlinkSaid(username));
 		});
+	});
+
+	const refusals = $derived([
+		disableError,
+		enableError,
+		lockedOut && !fromSheet && rolesFor === null && unlinking === null ? LOCKED_OUT : undefined
+	]);
+	const refusedRow = $derived(
+		refusals.some(Boolean) ? users.find((u) => u.id === refusedId)?.id : undefined
+	);
+	// Which rows are open, kept over a new list. Not reactive: a row's own element is what opens and closes it.
+	const opened: Record<string, boolean> = {};
+	untrack(() => refusedRow && (opened[refusedRow] = true));
+	let refusal = $state<HTMLElement | null>(null);
+
+	$effect(() => {
+		const row = refusal?.closest('details');
+		if (!row) return;
+		row.open = true;
+		row.scrollIntoView({ block: 'nearest' });
 	});
 
 	const uid = $props.id();
 	const confirmUnlinkTitle = `${uid}-confirm-unlink`;
 </script>
 
-{#snippet errorAlert(messages: (string | undefined)[])}
-	{#each messages.filter(Boolean) as message (message)}
-		<Alert.Root variant="destructive">
-			<Alert.Description>{message}</Alert.Description>
-		</Alert.Root>
+{#snippet errorAlert(messages: (string | SaveFailure | undefined)[])}
+	{#each messages.filter((m) => m) as message (message)}
+		{#if typeof message === 'object'}
+			<FailureAlert failure={message} />
+		{:else}
+			<Alert.Root variant="destructive">
+				<Alert.Description>{message}</Alert.Description>
+			</Alert.Root>
+		{/if}
 	{/each}
 {/snippet}
 
@@ -273,23 +347,93 @@
 		onsubmit={(e) => direct(e, user, disabled)}
 	>
 		<input type="hidden" name="id" value={user.id} />
-		<Button type="submit" variant="outline" size="sm" disabled={busy} aria-label={name}>
+		<Button type="submit" variant="outline" size="sm" aria-disabled={busy} aria-label={name}>
 			{label}
 		</Button>
 	</form>
 {/snippet}
 
-<section class="flex flex-col gap-4" aria-busy={busy}>
+{#snippet userActions(user: User)}
+	{#if localAccounts}
+		<Button
+			variant="outline"
+			size="sm"
+			aria-disabled={busy}
+			aria-label="Edit roles for {user.username}"
+			aria-haspopup="dialog"
+			onclick={() => busy || (rolesForId = user.id)}
+		>
+			Roles
+		</Button>
+		{#if resetPasswordHref}
+			<Button
+				variant="outline"
+				size="sm"
+				href={resetPasswordHref(user.id)}
+				data-drawer="Reset password for {user.username}"
+				disabled={busy}
+				aria-label="Reset password for {user.username}"
+			>
+				Reset password
+			</Button>
+		{:else}
+			<Button
+				variant="outline"
+				size="sm"
+				aria-disabled={busy}
+				aria-label="Reset password for {user.username}"
+				onclick={() => busy || openReset(user)}
+			>
+				Reset password
+			</Button>
+		{/if}
+	{/if}
+	{#if user.sso && relinkHref}
+		<Button
+			variant="outline"
+			size="sm"
+			href={relinkHref(user.id)}
+			data-drawer="Change single sign-on for {user.username}"
+			disabled={busy}
+			aria-label="Change single sign-on for {user.username}"
+		>
+			Change single sign-on
+		</Button>
+	{/if}
+	{#if user.sso && onUnlink}
+		<form method="POST" action={unlinkAction} class="contents" onsubmit={(e) => askUnlink(e, user)}>
+			<input type="hidden" name="id" value={user.id} />
+			<input type="hidden" name="username" value={user.username} />
+			<Button
+				type="submit"
+				variant="outline"
+				size="sm"
+				aria-disabled={busy}
+				aria-label="Unlink single sign-on for {user.username}"
+				aria-haspopup="dialog"
+			>
+				Unlink single sign-on
+			</Button>
+		</form>
+	{/if}
+	<!-- One button whichever it says, so the focus stays on it. -->
+	{@const label = user.disabled ? 'Enable' : 'Disable'}
+	{@render toggleForm(user, !user.disabled, label, `${label} ${user.username}`)}
+{/snippet}
+
+{#snippet addUser()}
+	{#if addUserHref}
+		<Button href={addUserHref} data-drawer="Add user" disabled={busy}>Add user</Button>
+	{:else}
+		<Button aria-disabled={busy} onclick={() => busy || openCreate()}>Add user</Button>
+	{/if}
+{/snippet}
+
+<Page.Root aria-busy={busy}>
 	<PageHeader title="Users" description={localAccounts ? undefined : directoryNote}>
 		{#snippet actions()}
 			{#if busy}<Spinner label="Working" />{/if}
-			{#if localAccounts}
-				{#if addUserHref}
-					<Button href={addUserHref} data-drawer="Add user" disabled={busy}>Add user</Button>
-				{:else}
-					<Button disabled={busy} onclick={openCreate}>Add user</Button>
-				{/if}
-			{/if}
+			{#if localAccounts && users.length > 0}{@render addUser()}{/if}
 		{/snippet}
 	</PageHeader>
 	{#if toggled && toggledUser && toggledUser.disabled === toggled.disabled}
@@ -305,144 +449,75 @@
 			<Alert.Description>{unlinkSaid(unlinkedUsername)}</Alert.Description>
 		</Alert.Root>
 	{/if}
-	{#if confirmUnlink}
-		<Card.Root class="max-w-md" role="group" aria-labelledby={confirmUnlinkTitle}>
-			<Card.Header>
-				<Card.Title id={confirmUnlinkTitle}>{unlinkTitle(confirmUnlink.username)}</Card.Title>
-				<Card.Description>{UNLINK_CONSEQUENCE}</Card.Description>
-			</Card.Header>
-			<Card.Content class="flex flex-col gap-3.5">
-				{@render errorAlert([unlinkError])}
-				<form
-					method="POST"
-					action={unlinkAction}
-					class="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-2"
-				>
-					<input type="hidden" name="id" value={confirmUnlink.id} />
-					<input type="hidden" name="username" value={confirmUnlink.username} />
-					<input type="hidden" name="confirmed" value="yes" />
-					<Button type="submit" variant="destructive">Unlink</Button>
-					<Button href="?" variant="outline">Cancel</Button>
-				</form>
-			</Card.Content>
-		</Card.Root>
+	{#if savedMessage}
+		<Alert.Root>
+			<Alert.Description>{savedMessage}</Alert.Description>
+		</Alert.Root>
 	{/if}
-	{@render errorAlert([
-		disableError,
-		enableError,
-		lockedOut && rolesFor === null && unlinking === null ? LOCKED_OUT : undefined
-	])}
-	{#if users.length === 0}
-		<p class="text-muted-foreground">No users yet.</p>
-	{:else}
-		<Table.Root label="Users">
-			<Table.Caption class="sr-only">Users</Table.Caption>
-			<Table.Header>
-				<Table.Row>
-					<Table.Head>Username</Table.Head>
-					<Table.Head>Roles</Table.Head>
-					<Table.Head>Status</Table.Head>
-					<Table.Head><span class="sr-only">Actions</span></Table.Head>
-				</Table.Row>
-			</Table.Header>
-			<Table.Body>
+	{#if !refusedRow}{@render errorAlert(refusals)}{/if}
+	<Page.Main>
+		{#if confirmUnlink}
+			<Card.Root role="group" aria-labelledby={confirmUnlinkTitle}>
+				<Card.Header>
+					<Card.Title id={confirmUnlinkTitle}>{unlinkTitle(confirmUnlink.username)}</Card.Title>
+					<Card.Description>{UNLINK_CONSEQUENCE}</Card.Description>
+				</Card.Header>
+				<Card.Content class="flex flex-col gap-3.5">
+					{@render errorAlert([unlinkError])}
+					<form method="POST" action={unlinkAction}>
+						<input type="hidden" name="id" value={confirmUnlink.id} />
+						<input type="hidden" name="username" value={confirmUnlink.username} />
+						<input type="hidden" name="confirmed" value="yes" />
+						<FormActions>
+							<Button type="submit" variant="destructive">Unlink</Button>
+							<Button href="?" variant="outline">Cancel</Button>
+						</FormActions>
+					</form>
+				</Card.Content>
+			</Card.Root>
+		{/if}
+		{#if users.length === 0}
+			<EmptyState title="No users yet">
+				{#if localAccounts}{@render addUser()}{/if}
+			</EmptyState>
+		{:else}
+			<RowList.Root aria-label="Users">
 				{#each users as user (user.id)}
-					<Table.Row>
-						<Table.Head scope="row" class="font-medium text-foreground">{user.username}</Table.Head>
-						<Table.Cell>
-							<ul class="flex flex-wrap gap-1">
-								{#each user.roles as role (role)}
-									<li><Badge variant="secondary">{role}</Badge></li>
-								{/each}
-							</ul>
-						</Table.Cell>
-						<Table.Cell>
-							<Badge variant={user.disabled ? 'outline' : 'default'}>
-								{user.disabled ? 'Disabled' : 'Active'}
-							</Badge>
-						</Table.Cell>
-						<Table.Cell>
-							<div class="flex flex-wrap justify-end gap-1">
-								{#if localAccounts}
-									<Button
-										variant="ghost"
-										size="sm"
-										disabled={busy}
-										aria-label="Edit roles for {user.username}"
-										aria-haspopup="dialog"
-										onclick={() => (rolesForId = user.id)}
-									>
-										Roles
-									</Button>
-									{#if resetPasswordHref}
-										<Button
-											variant="ghost"
-											size="sm"
-											href={resetPasswordHref(user.id)}
-											data-drawer="Reset password for {user.username}"
-											disabled={busy}
-											aria-label="Reset password for {user.username}"
-										>
-											Reset password
-										</Button>
-									{:else}
-										<Button
-											variant="ghost"
-											size="sm"
-											disabled={busy}
-											aria-label="Reset password for {user.username}"
-											onclick={() => openReset(user)}
-										>
-											Reset password
-										</Button>
-									{/if}
+					<li>
+						<Collapsible.Root
+							row
+							class="scroll-mt-4 scroll-mb-24 md:scroll-mb-4"
+							bind:open={() => opened[user.id] ?? false, (open) => (opened[user.id] = open)}
+						>
+							<Collapsible.Trigger>
+								<span class="flex flex-wrap items-center gap-2">
+									<RowListText title={user.username}>
+										{#snippet detail()}
+											<span>{user.roles.join(', ') || 'No roles'}</span>
+											{#if user.sso}<span>Single sign-on</span>{/if}
+										{/snippet}
+									</RowListText>
+									{#if user.disabled}<Badge variant="outline">Disabled</Badge>{/if}
+								</span>
+							</Collapsible.Trigger>
+							<Collapsible.Content class="flex flex-col gap-3">
+								{#if refusedRow === user.id}
+									<div bind:this={refusal}>{@render errorAlert(refusals)}</div>
 								{/if}
-								{#if user.sso && relinkHref}
-									<Button
-										variant="ghost"
-										size="sm"
-										href={relinkHref(user.id)}
-										data-drawer="Change single sign-on for {user.username}"
-										disabled={busy}
-										aria-label="Change single sign-on for {user.username}"
-									>
-										Change single sign-on
-									</Button>
-								{/if}
-								{#if user.sso && onUnlink}
-									<form
-										method="POST"
-										action={unlinkAction}
-										class="contents"
-										onsubmit={(e) => askUnlink(e, user)}
-									>
-										<input type="hidden" name="id" value={user.id} />
-										<input type="hidden" name="username" value={user.username} />
-										<Button
-											type="submit"
-											variant="outline"
-											size="sm"
-											disabled={busy}
-											aria-label="Unlink single sign-on for {user.username}"
-											aria-haspopup="dialog"
-										>
-											Unlink single sign-on
-										</Button>
-									</form>
-								{/if}
-								{#if user.disabled}
-									{@render toggleForm(user, false, 'Enable', `Enable ${user.username}`)}
-								{:else}
-									{@render toggleForm(user, true, 'Disable', `Disable ${user.username}`)}
-								{/if}
-							</div>
-						</Table.Cell>
-					</Table.Row>
+								<!-- At 200 % text a label wraps in its button. -->
+								<div
+									class="flex flex-wrap gap-2 [&_[data-slot=button]]:max-w-full [&_[data-slot=button]]:whitespace-normal"
+								>
+									{@render userActions(user)}
+								</div>
+							</Collapsible.Content>
+						</Collapsible.Root>
+					</li>
 				{/each}
-			</Table.Body>
-		</Table.Root>
-	{/if}
-</section>
+			</RowList.Root>
+		{/if}
+	</Page.Main>
+</Page.Root>
 
 <Sheet.Root bind:open={creating}>
 	<Sheet.Content>
@@ -477,7 +552,10 @@
 					/>
 				{/snippet}
 			</Field>
-			<Field label="Repeat the password" error={newMismatch ? MISMATCH : undefined}>
+			<Field
+				label="Repeat the password"
+				error={newMismatch ? SENTENCES.passwordsDiffer : undefined}
+			>
 				{#snippet children(control)}
 					<Input
 						{...control}
@@ -489,10 +567,7 @@
 					/>
 				{/snippet}
 			</Field>
-			<fieldset class="flex flex-col">
-				<legend class="pb-1 text-(length:--font-size-secondary-sm) font-(--control-weight)">
-					Roles
-				</legend>
+			<Fieldset legend="Roles">
 				{#each roles as role (role)}
 					<Checkbox
 						name="roles"
@@ -506,9 +581,9 @@
 						{role}
 					</Checkbox>
 				{/each}
-			</fieldset>
+			</Fieldset>
 			<Sheet.Footer>
-				<Button type="submit" size="lg" disabled={busy}>Create user</Button>
+				<Button type="submit" size="lg" aria-busy={busy} aria-disabled={busy}>Add user</Button>
 				<Sheet.Close>
 					{#snippet child({ props })}
 						<Button variant="outline" size="lg" {...props}>Cancel</Button>
@@ -538,7 +613,7 @@
 				{#each roles as role (role)}
 					<Checkbox
 						checked={user.roles.includes(role)}
-						disabled={busy}
+						aria-disabled={busy}
 						onclick={(e) => toggleRole(e, user, role)}
 					>
 						{role}
@@ -584,7 +659,10 @@
 						/>
 					{/snippet}
 				</Field>
-				<Field label="Repeat the new password" error={resetMismatch ? MISMATCH : undefined}>
+				<Field
+					label="Repeat the new password"
+					error={resetMismatch ? SENTENCES.passwordsDiffer : undefined}
+				>
 					{#snippet children(control)}
 						<Input
 							{...control}
@@ -597,7 +675,9 @@
 					{/snippet}
 				</Field>
 				<Sheet.Footer>
-					<Button type="submit" size="lg" disabled={busy}>Reset password</Button>
+					<Button type="submit" size="lg" aria-busy={busy} aria-disabled={busy}>
+						Reset password
+					</Button>
 					<Sheet.Close>
 						{#snippet child({ props })}
 							<Button variant="outline" size="lg" {...props}>Cancel</Button>
@@ -624,10 +704,15 @@
 			</AlertDialog.Header>
 			{@render errorAlert([unlinkError, lockedOut ? LOCKED_OUT : undefined])}
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
-				<Button variant="destructive" disabled={busy} onclick={() => onUnlink?.(user.id)}>
+				<Button
+					variant="destructive"
+					aria-busy={busy}
+					aria-disabled={busy}
+					onclick={() => unlink(user)}
+				>
 					Unlink
 				</Button>
+				<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
 			</AlertDialog.Footer>
 		</AlertDialog.Content>
 	{/if}

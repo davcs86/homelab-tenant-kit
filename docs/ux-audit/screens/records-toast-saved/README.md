@@ -12,10 +12,10 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | open |
-| minor | [KIT-26](../../README.md#kit-26) The sample record list is a table of things to act on | open |
-| polish | [KIT-40](../../README.md#kit-40) Toasts end with and without a full stop, and differ in height | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| major | [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | fixed |
+| minor | [KIT-26](../../README.md#kit-26) The sample record list is a table of things to act on | fixed |
+| polish | [KIT-40](../../README.md#kit-40) Toasts end with and without a full stop, and differ in height | fixed |
 
 ## Screenshots
 

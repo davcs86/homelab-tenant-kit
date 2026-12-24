@@ -12,12 +12,12 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | open |
-| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [KIT-15](../../README.md#kit-15) Page titles sit at different heights | open |
-| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | open |
-| minor | [KIT-26](../../README.md#kit-26) The sample record list is a table of things to act on | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| major | [KIT-06](../../README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | fixed |
+| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [KIT-15](../../README.md#kit-15) Page titles sit at different heights | fixed |
+| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | fixed |
+| minor | [KIT-26](../../README.md#kit-26) The sample record list is a table of things to act on | fixed |
 
 ## Screenshots
 

@@ -53,6 +53,7 @@ them as an artefact.
     (`new`, `[id]/edit`), in memory only, with a `control` endpoint that the specs use to empty it, seed it or fail
     the next save. The shell's `DrawerHost` opens only the kit's own pages in its sheet, so the list opens its own
     sheet in `page.state.record`.
+  - `ui/src/routes/(app)/reference/account`: the kit's `AccountScreen` and `DevicesSection` from fixed props.
   - `ui/src/routes/(app)/reference/form`: a wide two-column form (DESIGN §2.1).
   - `ui/src/routes/(app)/reference/long`: a page longer than the screen, for the 200 % text check.
   - `ui/src/routes/(app)/reference/sync`: the offline components from fixed props, one section per `?section=`:
@@ -69,7 +70,9 @@ them as an artefact.
   `palette.spec.ts` (below). They are copied into the copy's `ui/` in the same way.
 - `palettes/warm/`: the palette proof's fixture: `palette.css`, `SOURCE`, and `baselines/` with its `app-name`.
 - `baselines/<project>/<page>/<NN-state>.png`: kit-owned, in git without LFS. Their total is held to 10,000,000 bytes
-  (OQ-4). The script prints the total and fails above it.
+  (OQ-4). The script prints the total and fails above it. Chromium packs its PNGs loosely: where an `--update` goes over
+  the budget, write the files again with a lossless PNG optimiser before you commit them. The comparison reads pixels, so
+  the same pixels in fewer bytes match.
 
 ## What makes a capture the same on every run
 
@@ -112,7 +115,7 @@ device (`colorScheme`); no theme cookie is set.
 |---|---|---|---|---|
 | `login` | `/login`, signed out | kit | `01-default`, `02-refused` (wrong password, username kept) | 6 |
 | `home` | `/` | the generated, tenant-owned page in the kit shell | `01-default` | 6 |
-| `account` | `/account` | kit | `01-default`, `02-saved` (password changed), `03-sso-linked` (`/account?sso=linked`, where the callback lands after a link) | 6 |
+| `account` | `/account` | kit | `01-default`, `02-saved` (password changed), `03-sso-linked` (`/reference/account`: linked to single sign-on, with three signed-in devices, from props) | 6 |
 | `tokens` | `/account/tokens` | kit | `01-list`, `02-new-token-sheet`, `03-created`, `04-revoke-confirm` | 6 |
 | `users` | `/admin/users` | kit | `01-list`, `02-add-user-sheet`, `03-refused` (a username that is taken), `04-roles-sheet`, `05-lock-out` (disabling the last administrator) | 6 |
 | `roles` | `/admin/roles` | kit | `01-default` | 6 |

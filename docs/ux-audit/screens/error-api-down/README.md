@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-03](../../README.md#kit-03) Three bare pages stand in for the error pages | open |
+| major | [KIT-03](../../README.md#kit-03) Three bare pages stand in for the error pages | fixed |
 
 ## Screenshots
 

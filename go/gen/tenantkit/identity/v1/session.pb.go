@@ -25,11 +25,13 @@ const (
 )
 
 type User struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
-	Roles         []string               `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
-	Permissions   []string               `protobuf:"bytes,4,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Username    string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	Roles       []string               `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
+	Permissions []string               `protobuf:"bytes,4,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	// The user holds an identity from the configured single sign-on provider; false where single sign-on is off.
+	SsoLinked     bool `protobuf:"varint,5,opt,name=sso_linked,json=ssoLinked,proto3" json:"sso_linked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -90,6 +92,13 @@ func (x *User) GetPermissions() []string {
 		return x.Permissions
 	}
 	return nil
+}
+
+func (x *User) GetSsoLinked() bool {
+	if x != nil {
+		return x.SsoLinked
+	}
+	return false
 }
 
 type SignInRequest struct {
@@ -892,12 +901,14 @@ var File_tenantkit_identity_v1_session_proto protoreflect.FileDescriptor
 
 const file_tenantkit_identity_v1_session_proto_rawDesc = "" +
 	"\n" +
-	"#tenantkit/identity/v1/session.proto\x12\x15tenantkit.identity.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1ftenantkit/auth/v1/options.proto\"j\n" +
+	"#tenantkit/identity/v1/session.proto\x12\x15tenantkit.identity.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1ftenantkit/auth/v1/options.proto\"\x89\x01\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x14\n" +
 	"\x05roles\x18\x03 \x03(\tR\x05roles\x12 \n" +
-	"\vpermissions\x18\x04 \x03(\tR\vpermissions\"\xd6\x01\n" +
+	"\vpermissions\x18\x04 \x03(\tR\vpermissions\x12\x1d\n" +
+	"\n" +
+	"sso_linked\x18\x05 \x01(\bR\tssoLinked\"\xd6\x01\n" +
 	"\rSignInRequest\x12&\n" +
 	"\busername\x18\x01 \x01(\tB\n" +
 	"\xbaH\a\xc8\x01\x01r\x02\x18@R\busername\x12'\n" +

@@ -63,6 +63,7 @@ const EXPORTED = [
 	'closeDrawer',
 	'savedAs',
 	'failedSave',
+	'saveFailure',
 	'DrawerHost',
 	'FormSheet',
 	'FormFrame',
@@ -70,14 +71,29 @@ const EXPORTED = [
 	'ThemeSheet',
 	'MIN_PASSWORD_LENGTH',
 	'passwordProblem',
+	'passwordProblems',
 	'SetPasswordForm',
 	'SsoSection',
 	'SsoOutcome',
 	// The design system's shell (v1.2).
 	'navModel',
+	'navIcons',
 	// Offline status and sheet.
 	'SyncStatus',
-	'SyncSheet'
+	'SyncSheet',
+	// The section of signed-in devices on Account.
+	'DevicesSection',
+	// The form parts of the UX audit.
+	'FormActions',
+	'Fieldset',
+	'NativeSelect',
+	'EmptyState',
+	'ErrorScreen',
+	'RowList',
+	'SENTENCES',
+	// A form is sent once, and an update waits for what is typed.
+	'once',
+	'holdsTyped'
 ];
 
 // The compound primitives and the parts each exposes.
@@ -94,7 +110,9 @@ const PARTS: Record<string, string[]> = {
 		'Cancel'
 	],
 	Collapsible: ['Root', 'Trigger', 'Content'],
+	Page: ['Root', 'Main', 'Aside', 'Columns'],
 	RadioGroup: ['Root', 'Item'],
+	RowList: ['Root', 'Row'],
 	Sheet: ['Root', 'Trigger', 'Close', 'Content', 'Header', 'Footer', 'Title', 'Description'],
 	Tabs: ['Root', 'List', 'Trigger', 'Content'],
 	ToggleGroup: ['Root', 'Item']
@@ -199,6 +217,7 @@ describe('package', () => {
 					'openStore',
 					'readIdentity',
 					'removeIdentity',
+					'syncRows',
 					'writeIdentity'
 				].sort()
 			);

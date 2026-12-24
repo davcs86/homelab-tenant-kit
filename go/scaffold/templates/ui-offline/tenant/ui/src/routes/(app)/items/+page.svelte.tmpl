@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, PageHeader, Table } from '@hom3lab/tenant-kit-ui';
+	import { Button, EmptyState, Page, PageHeader, RowList } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../lib/app.js';
 
 	// What the API holds. Add item is an (offline) page, rendered on the device: it opens as a page, not in a sheet.
@@ -8,24 +8,19 @@
 
 <svelte:head><title>Items · {appName}</title></svelte:head>
 
-<div class="flex max-w-180 flex-col gap-4">
-	<PageHeader title="Items">
-		{#snippet actions()}
-			<Button href="/items/new">Add item</Button>
-		{/snippet}
-	</PageHeader>
-	{#if data.items.length === 0}
-		<p class="text-muted-foreground">No items yet.</p>
-	{:else}
-		<Table.Root label="Items">
-			<Table.Header>
-				<Table.Row><Table.Head>Title</Table.Head></Table.Row>
-			</Table.Header>
-			<Table.Body>
+{#snippet add()}<Button href="/items/new">Add item</Button>{/snippet}
+
+<Page.Root>
+	<PageHeader title="Items" actions={data.items.length > 0 ? add : undefined} />
+	<Page.Main>
+		{#if data.items.length === 0}
+			<EmptyState title="No items yet">{@render add()}</EmptyState>
+		{:else}
+			<RowList.Root aria-label="Items">
 				{#each data.items as item (item.id)}
-					<Table.Row><Table.Cell>{item.title}</Table.Cell></Table.Row>
+					<RowList.Row title={item.title} />
 				{/each}
-			</Table.Body>
-		</Table.Root>
-	{/if}
-</div>
+			</RowList.Root>
+		{/if}
+	</Page.Main>
+</Page.Root>

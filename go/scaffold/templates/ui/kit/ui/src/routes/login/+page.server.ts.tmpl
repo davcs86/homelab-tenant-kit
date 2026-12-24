@@ -1,6 +1,7 @@
 [[if .HasPassword -]]
 import { fail, isHttpError, redirect } from '@sveltejs/kit';
 import { auth, safeReturnTo, sessionCookie } from '@hom3lab/tenant-kit-server';
+import { SENTENCES } from '@hom3lab/tenant-kit-ui';
 import { appName } from '../../lib/app.js';
 [[- end]]
 import { server } from '../../lib/server/api.js';
@@ -43,8 +44,7 @@ export const load: PageServerLoad = ({ url }) => {
 // What a refused sign-in through the directory tells the person, by the API's answer; 401 is a wrong password.
 const DIRECTORY_ANSWERS: Record<number, string> = {
 	403: 'This account may not sign in here: it holds no role here, or it is disabled.',
-	409: 'An account with this username already exists. Ask an administrator to link your directory account to it.',
-	503: 'Sign-in is unavailable right now, try again later'
+	409: 'An account with this username already exists. Ask an administrator to link your directory account to it.'
 };
 [[- end]]
 [[- if .HasPassword]]
@@ -60,7 +60,10 @@ export const actions: Actions = {
 		// Without JavaScript the page renders this answer: the username is kept, the password never sent back.
 		if (typeof username !== 'string' || !username || typeof password !== 'string' || !password) {
 			return fail(400, {
-				message: 'Enter your username and password',
+				errors: {
+					username: username ? undefined : 'Enter your username',
+					password: password ? undefined : 'Enter your password'
+				},
 				username: typeof username === 'string' ? username : ''
 			});
 		}
@@ -71,8 +74,10 @@ export const actions: Actions = {
 			if (!isHttpError(err)) throw err;
 			const message =
 				err.status === 401
-					? 'The username or password is not right'
-					: [[if .HasLDAP]](DIRECTORY_ANSWERS[err.status] ?? err.body.message)[[else]]err.body.message[[end]];
+					? SENTENCES.wrongCredentials
+					: err.status === 503 || err.status === 504
+						? SENTENCES.serverError
+						: [[if .HasLDAP]](DIRECTORY_ANSWERS[err.status] ?? err.body.message)[[else]]err.body.message[[end]];
 			return fail(err.status, { message, username });
 		}
 		// Only a successful sign-in replaces the browser's session; ending the old one is best effort.

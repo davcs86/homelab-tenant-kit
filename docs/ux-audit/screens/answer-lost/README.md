@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-67](../../README.md#kit-67) A save whose answer was lost is told as not saved | open |
+| major | [KIT-67](../../README.md#kit-67) A save whose answer was lost is told as not saved | fixed |
 
 ## Screenshots
 

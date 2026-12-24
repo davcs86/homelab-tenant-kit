@@ -12,8 +12,8 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| minor | [KIT-56](../../README.md#kit-56) The offline pages are bare | open |
-| minor | [KIT-60](../../README.md#kit-60) An installed app opened without a connection starts one tap away from its offline screen | open |
+| minor | [KIT-56](../../README.md#kit-56) The offline pages are bare | fixed |
+| minor | [KIT-60](../../README.md#kit-60) An installed app opened without a connection starts one tap away from its offline screen | fixed |
 
 ## Screenshots
 

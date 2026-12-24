@@ -1,14 +1,18 @@
 import { json } from '@sveltejs/kit';
-import { displayName, shortName } from '../../lib/offline/app.js';
+import * as own from '../../lib/offline/app.js';
 import type { RequestHandler } from './$types';
 
-// The web manifest (spec 2026-12-15 §2); its colours are the kit palette's light background and primary.
+const app: { displayName: string; shortName: string; startUrl?: string } = own;
+
+// The web manifest (spec 2026-12-15 §2); its colours are the kit palette's light background and primary. The fixed id
+// keeps an installed app the same one when startUrl changes.
 export const GET: RequestHandler = () =>
 	json(
 		{
-			name: displayName,
-			short_name: shortName,
-			start_url: '/',
+			id: '/',
+			name: app.displayName,
+			short_name: app.shortName,
+			start_url: app.startUrl ?? '/',
 			scope: '/',
 			display: 'standalone',
 			background_color: '#ffffff',

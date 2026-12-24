@@ -12,13 +12,13 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | open |
-| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | open |
-| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [KIT-22](../../README.md#kit-22) Add user checks one field at a time | open |
-| minor | [KIT-43](../../README.md#kit-43) A field says its rule twice when it is broken | open |
-| minor | [KIT-50](../../README.md#kit-50) Refused forms have no summary | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| minor | [KIT-12](../../README.md#kit-12) Actions change their name between the button and the form | fixed |
+| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | fixed |
+| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [KIT-22](../../README.md#kit-22) Add user checks one field at a time | fixed |
+| minor | [KIT-43](../../README.md#kit-43) A field says its rule twice when it is broken | fixed |
+| minor | [KIT-50](../../README.md#kit-50) Refused forms have no summary | fixed |
 | polish | [KIT-32](../../README.md#kit-32) Nothing says what a role allows where it is given | deferred |
 
 ## Screenshots

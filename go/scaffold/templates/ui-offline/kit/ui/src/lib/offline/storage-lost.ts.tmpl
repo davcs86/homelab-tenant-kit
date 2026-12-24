@@ -1,15 +1,24 @@
-/** Why this document's store stopped answering: another tab upgraded its schema, or the session is someone else's. */
-export type StorageLost = false | 'updated' | 'other_user';
+import type { OfflineErrorReason } from '@hom3lab/tenant-kit-ui/offline';
+
+/** Why this document's store stopped answering: the store's own reason, or the session is someone else's. */
+export type StorageLost = false | 'other_user' | OfflineErrorReason;
+
+const SENTENCES: Record<Exclude<StorageLost, false>, string> = {
+	other_user: 'Someone else is signed in on this device.',
+	updated: 'This app was updated in another tab. Reload to keep saving on this device.',
+	signed_out: 'You signed out in another tab. Reload to sign in.',
+	full: 'This phone has no room left for this app. Free some space, then reload.',
+	blocked: "This device's storage is not available to this app."
+};
 
 /** The alert's sentence for a cause; its action is Reload. */
-export const lostSentence = (cause: Exclude<StorageLost, false>): string =>
-	cause === 'other_user'
-		? 'Someone else is signed in on this device.'
-		: 'This app was updated in another tab. Reload to keep saving on this device.';
+export const lostSentence = (cause: Exclude<StorageLost, false>): string => SENTENCES[cause];
 
 /** The cause when a store refuses with storage_unavailable: refused says an upload was refused as another person's. */
-export const lostBy = (refused: boolean): Exclude<StorageLost, false> =>
-	refused ? 'other_user' : 'updated';
+export const lostBy = (
+	refused: boolean,
+	reason: OfflineErrorReason = 'blocked'
+): Exclude<StorageLost, false> => (refused ? 'other_user' : reason);
 
 /** The state once a store is open for the right person: another person's sign-in is over, an upgrade is not. */
 export const afterReopen = (was: StorageLost): StorageLost => (was === 'other_user' ? false : was);

@@ -455,11 +455,28 @@ func (s *Service) newSession(ctx context.Context, userID, issuer, label string) 
 		return nil, "", time.Time{}, errNoAccess()
 	}
 	roles = s.roles.Effective(roles)
+	linked, err := s.ssoLinked(ctx, userID)
+	if err != nil {
+		return nil, "", time.Time{}, err
+	}
 	token, expires, err := s.sessions.CreateWith(ctx, userID, issuer, session.Meta{DeviceLabel: label})
 	if err != nil {
 		return nil, "", time.Time{}, s.internal(ctx, "create session", err)
 	}
-	return &identityv1.User{Id: userID, Username: u.Username, Roles: roles, Permissions: s.roles.Permissions(roles, nil)}, token, expires, nil
+	return &identityv1.User{Id: userID, Username: u.Username, Roles: roles, Permissions: s.roles.Permissions(roles, nil),
+		SsoLinked: linked}, token, expires, nil
+}
+
+// ssoLinked reports whether the configured provider knows the user; false, reading nothing, while it signs no one in.
+func (s *Service) ssoLinked(ctx context.Context, userID string) (bool, error) {
+	if !s.oidcSignIn || s.oidc == nil {
+		return false, nil
+	}
+	linked, err := identity.LinkedTo(ctx, s.db, userID, s.oidc.Issuer)
+	if err != nil {
+		return false, s.internal(ctx, "read identities", err)
+	}
+	return linked, nil
 }
 
 func (s *Service) SignOut(ctx context.Context, req *connect.Request[identityv1.SignOutRequest]) (*connect.Response[identityv1.SignOutResponse], error) {
@@ -469,15 +486,20 @@ func (s *Service) SignOut(ctx context.Context, req *connect.Request[identityv1.S
 	return connect.NewResponse(&identityv1.SignOutResponse{}), nil
 }
 
-// WhoAmI answers from the principal, whose roles the chain read on this call, and, for a session, its expiry as this
-// call left it.
+// WhoAmI answers from the principal, whose roles the chain read on this call, with whether the provider knows them and,
+// for a session, its expiry as this call left it.
 func (s *Service) WhoAmI(ctx context.Context, _ *connect.Request[identityv1.WhoAmIRequest]) (*connect.Response[identityv1.WhoAmIResponse], error) {
 	p := principal.FromContext(ctx)
 	if p.Kind != principal.User {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
 	}
+	linked, err := s.ssoLinked(ctx, p.UserID)
+	if err != nil {
+		return nil, err
+	}
 	out := &identityv1.WhoAmIResponse{User: &identityv1.User{
 		Id: p.UserID, Username: p.Username, Roles: p.Roles, Permissions: s.roles.Permissions(p.Roles, p.Scopes),
+		SsoLinked: linked,
 	}}
 	if p.Session {
 		out.ExpiresAt, out.Sliding = timestamppb.New(p.SessionExpires), p.SessionSliding

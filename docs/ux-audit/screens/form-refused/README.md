@@ -12,13 +12,13 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [KIT-09](../../README.md#kit-09) The links of the error summary are 18 px high | open |
-| minor | [KIT-10](../../README.md#kit-10) The error summary is worded and drawn unlike the design | open |
-| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | open |
-| minor | [KIT-43](../../README.md#kit-43) A field says its rule twice when it is broken | open |
-| minor | [KIT-44](../../README.md#kit-44) The sample asks people to type a date in a code format | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| major | [KIT-09](../../README.md#kit-09) The links of the error summary are 18 px high | fixed |
+| minor | [KIT-10](../../README.md#kit-10) The error summary is worded and drawn unlike the design | fixed |
+| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | fixed |
+| minor | [KIT-43](../../README.md#kit-43) A field says its rule twice when it is broken | fixed |
+| minor | [KIT-44](../../README.md#kit-44) The sample asks people to type a date in a code format | fixed |
 
 ## Screenshots
 

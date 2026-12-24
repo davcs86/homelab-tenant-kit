@@ -12,11 +12,11 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | open |
-| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [KIT-27](../../README.md#kit-27) The sync sheet can show the path of an API method | open |
-| minor | [KIT-28](../../README.md#kit-28) Two filled buttons in the sync sheet | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | fixed |
+| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [KIT-27](../../README.md#kit-27) The sync sheet can show the path of an API method | fixed |
+| minor | [KIT-28](../../README.md#kit-28) Two filled buttons in the sync sheet | fixed |
 | minor | [KIT-47](../../README.md#kit-47) A refusal kept in the sync sheet is shown as a code | deferred |
 
 ## Screenshots

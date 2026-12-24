@@ -8,6 +8,6 @@ test('form', async ({ page, capture }) => {
 
 	await page.getByLabel('Place (optional)').fill('The north office');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByRole('alert').filter({ hasText: 'There is a problem' })).toBeVisible();
+	await expect(page.getByRole('alert').filter({ hasText: 'Check the fields with a message.' })).toBeVisible();
 	await capture('02-refused');
 });

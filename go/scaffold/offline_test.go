@@ -138,7 +138,7 @@ func TestOfflineOnRendersTheSet(t *testing.T) {
 	// The store is opened for the user the server rendered the page for.
 	has("ui/src/routes/(app)/+layout.server.ts", "user: { id: user.id, username: user.username, roles: user.roles }")
 	has("ui/src/routes/(app)/+layout.svelte", "<SyncHost bind:sync userId={data.user.id} />", " {sync}")
-	has("ui/src/lib/slots/Layout.svelte", "<SyncStatus status={sync.status} href={sync.href} />", "onSignOut={sync?.signOut}")
+	has("ui/src/lib/slots/Layout.svelte", "<SyncStatus status={sync.status} href={sync.href} onopen={sync.open} />", "onSignOut={sync?.signOut}")
 	has("platform-tenant.yml", "ui: {service: ui, port: 3000, body_limit: 64KB}")
 	has("ui/src/service-worker/index.ts", "import './kit.js';\nimport '../lib/slots/worker.js';")
 	has("ui/src/hooks.server.ts", "'/offline/shell',", "'/offline/page',", "'/manifest.webmanifest'",
@@ -177,6 +177,27 @@ func TestHooksAnswer401ForApiAndTheOutboxRoutes(t *testing.T) {
 	if off := string(rendered(t, uiConfig)["ui/src/hooks.server.ts"]); strings.Contains(off, "/offline/shell") ||
 		strings.Contains(off, "noscript") || strings.Contains(off, "manifest") {
 		t.Error("hooks.server.ts carries ui.offline's paths or notice without the key")
+	}
+}
+
+// Who is signed in (KIT-66): the route answers 401 itself, since ui.public_paths can admit an anonymous visitor to it,
+// sends the username alone and lets nobody store an answer.
+func TestSessionRouteAnswersTheUsernameAndIsNeverStored(t *testing.T) {
+	const route = "ui/src/routes/api/session/+server.ts"
+	for _, config := range []string{uiConfig, uiConfig + "ui: {public_paths: ['/api/*']}\n", offlineConfig} {
+		got := string(rendered(t, config)[route])
+		for _, text := range []string{
+			"const headers = { 'cache-control': 'no-store' };",
+			"if (user === null) return new Response(null, { status: 401, headers });",
+			"return json({ username: user.username }, { headers });",
+		} {
+			if !strings.Contains(got, text) {
+				t.Errorf("%s lacks %q:\n%s", route, text, got)
+			}
+		}
+	}
+	if _, ok := rendered(t, baseConfig)[route]; ok {
+		t.Errorf("a tenant without a UI renders %s", route)
 	}
 }
 

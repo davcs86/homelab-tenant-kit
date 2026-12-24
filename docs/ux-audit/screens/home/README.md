@@ -12,12 +12,12 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [KIT-23](../../README.md#kit-23) The generated home page says the app name twice and offers nothing | open |
-| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | open |
-| minor | [KIT-25](../../README.md#kit-25) A tenant's own secondary pages come after user administration | open |
-| minor | [KIT-31](../../README.md#kit-31) The current tab is marked by colour alone, and the More tab never | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [KIT-23](../../README.md#kit-23) The generated home page says the app name twice and offers nothing | fixed |
+| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | fixed |
+| minor | [KIT-25](../../README.md#kit-25) A tenant's own secondary pages come after user administration | fixed |
+| minor | [KIT-31](../../README.md#kit-31) The current tab is marked by colour alone, and the More tab never | fixed |
 
 ## Screenshots
 

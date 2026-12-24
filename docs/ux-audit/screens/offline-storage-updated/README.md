@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-52](../../README.md#kit-52) A failure of the device's storage is explained by a cause that is not true | open |
+| major | [KIT-52](../../README.md#kit-52) A failure of the device's storage is explained by a cause that is not true | fixed |
 
 ## Screenshots
 

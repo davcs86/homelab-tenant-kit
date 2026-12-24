@@ -12,12 +12,12 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [KIT-07](../../README.md#kit-07) The submit label of Change single sign-on overflows its button | open |
-| major | [KIT-42](../../README.md#kit-42) At 200 % text a long name pushes a dialog out of its own box | open |
-| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | open |
-| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [KIT-46](../../README.md#kit-46) Words from the code on people's screens | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| major | [KIT-07](../../README.md#kit-07) The submit label of Change single sign-on overflows its button | fixed |
+| major | [KIT-42](../../README.md#kit-42) At 200 % text a long name pushes a dialog out of its own box | fixed |
+| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | fixed |
+| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [KIT-46](../../README.md#kit-46) Words from the code on people's screens | fixed |
 
 ## Screenshots
 

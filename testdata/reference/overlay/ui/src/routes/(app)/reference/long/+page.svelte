@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Badge, Card, PageHeader } from '@hom3lab/tenant-kit-ui';
+	import { Badge, Card, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../lib/app.js';
 
 	// A long page for the 200 % text check (DESIGN §2): cards, wrapped lines and a word with no break in it, which
@@ -24,21 +24,22 @@
 
 <svelte:head><title>A long page · {appName}</title></svelte:head>
 
-<PageHeader title="A long page" description="It scrolls, and survives 200 % text" />
-
-<div class="flex max-w-180 min-w-0 flex-col gap-4.5">
-	{#each SECTIONS as section, i (section.title)}
-		<Card.Root>
-			<Card.Header>
-				<Card.Title level={2}>{section.title}</Card.Title>
-			</Card.Header>
-			<Card.Content class="flex min-w-0 flex-col gap-3">
-				<p class="[overflow-wrap:anywhere]">{section.body}</p>
-				<ul class="flex flex-wrap gap-2" aria-label="Tags of {section.title}">
-					<li><Badge variant="secondary">Part {i + 1}</Badge></li>
-					<li><Badge variant="outline">Example</Badge></li>
-				</ul>
-			</Card.Content>
-		</Card.Root>
-	{/each}
-</div>
+<Page.Root>
+	<PageHeader title="A long page" description="It scrolls, and survives 200 % text" />
+	<Page.Main>
+		{#each SECTIONS as section, i (section.title)}
+			<Card.Root>
+				<Card.Header>
+					<Card.Title level={2}>{section.title}</Card.Title>
+				</Card.Header>
+				<Card.Content class="flex min-w-0 flex-col gap-3">
+					<p class="[overflow-wrap:anywhere]">{section.body}</p>
+					<ul class="flex flex-wrap gap-2" aria-label="Tags of {section.title}">
+						<li><Badge variant="secondary">Part {i + 1}</Badge></li>
+						<li><Badge variant="outline">Example</Badge></li>
+					</ul>
+				</Card.Content>
+			</Card.Root>
+		{/each}
+	</Page.Main>
+</Page.Root>

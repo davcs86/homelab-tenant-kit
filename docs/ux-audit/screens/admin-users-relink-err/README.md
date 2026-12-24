@@ -12,12 +12,12 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | open |
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| major | [KIT-07](../../README.md#kit-07) The submit label of Change single sign-on overflows its button | open |
-| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | open |
-| minor | [KIT-35](../../README.md#kit-35) A refusal that belongs to a field is shown at the top of the form | open |
-| minor | [KIT-46](../../README.md#kit-46) Words from the code on people's screens | open |
+| major | [KIT-04](../../README.md#kit-04) The current page is not marked in the navigation | fixed |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| major | [KIT-07](../../README.md#kit-07) The submit label of Change single sign-on overflows its button | fixed |
+| minor | [KIT-13](../../README.md#kit-13) The sheet title and the Close button are not on one line | fixed |
+| minor | [KIT-35](../../README.md#kit-35) A refusal that belongs to a field is shown at the top of the form | fixed |
+| minor | [KIT-46](../../README.md#kit-46) Words from the code on people's screens | fixed |
 
 ## Screenshots
 

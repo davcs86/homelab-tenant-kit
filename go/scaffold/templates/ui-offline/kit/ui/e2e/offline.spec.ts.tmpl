@@ -1,7 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
-import { nav } from '../src/lib/nav';
+import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { createServer } from 'vite';
+import * as app from '../src/lib/offline/app';
 import { routePattern } from '../src/lib/offline/route-pattern';
 import { origin, person, signIn } from './env';
 
@@ -15,6 +16,20 @@ function offlinePatterns(): RegExp[] {
 	return readdirSync(root, { recursive: true, encoding: 'utf8' })
 		.filter((f) => f.split(/[/\\]/).at(-1) === '+page.svelte')
 		.map((f) => routePattern(`/(offline)/${f.split(/[/\\]/).slice(0, -1).join('/')}`));
+}
+
+/** The entries of nav.ts, loaded as the app loads them: their icons are components, which plain Node cannot import. */
+async function navEntries(): Promise<{ href: string; label: string; permission?: string }[]> {
+	const vite = await createServer({
+		server: { middlewareMode: true, ws: false, watch: null },
+		appType: 'custom',
+		logLevel: 'error'
+	});
+	try {
+		return (await vite.ssrLoadModule('/src/lib/nav.ts')).nav;
+	} finally {
+		await vite.close();
+	}
 }
 
 /** Waits until this page's origin has an active worker. */
@@ -66,13 +81,17 @@ test.describe('with the network gone', () => {
 		await signIn(page, person);
 		await workerActive(page);
 		await identityCached(page);
+		const { permissions } = await (await page.request.get('/offline/identity')).json();
 		await context.setOffline(true);
 		await page.goto('/account');
 		await expect(page.getByRole('heading', { level: 1, name: 'You are offline' })).toBeVisible();
+		await expect(page.getByText('These screens work without a connection.')).toBeVisible();
 		const patterns = offlinePatterns();
+		const nav = await navEntries();
 		const offline = [
 			{ href: '/offline/sync', label: 'Sync' },
 			...nav.filter((e) => {
+				if (e.permission !== undefined && !permissions.includes(e.permission)) return false;
 				const path = new URL(e.href, origin).pathname;
 				return path !== '/offline/sync' && patterns.some((p) => p.test(path));
 			})
@@ -87,6 +106,13 @@ test.describe('with the network gone', () => {
 		await links.first().click();
 		await expect(page).toHaveURL('/offline/sync');
 		await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+		// Try again asks for the address that the page stands in for.
+		await page.goto('/account');
+		await page.getByRole('link', { name: 'Try again' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'You are offline' })).toBeVisible();
+		await context.setOffline(false);
+		await page.getByRole('link', { name: 'Try again' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
 	});
 });
 
@@ -140,6 +166,29 @@ const newerWorkerWaits = (page: Page) =>
 			});
 	});
 
+/**
+ * A worker takes over only once the old one has no work left: here the old one keeps some until it is told
+ * 'e2e: done' with the function returned.
+ */
+async function holdBack(page: Page, context: BrowserContext) {
+	const old = context.serviceWorkers().find((w) => w.url().endsWith('/service-worker.js'))!;
+	await old.evaluate(() =>
+		self.addEventListener('message', (event) => {
+			const { data, waitUntil } = event as MessageEvent & { waitUntil: (p: Promise<void>) => void };
+			const global = self as unknown as { e2eDone: () => void };
+			if (data === 'e2e: work')
+				waitUntil.call(event, new Promise<void>((resolve) => (global.e2eDone = resolve)));
+			if (data === 'e2e: done') global.e2eDone();
+		})
+	);
+	const tellOld = (message: string) =>
+		page.evaluate(async (m) => {
+			(await navigator.serviceWorker.getRegistration())!.active!.postMessage(m);
+		}, message);
+	await tellOld('e2e: work');
+	return tellOld;
+}
+
 test('a newer worker waits, and the page reloads only after "Update ready"', async ({ page }) => {
 	await signIn(page, person);
 	await workerActive(page);
@@ -154,9 +203,9 @@ test('a newer worker waits, and the page reloads only after "Update ready"', asy
 	const marked = () => page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark);
 	expect(await marked(), 'the page reloaded on its own').toBe(1);
 
-	// Client-side to the sync sheet, so the mark stays until the person asks.
+	// The sheet over the page, or client-side the sheet's own page: the mark stays until the person asks.
 	await page.getByRole('link', { name: /^(Synced|\d+ waiting)/ }).click();
-	await expect(page).toHaveURL('/offline/sync');
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toBeVisible();
 	const update = page.getByRole('button', { name: 'Update ready' });
 	await expect(update).toBeVisible();
 	expect(await marked()).toBe(1);
@@ -167,6 +216,200 @@ test('a newer worker waits, and the page reloads only after "Update ready"', asy
 			page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting ?? null)
 		)
 		.toBeNull();
+});
+
+test('"Update ready" reloads the page though the browser holds the new worker back', async ({
+	page,
+	context
+}) => {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/offline/sync');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	const tellOld = await holdBack(page, context);
+	await newerWorkerWaits(page);
+
+	const update = page.getByRole('button', { name: 'Update ready' });
+	const reloaded = page.waitForEvent('load', { timeout: 10_000 });
+	await update.click();
+	await expect(update, 'the tap shows at once').toBeDisabled();
+	// Nothing can be typed that the reload would lose: the sheet stays until then.
+	await expect(page.getByRole('button', { name: 'Done' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toBeVisible();
+	await reloaded;
+
+	// Offered again, and the page reloads no more on its own; once the old worker is done, a tap brings the new one.
+	await expect(update).toBeEnabled();
+	await page.evaluate(() => ((window as unknown as { e2eMark: number }).e2eMark = 1));
+	const marked = () => page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark);
+	await page.waitForTimeout(4000);
+	expect(await marked(), 'the page reloaded on its own').toBe(1);
+	await tellOld('e2e: done');
+	await Promise.all([page.waitForEvent('load'), update.click()]);
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	await expect(update).toHaveCount(0);
+});
+
+test('"Update ready" reloads the page though a request starts the old worker again as it stops', async ({
+	page
+}) => {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/offline/sync');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	await newerWorkerWaits(page);
+	const update = page.getByRole('button', { name: 'Update ready' });
+	await expect(update).toBeEnabled();
+	// One message after another, so that one meets the old worker while it stops.
+	await page.evaluate(() => {
+		const old = navigator.serviceWorker.controller!;
+		const ping = setInterval(() => old.postMessage('e2e: ping'), 1);
+		addEventListener('click', () => setTimeout(() => clearInterval(ping), 1000), { once: true });
+	});
+	await Promise.all([page.waitForEvent('load', { timeout: 10_000 }), update.click()]);
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL))
+		.toContain('?e2e=newer');
+});
+
+test('an update whose reload the person stops lets the sheet close, and then asks for no other', async ({
+	page,
+	context
+}) => {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	const tellOld = await holdBack(page, context);
+	await newerWorkerWaits(page);
+	// A page of the tenant's own that asks before it is left.
+	let asked = 0;
+	page.on('dialog', (dialog) => {
+		asked++;
+		void dialog.dismiss();
+	});
+	await page.evaluate(() => addEventListener('beforeunload', (e) => e.preventDefault()));
+
+	await page.getByRole('link', { name: 'Synced' }).click();
+	const update = page.getByRole('button', { name: 'Update ready' });
+	const done = page.getByRole('button', { name: 'Done' });
+	await update.click();
+	await expect(done).toBeDisabled();
+	await expect.poll(() => asked, { timeout: 10_000 }).toBe(1);
+	await expect(update).toBeEnabled();
+	await done.click();
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toHaveCount(0);
+	await tellOld('e2e: done');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL))
+		.toContain('?e2e=newer');
+	await page.waitForTimeout(500);
+	expect(asked, 'the new worker reloaded a page whose sheet was closed').toBe(1);
+});
+
+test('an update whose reload gets no answer is called off when the sheet closes', async ({ page, context }) => {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/account');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	await newerWorkerWaits(page);
+	await page.getByRole('link', { name: 'Synced' }).click();
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toBeVisible();
+	// A server that takes the page's request and does not answer.
+	const held: Route[] = [];
+	await context.route(new URL(page.url()).pathname, (route) => void held.push(route));
+	// The person asks, and presses Done once it can be pressed; in the page, because Playwright's own clicks wait for a
+	// navigation that has begun.
+	await page.evaluate(() => {
+		(window as unknown as { e2eMark: number }).e2eMark = 1;
+		const button = (name: string) =>
+			[...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+				(b) => b.textContent!.trim() === name
+			)!;
+		button('Update ready').click();
+		const press = setInterval(() => {
+			if (button('Update ready').disabled || button('Done').disabled) return;
+			clearInterval(press);
+			button('Done').click();
+		}, 100);
+	});
+	await expect.poll(() => held.length).toBe(1);
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toHaveCount(0, { timeout: 10_000 });
+	// The answer comes after all: the page that the person went on with stays.
+	await held[0].fulfill({ contentType: 'text/html', body: '<h1>Late</h1>' }).catch(() => undefined);
+	await page.waitForTimeout(1000);
+	expect(await page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark)).toBe(1);
+});
+
+test('an update waits while a form of the page under the sync sheet holds what the person typed', async ({ page }) => {
+	await signIn(page, person);
+	await workerActive(page);
+	await page.goto('/account');
+	await expect
+		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+		.toBe(true);
+	await newerWorkerWaits(page);
+	// A form of any page of the app.
+	await page.evaluate(() => {
+		(window as unknown as { e2eMark: number }).e2eMark = 1;
+		const label = Object.assign(document.createElement('label'), { textContent: 'Draft' });
+		label.append(document.createElement('input'));
+		const form = document.createElement('form');
+		form.append(label);
+		document.querySelector('main')!.prepend(form);
+	});
+	const draft = page.getByRole('textbox', { name: 'Draft' });
+	const status = page.getByRole('link', { name: 'Synced' });
+	const sheet = page.getByRole('dialog', { name: 'Sync' });
+	const update = sheet.getByRole('button', { name: 'Update ready' });
+	await draft.fill('half a sentence');
+	await status.click();
+	await expect(sheet.getByText('An update is ready. You can apply it when you are done here.')).toBeVisible();
+	await expect(update).toHaveCount(0);
+	await sheet.getByRole('button', { name: 'Done' }).click();
+	await expect(sheet).toHaveCount(0);
+	await expect(draft).toHaveValue('half a sentence');
+	expect(await page.evaluate(() => (window as unknown as { e2eMark?: number }).e2eMark)).toBe(1);
+
+	// The page has put it away: nothing is left to lose.
+	await draft.evaluate((field: HTMLInputElement) => (field.value = ''));
+	await status.click();
+	await Promise.all([page.waitForEvent('load'), update.click()]);
+});
+
+test('Back closes the sync sheet and stays on the page under it, and another page closes it too', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/account');
+	await page.waitForLoadState('networkidle');
+	const status = page.getByRole('link', { name: 'Synced' });
+	const sheet = page.getByRole('dialog', { name: 'Sync' });
+	await status.click();
+	await expect(sheet).toBeVisible();
+	await page.goBack();
+	await expect(sheet).toHaveCount(0);
+	await expect(page).toHaveURL('/account');
+	await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
+
+	// Done takes the sheet's entry with it, however often it is tapped.
+	await status.click();
+	await sheet.getByRole('button', { name: 'Done' }).dblclick();
+	await expect(sheet).toHaveCount(0);
+	await expect(page).toHaveURL('/account');
+
+	await status.click();
+	await expect(sheet).toBeVisible();
+	await page.evaluate(() => document.querySelector<HTMLAnchorElement>('nav a[href="/"], nav a:not([href="/account"])')!.click());
+	await expect(page).not.toHaveURL('/account');
+	await expect(sheet).toHaveCount(0);
 });
 
 test('"Update ready" shows for a worker that was already installing when the page first looked', async ({
@@ -194,7 +437,7 @@ test('"Update ready" shows for a worker that was already installing when the pag
 	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
 	await newerWorkerWaits(page);
 	await page.getByRole('link', { name: 'Synced' }).click();
-	await expect(page).toHaveURL('/offline/sync');
+	await expect(page.getByRole('dialog', { name: 'Sync' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Update ready' })).toBeVisible();
 });
 
@@ -289,19 +532,53 @@ test('offline with no one signed in on the device, an (offline) page says sign-i
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Sign in needs a connection' })
 		).toBeVisible();
+		await expect(page.getByText('Connect this device once to sign in.')).toBeVisible();
+		// Nor does the page of any other address offer them a screen that they cannot open.
+		await page.goto('/account');
+		await expect(page.getByText('Connect this device once to sign in.')).toBeVisible();
+		await expect(page.getByRole('navigation')).toHaveCount(0);
+		await page.goto('/offline/sync');
+		await expect(page.getByText('Connect this device once to sign in.')).toBeVisible();
 	} finally {
 		await context.setOffline(false);
 	}
+	await page.getByRole('link', { name: 'Try again' }).click();
+	await expect(page).toHaveURL('/login?next=%2Foffline%2Fsync');
+});
+
+test('an (offline) page whose storage does not open says why, with a title and Reload', async ({ page }) => {
+	await signIn(page, person);
+	await page.addInitScript(() => {
+		if (sessionStorage.getItem('e2e-blocked') === null) sessionStorage.setItem('e2e-blocked', '1');
+		if (sessionStorage.getItem('e2e-blocked') === '1')
+			indexedDB.open = () => {
+				throw new DOMException('blocked', 'SecurityError');
+			};
+	});
+	await page.goto('/offline/sync');
+	await expect(
+		page.getByRole('heading', { level: 1, name: "This screen can't open here" })
+	).toBeVisible();
+	await expect(page.getByText("This device's storage is not available to this app.")).toBeVisible();
+	await expect(page).toHaveTitle(`This screen can't open here · ${APP}`);
+	await page.evaluate(() => sessionStorage.setItem('e2e-blocked', '0'));
+	await page.getByRole('link', { name: 'Reload' }).click();
+	await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
 });
 
 test('the web manifest is JSON, standalone, with the three icons', async ({ request }) => {
 	const res = await request.get('/manifest.webmanifest');
 	expect(res.status()).toBe(200);
 	const manifest = (await res.json()) as {
+		id: string;
+		start_url: string;
 		display: string;
 		icons: { src: string; sizes: string; purpose?: string }[];
 	};
 	expect(manifest.display).toBe('standalone');
+	// The id stays when the app names another start address, so an installed app stays the same one.
+	expect(manifest.id).toBe('/');
+	expect(manifest.start_url).toBe((app as { startUrl?: string }).startUrl ?? '/');
 	expect(manifest.icons.map((i) => [i.src, i.sizes, i.purpose ?? 'any'])).toEqual([
 		['/icons/icon-192.png', '192x192', 'any'],
 		['/icons/icon-512.png', '512x512', 'any'],

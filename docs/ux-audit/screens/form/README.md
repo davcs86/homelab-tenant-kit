@@ -12,10 +12,10 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | open |
-| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | open |
-| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | open |
-| minor | [KIT-44](../../README.md#kit-44) The sample asks people to type a date in a code format | open |
+| major | [KIT-05](../../README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | fixed |
+| minor | [KIT-14](../../README.md#kit-14) A blank 48 px row sits above every title from 768 px up | fixed |
+| minor | [KIT-24](../../README.md#kit-24) A phone tab bar with one tab | fixed |
+| minor | [KIT-44](../../README.md#kit-44) The sample asks people to type a date in a code format | fixed |
 
 ## Screenshots
 

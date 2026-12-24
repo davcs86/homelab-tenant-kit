@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| major | [KIT-58](../../README.md#kit-58) A screen that needs the whole window cannot ask for it | open |
+| major | [KIT-58](../../README.md#kit-58) A screen that needs the whole window cannot ask for it | fixed |
 
 ## Screenshots
 

@@ -31,6 +31,7 @@
 		<RadioGroup.Root
 			legend="Theme"
 			name="theme"
+			class="[&>legend]:sr-only"
 			bind:value
 			onValueChange={(next) => setTheme(parseTheme(next))}
 		>

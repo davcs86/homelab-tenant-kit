@@ -502,6 +502,8 @@ var tenantFilesSince = map[string]string{
 	"api/internal/listeners/listeners.go":            "v1.1.0",
 	"api/internal/tasks/tasks.go":                    "v1.1.0",
 	"scripts/smoke-contract.sh":                      "v1.1.0",
+	"ui/src/error.html":                              "v1.7.0",
+	"ui/src/routes/+error.svelte":                    "v1.7.0",
 	"ui/src/lib/slots/Layout.svelte":                 "v1.4.0",
 	"ui/src/lib/slots/account.ts":                    "v1.4.0",
 	"ui/src/lib/slots/handle.ts":                     "v1.4.0",

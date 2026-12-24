@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { FormFrame, PageHeader } from '@hom3lab/tenant-kit-ui';
+	import { FormFrame, PageHeader, savedAs } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../../../../lib/app.js';
 	import RecordForm from '../../RecordForm.svelte';
-	import { savedInSheet } from '../../sheet.js';
 
 	// Edit item: in a sheet over the list with JavaScript, this page without it.
 	let { data, form } = $props();
@@ -21,6 +20,6 @@
 		kinds={data.kinds}
 		values={form?.item ?? data.item}
 		errors={form?.errors}
-		submit={savedInSheet('Item saved')}
+		submit={savedAs('Item saved')}
 	/>
 </FormFrame>

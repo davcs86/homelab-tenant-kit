@@ -9,8 +9,8 @@ printqueue is not built on the kit and takes nothing from it; its findings are i
 
 Design documents: most changes also change a rule of the design system. Rule 6 of `ui/design-system/AGENTS.md` says that
 those documents change only when an owner decides a change. The owner decided on 2026-12-23: yes to the rules below, and
-a release as v1.7.0. They are listed at the end, old and new side by side. No rule and no table that is marked as an
-owner decision is changed. In the documents a changed rule is marked `_(UX audit, 2026-12-23)_`.
+a release as v1.7.0. They are listed at the end, old and new side by side. Of what is marked as an owner decision
+only DESIGN 2.1 changes, by a new decision of the owner (the third table). In the documents a changed rule is marked `_(UX audit, 2026-12-23)_`.
 
 Versions: the design system goes from 1.0 to 2.0, because its README makes a changed or removed rule a major. The kit
 goes to v1.7.0: no export is removed, and an unchanged tenant must still build, which the kit's upgrade test proves.
@@ -76,12 +76,12 @@ Users, Access tokens, Roles and the sample record list stop being tables. `Colla
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-01](README.md#kit-01) On a phone the actions of a user are off screen, and scrolling to them hides whose they are | critical | open | commsgun [CG-31](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-31); glpbuddy [GB-49](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-49); trackstand [TS-45](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-45) |
-| [KIT-02](README.md#kit-02) On a phone the Revoke button of an access token is off screen | critical | open | - |
-| [KIT-33](README.md#kit-33) A refused Disable is silent when the list is scrolled | critical | open | commsgun [CG-41](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-41); glpbuddy [GB-50](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-50); happybabytracker [HB-02](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-02), [HB-03](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-03); trackstand [TS-44](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-44) |
-| [KIT-17](README.md#kit-17) A user with no role shows an empty cell | minor | open | commsgun [CG-56](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-56); glpbuddy [GB-80](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-80); trackstand [TS-84](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-84) |
-| [KIT-19](README.md#kit-19) Roles nests cards inside a table, and the names do not line up | minor | open | commsgun [CG-57](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-57); glpbuddy [GB-66](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-66); trackstand [TS-85](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-85) |
-| [KIT-26](README.md#kit-26) The sample record list is a table of things to act on | minor | open | - |
+| [KIT-01](README.md#kit-01) On a phone the actions of a user are off screen, and scrolling to them hides whose they are | critical | fixed | commsgun [CG-31](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-31); glpbuddy [GB-49](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-49); trackstand [TS-45](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-45) |
+| [KIT-02](README.md#kit-02) On a phone the Revoke button of an access token is off screen | critical | fixed | - |
+| [KIT-33](README.md#kit-33) A refused Disable is silent when the list is scrolled | critical | fixed | commsgun [CG-41](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-41); glpbuddy [GB-50](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-50); happybabytracker [HB-02](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-02), [HB-03](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-03); trackstand [TS-44](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-44) |
+| [KIT-17](README.md#kit-17) A user with no role shows an empty cell | minor | fixed | commsgun [CG-56](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-56); glpbuddy [GB-80](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-80); trackstand [TS-84](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-84) |
+| [KIT-19](README.md#kit-19) Roles nests cards inside a table, and the names do not line up | minor | fixed | commsgun [CG-57](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-57); glpbuddy [GB-66](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-66); trackstand [TS-85](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-85) |
+| [KIT-26](README.md#kit-26) The sample record list is a table of things to act on | minor | fixed | - |
 
 ### K8
 
@@ -95,13 +95,13 @@ A save on a page is told as in a sheet, a failed one above its form; Revoke and 
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-66](README.md#kit-66) After the session has ended, a save that was lost is announced as saved | critical | open | commsgun [CG-76](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-76); glpbuddy [GB-69](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-69); happybabytracker [HB-84](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-84); trackstand [TS-102](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-102) |
-| [KIT-64](README.md#kit-64) A failed save in a long sheet is told out of sight | major | open | commsgun [CG-75](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-75); glpbuddy [GB-71](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-71); happybabytracker [HB-82](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-82); trackstand [TS-77](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-77) |
-| [KIT-67](README.md#kit-67) A save whose answer was lost is told as not saved | major | open | commsgun [CG-77](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-77); glpbuddy [GB-01](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-01); happybabytracker [HB-85](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-85), [HB-86](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-86); trackstand [TS-103](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-103) |
-| [KIT-34](README.md#kit-34) Several outcomes are not told, or not like the rest | minor | open | commsgun [CG-62](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-62); happybabytracker [HB-27](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-27); trackstand [TS-92](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-92) |
-| [KIT-38](README.md#kit-38) A failed save on a page is told in a toast that leaves | minor | open | commsgun [CG-45](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-45); glpbuddy [GB-86](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-86); happybabytracker [HB-04](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-04), [HB-28](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-28), [HB-76](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-76); trackstand [TS-64](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-64) |
-| [KIT-49](README.md#kit-49) Sign in clears the password when the connection was the problem | minor | open | commsgun [CG-69](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-69); glpbuddy [GB-57](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-57); happybabytracker [HB-77](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-77); trackstand [TS-60](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-60) |
-| [KIT-40](README.md#kit-40) Toasts end with and without a full stop, and differ in height | polish | open | commsgun [CG-47](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-47); glpbuddy [GB-67](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-67); happybabytracker [HB-56](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-56); trackstand [TS-66](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-66) |
+| [KIT-66](README.md#kit-66) After the session has ended, a save that was lost is announced as saved | critical | fixed | commsgun [CG-76](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-76); glpbuddy [GB-69](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-69); happybabytracker [HB-84](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-84); trackstand [TS-102](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-102) |
+| [KIT-64](README.md#kit-64) A failed save in a long sheet is told out of sight | major | fixed | commsgun [CG-75](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-75); glpbuddy [GB-71](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-71); happybabytracker [HB-82](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-82); trackstand [TS-77](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-77) |
+| [KIT-67](README.md#kit-67) A save whose answer was lost is told as not saved | major | fixed | commsgun [CG-77](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-77); glpbuddy [GB-01](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-01); happybabytracker [HB-85](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-85), [HB-86](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-86); trackstand [TS-103](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-103) |
+| [KIT-34](README.md#kit-34) Several outcomes are not told, or not like the rest | minor | fixed | commsgun [CG-62](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-62); happybabytracker [HB-27](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-27); trackstand [TS-92](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-92) |
+| [KIT-38](README.md#kit-38) A failed save on a page is told in a toast that leaves | minor | fixed | commsgun [CG-45](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-45); glpbuddy [GB-86](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-86); happybabytracker [HB-04](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-04), [HB-28](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-28), [HB-76](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-76); trackstand [TS-64](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-64) |
+| [KIT-49](README.md#kit-49) Sign in clears the password when the connection was the problem | minor | fixed | commsgun [CG-69](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-69); glpbuddy [GB-57](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-57); happybabytracker [HB-77](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-77); trackstand [TS-60](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-60) |
+| [KIT-40](README.md#kit-40) Toasts end with and without a full stop, and differ in height | polish | fixed | commsgun [CG-47](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-47); glpbuddy [GB-67](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-67); happybabytracker [HB-56](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-56); trackstand [TS-66](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-66) |
 
 ### K13
 
@@ -115,16 +115,16 @@ A question stands above the sheet that asked it. A storage failure is told once,
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-51](README.md#kit-51) A question asked from the More sheet opens behind it | critical | open | trackstand [TS-43](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-43) |
-| [KIT-52](README.md#kit-52) A failure of the device's storage is explained by a cause that is not true | major | open | trackstand [TS-47](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-47) |
-| [KIT-57](README.md#kit-57) Update ready reloads the page in the middle of something | major | open | trackstand [TS-67](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-67), [TS-75](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-75) |
-| [KIT-68](README.md#kit-68) Update ready can do nothing at all on a busy device | major | open | - |
-| [KIT-53](README.md#kit-53) The sync status touches the page's own button | minor | open | trackstand [TS-52](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-52) |
-| [KIT-54](README.md#kit-54) The sync status leaves the page to open a sheet over nothing | minor | open | trackstand [TS-53](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-53) |
-| [KIT-55](README.md#kit-55) "Sign in to sync" moves the page down in the middle of something | minor | open | trackstand [TS-56](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-56) |
-| [KIT-56](README.md#kit-56) The offline pages are bare | minor | open | trackstand [TS-57](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-57) |
-| [KIT-59](README.md#kit-59) The sync status counts parts, not things | minor | open | trackstand [TS-54](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-54) |
-| [KIT-60](README.md#kit-60) An installed app opened without a connection starts one tap away from its offline screen | minor | open | trackstand [TS-98](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-98) |
+| [KIT-51](README.md#kit-51) A question asked from the More sheet opens behind it | critical | fixed | trackstand [TS-43](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-43) |
+| [KIT-52](README.md#kit-52) A failure of the device's storage is explained by a cause that is not true | major | fixed | trackstand [TS-47](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-47) |
+| [KIT-57](README.md#kit-57) Update ready reloads the page in the middle of something | major | fixed | trackstand [TS-67](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-67), [TS-75](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-75) |
+| [KIT-68](README.md#kit-68) Update ready can do nothing at all on a busy device | major | fixed | - |
+| [KIT-53](README.md#kit-53) The sync status touches the page's own button | minor | fixed | trackstand [TS-52](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-52) |
+| [KIT-54](README.md#kit-54) The sync status leaves the page to open a sheet over nothing | minor | fixed | trackstand [TS-53](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-53) |
+| [KIT-55](README.md#kit-55) "Sign in to sync" moves the page down in the middle of something | minor | fixed | trackstand [TS-56](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-56) |
+| [KIT-56](README.md#kit-56) The offline pages are bare | minor | fixed | trackstand [TS-57](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-57) |
+| [KIT-59](README.md#kit-59) The sync status counts parts, not things | minor | fixed | trackstand [TS-54](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-54) |
+| [KIT-60](README.md#kit-60) An installed app opened without a connection starts one tap away from its offline screen | minor | fixed | trackstand [TS-98](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-98) |
 
 ### K2
 
@@ -138,7 +138,7 @@ A question stands above the sheet that asked it. A storage failure is told once,
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-03](README.md#kit-03) Three bare pages stand in for the error pages | major | open | commsgun [CG-32](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-32); glpbuddy [GB-51](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-51); happybabytracker [HB-57](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-57); trackstand [TS-46](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-46), [TS-71](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-71), [TS-74](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-74) |
+| [KIT-03](README.md#kit-03) Three bare pages stand in for the error pages | major | fixed | commsgun [CG-32](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-32); glpbuddy [GB-51](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-51); happybabytracker [HB-57](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-57); trackstand [TS-46](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-46), [TS-71](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-71), [TS-74](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-74) |
 
 ### K3
 
@@ -152,11 +152,11 @@ The current entry is marked in the side navigation, in More and in the tabs; eve
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-04](README.md#kit-04) The current page is not marked in the navigation | major | open | commsgun [CG-33](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-33); glpbuddy [GB-52](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-52); happybabytracker [HB-70](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-70); trackstand [TS-48](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-48) |
-| [KIT-05](README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | major | open | commsgun [CG-10](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-10), [CG-34](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-34); glpbuddy [GB-11](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-11), [GB-53](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-53); happybabytracker [HB-44](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-44); trackstand [TS-38](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-38) |
-| [KIT-24](README.md#kit-24) A phone tab bar with one tab | minor | open | glpbuddy [GB-65](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-65); happybabytracker [HB-42](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-42); trackstand [TS-07](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-07) |
-| [KIT-25](README.md#kit-25) A tenant's own secondary pages come after user administration | minor | open | commsgun [CG-60](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-60); glpbuddy [GB-11](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-11); trackstand [TS-89](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-89) |
-| [KIT-31](README.md#kit-31) The current tab is marked by colour alone, and the More tab never | minor | open | commsgun [CG-61](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-61); glpbuddy [GB-84](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-84); happybabytracker [HB-15](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-15); trackstand [TS-90](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-90) |
+| [KIT-04](README.md#kit-04) The current page is not marked in the navigation | major | fixed | commsgun [CG-33](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-33); glpbuddy [GB-52](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-52); happybabytracker [HB-70](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-70); trackstand [TS-48](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-48) |
+| [KIT-05](README.md#kit-05) Most navigation entries have no icon and leave a hole where it goes | major | fixed | commsgun [CG-10](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-10), [CG-34](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-34); glpbuddy [GB-11](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-11), [GB-53](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-53); happybabytracker [HB-44](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-44); trackstand [TS-38](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-38) |
+| [KIT-24](README.md#kit-24) A phone tab bar with one tab | minor | fixed | glpbuddy [GB-65](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-65); happybabytracker [HB-42](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-42); trackstand [TS-07](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-07) |
+| [KIT-25](README.md#kit-25) A tenant's own secondary pages come after user administration | minor | fixed | commsgun [CG-60](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-60); glpbuddy [GB-11](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-11); trackstand [TS-89](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-89) |
+| [KIT-31](README.md#kit-31) The current tab is marked by colour alone, and the More tab never | minor | fixed | commsgun [CG-61](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-61); glpbuddy [GB-84](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-84); happybabytracker [HB-15](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-15); trackstand [TS-90](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-90) |
 
 ### K4
 
@@ -170,10 +170,10 @@ The current entry is marked in the side navigation, in More and in the tabs; eve
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-06](README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | major | open | commsgun [CG-09](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-09), [CG-35](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-35); glpbuddy [GB-54](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-54); happybabytracker [HB-13](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-13), [HB-45](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-45); trackstand [TS-14](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-14), [TS-49](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-49) |
-| [KIT-14](README.md#kit-14) A blank 48 px row sits above every title from 768 px up | minor | open | commsgun [CG-53](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-53); glpbuddy [GB-63](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-63); happybabytracker [HB-71](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-71) |
-| [KIT-15](README.md#kit-15) Page titles sit at different heights | minor | open | commsgun [CG-54](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-54); glpbuddy [GB-63](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-63); happybabytracker [HB-72](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-72); trackstand [TS-82](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-82) |
-| [KIT-16](README.md#kit-16) The space under the page header is twice the rhythm | minor | open | commsgun [CG-55](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-55); glpbuddy [GB-63](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-63); happybabytracker [HB-73](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-73); trackstand [TS-83](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-83) |
+| [KIT-06](README.md#kit-06) Kit pages do not follow the two-column decision or the 720 px cap | major | fixed | commsgun [CG-09](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-09), [CG-35](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-35); glpbuddy [GB-54](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-54); happybabytracker [HB-13](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-13), [HB-45](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-45); trackstand [TS-14](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-14), [TS-49](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-49) |
+| [KIT-14](README.md#kit-14) A blank 48 px row sits above every title from 768 px up | minor | fixed | commsgun [CG-53](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-53); glpbuddy [GB-63](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-63); happybabytracker [HB-71](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-71) |
+| [KIT-15](README.md#kit-15) Page titles sit at different heights | minor | fixed | commsgun [CG-54](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-54); glpbuddy [GB-63](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-63); happybabytracker [HB-72](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-72); trackstand [TS-82](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-82) |
+| [KIT-16](README.md#kit-16) The space under the page header is twice the rhythm | minor | fixed | commsgun [CG-55](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-55); glpbuddy [GB-63](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-63); happybabytracker [HB-73](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-73); trackstand [TS-83](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-83) |
 
 ### K5
 
@@ -187,17 +187,17 @@ The current entry is marked in the side navigation, in More and in the tabs; eve
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-07](README.md#kit-07) The submit label of Change single sign-on overflows its button | major | open | commsgun [CG-36](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-36); glpbuddy [GB-55](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-55); trackstand [TS-20](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-20), [TS-51](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-51), [TS-63](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-63) |
-| [KIT-09](README.md#kit-09) The links of the error summary are 18 px high | major | open | glpbuddy [GB-42](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-42); trackstand [TS-50](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-50) |
-| [KIT-10](README.md#kit-10) The error summary is worded and drawn unlike the design | minor | open | glpbuddy [GB-79](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-79); trackstand [TS-79](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-79) |
-| [KIT-20](README.md#kit-20) Two styles of label for one kind of group | minor | open | commsgun [CG-58](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-58); glpbuddy [GB-81](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-81); happybabytracker [HB-74](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-74); trackstand [TS-86](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-86) |
-| [KIT-21](README.md#kit-21) Reset password lays its buttons out unlike other sheets | minor | open | commsgun [CG-59](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-59); glpbuddy [GB-82](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-82); trackstand [TS-87](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-87) |
-| [KIT-22](README.md#kit-22) Add user checks one field at a time | minor | open | commsgun [CG-38](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-38); glpbuddy [GB-59](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-59); happybabytracker [HB-17](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-17); trackstand [TS-88](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-88) |
-| [KIT-35](README.md#kit-35) A refusal that belongs to a field is shown at the top of the form | minor | open | commsgun [CG-42](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-42); glpbuddy [GB-60](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-60); trackstand [TS-62](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-62) |
-| [KIT-43](README.md#kit-43) A field says its rule twice when it is broken | minor | open | commsgun [CG-65](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-65); glpbuddy [GB-87](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-87); happybabytracker [HB-48](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-48); trackstand [TS-94](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-94) |
-| [KIT-44](README.md#kit-44) The sample asks people to type a date in a code format | minor | open | - |
-| [KIT-48](README.md#kit-48) Blank fields are refused by the browser's bubble, not by the page | minor | open | commsgun [CG-68](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-68); glpbuddy [GB-58](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-58); happybabytracker [HB-43](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-43), [HB-50](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-50); trackstand [TS-59](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-59) |
-| [KIT-50](README.md#kit-50) Refused forms have no summary | minor | open | commsgun [CG-70](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-70); glpbuddy [GB-42](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-42), [GB-90](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-90); happybabytracker [HB-02](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-02), [HB-18](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-18), [HB-78](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-78); trackstand [TS-99](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-99) |
+| [KIT-07](README.md#kit-07) The submit label of Change single sign-on overflows its button | major | fixed | commsgun [CG-36](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-36); glpbuddy [GB-55](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-55); trackstand [TS-20](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-20), [TS-51](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-51), [TS-63](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-63) |
+| [KIT-09](README.md#kit-09) The links of the error summary are 18 px high | major | fixed | glpbuddy [GB-42](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-42); trackstand [TS-50](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-50) |
+| [KIT-10](README.md#kit-10) The error summary is worded and drawn unlike the design | minor | fixed | glpbuddy [GB-79](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-79); trackstand [TS-79](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-79) |
+| [KIT-20](README.md#kit-20) Two styles of label for one kind of group | minor | fixed | commsgun [CG-58](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-58); glpbuddy [GB-81](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-81); happybabytracker [HB-74](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-74); trackstand [TS-86](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-86) |
+| [KIT-21](README.md#kit-21) Reset password lays its buttons out unlike other sheets | minor | fixed | commsgun [CG-59](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-59); glpbuddy [GB-82](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-82); trackstand [TS-87](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-87) |
+| [KIT-22](README.md#kit-22) Add user checks one field at a time | minor | fixed | commsgun [CG-38](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-38); glpbuddy [GB-59](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-59); happybabytracker [HB-17](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-17); trackstand [TS-88](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-88) |
+| [KIT-35](README.md#kit-35) A refusal that belongs to a field is shown at the top of the form | minor | fixed | commsgun [CG-42](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-42); glpbuddy [GB-60](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-60); trackstand [TS-62](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-62) |
+| [KIT-43](README.md#kit-43) A field says its rule twice when it is broken | minor | fixed | commsgun [CG-65](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-65); glpbuddy [GB-87](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-87); happybabytracker [HB-48](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-48); trackstand [TS-94](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-94) |
+| [KIT-44](README.md#kit-44) The sample asks people to type a date in a code format | minor | fixed | - |
+| [KIT-48](README.md#kit-48) Blank fields are refused by the browser's bubble, not by the page | minor | fixed | commsgun [CG-68](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-68); glpbuddy [GB-58](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-58); happybabytracker [HB-43](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-43), [HB-50](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-50); trackstand [TS-59](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-59) |
+| [KIT-50](README.md#kit-50) Refused forms have no summary | minor | fixed | commsgun [CG-70](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-70); glpbuddy [GB-42](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-42), [GB-90](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-90); happybabytracker [HB-02](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-02), [HB-18](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-18), [HB-78](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-78); trackstand [TS-99](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-99) |
 
 ### K7
 
@@ -211,12 +211,12 @@ Names wrap at 200 % text, the header does not shrink, title and Close are on one
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-42](README.md#kit-42) At 200 % text a long name pushes a dialog out of its own box | major | open | commsgun [CG-64](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-64); trackstand [TS-78](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-78) |
-| [KIT-13](README.md#kit-13) The sheet title and the Close button are not on one line | minor | open | commsgun [CG-52](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-52); glpbuddy [GB-64](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-64); happybabytracker [HB-49](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-49); trackstand [TS-81](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-81) |
-| [KIT-39](README.md#kit-39) The filled button after creating a token is Done | minor | open | - |
-| [KIT-45](README.md#kit-45) Buttons change sides between dialogs and sheets | minor | open | commsgun [CG-66](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-66); glpbuddy [GB-88](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-88); trackstand [TS-95](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-95) |
-| [KIT-65](README.md#kit-65) A refused form leaves its sheet when the sheet was opened with a query | minor | open | glpbuddy [GB-03](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-03); happybabytracker [HB-83](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-83) |
-| [KIT-30](README.md#kit-30) Dialog and AlertDialog differ in padding, corner and text size | polish | open | - |
+| [KIT-42](README.md#kit-42) At 200 % text a long name pushes a dialog out of its own box | major | fixed | commsgun [CG-64](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-64); trackstand [TS-78](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-78) |
+| [KIT-13](README.md#kit-13) The sheet title and the Close button are not on one line | minor | fixed | commsgun [CG-52](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-52); glpbuddy [GB-64](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-64); happybabytracker [HB-49](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-49); trackstand [TS-81](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-81) |
+| [KIT-39](README.md#kit-39) The filled button after creating a token is Done | minor | fixed | - |
+| [KIT-45](README.md#kit-45) Buttons change sides between dialogs and sheets | minor | fixed | commsgun [CG-66](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-66); glpbuddy [GB-88](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-88); trackstand [TS-95](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-95) |
+| [KIT-65](README.md#kit-65) A refused form leaves its sheet when the sheet was opened with a query | minor | fixed | glpbuddy [GB-03](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-03); happybabytracker [HB-83](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-83) |
+| [KIT-30](README.md#kit-30) Dialog and AlertDialog differ in padding, corner and text size | polish | fixed | - |
 
 ### K9
 
@@ -230,9 +230,9 @@ Names wrap at 200 % text, the header does not shrink, title and Close are on one
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-08](README.md#kit-08) A person with no role can open New token but can never create one | major | open | - |
-| [KIT-18](README.md#kit-18) Empty pages do not invite | minor | open | - |
-| [KIT-23](README.md#kit-23) The generated home page says the app name twice and offers nothing | minor | open | commsgun [CG-22](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-22); glpbuddy [GB-83](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-83); happybabytracker [HB-69](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-69); trackstand [TS-08](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-08) |
+| [KIT-08](README.md#kit-08) A person with no role can open New token but can never create one | major | fixed | - |
+| [KIT-18](README.md#kit-18) Empty pages do not invite | minor | fixed | - |
+| [KIT-23](README.md#kit-23) The generated home page says the app name twice and offers nothing | minor | fixed | commsgun [CG-22](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-22); glpbuddy [GB-83](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-83); happybabytracker [HB-69](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-69); trackstand [TS-08](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-08) |
 
 ### K14
 
@@ -246,7 +246,7 @@ Names wrap at 200 % text, the header does not shrink, title and Close are on one
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-61](README.md#kit-61) A second tap on Save sends the form again | major | open | commsgun [CG-72](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-72); glpbuddy [GB-01](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-01); happybabytracker [HB-60](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-60); trackstand [TS-72](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-72), [TS-76](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-76) |
+| [KIT-61](README.md#kit-61) A second tap on Save sends the form again | major | fixed | commsgun [CG-72](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-72); glpbuddy [GB-01](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-01); happybabytracker [HB-60](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-60); trackstand [TS-72](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-72), [TS-76](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-76) |
 
 ### K15
 
@@ -260,8 +260,8 @@ Names wrap at 200 % text, the header does not shrink, title and Close are on one
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-58](README.md#kit-58) A screen that needs the whole window cannot ask for it | major | open | trackstand [TS-02](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-02) |
-| [KIT-62](README.md#kit-62) From 768 px a toast is centred on the window, not on the page | polish | open | commsgun [CG-73](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-73); glpbuddy [GB-68](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-68); happybabytracker [HB-80](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-80); trackstand [TS-100](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-100) |
+| [KIT-58](README.md#kit-58) A screen that needs the whole window cannot ask for it | major | fixed | trackstand [TS-02](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-02) |
+| [KIT-62](README.md#kit-62) From 768 px a toast is centred on the window, not on the page | polish | fixed | commsgun [CG-73](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-73); glpbuddy [GB-68](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-68); happybabytracker [HB-80](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-80); trackstand [TS-100](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-100) |
 
 ### K6
 
@@ -275,10 +275,10 @@ The fixed sentences of DESIGN 8 are exported once and used by the screens, the g
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-11](README.md#kit-11) Fixed sentences are not used, and one event has several | minor | open | commsgun [CG-44](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-44); glpbuddy [GB-56](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-56); happybabytracker [HB-33](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-33), [HB-47](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-47); trackstand [TS-58](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-58) |
-| [KIT-12](README.md#kit-12) Actions change their name between the button and the form | minor | open | commsgun [CG-51](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-51); glpbuddy [GB-59](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-59); trackstand [TS-80](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-80) |
-| [KIT-37](README.md#kit-37) One thing has several names | minor | open | commsgun [CG-63](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-63); glpbuddy [GB-85](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-85); happybabytracker [HB-75](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-75); trackstand [TS-93](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-93) |
-| [KIT-46](README.md#kit-46) Words from the code on people's screens | minor | open | commsgun [CG-67](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-67); glpbuddy [GB-89](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-89); happybabytracker [HB-32](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-32); trackstand [TS-96](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-96) |
+| [KIT-11](README.md#kit-11) Fixed sentences are not used, and one event has several | minor | fixed | commsgun [CG-44](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-44); glpbuddy [GB-56](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-56); happybabytracker [HB-33](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-33), [HB-47](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-47); trackstand [TS-58](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-58) |
+| [KIT-12](README.md#kit-12) Actions change their name between the button and the form | minor | fixed | commsgun [CG-51](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-51); glpbuddy [GB-59](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-59); trackstand [TS-80](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-80) |
+| [KIT-37](README.md#kit-37) One thing has several names | minor | fixed | commsgun [CG-63](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-63); glpbuddy [GB-85](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-85); happybabytracker [HB-75](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-75); trackstand [TS-93](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-93) |
+| [KIT-46](README.md#kit-46) Words from the code on people's screens | minor | fixed | commsgun [CG-67](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-67); glpbuddy [GB-89](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-89); happybabytracker [HB-32](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-32); trackstand [TS-96](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-96) |
 
 ### K10
 
@@ -292,8 +292,8 @@ The fixed sentences of DESIGN 8 are exported once and used by the screens, the g
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-36](README.md#kit-36) Change password does not say the rule, and its refusal does not say which password is wrong | minor | open | commsgun [CG-43](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-43); glpbuddy [GB-61](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-61); happybabytracker [HB-51](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-51); trackstand [TS-61](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-61) |
-| [KIT-41](README.md#kit-41) Account offers to link single sign-on to someone who is linked | minor | open | commsgun [CG-46](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-46); trackstand [TS-65](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-65) |
+| [KIT-36](README.md#kit-36) Change password does not say the rule, and its refusal does not say which password is wrong | minor | fixed | commsgun [CG-43](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-43); glpbuddy [GB-61](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-61); happybabytracker [HB-51](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-51); trackstand [TS-61](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-61) |
+| [KIT-41](README.md#kit-41) Account offers to link single sign-on to someone who is linked | minor | fixed | commsgun [CG-46](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-46); trackstand [TS-65](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-65) |
 
 ### K11
 
@@ -303,8 +303,8 @@ A method without a display name is shown in words, and the sheet has one filled 
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-27](README.md#kit-27) The sync sheet can show the path of an API method | minor | open | - |
-| [KIT-28](README.md#kit-28) Two filled buttons in the sync sheet | minor | open | trackstand [TS-55](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-55) |
+| [KIT-27](README.md#kit-27) The sync sheet can show the path of an API method | minor | fixed | - |
+| [KIT-28](README.md#kit-28) Two filled buttons in the sync sheet | minor | fixed | trackstand [TS-55](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-55) |
 
 ### K16
 
@@ -318,7 +318,7 @@ One `DevicesSection` for the account page: every session with its device and its
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-63](README.md#kit-63) Every app builds its own list of signed-in devices, or has none | minor | open | commsgun [CG-74](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-74); glpbuddy [GB-62](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-62); happybabytracker [HB-81](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-81); trackstand [TS-101](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-101) |
+| [KIT-63](README.md#kit-63) Every app builds its own list of signed-in devices, or has none | minor | fixed | commsgun [CG-74](https://github.com/davcs86/commsgun/blob/main/docs/ux-audit/README.md#cg-74); glpbuddy [GB-62](https://github.com/davcs86/glpbuddy/blob/main/docs/ux-audit/README.md#gb-62); happybabytracker [HB-81](https://github.com/davcs86/happybabytracker/blob/main/docs/ux-audit/README.md#hb-81); trackstand [TS-101](https://github.com/davcs86/trackstand/blob/main/docs/ux-audit/README.md#ts-101) |
 
 ### K12
 
@@ -332,7 +332,7 @@ One `DevicesSection` for the account page: every session with its device and its
 
 | Closes | Severity | Status | Seen in tenants as |
 |---|---|---|---|
-| [KIT-29](README.md#kit-29) Pressed and disabled states differ between controls of one family | polish | open | - |
+| [KIT-29](README.md#kit-29) Pressed and disabled states differ between controls of one family | polish | fixed | - |
 
 ## What the tenants share without a finding in the kit
 
@@ -351,7 +351,7 @@ One `DevicesSection` for the account page: every session with its device and its
 
 ### May these rules of the design system change?
 
-**Decided by the owner on 2026-12-23: yes, change these rules and release the kit as v1.7.0.** The answer covers the first table and the rules of K8 and K14 in the second one. The second table was announced to the owner by its size, about 30 rules, and written down here after the answer, so a rule in it that is not wanted is taken out on a word. No rule that is marked as an owner decision changes. Words in quotation marks under "Today" are the document's own.
+**Decided by the owner on 2026-12-23: yes, change these rules and release the kit as v1.7.0.** The answer covers the first table and the rules of K8 and K14 in the second one. The second table was announced to the owner by its size, about 30 rules, and written down here after the answer, so a rule in it that is not wanted is taken out on a word. Of the rules that are marked as an owner decision only one changes, DESIGN 2.1 in the third table, by a new decision of the owner. Words in quotation marks under "Today" are the document's own.
 
 | Rule | | Today | New | Change |
 |---|---|---|---|---|
@@ -390,11 +390,11 @@ The rules that saving, sheets and toasts need beyond the first table:
 |---|---|---|---|---|
 | DESIGN 4.3, 8.1; PATTERNS P3 | changes | A toast tells a failure whenever no sheet is open | A third failure that a toast tells: a save or an action whose person has left. It offers Sign in when the session had ended | K8 |
 | PATTERNS P1 | changes | Saved without JavaScript: "303 redirect to the list with the toast text carried as a message" | The redirect carries a word from a fixed list (`?saved=added`), never the text | K8 |
-| PATTERNS P1 | changes | A list's own sheet opens with a shallow `goto`, and its `onClose` is `history.back()` | It closes with `closeDrawer`, opens in `openOnce`, and focuses the tapped link first, so that it gets the focus back | K8, K14 |
+| PATTERNS P1 | changes | A list's own sheet opens with a shallow `goto`, and its `onClose` is `history.back()` | It opens in a `DrawerHost` of its own, the package's one helper for sheets, closes with `closeDrawer`, and gives the focus back to the tapped link | K8, K14 |
 | DESIGN 8.4; PATTERNS P7 | changes | "password cleared" after a sign-in that failed | Cleared when it was wrong; kept when it was not the problem | K8 |
 | DESIGN 8.2 | adds | No rule | After "No answer" the list shows what is stored; the load never replaces a typed value and never runs without a connection | K8 |
 | DESIGN 8.2 | adds | No rule | An answer moves nobody: whoever has left the form stays where they are, and a toast says what became of it | K8 |
-| DESIGN 8.2 | adds | No rule | A redirect to Sign in, and a 401, are never a save. The next Save first asks who is signed in, and sends nothing unless it is the same person | K8 |
+| DESIGN 8.2 | adds | No rule | A redirect to Sign in, and a 401, are never a save. A save, an Undo and an action of the page are made only for the person the page was rendered for: once somebody else is signed in the server refuses them | K8 |
 | DESIGN 8.2 | adds | No sentence | A new access token without an answer: "If the token is in the list, revoke it and create another." | K8 |
 | DESIGN 8.2 | adds | No sentence | Change password without an answer: "If your current password is refused next time, the new one is already set." | K8 |
 | DESIGN 8.2 | adds | No sentence | Refused after the person left: "What you entered was not accepted. Open the form and try again." | K8 |
@@ -406,6 +406,59 @@ The rules that saving, sheets and toasts need beyond the first table:
 | PATTERNS P1 | adds | No rule | What is typed while a save runs, or while the page loads again, stays | K8 |
 | COMPONENTS 8 | adds | No rule | An alert's own step (Sign in, Reload) is an outline button under its text | K8 |
 | COMPONENTS 8 | adds | No rule | While a toast leaves, only its buttons take a tap | K8 |
+
+**Decided by the owner on 2026-12-23, later that day: yes to these too.** They came up while the changes were built and reviewed. The answer was given on their description in a message; this table is the record of it. A further small rule that directly fixes a fault is listed in the release notes.
+
+| Rule | | Today | New | Change |
+|---|---|---|---|---|
+| DESIGN 2.1, an owner decision | adds | Two columns of 448 px from 1280 px, whatever the text size | Enlarged text widens the side nav; both columns then narrow alike, so the page never scrolls sideways | K13 |
+| COMPONENTS 14 | adds | No size; the two dialogs differ in width, padding and text size | One box for both: 384 px at most, 16 px from the edges of the window, padding 16 | K13 |
+| COMPONENTS 14; PATTERNS P2 | adds | No rule | A question opens with the focus on Cancel, and the second tap of a double tap answers nothing | K13 |
+| COMPONENTS 9 | adds | No rule for the place of Close | Close is level with the title, and a long name wraps | K13 |
+| COMPONENTS 2 | adds | The hint and the message of a password field stand together | The hint is left out while the message says the same rule | K5 |
+| DESIGN 8.4 | adds | No sentence for a password over 1024 bytes | "Use a shorter password" | K10 |
+| DESIGN 8.4 | adds | Account offers to link single sign-on, linked or not | It says "This account is linked to single sign-on." with no button, or offers the link | K10 |
+| PATTERNS P15 | adds | No limit for "Update ready" | It reloads within 3 seconds, and only after a tap | K13 |
+| DESIGN 8.2 | adds | A list that cannot load again after a save gives way to an error page | The old list stays, and the load is tried again | K8 |
+| PATTERNS P1 | adds | No rule | A form shows one alert at a time, the newest | K8 |
+
+**Small rules that followed.** Under the same answer: each directly fixes a fault that the audit or a review found, and none touches an owner decision. The release notes list them too.
+
+| Rule | New | Change |
+|---|---|---|
+| DESIGN 8.2; PATTERNS P1 | A page's own action posts with `postAction`, and `saveFailure` words its result | K8 |
+| DESIGN 8.2 | A redirect that a proxy sent is no save either | K8 |
+| DESIGN 8.2 | A second press that finds the first still running, and is not answered by it, is "No answer" | K8 |
+| DESIGN 4.3 | A refusal about no field, and too many attempts, stand in the alert above the form; Change password does the same | K8 |
+| DESIGN 4.3; COMPONENTS 8 | A failure toast offers Sign in or Reload by itself, and its button gives the focus back | K8 |
+| DESIGN 10 | A list that comes back without the row that had the focus gives it to the page's title | K8 |
+| COMPONENTS 1 | A busy button is `aria-disabled` on every screen of the kit, so it keeps the focus | K8 |
+| PATTERNS P1 | A sheet waits for a page that was tapped after it, and opens only if the person stayed | K14 |
+| PATTERNS P1 | A list's own pages open in a `DrawerHost` of its own | K14 |
+| PATTERNS P7 | Reset password tells every problem, each under its field | K5 |
+| DESIGN 8.3 | 503 and 504 say only that the server can't be reached | K2 |
+| COMPONENTS, Badge | A name wider than its row wraps inside the badge | K1 |
+| COMPONENTS, Tab bar | The mark is never wider than its tab | K3 |
+| COMPONENTS, Tab bar | At enlarged text a tab grows to its name, and on a phone narrower than 390 px the names stop growing at 6.2 % of the window's width, so that none runs into the next | K3 |
+| COMPONENTS, `FormActions` | A label that wraps stays 6 px clear of its button's edge | K5 |
+| COMPONENTS, `AlertDialog` | The focus is on the title where Cancel does not fit into the window | K13 |
+| COMPONENTS, `SsoSection` | "Linked" comes from the API only | K10 |
+| DESIGN 2 | 18 px under the header row, as between blocks | K13 |
+| DESIGN 8.7; PATTERNS P15; COMPONENTS 17 | Each offline notice is the centred card with one sentence and one action; "You are offline" lists the screens with icon and chevron | K13 |
+| PATTERNS P15 | A list of offline screens leaves out those that the person may not open | K13 |
+| PATTERNS P15 | The sync sheet stays while the update runs; closing it afterwards calls the update off | K13 |
+| PATTERNS P15 | When storage fails the page says "Couldn't save." and the shell gives the cause | K13 |
+| PATTERNS P15 | A waiting change without a name shows its method in words | K11 |
+| DESIGN 4.3; COMPONENTS 8 | A failure toast offers Reload when somebody else has signed in | K8 |
+| DESIGN 8.2 | Signing a device out after one's own session has ended: "You've been signed out. Sign in, then try again." | K16 |
+| PATTERNS P14 | One's own device first. While one is signed out no other button acts, and a second tap does nothing | K16 |
+| COMPONENTS 5 | The lead text stands 4 px under a section's title on Account too | K4 |
+| COMPONENTS 8 | An alert's own button stands 12 px under its text | K8 |
+| COMPONENTS 9 | A second tap on More taps no row of its sheet | K3 |
+| PATTERNS P15 | The sync sheet opens with the focus on its title; Back or another page closes it | K13 |
+| PATTERNS P15 | An update also waits while a form under the sheet holds something typed and not stored | K13 |
+| PATTERNS P15 | "You are offline" lists what the signed-in person may open, and nothing where nobody has signed in | K13 |
+| PATTERNS P15 | The next save that works takes the storage alert away | K13 |
 
 ### May a refusal in the sync sheet be a sentence?
 

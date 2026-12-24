@@ -12,7 +12,7 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| polish | [KIT-62](../../README.md#kit-62) From 768 px a toast is centred on the window, not on the page | open |
+| polish | [KIT-62](../../README.md#kit-62) From 768 px a toast is centred on the window, not on the page | fixed |
 
 ## Screenshots
 

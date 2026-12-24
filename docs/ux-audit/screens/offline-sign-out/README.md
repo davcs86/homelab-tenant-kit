@@ -12,8 +12,8 @@
 
 | Severity | Finding | Status |
 |---|---|---|
-| critical | [KIT-51](../../README.md#kit-51) A question asked from the More sheet opens behind it | open |
-| major | [KIT-07](../../README.md#kit-07) The submit label of Change single sign-on overflows its button | open |
+| critical | [KIT-51](../../README.md#kit-51) A question asked from the More sheet opens behind it | fixed |
+| major | [KIT-07](../../README.md#kit-07) The submit label of Change single sign-on overflows its button | fixed |
 
 ## Screenshots
 

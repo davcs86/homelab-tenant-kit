@@ -52,13 +52,14 @@ func TestUISlots(t *testing.T) {
 				{layout, "+layout.svelte", "<Layout {appName} {entries}"},
 				{layout, "+layout.svelte", " user={data.user}>"},
 				{page, "account/+page.svelte", "import { sections as tenantSections } from '../../../lib/slots/account.js';"},
-				{page, "account/+page.svelte", "{#each shown as section (section.id)}"},
+				{page, "account/+page.svelte", "{#each shown.filter((s) => s.column === column) as section (section.id)}"},
 				{page, "account/+page.svelte", "<section.component data={data.sections[section.id]} form={sectionForm(form, section.id)} />"},
 				{server, "account/+page.server.ts", "import { sections as tenantSections } from '../../../lib/slots/account.js';"},
 				{server, "account/+page.server.ts", "s.load?.(event, api)"},
 				{server, "account/+page.server.ts", "sections: await sectionData(event)"},
 				{files["ui/src/lib/slots/Layout.svelte"], "Layout.svelte", "<AppShell {appName} {entries} {drawer}>"},
-				{files["ui/src/lib/slots/account.ts"], "account.ts", "export const sections: AccountSection[] = [];"},
+				{files["ui/src/lib/slots/account.ts"], "account.ts", "import { devicesSection } from '../devices-section.js';"},
+				{files["ui/src/lib/slots/account.ts"], "account.ts", "export const sections: AccountSection[] = [devicesSection];"},
 				{files["ui/src/lib/slots/handle.ts"], "handle.ts", "export const handle: Handle = ({ event, resolve }) => resolve(event);"},
 			} {
 				if !strings.Contains(c.file, c.text) {
@@ -76,6 +77,41 @@ func TestUISlots(t *testing.T) {
 	for p := range rendered(t, baseConfig) {
 		if strings.HasPrefix(p, "ui/") {
 			t.Errorf("an API-only tenant renders %s", p)
+		}
+	}
+}
+
+// NavEntry's permission (KIT-25): both layouts leave out an entry of nav.ts whose permission the person does not hold
+// before they hand the entries to the Layout slot, (app) by the server's answer, (offline) by the identity on the device.
+func TestLayoutsLeaveOutEntriesWithoutPermission(t *testing.T) {
+	const own = "const own: NavEntry[] = nav;"
+	for _, identity := range []string{"[local]", "[local, sso]", "[ldap]"} {
+		for _, offline := range []string{"", "ui: {offline: true}\n"} {
+			files := rendered(t, strings.Replace(uiConfig, "identity: [local]", "identity: "+identity, 1)+offline)
+			for _, c := range []struct{ file, text string }{
+				{"ui/src/routes/(app)/+layout.server.ts", "permissions: user.permissions,"},
+				{"ui/src/routes/(app)/+layout.svelte", own},
+				{"ui/src/routes/(app)/+layout.svelte",
+					"...own.filter((e) => e.permission === undefined || data.permissions.includes(e.permission))"},
+				{"ui/src/routes/(offline)/+layout.svelte", own},
+				{"ui/src/routes/(offline)/+layout.svelte", "permissions = o.identity.permissions;"},
+				{"ui/src/routes/(offline)/+layout.svelte",
+					"...own.filter((e) => e.permission === undefined || permissions.includes(e.permission))"},
+			} {
+				if strings.Contains(c.file, "(offline)") && offline == "" {
+					continue
+				}
+				if !strings.Contains(string(files[c.file]), c.text) {
+					t.Errorf("identity %s, %q: %s lacks %q", identity, offline, c.file, c.text)
+				}
+			}
+			// The app's own entries stand before the kit's.
+			for _, file := range []string{"ui/src/routes/(app)/+layout.svelte", "ui/src/routes/(offline)/+layout.svelte"} {
+				if layout, ok := files[file]; ok &&
+					strings.Index(string(layout), "...own.filter(") > strings.Index(string(layout), "href: '/account',") {
+					t.Errorf("identity %s, %q: %s puts the kit's entries first", identity, offline, file)
+				}
+			}
 		}
 	}
 }

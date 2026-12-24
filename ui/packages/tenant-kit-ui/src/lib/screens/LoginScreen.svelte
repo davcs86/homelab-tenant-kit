@@ -2,6 +2,10 @@
 	export type LoginScreenProps = {
 		appName: string;
 		error?: string;
+		/** The password was not the problem (no connection, too many attempts), so an `error` leaves it as typed. */
+		keepPassword?: boolean;
+		/** The server's refusal of a field, shown under it as the screen's own are; a new object replaces them. */
+		fieldErrors?: { username?: string; password?: string };
 		busy?: boolean;
 		ssoAvailable?: boolean;
 		/** Off when people sign in through the provider only: the password form is not shown. */
@@ -12,7 +16,7 @@
 		username?: string;
 		/** Where the password form posts without JavaScript (`username`, `password`); the page itself by default. */
 		action?: string;
-		/** Where the SSO button posts without JavaScript; without it the button needs JavaScript (`onSso`). */
+		/** Where the single sign-on button posts without JavaScript; without it the button needs JavaScript (`onSso`). */
 		ssoAction?: string;
 	};
 </script>
@@ -31,6 +35,8 @@
 	let {
 		appName,
 		error,
+		keepPassword = false,
+		fieldErrors,
 		busy = false,
 		ssoAvailable = false,
 		passwordAvailable = true,
@@ -43,22 +49,38 @@
 
 	let username = $state(untrack(() => initialUsername ?? ''));
 	let password = $state('');
+	let usernameInput = $state<HTMLInputElement | null>(null);
+	let passwordInput = $state<HTMLInputElement | null>(null);
 
-	// A refused sign-in keeps the username and clears the password, so the next try starts from it.
+	// The server's refusals until the next submit, then the screen's own.
+	let errors = $derived(fieldErrors ?? {});
+	/** The last try was not sent: its messages stand alone, and the answer to the one before is over. */
+	let unsent = $state(false);
+
 	$effect(() => {
-		if (error) password = '';
+		(errors.username ? usernameInput : errors.password ? passwordInput : null)?.focus();
+	});
+
+	// A wrong password keeps the username and clears the password, so the next try starts from it.
+	$effect(() => {
+		if (error && !keepPassword) password = '';
 	});
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (busy) return;
+		errors = {
+			username: username ? undefined : 'Enter your username',
+			password: password ? undefined : 'Enter your password'
+		};
+		unsent = Boolean(errors.username || errors.password);
+		if (unsent) return;
 		onSubmit({ username, password });
 	}
 
 	function sso(event: SubmitEvent) {
-		if (!onSso) return;
-		event.preventDefault();
-		if (!busy) onSso();
+		if (onSso || busy) event.preventDefault();
+		if (!busy) onSso?.();
 	}
 </script>
 
@@ -67,12 +89,13 @@
 		type={ssoAction ? 'submit' : 'button'}
 		size="xl"
 		variant={passwordAvailable ? 'outline' : 'default'}
-		class="w-full"
-		disabled={busy}
-		onclick={ssoAction ? undefined : () => onSso?.()}
+		class="w-full text-center whitespace-normal"
+		aria-busy={busy}
+		aria-disabled={busy}
+		onclick={ssoAction ? undefined : () => busy || onSso?.()}
 	>
 		{#if busy && !passwordAvailable}<Spinner label="Signing in" />{/if}
-		Sign in with SSO
+		Sign in with single sign-on
 	</Button>
 {/snippet}
 
@@ -83,7 +106,7 @@
 			<Card.Description>Sign in to continue</Card.Description>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-3.5">
-			{#if error}
+			{#if error && !unsent}
 				<Alert.Root variant="destructive">
 					<Alert.Description>{error}</Alert.Description>
 				</Alert.Root>
@@ -92,36 +115,37 @@
 				<form
 					method="POST"
 					{action}
+					novalidate
 					class="flex flex-col gap-3.5"
 					onsubmit={submit}
 					aria-busy={busy}
 				>
-					<Field label="Username">
+					<Field label="Username" error={errors.username}>
 						{#snippet children(control)}
 							<Input
 								{...control}
+								bind:ref={usernameInput}
 								name="username"
 								autocomplete="username"
 								autocapitalize="none"
 								spellcheck={false}
-								required
 								bind:value={username}
 							/>
 						{/snippet}
 					</Field>
-					<Field label="Password">
+					<Field label="Password" error={errors.password}>
 						{#snippet children(control)}
 							<Input
 								{...control}
+								bind:ref={passwordInput}
 								name="password"
 								type="password"
 								autocomplete="current-password"
-								required
 								bind:value={password}
 							/>
 						{/snippet}
 					</Field>
-					<Button type="submit" size="xl" class="w-full" disabled={busy}>
+					<Button type="submit" size="xl" class="w-full" aria-busy={busy} aria-disabled={busy}>
 						{#if busy}<Spinner label="Signing in" />{/if}
 						Sign in
 					</Button>
