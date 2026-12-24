@@ -37,6 +37,14 @@ test('the entries of nav.ts stand before the kit\'s, the kit\'s before Change th
 	await expect(nav.getByRole('button')).toHaveText(['Change theme', 'Sign out']);
 });
 
+test('entries in a group stand under its name, and a group of entries the person does not get has none', async ({ page }) => {
+	await signIn(page, person);
+	await entries(page, '/account');
+	const nav = page.getByRole('navigation', { name: 'Primary' });
+	await expect(nav.locator('[data-nav-group]')).toHaveText(['Stores']);
+	await expect(nav.getByRole('group', { name: 'Stores' }).getByRole('link')).toHaveText(['Items', 'Add item']);
+});
+
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 

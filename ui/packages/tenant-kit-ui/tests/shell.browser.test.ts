@@ -239,6 +239,93 @@ describe('navigation groups (v1.8)', () => {
 		]);
 	});
 
+	const KIT: NavEntry[] = [
+		{ href: '/account', label: 'Account' },
+		{ href: '/account/tokens', label: 'Access tokens' },
+		{ href: '/admin/users', label: 'Users' },
+		{ href: '/admin/roles', label: 'Roles' }
+	];
+	const people = (e: NavEntry) => (e.href.startsWith('/admin/') ? { ...e, group: 'People' } : e);
+	const usersTab = (e: NavEntry) => (e.href === '/admin/users' ? { ...e, primary: true } : e);
+	const STOCK: NavEntry = { href: '/stock', label: 'Stock', primary: true, group: 'Stores' };
+
+	it("with the kit's entries: each stands once, in the tabs or in More, and no group's name stands over nothing", () => {
+		// The entries, their tabs, and the names of groups in More and at the side.
+		const cases: [NavEntry[], string[], string[], string[]][] = [
+			// The group's only entry is a tab, beside one of the kit's.
+			[[STOCK, ...KIT.map(usersTab)], ['Stock', 'Users'], [], ['Stores']],
+			[
+				[STOCK, ...KIT.map(people).map(usersTab)],
+				['Stock', 'Users'],
+				['People'],
+				['Stores', 'People']
+			],
+			// An administrator without pages of the app's.
+			[KIT, ['Users'], [], []],
+			[KIT.map(people), ['Users'], ['People'], ['People']],
+			[KIT.map((e) => (e.label === 'Users' ? people(e) : e)), ['Users'], [], ['People']]
+		];
+		for (const [entries, tabs, inMore, atSide] of cases) {
+			const nav = navModel(entries, '/admin/users');
+			const labels = entries.map((e) => e.label);
+			const name = JSON.stringify(entries);
+			const links = (items: { kind: string; label: string }[]) =>
+				items.filter((i) => i.kind === 'link').map((i) => i.label);
+			expect(
+				nav.tabs.map((e) => e.label),
+				name
+			).toEqual(tabs);
+			expect([...tabs, ...links(nav.more)].toSorted(), name).toEqual(labels.toSorted());
+			expect(links(nav.side).toSorted(), name).toEqual(labels.toSorted());
+			expect(
+				nav.side.filter((e) => e.current).map((e) => e.label),
+				name
+			).toEqual(['Users']);
+			for (const [items, names] of [
+				[nav.more, inMore],
+				[nav.side, atSide]
+			] as const) {
+				const runs = navGroups(items);
+				expect(
+					runs.flatMap((r) => r.label ?? []),
+					name
+				).toEqual(names);
+				expect(
+					runs.every((r) => r.items.length > 0),
+					name
+				).toBe(true);
+			}
+		}
+	});
+
+	it("one of the kit's entries is a tab and its group's other entry is in More, each current on its own page", async () => {
+		await page.viewport(390, 844);
+		const entries = [STOCK, ...KIT.map(people).map(usersTab)];
+		at('/admin/users');
+		const first = await render(ShellGroupsHarness, { entries });
+		const bar = () => first.getByRole('navigation', { name: 'Primary' });
+		await expect
+			.element(bar().getByRole('link', { name: 'Users' }))
+			.toHaveAttribute('aria-current', 'page');
+		await expect
+			.element(bar().getByRole('button', { name: 'More' }))
+			.not.toHaveAttribute('aria-current');
+		at('/admin/roles');
+		await expect
+			.element(bar().getByRole('link', { name: 'Users' }))
+			.not.toHaveAttribute('aria-current');
+		const button = bar().getByRole('button', { name: 'More' });
+		await expect.element(button).toHaveAttribute('aria-current', 'true');
+		await button.click();
+		const more = page.getByRole('dialog', { name: 'More' });
+		const group = more.getByRole('list', { name: 'People' });
+		await expect.element(group.getByRole('listitem')).toHaveTextContent('Roles');
+		await expect
+			.element(group.getByRole('link', { name: 'Roles' }))
+			.toHaveAttribute('aria-current', 'page');
+		expect(more.element().querySelectorAll('[data-nav-group]')).toHaveLength(1);
+	});
+
 	it('without a group on any entry the side nav and More are drawn as before: no heading, one More list', async () => {
 		await page.viewport(980, 780);
 		const screen = await render(ShellGroupsHarness, { entries: ENTRIES });

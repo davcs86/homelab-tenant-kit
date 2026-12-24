@@ -6,7 +6,8 @@ import { viewport } from './views';
 // sheet holds every entry that is not a tab; from 768 px a side navigation with every entry, the tabs above a hairline.
 // Change theme and Sign out come last in both. The app's own entries (src/lib/nav.ts) may add tabs and rows, and the
 // app may make one of the kit's a tab (`primary` in src/lib/slots/Layout.svelte), so the kit's are checked wherever
-// they stand, not as the whole list: each once, and those that are no tab in the kit's order.
+// they stand, not as the whole list: each once, and those that are no tab in the kit's order. Entries may stand in
+// groups (`group`, kit v1.8.0).
 [[- if .UserScreens]]
 
 /** The kit's entries, in order: Users and Roles only for someone who may read users. */
@@ -158,9 +159,17 @@ for (const width of [980, 1280] as const) {
 			expect(box.height).toBeCloseTo(viewport(width).height, 0);
 			await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
 
-			const [tabs, rest] = [nav.locator('a[data-entry]:has(~ hr)'), nav.locator('hr ~ a[data-entry]')];
-			expectEntries(await trimmed(tabs), await trimmed(rest), entries);
-			expect((await tabs.count()) + (await rest.count()) + 1).toBe(await nav.getByRole('link').count());
+			const all = nav.locator('a[data-entry]');
+			expect((await all.count()) + 1).toBe(await nav.getByRole('link').count());
+			if ((await nav.getByRole('group').count()) > 0) {
+				// With a `group` on an entry the list keeps its own order, and nothing but the two actions is under the hairline.
+				expect((await trimmed(all)).filter((label) => entries.includes(label))).toEqual(entries);
+				await expect(nav.locator('hr ~ a, hr ~ [role="group"]')).toHaveCount(0);
+			} else {
+				const [tabs, rest] = [nav.locator('a[data-entry]:has(~ hr)'), nav.locator('hr ~ a[data-entry]')];
+				expectEntries(await trimmed(tabs), await trimmed(rest), entries);
+				expect((await tabs.count()) + (await rest.count())).toBe(await all.count());
+			}
 			await expect(nav.getByRole('button')).toHaveText(['Change theme', 'Sign out']);
 			await expect(nav.locator('a, button').last()).toHaveText('Sign out');
 			await expect(nav.getByRole('link', { name: 'Account', exact: true })).toHaveAttribute(

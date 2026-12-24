@@ -27,6 +27,8 @@ exercise what the kit lets a tenant replace, which the kit's own defaults cannot
   test makes its first person with `admin`, the first role listed.
 - `api-ui-local-offline/`: `NavEntry`'s `permission` (UX audit, KIT-25). Its `ui/src/lib/nav.ts` adds two entries to
   the offline sample's, whose Home has an icon of the kit's (KIT-05): `Stock`, for a person who holds `item:read`, and `Vault`, whose permission no role has.
+  `Items` and `Add item` stand in a group and `Vault` in one of its own (kit v1.8.0), so the kit's `shell.spec.ts` reads a
+  navigation with groups, and the name of a group nobody has an entry of is not drawn.
   `ui/e2e/nav-permission.spec.ts` checks which of them a person with a role and one without see, in the layout of
   `(app)` and in that of `(offline)`, and that the entries of `nav.ts` stand before the kit's. It also checks the two error pages a new tenant gets (KIT-03), which are the
   tenant's own, so the kit's specs do not read them: `ui/e2e/error-page.spec.ts` for `+error.svelte`, and
