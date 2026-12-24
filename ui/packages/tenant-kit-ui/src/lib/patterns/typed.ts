@@ -13,6 +13,8 @@ const stored = new WeakMap<HTMLFormElement, number>();
 const guarded = new WeakSet<HTMLFormElement>();
 /** The password and file fields that the person has filled in: what is in them is not kept here. */
 const secret = new WeakSet<Element>();
+/** While a field is told what is back in it. */
+let puttingBack = false;
 
 const isField = (target: unknown): target is Field =>
 	(target instanceof HTMLInputElement && !['file', 'password'].includes(target.type)) ||
@@ -45,6 +47,13 @@ if (typeof document !== 'undefined') {
 	document.addEventListener('submit', ({ target }) => {
 		if (target instanceof HTMLFormElement && !guarded.has(target)) stored.set(target, clock);
 	});
+	// A form that sends itself on a change: putting a field back is not the person's change.
+	const notSent = (event: Event) => {
+		if (!puttingBack) return;
+		event.preventDefault();
+		event.stopImmediatePropagation();
+	};
+	document.addEventListener('submit', notSent, true);
 }
 
 /** Marks a form as sent by `once`: the returned `since` divides what was sent from what is typed after it. */
@@ -89,11 +98,18 @@ export async function keepTyped(
 	await change();
 	await tick();
 	if (page.url.pathname !== path) return;
+	const kept: [Field, Typed][] = [];
 	for (const field of fields()) {
 		const was = typed.get(field);
-		if (!was || was.path !== path || was.value === valueOf(field)) continue;
+		if (!was || was.path !== path) continue;
 		if (was.at <= Math.max(stored.get(field.form!) ?? 0, field.form === form ? since : 0)) continue;
+		kept.push([field, was]);
+	}
+	// In the order of the person, each let through before the next: a choice may fill the fields after it.
+	for (const [field, was] of kept.sort(([, a], [, b]) => a.at - b.at)) {
+		if (was.value === valueOf(field)) continue;
 		putBack(field, was);
+		await tick();
 	}
 }
 
@@ -102,7 +118,9 @@ function putBack(field: Field, { value, cursor }: Typed): void {
 	else field.value = value as string;
 	if (cursor && field === document.activeElement)
 		(field as HTMLInputElement).setSelectionRange(...cursor);
-	// Not bubbling: it reaches the field's own binding, and no handler that would send the form.
+	// Bubbling, as the person's own does: Svelte hears a field's onchange and oninput at the root.
 	const event = isTicked(field) || field instanceof HTMLSelectElement ? 'change' : 'input';
-	field.dispatchEvent(new Event(event));
+	puttingBack = true;
+	field.dispatchEvent(new Event(event, { bubbles: true }));
+	puttingBack = false;
 }
