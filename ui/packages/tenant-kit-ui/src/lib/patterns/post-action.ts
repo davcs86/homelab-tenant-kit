@@ -30,7 +30,7 @@ export async function postAction<
 		if (result.type === 'error' || result.type === 'failure') result.status = status;
 		return result;
 	} catch {
-		// No answer, or not the app's.
-		return { type: 'error', error: { status, message: '' } };
+		// No answer, or not the app's: also one that was cut, though its status says that it went well.
+		return { type: 'error', error: { status: status < 400 ? 500 : status, message: '' } };
 	}
 }

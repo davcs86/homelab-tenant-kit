@@ -37,6 +37,14 @@ function session(answer: Response) {
 	return asked;
 }
 
+async function openSheet() {
+	const screen = await renderInMain(SavedAsHarness, {});
+	await screen.getByRole('link', { name: 'Add item' }).click();
+	const sheet = page.getByRole('dialog', { name: 'Add item' });
+	await sheet.getByRole('textbox', { name: 'Name' }).fill('lamp');
+	return { sheet, save: () => sheet.getByRole('button', { name: 'Add item' }).click() };
+}
+
 beforeEach(() => {
 	kit.reset();
 	toast.dismiss();
@@ -130,6 +138,17 @@ describe('saveFailure (KIT-66)', () => {
 		}
 	});
 
+	it("a proxy's 409 has no sentence for a person (N7)", () => {
+		for (const message of ['Conflict', 'upstream conflict 0x1f']) {
+			const result = { type: 'error', error: { status: 409, message } } as ActionResult;
+			expect(saveFailure(result, true)).toEqual({
+				outcome: 'server-error',
+				title: "Couldn't save.",
+				sentence: SENTENCES.notSavedServerError
+			});
+		}
+	});
+
 	const refusal = (status: number) => ({ type: 'failure', status, location: '/' }) as ActionResult;
 
 	it('a refusal (fail) with a status of the server is a failure like any other', () => {
@@ -156,14 +175,6 @@ describe('saveFailure (KIT-66)', () => {
 });
 
 describe('a save after the session ended (KIT-66)', () => {
-	async function openSheet() {
-		const screen = await renderInMain(SavedAsHarness, {});
-		await screen.getByRole('link', { name: 'Add item' }).click();
-		const sheet = page.getByRole('dialog', { name: 'Add item' });
-		await sheet.getByRole('textbox', { name: 'Name' }).fill('lamp');
-		return { sheet, save: () => sheet.getByRole('button', { name: 'Add item' }).click() };
-	}
-
 	it('keeps the sheet and every value, says so and offers Sign in in a new tab', async () => {
 		kit.result = LOGIN;
 		const { sheet, save } = await openSheet();
@@ -256,6 +267,51 @@ describe('a save after the session ended (KIT-66)', () => {
 		const result = await postAction('/account', { id: 'i-7' });
 		expect(saveFailure(result, true)?.outcome).toBe('someone-else');
 		expect(asked).toEqual(['?/remove&tk-person=mark-1', '/account?tk-person=mark-1']);
+	});
+});
+
+describe("the answer to a page's own action and to an Undo", () => {
+	/** An answer that breaks off after its headers. */
+	const cut = () =>
+		new Response(new ReadableStream({ start: (body) => body.error(new TypeError('cut')) }));
+	const undo = async (answer: () => Response) => {
+		vi.stubGlobal('fetch', async () => answer());
+		kit.result = SAVED;
+		saved.options = { message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } };
+		const { save } = await openSheet();
+		await save();
+		await page.getByRole('button', { name: 'Undo' }).click();
+	};
+
+	it("cut after its headers, or not the app's: nobody can tell whether it is stored (N2)", async () => {
+		for (const answer of [
+			cut,
+			() => new Response('<!doctype html><h1>Sign in to the network</h1>'),
+			() => new Response(null, { status: 204 })
+		]) {
+			vi.stubGlobal('fetch', async () => answer());
+			expect(saveFailure(await postAction('?/disable'), true)?.outcome).toBe('no-answer');
+		}
+		vi.stubGlobal('fetch', async () => new Response('<h1>Forbidden</h1>', { status: 403 }));
+		expect(saveFailure(await postAction('?/disable'), true)?.outcome).toBe('server-error');
+	});
+
+	it('an Undo cut after its headers offers no Try again, which could add the entry twice (N2)', async () => {
+		await undo(cut);
+		await expect.element(page.getByRole('alert')).toHaveTextContent(SENTENCES.noAnswer);
+		await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+	});
+
+	it("an Undo refused with 409 is told in the app's own words (N6)", async () => {
+		await undo(() =>
+			Response.json(
+				{ type: 'failure', status: 409, data: { message: 'The name is taken by now' } },
+				{ status: 409 }
+			)
+		);
+		await expect
+			.element(page.getByRole('alert'))
+			.toHaveTextContent("Couldn't save. The name is taken by now Try again");
 	});
 });
 

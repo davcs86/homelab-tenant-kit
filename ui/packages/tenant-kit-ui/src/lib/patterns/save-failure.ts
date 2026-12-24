@@ -76,13 +76,13 @@ export function saveFailure(result: ActionResult, online: boolean): SaveFailure 
 		return result.location.startsWith(`${location.origin}/`) ? SERVER_ERROR : undefined;
 	const failed = result.type === 'error' ? result.error : undefined;
 	const status = result.status ?? failed?.status ?? 500;
-	const message = failed?.message;
 	// A request of the browser that failed is a 500 without a status of its own.
 	if (result.status === undefined && status === 500) return online ? NO_ANSWER : OFFLINE;
 	if (status === 429) return TOO_MANY_ATTEMPTS;
-	if (status === 409 && message === SENTENCES.someoneElse) return SOMEONE_ELSE;
-	// The app's own sentence says why, such as that it was saved before with other values.
-	if (status === 409 && message) return { outcome: 'conflict', title, sentence: message };
+	// A 409 of the app says why, such as that it was saved before with other values; a proxy's is not the action's.
+	const why = result.status === 409 && failed?.message;
+	if (why === SENTENCES.someoneElse) return SOMEONE_ELSE;
+	if (why) return { outcome: 'conflict', title, sentence: why };
 	// 423: the press before it, with the same key, still runs.
 	return [423, 502, 504].includes(status) ? NO_ANSWER : SERVER_ERROR;
 }

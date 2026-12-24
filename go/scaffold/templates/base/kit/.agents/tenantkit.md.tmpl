@@ -102,6 +102,9 @@
   function that it returns; where yours does not call that one for every answer, the form is free again only a second
   after the request has ended, or after 30 s where the browser reports no request that failed (Safari).
   `tenantkit check` and `upgrade` name such files.
+- Whose words a failed save has (v1.7.0): a `fail` below 500 is a refusal, and the page shows its `message`; an Undo
+  shows that of a 409. For a 429 and from 500 up `savedAs` says the fixed sentences of DESIGN 8.2, where v1.6.0 showed
+  your `message`: answer with a status below 500 where your own words matter.
 - With JavaScript an action's address ends in `tk-person=...`, by which the server refuses a save for somebody else than
   the page was opened for. A test of yours that intercepts an exact address, such as `**/items/new?/create`, needs a `*`
   at its end.

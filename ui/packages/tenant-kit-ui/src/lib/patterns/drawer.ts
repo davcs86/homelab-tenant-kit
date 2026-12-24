@@ -198,12 +198,13 @@ async function goBack(): Promise<void> {
 	}
 }
 
-/** Posts undo's action. An Undo has no form to open again, so a refusal is an error. */
+/** Posts undo's action. An Undo has no form to open again, so a refusal is an error, with the message it came with. */
 async function postUndo(undo: SavedUndo): Promise<ActionResult> {
 	const answer = await postAction(undo.action, undo.data);
 	if (answer.type !== 'failure') return answer;
-	const { status } = answer;
-	return { type: 'error', status, error: { status, message: '' } };
+	const { status, data } = answer;
+	const message = typeof data?.message === 'string' ? data.message : '';
+	return { type: 'error', status, error: { status, message } };
 }
 
 /** The toast of a save, with Undo when undo is given: Undo posts it, refreshes unless inPlace, and toasts again. */
