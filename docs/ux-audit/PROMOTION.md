@@ -439,6 +439,7 @@ The rules that saving, sheets and toasts need beyond the first table:
 | DESIGN 8.3 | 503 and 504 say only that the server can't be reached | K2 |
 | COMPONENTS, Badge | A name wider than its row wraps inside the badge | K1 |
 | COMPONENTS, Tab bar | The mark is never wider than its tab | K3 |
+| COMPONENTS, Tab bar | At enlarged text a tab grows to its name, and on a phone narrower than 390 px the names stop growing at 6.2 % of the window's width, so that none runs into the next | K3 |
 | COMPONENTS, `FormActions` | A label that wraps stays 6 px clear of its button's edge | K5 |
 | COMPONENTS, `AlertDialog` | The focus is on the title where Cancel does not fit into the window | K13 |
 | COMPONENTS, `SsoSection` | "Linked" comes from the API only | K10 |
