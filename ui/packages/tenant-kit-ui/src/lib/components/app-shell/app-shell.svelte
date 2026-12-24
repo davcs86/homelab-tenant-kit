@@ -15,7 +15,7 @@
 	import MoreSheet from './MoreSheet.svelte';
 	import NavMark from './NavMark.svelte';
 	import { ACTION_ICON, MORE_ICON } from './icons.js';
-	import { navKey, navModel, type NavEntry, type NavItem } from './nav.js';
+	import { hasNavGroups, navGroups, navKey, navModel, type NavEntry, type NavItem } from './nav.js';
 
 	let {
 		appName,
@@ -59,6 +59,8 @@
 
 	const model = $derived(navModel(entries ?? [], page.url.pathname));
 	const inMore = $derived(model.more.some((item) => item.current));
+	const grouped = $derived(hasNavGroups(model.side));
+	const uid = $props.id();
 	let moreOpen = $state(false);
 	let themeOpen = $state(false);
 	let chosen = $state<Theme | null>(null);
@@ -100,6 +102,9 @@
 	// middle of the window, and so does a toast over it. Important: svelte-sonner's own `left` is not in a layer.
 	const TOAST_COLUMN =
 		'md:[:root:not(:has([role=dialog][data-state=open],[role=alertdialog][data-state=open]))_&]:left-[calc(50%+--spacing(28.125))]!';
+	// A group's name: 12.5/600 and muted, in line with the entries' icons.
+	const GROUP_NAME =
+		'px-2.5 pt-2.5 pb-1 text-(length:--font-size-meta) font-semibold wrap-anywhere text-muted-foreground';
 	const tabColour = (current: boolean) => (current ? 'text-primary' : 'text-muted-foreground');
 </script>
 
@@ -166,13 +171,35 @@
 				>
 					{appName}
 				</a>
-				{#each model.tabs as item (navKey(item))}
-					{@render sideEntry(item)}
-				{/each}
-				{#if model.tabs.length > 0}<hr class="my-1.5 border-border" />{/if}
-				{#each model.more as item (navKey(item))}
-					{@render sideEntry(item)}
-				{/each}
+				{#if grouped}
+					{#each navGroups(model.side) as run, i (i)}
+						{#if run.actions}<hr class="my-1.5 border-border" />{/if}
+						{#if run.label}
+							<div
+								role="group"
+								aria-labelledby="{uid}-group-{i}"
+								class="flex shrink-0 flex-col gap-1"
+							>
+								<p id="{uid}-group-{i}" data-nav-group class={GROUP_NAME}>{run.label}</p>
+								{#each run.items as item (navKey(item))}
+									{@render sideEntry(item)}
+								{/each}
+							</div>
+						{:else}
+							{#each run.items as item (navKey(item))}
+								{@render sideEntry(item)}
+							{/each}
+						{/if}
+					{/each}
+				{:else}
+					{#each model.tabs as item (navKey(item))}
+						{@render sideEntry(item)}
+					{/each}
+					{#if model.tabs.length > 0}<hr class="my-1.5 border-border" />{/if}
+					{#each model.more as item (navKey(item))}
+						{@render sideEntry(item)}
+					{/each}
+				{/if}
 			</nav>
 		{/if}
 

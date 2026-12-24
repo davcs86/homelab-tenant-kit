@@ -145,6 +145,37 @@ export function closeDrawer(): Promise<void> {
 	return (closing ??= goBack().finally(() => (closing = undefined)));
 }
 
+/** How a mounted DrawerHost opens a page: resolves false when the page is not one of its routes. */
+type DrawerOpener = (
+	from: HTMLElement | null,
+	href: string,
+	title: string,
+	focus: string | undefined
+) => Promise<boolean>;
+const hosts = new Set<DrawerOpener>();
+
+/** A DrawerHost's own: makes it one that `openDrawer` asks. Returns what takes it away again. */
+export function registerDrawerHost(open: DrawerOpener): () => void {
+	hosts.add(open);
+	return () => hosts.delete(open);
+}
+
+/**
+ * Opens a page in a sheet as a click on its `data-drawer` link would (kit v1.8), for a control that is not a link:
+ * an action of a `Menu`. `from` gets the focus back when the sheet closes: the menu's trigger, since the row of the
+ * menu is gone by then. A page no mounted DrawerHost opens is visited instead.
+ */
+export async function openDrawer(
+	href: string,
+	title: string,
+	options: { from?: HTMLElement | null; focus?: string } = {}
+): Promise<void> {
+	for (const open of hosts) {
+		if (await open(options.from ?? null, href, title, options.focus)) return;
+	}
+	await goto(href);
+}
+
 let opening: { href: string; from: string } | undefined;
 const shownPage = () => page.url.pathname + page.url.search;
 

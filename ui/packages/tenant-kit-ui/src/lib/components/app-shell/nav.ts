@@ -20,12 +20,20 @@ export type NavEntry = {
 	 * or under any of them.
 	 */
 	match?: string[];
+	/**
+	 * The group the entry stands under in the side nav and in More (kit v1.8): entries that follow one another with the
+	 * same group share one heading. With a group on any entry the side nav keeps the entries' own order.
+	 */
+	group?: string;
 };
 
 export type NavLink = NavEntry & { kind: 'link'; current: boolean };
 /** An entry as the shell draws it: a link, or one of the shell's own two actions, which come last. */
 export type NavItem =
 	NavLink | { kind: 'theme' | 'signout'; label: string; note?: string; current: false };
+
+/** A run of items under one heading: a group's entries, entries with no group, or the shell's two actions. */
+export type NavGroup = { label?: string; actions: boolean; items: NavItem[] };
 
 /** A key for `{#each}`: an entry's href, or the action's kind. */
 export const navKey = (item: NavItem): string => (item.kind === 'link' ? item.href : item.kind);
@@ -104,5 +112,26 @@ export function navModel(
 		{ kind: 'signout', label: 'Sign out', note: 'This device', current: false }
 	];
 	const more = [...links.filter((e) => !tabs.includes(e)), ...actions];
-	return { tabs, more, side: [...tabs, ...more] };
+	const grouped = entries.some((e) => e.group);
+	return { tabs, more, side: grouped ? [...links, ...actions] : [...tabs, ...more] };
+}
+
+/** Whether any item names a group: the shell then draws headings and keeps the entries' own order. */
+export const hasNavGroups = (items: NavItem[]): boolean =>
+	items.some((item) => item.kind === 'link' && !!item.group);
+
+/**
+ * The items as the runs the shell draws (DESIGN §3.1): neighbours of one group together under its name, entries with
+ * no group between them as a run without one, and the shell's own two actions as the last run.
+ */
+export function navGroups(items: NavItem[]): NavGroup[] {
+	const runs: NavGroup[] = [];
+	for (const item of items) {
+		const actions = item.kind !== 'link';
+		const label = item.kind === 'link' ? item.group || undefined : undefined;
+		const last = runs.at(-1);
+		if (last && last.actions === actions && last.label === label) last.items.push(item);
+		else runs.push({ label, actions, items: [item] });
+	}
+	return runs;
 }

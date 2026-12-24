@@ -1,14 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { SvelteURL } from 'svelte/reactivity';
-import { navIcons, navModel, toast, type NavEntry } from '../src/lib/index.js';
+import { navGroups, navIcons, navModel, toast, type NavEntry } from '../src/lib/index.js';
 import type { OutboxStatus } from '../src/lib/offline/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
 import { expectNoAxeViolations } from './axe.js';
 import AppShellHarness from './fixtures/AppShellHarness.svelte';
 import PageHeaderBackHarness from './fixtures/PageHeaderBackHarness.svelte';
 import ShellBareHarness from './fixtures/ShellBareHarness.svelte';
+import ShellGroupsHarness from './fixtures/ShellGroupsHarness.svelte';
 import ShellHarness from './fixtures/ShellHarness.svelte';
 import ShellStatusHarness from './fixtures/ShellStatusHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
@@ -197,6 +198,162 @@ describe('navModel match', () => {
 		]) {
 			expect(() => navModel([{ href: '/g', label: 'G', match: [bad] }], '/'), bad).toThrow(bad);
 		}
+	});
+});
+
+const GROUPED: NavEntry[] = [
+	{ href: '/reports', label: 'Reports', primary: true, group: 'Decide' },
+	{ href: '/people', label: 'People', group: 'Discover' },
+	{ href: '/places', label: 'Places', primary: true, group: 'Discover' },
+	{ href: '/plans', label: 'Plans', primary: true, group: 'Book' },
+	{ href: '/ledger', label: 'Ledger', group: 'Book' },
+	{ href: '/account', label: 'Account' }
+];
+
+describe('navigation groups (v1.8)', () => {
+	it('navGroups: neighbours of one group are one run, entries without a group another, the two actions the last', () => {
+		const runs = navGroups(navModel(GROUPED, '/').side);
+		expect(runs.map((r) => [r.label, r.actions, r.items.map((i) => i.label)])).toEqual([
+			['Decide', false, ['Reports']],
+			['Discover', false, ['People', 'Places']],
+			['Book', false, ['Plans', 'Ledger']],
+			[undefined, false, ['Account']],
+			[undefined, true, ['Change theme', 'Sign out']]
+		]);
+	});
+
+	it('navModel: with a group the side nav keeps the entries own order; tabs and More are as without', () => {
+		const nav = navModel(GROUPED, '/');
+		expect(nav.side.map((e) => e.label)).toEqual([
+			...GROUPED.map((e) => e.label),
+			'Change theme',
+			'Sign out'
+		]);
+		expect(nav.tabs.map((e) => e.label)).toEqual(['Reports', 'Places', 'Plans']);
+		expect(nav.more.map((e) => e.label)).toEqual([
+			'People',
+			'Ledger',
+			'Account',
+			'Change theme',
+			'Sign out'
+		]);
+	});
+
+	it('without a group on any entry the side nav and More are drawn as before: no heading, one More list', async () => {
+		await page.viewport(980, 780);
+		const screen = await render(ShellGroupsHarness, { entries: ENTRIES });
+		const nav = screen.getByRole('navigation', { name: 'Primary' });
+		await expect.element(nav).toBeVisible();
+		expect(nav.element().querySelectorAll('[data-nav-group], [role=group]')).toHaveLength(0);
+		expect(nav.element().querySelectorAll('hr')).toHaveLength(1);
+	});
+
+	for (const [width, height] of [
+		[980, 780],
+		[1280, 800]
+	]) {
+		it(`at ${width} px: each group is named once, over its entries, and the shell's two actions stand under a hairline`, async () => {
+			await page.viewport(width, height);
+			at('/places/7');
+			const screen = await render(ShellGroupsHarness, { entries: GROUPED });
+			const nav = screen.getByRole('navigation', { name: 'Primary' });
+			await expect.element(nav).toBeVisible();
+			expect(nav.element().getBoundingClientRect().width).toBe(225);
+
+			const groups = nav.getByRole('group');
+			expect(
+				groups
+					.elements()
+					.map((g) => [
+						g.getAttribute('aria-labelledby') &&
+							document.getElementById(g.getAttribute('aria-labelledby')!)?.textContent?.trim(),
+						[...g.querySelectorAll('[data-entry]')].map((e) => e.textContent?.trim())
+					])
+			).toEqual([
+				['Decide', ['Reports']],
+				['Discover', ['People', 'Places']],
+				['Book', ['Plans', 'Ledger']]
+			]);
+			await expect.element(nav.getByRole('group', { name: 'Discover' })).toBeVisible();
+
+			const items = [...nav.element().querySelectorAll('a[data-entry], button[data-entry]')];
+			expect(items.map((i) => i.textContent?.trim())).toEqual([
+				...GROUPED.map((e) => e.label),
+				'Change theme',
+				'Sign out'
+			]);
+			for (const item of items) {
+				expect(item.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+			}
+			await expect
+				.element(nav.getByRole('link', { name: 'Places' }))
+				.toHaveAttribute('aria-current', 'page');
+
+			const probe = document.body.appendChild(document.createElement('span'));
+			probe.style.color = 'var(--muted-foreground)';
+			onTestFinished(() => probe.remove());
+			for (const name of nav.element().querySelectorAll('[data-nav-group]')) {
+				expect(style(name).fontSize).toBe('12.5px');
+				expect(style(name).fontWeight).toBe('600');
+				expect(style(name).color).toBe(style(probe).color);
+			}
+			// One hairline: over Change theme and Sign out.
+			const rules = nav.element().querySelectorAll('hr');
+			expect(rules).toHaveLength(1);
+			expect(rules[0].nextElementSibling?.textContent?.trim()).toBe('Change theme');
+			await expectNoAxeViolations();
+		});
+	}
+
+	it('at 390 px: the tabs are the first three primary entries, and More names the groups of the rest', async () => {
+		await page.viewport(390, 844);
+		const screen = await render(ShellGroupsHarness, { entries: GROUPED });
+		const navs = screen.getByRole('navigation', { name: 'Primary' });
+		await expect.element(navs).toBeVisible();
+		expect(
+			[...navs.element().querySelectorAll('a, button')].map((t) => t.textContent?.trim())
+		).toEqual(['Reports', 'Places', 'Plans', 'More']);
+
+		await navs.getByRole('button', { name: 'More' }).click();
+		const more = page.getByRole('dialog', { name: 'More' });
+		await expect.element(more).toBeVisible();
+		await settled(more.element());
+		const lists = [...more.element().querySelectorAll('ul')];
+		expect(
+			lists.map((ul) => [
+				ul.getAttribute('aria-labelledby') &&
+					document.getElementById(ul.getAttribute('aria-labelledby')!)?.textContent?.trim(),
+				[...ul.querySelectorAll('[data-label]')].map((l) => l.textContent)
+			])
+		).toEqual([
+			['Discover', ['People']],
+			['Book', ['Ledger']],
+			[null, ['Account']],
+			[null, ['Change theme', 'Sign out']]
+		]);
+		await expect.element(more.getByRole('list', { name: 'Discover' })).toBeVisible();
+		for (const row of more.element().querySelectorAll('li a, li button')) {
+			expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(56);
+		}
+		for (const name of more.element().querySelectorAll('[data-nav-group]')) {
+			expect(parseFloat(style(name).fontSize)).toBeGreaterThanOrEqual(12);
+		}
+		await expectNoAxeViolations();
+	});
+
+	it('a group name of one long word breaks inside the side nav, also at 200 % text', async () => {
+		await page.viewport(980, 780);
+		document.documentElement.style.fontSize = '200%';
+		onTestFinished(() => {
+			document.documentElement.style.removeProperty('font-size');
+		});
+		const long = 'Pneumonoultramicroscopicsilicovolcanoconiosis';
+		const screen = await render(ShellGroupsHarness, {
+			entries: [{ href: '/reports', label: 'Reports', group: long }]
+		});
+		const nav = screen.getByRole('navigation', { name: 'Primary' }).element();
+		expect(nav.scrollWidth).toBeLessThanOrEqual(nav.clientWidth);
+		expect(document.scrollingElement!.scrollWidth).toBeLessThanOrEqual(innerWidth);
 	});
 });
 

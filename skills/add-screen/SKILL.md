@@ -137,13 +137,16 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    ```
 
    Use the package's components (`COMPONENTS.md` lists every one with its sizes: `Page.*`, `PageHeader`, `Card.*`,
-   `RowList.*`, `Table.*`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
+   `RowList.*`, `Table.*`, `Chart`, `Field`, `Fieldset`, `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `RadioGroup.*`, `ToggleGroup.*`, `Collapsible.*`, `Button`, `Alert.*`,
    `AlertDialog.*`, `Sheet.*`, `Badge`, `Progress`, `FormActions`, `FormErrorSummary`, `EmptyState`) and Tailwind classes that read its tokens
    (`bg-card`, `text-muted-foreground`). Never a raw colour, a `dark:` utility or an arbitrary size; restyle only by
    the palette in `ui/src/routes/layout.css` (`PALETTE.md`). Exactly one `h1` per page: `PageHeader` renders it. Every
    page's content stands in `Page.Root`, which holds its width: 720 px at most, or 448 px with `width="form"`; from
    1280 px it is the fixed two-column block, the task in `Page.Main` on the left and its context in `Page.Aside` on
-   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). A list of
+   the right, in DOM order, and any other child (the title row, an alert) spans both (`DESIGN.md` §2.1). Only a
+   workspace, a page read as several panels side by side, is `width="fluid"`: its panels are cards in `Page.Grid`,
+   and one that needs the row takes `col-span-full` (`DESIGN.md` §2.2). Values over time are a `Chart`
+   (`COMPONENTS.md` §12), in a card of its own. A list of
    things to act on is a `RowList`; a comparison of records is a `Table`. An empty list is an invitation:
    `EmptyState`, one sentence and the action that fills it (P4, P6). A date or a time is written by the package
    (`DESIGN.md` §9, rule 9): with `reader` from `readerZone()`, `when(item.at, Date.now(), reader.current ?? 'UTC')`
@@ -325,9 +328,10 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    (`DESIGN.md` §3.1). The list is typed as the package's `NavEntry[]`: `primary: true` makes an entry one of the
    phone's tabs (up to three); `icon` is a Lucide icon, the default export of `@lucide/svelte/icons/<name>` (add
    `@lucide/svelte` to `ui/package.json` at the version the kit's package uses), and an entry without one gets a dot;
-   `note` is its line in More. `permission: 'item:read'` leaves an entry out for a person who does not hold it; the
-   API still refuses the page's calls. One of the kit's entries becomes a tab in `ui/src/lib/slots/Layout.svelte`
-   (v1.8.0), where the shell gets `entries={shown}`:
+   `note` is its line in More; `group: 'Reports'` puts neighbouring entries under one name in the side navigation
+   and in More, for an app with many entries. `permission: 'item:read'` leaves an entry out for a person who does not
+   hold it; the API still refuses the page's calls. One of the kit's entries becomes a tab in
+   `ui/src/lib/slots/Layout.svelte` (v1.8.0), where the shell gets `entries={shown}`:
 
    ```ts
    const shown = $derived(entries.map((e) => (e.href === '/admin/users' ? { ...e, primary: true } : e)));

@@ -1,4 +1,6 @@
 <script lang="ts" module>
+	import type { Snippet } from 'svelte';
+
 	export type LoginScreenProps = {
 		appName: string;
 		error?: string;
@@ -18,6 +20,12 @@
 		action?: string;
 		/** Where the single sign-on button posts without JavaScript; without it the button needs JavaScript (`onSso`). */
 		ssoAction?: string;
+		/** The first field's label where people sign in by something else than a username: "Email" (v1.8). */
+		usernameLabel?: string;
+		/** The app's own controls of the password form, between the password and Sign in: "Remember me" (v1.8). */
+		options?: Snippet;
+		/** The app's own controls of the single sign-on form, over its button; they post with `ssoAction` (v1.8). */
+		ssoOptions?: Snippet;
 	};
 </script>
 
@@ -44,7 +52,10 @@
 		onSso,
 		username: initialUsername,
 		action,
-		ssoAction
+		ssoAction,
+		usernameLabel = 'Username',
+		options,
+		ssoOptions
 	}: LoginScreenProps = $props();
 
 	let username = $state(untrack(() => initialUsername ?? ''));
@@ -70,7 +81,8 @@
 		event.preventDefault();
 		if (busy) return;
 		errors = {
-			username: username ? undefined : 'Enter your username',
+			// The label's own word, in the sentence: "Enter your username", "Enter your email".
+			username: username ? undefined : `Enter your ${usernameLabel.toLowerCase()}`,
 			password: password ? undefined : 'Enter your password'
 		};
 		unsent = Boolean(errors.username || errors.password);
@@ -120,7 +132,7 @@
 					onsubmit={submit}
 					aria-busy={busy}
 				>
-					<Field label="Username" error={errors.username}>
+					<Field label={usernameLabel} error={errors.username}>
 						{#snippet children(control)}
 							<Input
 								{...control}
@@ -145,6 +157,7 @@
 							/>
 						{/snippet}
 					</Field>
+					{#if options}{@render options()}{/if}
 					<Button type="submit" size="xl" class="w-full" aria-busy={busy} aria-disabled={busy}>
 						{#if busy}<Spinner label="Signing in" />{/if}
 						Sign in
@@ -153,10 +166,12 @@
 			{/if}
 			{#if ssoAvailable && (onSso || ssoAction)}
 				{#if ssoAction}
-					<form method="POST" action={ssoAction} class="flex flex-col" onsubmit={sso}>
+					<form method="POST" action={ssoAction} class="flex flex-col gap-3.5" onsubmit={sso}>
+						{#if ssoOptions}{@render ssoOptions()}{/if}
 						{@render ssoButton()}
 					</form>
 				{:else}
+					{#if ssoOptions}{@render ssoOptions()}{/if}
 					{@render ssoButton()}
 				{/if}
 			{/if}
