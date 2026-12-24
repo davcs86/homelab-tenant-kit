@@ -256,9 +256,11 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    tell whether the save is stored. `saveFailure` says so (`outcome` is `no-answer`), and the list loads when the sheet
    closes: `FormSheet` knows of it through `once`. An action of the page itself whose success changes the list (Disable,
    Remove) posts with `postAction('?/remove', { id })` and calls `loadAgain()` after a stored change and after no answer, a refusal with 504 included. It is not
-   awaited, so the button is free with the answer; it waits for an open sheet and for a connection. Such an action shows
-   its "No answer" itself and not through `form`, which the load clears. A sheet or a form page with a list of its own
-   calls `loadAgain(load)`, with a `load` that keeps what is typed; any other form that is open as a page loads nothing.
+   awaited, so the button is free with the answer; it waits for an open sheet and for a connection. It asks for the
+   page's data before it loads them, so a `load` may run twice: it must not use up what it reads, such as a message that
+   a cookie holds for one time. Such an action shows its "No answer" itself and not through `form`, which the load
+   clears. A sheet or a form page with a list of its own calls `loadAgain(load)`, with a `load` that keeps what is typed;
+   any other form that is open as a page loads nothing.
 
    **A form is sent once.** `once` drops a second tap while the first waits for its answer, and marks the button as
    busy; `savedAs` has it built in. A page with a submit function of its own around either wraps that function too:

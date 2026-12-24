@@ -7,6 +7,8 @@ import { frontForm, isOpen, pageIsForm, sheetOpen, sheetsClosed, sheetsOpened } 
 /** How long until a question without an answer is asked again: twice as long each time, up to the maximum. */
 const ASK_AGAIN_MS = 5000;
 const ASK_AGAIN_MAX_MS = 300_000;
+/** How long until a page that has just loaded loads once more: twice as long each time too, as its own code may ask. */
+const NEXT_ROUND_MS = 500;
 
 /** Whether a load may start: `never` once nobody is signed in. */
 type Answer = 'now' | 'later' | 'never';
@@ -40,14 +42,16 @@ function focusTitle(): void {
 
 /** Loads the page's data and keeps what is typed: false when SvelteKit dropped the load, as a sheet opened over it. */
 async function refreshed(): Promise<boolean> {
-	const { state } = page;
+	// Only the sheet's part: a page may keep something of its own there as its data change.
+	const drawer = () => (page.state as { drawer?: unknown }).drawer;
+	const under = drawer();
 	const opened = sheetsOpened();
 	const focused = document.activeElement;
 	await keepTyped(refreshAll);
 	await tick();
 	// It went with the old list, such as the row of a revoked token.
 	if (focused !== document.body && document.activeElement === document.body) focusTitle();
-	return page.state === state && opened === sheetsOpened();
+	return drawer() === under && opened === sheetsOpened();
 }
 
 /** `loadAgain()`, also on a page in FormFrame. */
@@ -60,12 +64,15 @@ export async function loadPage(): Promise<void> {
 	}
 	const mine = (waiting = { path, again: true } as NonNullable<typeof waiting>);
 	const wanted = () => waiting === mine && page.url.pathname === path;
+	let wait = NEXT_ROUND_MS;
 	while (mine.again && wanted()) {
 		await sheetsClosed();
 		if (!(await granted(dataCome, wanted, mine))) break;
 		if (sheetOpen()) continue;
 		mine.again = false;
 		if (!(await refreshed())) mine.again = true;
+		if (mine.again) await pause(wait, mine);
+		wait = Math.min(wait * 2, ASK_AGAIN_MAX_MS);
 	}
 	if (waiting === mine) waiting = undefined;
 }
@@ -81,9 +88,15 @@ async function loadOwn(load: () => unknown): Promise<void> {
 
 /** Whether anybody is signed in. */
 async function signedIn(): Promise<Answer> {
-	const { status } = await fetch('/api/session');
-	return status === 200 ? 'now' : status === 401 ? 'never' : 'later';
+	const res = await fetch('/api/session');
+	if (res.status !== 200) return res.status === 401 ? 'never' : 'later';
+	// Another site's page in its place throws, and is asked later.
+	await res.json();
+	return 'now';
 }
+
+/** Whether a status may be another one soon: the server cannot answer, or refuses only for now. */
+const passes = (status: number) => status >= 500 || [408, 425, 429].includes(status);
 
 type Loaded = {
 	type?: string;
@@ -95,13 +108,41 @@ type Loaded = {
 async function dataCome(): Promise<Answer> {
 	const { pathname, search } = page.url;
 	const res = await fetch(`${pathname.replace(/\/$/, '')}/__data.json${search}`);
-	if (!res.ok) return res.status === 401 ? 'never' : res.status < 500 ? 'now' : 'later';
+	if (!res.ok) return res.status === 401 ? 'never' : passes(res.status) ? 'later' : 'now';
 	// What a load streams follows in lines of its own.
-	const data = JSON.parse((await res.text()).split('\n', 1)[0]) as Loaded;
+	const [first] = (await res.text()).split('\n', 1);
+	let data: Loaded;
+	try {
+		data = JSON.parse(first) as Loaded;
+	} catch {
+		// Another version of SvelteKit may load the data from another address.
+		return signedIn();
+	}
 	if (data.type === 'redirect')
 		return new URL(data.location ?? '', location.href).pathname === '/login' ? 'never' : 'now';
-	const failed = data.nodes?.some((n) => n?.type === 'error' && (n.error?.status ?? 500) >= 500);
+	const failed = data.nodes?.some((n) => n?.type === 'error' && passes(n.error?.status ?? 500));
 	return failed ? 'later' : 'now';
+}
+
+/**
+ * Waits `ms`, or until the connection is back, the page is seen again or `load.now` is called: true then. It does not
+ * end while the page is hidden.
+ */
+function pause(ms: number, load: Waiting): Promise<boolean> {
+	return new Promise((resolve) => {
+		const done = new AbortController();
+		const end = (early: boolean) => {
+			if (document.hidden) return;
+			clearTimeout(timer);
+			done.abort();
+			resolve(early);
+		};
+		const timer = setTimeout(end, ms, false);
+		const soon = () => end(true);
+		addEventListener('online', soon, { signal: done.signal });
+		document.addEventListener('visibilitychange', soon, { signal: done.signal });
+		load.now = soon;
+	});
 }
 
 /** Asks until the load may start: false when nobody is signed in, or when the load is no longer wanted. */
@@ -115,25 +156,7 @@ async function granted(
 		// No answer, or not the app's.
 		const answer = await ask().catch(() => 'later');
 		if (answer !== 'later') return answer === 'now' && wanted();
-		await new Promise<void>((resolve) => {
-			const done = new AbortController();
-			let next = Math.min(wait * 2, ASK_AGAIN_MAX_MS);
-			const now = () => {
-				if (document.hidden) return;
-				clearTimeout(timer);
-				done.abort();
-				wait = next;
-				resolve();
-			};
-			const timer = setTimeout(now, wait);
-			const soon = () => {
-				next = ASK_AGAIN_MS;
-				now();
-			};
-			addEventListener('online', soon, { signal: done.signal });
-			document.addEventListener('visibilitychange', soon, { signal: done.signal });
-			load.now = soon;
-		});
+		wait = (await pause(wait, load)) ? ASK_AGAIN_MS : Math.min(wait * 2, ASK_AGAIN_MAX_MS);
 	}
 	return false;
 }

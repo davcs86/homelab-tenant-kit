@@ -16,6 +16,9 @@ let status = 200;
 let body = '{"type":"data","nodes":[null,{"type":"data","data":[],"uses":{}}]}';
 let asked = 0;
 const good = body;
+/** What /api/session answers with a 200. */
+const SESSION = '{"username":"sam"}';
+let session = SESSION;
 
 const home = appPage.url.pathname;
 /** What the app answers for a page's data once the session has ended. */
@@ -29,10 +32,11 @@ beforeEach(() => {
 	status = 200;
 	body = good;
 	asked = 0;
+	session = SESSION;
 	vi.stubGlobal('fetch', async (url: string) => {
 		asked++;
 		if (status === 0) throw new TypeError('Failed to fetch');
-		if (url === '/api/session') return new Response('{"username":"sam"}', { status });
+		if (url === '/api/session') return new Response(session, { status });
 		expect(url).toBe(`${appPage.url.pathname}/__data.json`.replace('//', '/') + appPage.url.search);
 		return new Response(body, { status });
 	});
@@ -146,6 +150,40 @@ describe('loadAgain (KIT-67)', () => {
 		expect([asked, kit.refreshes]).toEqual([4, 1]);
 	});
 
+	it('a page whose own code changes its state as its data come is loaded once (N4)', async () => {
+		kit.loaded = () => (appPage.state = { ...appPage.state, tab: kit.refreshes });
+		loadAgain();
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+		await soon();
+		expect([asked, kit.refreshes]).toEqual([1, 1]);
+		appPage.state = {};
+	});
+
+	it('a page that asks for a load each time it has loaded waits ever longer (N4)', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		kit.loaded = () => loadAgain();
+		loadAgain();
+		await vi.waitUntil(() => kit.refreshes === 1);
+		await vi.advanceTimersByTimeAsync(400);
+		expect(kit.refreshes).toBe(1);
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(kit.refreshes).toBeGreaterThan(1);
+		expect(kit.refreshes).toBeLessThan(10);
+		kit.loaded = () => {};
+	});
+
+	it('a page address that a later SvelteKit answers with a page loads once the session answers (N8)', async () => {
+		body = '<!doctype html>';
+		loadAgain();
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+		// Another site in the app's place answers everything with its own page.
+		session = body;
+		loadAgain();
+		await vi.waitFor(() => expect(asked).toBe(4));
+		await soon();
+		expect(kit.refreshes).toBe(1);
+	});
+
 	it('is dropped when the person goes to another page', async () => {
 		status = 0;
 		loadAgain();
@@ -248,20 +286,26 @@ describe('a save without an answer (KIT-67)', () => {
 	for (const [what, answer] of [
 		['without a connection', [0, '']],
 		['with a 502 of the edge', [502, '<h1>Bad Gateway</h1>']],
-		["with another site's page", [200, '<!doctype html>']],
+		["with another site's page", [200, '<!doctype html>', '<!doctype html>']],
+		['with too many requests', [429, '']],
+		['with a request that waited too long', [408, '']],
 		[
 			'with a list that fails',
 			[200, '{"type":"data","nodes":[null,{"type":"error","error":{"status":500,"message":""}}]}']
+		],
+		[
+			'with a list that is refused for now',
+			[200, '{"type":"data","nodes":[null,{"type":"error","error":{"status":429,"message":""}}]}']
 		]
-	] as const)
+	] as [string, [number, string, string?]][])
 		it(`a stored save ${what} for its list keeps the list and the toast`, async () => {
 			kit.result = STORED;
 			const { sheet, save } = await openSheet();
-			[status, body] = answer;
+			[status, body, session = SESSION] = answer;
 			await save();
 			await expect.element(sheet).not.toBeInTheDocument();
 			await expect.element(page.getByText('Item added')).toBeVisible();
-			await vi.waitFor(() => expect(asked).toBe(1));
+			await vi.waitFor(() => expect(asked).toBeGreaterThan(0));
 			await soon();
 			expect(kit.refreshes).toBe(0);
 			[status, body] = [200, good];
