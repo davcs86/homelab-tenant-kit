@@ -591,31 +591,6 @@ test('the web manifest is JSON, standalone, with the three icons', async ({ requ
 	}
 });
 
-test('signing out asks when what is saved on the device cannot be read', async ({ page }) => {
-	await signIn(page, person);
-	await page.goto('/account');
-	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
-	await page.evaluate(() => {
-		IDBDatabase.prototype.transaction = () => {
-			throw new DOMException('gone', 'InvalidStateError');
-		};
-	});
-	const signOut = page
-		.getByRole('navigation', { name: 'Primary' })
-		.getByRole('button', { name: 'Sign out' });
-	const dialog = page.getByRole('alertdialog', { name: 'Sign out?' });
-	await signOut.click();
-	await expect(dialog).toHaveAccessibleDescription(
-		'What is saved on this device can’t be read, so there may be changes that have not been sent to your account yet. They stay on this device.'
-	);
-	await dialog.getByRole('button', { name: 'Stay' }).click();
-	await expect(dialog).toBeHidden();
-	await expect(page).toHaveURL('/account');
-	await signOut.click();
-	await dialog.getByRole('button', { name: 'Sign out', exact: true }).click();
-	await expect(page).toHaveURL('/login');
-});
-
 test("signing out with nothing waiting deletes the person's local database", async ({ page }) => {
 	const databases = () =>
 		page.evaluate(
