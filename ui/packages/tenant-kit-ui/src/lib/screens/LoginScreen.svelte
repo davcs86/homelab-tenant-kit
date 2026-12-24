@@ -81,7 +81,8 @@
 		event.preventDefault();
 		if (busy) return;
 		errors = {
-			username: username ? undefined : 'Enter your username',
+			// The label's own word, in the sentence: "Enter your username", "Enter your email".
+			username: username ? undefined : `Enter your ${usernameLabel.toLowerCase()}`,
 			password: password ? undefined : 'Enter your password'
 		};
 		unsent = Boolean(errors.username || errors.password);

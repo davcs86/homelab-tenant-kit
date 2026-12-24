@@ -149,6 +149,8 @@ describe("LoginScreen's options (v1.8)", () => {
 		const first = screen.getByLabelText('Email');
 		await expect.element(first).toHaveAttribute('name', 'username');
 		await expect.element(screen.getByLabelText('Username')).not.toBeInTheDocument();
+		await screen.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expect.element(first).toHaveAccessibleDescription('Enter your email');
 		const box = screen.getByRole('checkbox', { name: 'Remember me' });
 		await expect.element(box).toBeVisible();
 		const form = box.element().closest('form')!;
