@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { ActionResult, SubmitFunction } from '$app/forms';
 import { once, savedAs, SENTENCES, toast } from '../src/lib/index.js';
-import { enhance, kit } from './app/kit.svelte.js';
+import { enhance, kit, page as appPage } from './app/kit.svelte.js';
 import SettingsCard from './fixtures/card/SettingsCard.svelte';
 import DrawerHarness from './fixtures/DrawerHarness.svelte';
 import { renderInMain } from './render.js';
@@ -208,6 +208,107 @@ describe("a submit function of the app's own that calls savedAs inside, as v1.6.
 			form.requestSubmit();
 			expect(kit.submissions.length).toBeGreaterThan(1);
 		});
+	});
+
+	/** SvelteKit still reads an answer for `ms` after the browser has reported the end of its request. */
+	const readFor = (ms: number) => {
+		const real = window.fetch;
+		vi.stubGlobal('fetch', async (...request: Parameters<typeof fetch>) => {
+			const text = await (await real(...request)).text();
+			await new Promise((r) => setTimeout(r, ms));
+			return new Response(text);
+		});
+		onTestFinished(() => void vi.unstubAllGlobals());
+	};
+	const sendBy = (submit: SubmitFunction) => {
+		const form = document.body.appendChild(document.createElement('form'));
+		onTestFinished(() => form.remove());
+		onTestFinished(enhance(form, submit).destroy);
+		return form;
+	};
+
+	it('a submit at every moment until the answer is taken, and while the list loads, sends nothing', async () => {
+		kit.requests = true;
+		readFor(60);
+		let loaded!: () => void;
+		kit.loading = new Promise((resolve) => (loaded = resolve));
+		const form = sendBy(savedAs('Saved'));
+		for (let after = 0; after < 5; after += kit.refreshes) {
+			form.requestSubmit();
+			await new Promise((r) => setTimeout(r));
+		}
+		expect(kit.submissions).toHaveLength(1);
+		loaded();
+		await vi.waitFor(() => {
+			form.requestSubmit();
+			expect(kit.submissions).toHaveLength(2);
+		});
+	});
+
+	it('of the submits after an answer that nobody takes one is sent, once that is certain', async () => {
+		kit.requests = true;
+		const answered = vi.fn();
+		const form = sendBy(async (input) => {
+			await savedAs('Saved')(input);
+			return async () => answered();
+		});
+		form.requestSubmit();
+		await vi.waitFor(() => expect(answered).toHaveBeenCalledOnce());
+		for (let i = 0; i < 3; i++) form.requestSubmit();
+		await new Promise((r) => setTimeout(r, 300));
+		expect(kit.submissions).toHaveLength(1);
+		form.requestSubmit();
+		await vi.waitFor(() => expect(answered).toHaveBeenCalledTimes(2), { timeout: 2500 });
+		expect(kit.submissions).toHaveLength(2);
+	});
+
+	it('Enter 60 ms after each answer goes through, marked, and a third save without an answer is told', async () => {
+		kit.requests = true;
+		kit.result = { type: 'success', status: 200, data: { saved: true }, location: '' };
+		appPage.data = { tenantkitPerson: 'p-0' };
+		onTestFinished(() => void (appPage.data = {}));
+		// Each load of the page brings another mark of the same person.
+		kit.loaded = () => (appPage.data = { tenantkitPerson: `p-${kit.refreshes}` });
+		const save = await card();
+		await page.getByRole('textbox').click();
+		for (const times of [1, 2, 3]) {
+			if (times === 3) kit.result = LOST;
+			await userEvent.keyboard('{Enter}');
+			await vi.waitFor(() => expect(kit.submissions).toHaveLength(times));
+			if (times === 3) break;
+			await vi.waitFor(() => expect(save.element().ariaBusy).toBe('false'), { interval: 5 });
+			await new Promise((r) => setTimeout(r, 60));
+		}
+		expect(kit.queries).toEqual([0, 1, 2].map((n) => `?/wheel&tk-person=p-${n}`));
+		await expect.element(page.getByText(SENTENCES.noAnswer)).toBeVisible();
+		await free(save);
+	});
+
+	it('a save that runs on while the page loads another mark is known to have ended', async () => {
+		kit.requests = true;
+		kit.result = { type: 'success', status: 200, data: { saved: true }, location: '' };
+		appPage.data = { tenantkitPerson: 'before' };
+		onTestFinished(() => void (appPage.data = {}));
+		const save = await card();
+		await save.click();
+		await expect.element(page.getByText('Wheel saved')).toBeVisible();
+		await page.getByRole('textbox').click();
+		// The address is the one of the moment it goes out, and the answer is slow.
+		let answer!: () => void;
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		const real = window.fetch;
+		vi.stubGlobal('fetch', async (action: URL, init: RequestInit) => {
+			const { href } = action;
+			await held;
+			return real(href, init);
+		});
+		onTestFinished(() => void vi.unstubAllGlobals());
+		await userEvent.keyboard('{Enter}');
+		await vi.waitFor(() => expect(kit.submissions).toHaveLength(2));
+		appPage.data = { tenantkitPerson: 'after' };
+		await new Promise((r) => setTimeout(r, 1300));
+		answer();
+		await free(save);
 	});
 
 	it('a callback that has started keeps the guard until it ends, however long the list loads', async () => {
