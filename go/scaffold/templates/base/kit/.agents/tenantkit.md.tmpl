@@ -105,9 +105,10 @@
 - Whose words a failed save has (v1.7.0): a `fail` below 500 is a refusal, and the page shows its `message`; an Undo
   shows that of a 409. For a 429 and from 500 up `savedAs` says the fixed sentences of DESIGN 8.2, where v1.6.0 showed
   your `message`: answer with a status below 500 where your own words matter.
-- With JavaScript an action's address ends in `tk-person=...`, by which the server refuses a save for somebody else than
-  the page was opened for. A test of yours that intercepts an exact address, such as `**/items/new?/create`, needs a `*`
-  at its end.
+- What `savedAs`, `once` and `postAction` send goes to an address that ends in `tk-person=...`, by which the server
+  refuses a save for somebody else than the page was opened for. A form with a plain `use:enhance`, a `fetch` of your
+  own and a page without JavaScript send no such mark, and save for whoever is signed in by then. A test of yours that
+  intercepts an exact address, such as `**/items/new?/create`, needs a `*` at its end.
 - `ui/pnpm-lock.yaml` is yours: run `pnpm install` in `ui/` once and commit it; CI and the image install from it
   with `--frozen-lockfile`. `tenantkit upgrade` moves the two kit packages in `ui/package.json` to the kit version.
   An upgrade that renames the session cookie (to `__Host-[[.Name]]_session`, from `__Secure-`) signs everyone out once.

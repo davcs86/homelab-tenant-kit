@@ -225,6 +225,25 @@ describe('a save after the session ended (KIT-66)', () => {
 		await vi.waitFor(() => expect(kit.queries).toEqual(['?/create']));
 	});
 
+	it("the mark takes the place of one in the page's own address, and is sent once (N9)", async () => {
+		const asked = session(Response.json(SAVED));
+		const actions = ['?/a&tk-person=old&q=1', '/items?tk-person=old', '/items?q=a?b', '/items'];
+		appPage.data = { tenantkitPerson: 'new' };
+		for (const action of actions) await postAction(action);
+		appPage.data = {};
+		for (const action of actions) await postAction(action);
+		expect(asked).toEqual([
+			'?/a&q=1&tk-person=new',
+			'/items?tk-person=new',
+			'/items?q=a?b&tk-person=new',
+			'/items?tk-person=new',
+			'?/a&q=1',
+			'/items',
+			'/items?q=a?b',
+			'/items'
+		]);
+	});
+
 	it('a form open as a page tells it above the form', async () => {
 		kit.result = LOGIN;
 		const screen = await renderInMain(FormPageHarness, {});

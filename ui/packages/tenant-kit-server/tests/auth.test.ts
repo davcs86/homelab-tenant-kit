@@ -257,6 +257,27 @@ describe('the mark of the person a page was rendered for', () => {
 		}
 	});
 
+	it("is of the session's own user, whoever the app's handle puts in locals", async () => {
+		const get = fakeEvent({
+			url: 'https://app.example.test/x',
+			cookies: { [COOKIE]: SESSION_TOKEN }
+		});
+		let mark: string | undefined;
+		const resolve = async (e: RequestEvent) => {
+			Object.defineProperty(e.locals, 'user', { value: Promise.resolve({ id: 'acting-as' }) });
+			mark = await auth.personMark(e, api);
+			return new Response('ok');
+		};
+		await sessionHandle(api)({ event: get.event, resolve });
+		expect(api.person.is(mark!, USER.id)).toBe(true);
+		expect((await post(`?/remove&${PERSON_PARAM}=${mark}`)).ran).toHaveLength(1);
+
+		const nobody = fakeEvent({ url: 'https://app.example.test/login' });
+		await sessionHandle(api)({ event: nobody.event, resolve });
+		expect(mark).toBeUndefined();
+		expect(await auth.personMark(fakeEvent({}).event, api)).toBeUndefined();
+	});
+
 	it('without a mark, and with nobody signed in, the request goes on as before', async () => {
 		const before = stub.state.seen.length;
 		expect((await post('?/remove')).ran).toEqual(['https://app.example.test/x?/remove']);

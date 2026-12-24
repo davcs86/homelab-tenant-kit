@@ -2,10 +2,19 @@ import { deserialize, type ActionResult } from '$app/forms';
 import { page } from '$app/state';
 import { PERSON_PARAM } from './person-param.js';
 
-/** An action's address, or its query, with the mark of the person the page was rendered for, if its layout gives one. */
+/**
+ * An action's address, or its query, with the mark of the person the page was rendered for, if its layout gives one: in
+ * the place of any that it holds, as the page's own address may, which a form without an action sends.
+ */
 export function withPerson(address: string): string {
 	const mark = (page.data as { tenantkitPerson?: string }).tenantkitPerson;
-	return mark ? `${address}${address.includes('?') ? '&' : '?'}${PERSON_PARAM}=${mark}` : address;
+	const [path, ...query] = address.split('?');
+	const parts = query
+		.join('?')
+		.split('&')
+		.filter((part) => part && !part.startsWith(`${PERSON_PARAM}=`));
+	if (mark) parts.push(`${PERSON_PARAM}=${mark}`);
+	return parts.length > 0 ? `${path}?${parts.join('&')}` : path;
 }
 
 /**

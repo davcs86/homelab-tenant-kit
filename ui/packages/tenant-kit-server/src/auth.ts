@@ -85,8 +85,23 @@ export const auth = {
 				[Code.Unavailable, Code.DeadlineExceeded].includes(codeOf(err));
 			throw toHttpError(away ? new ConnectError(err.rawMessage, Code.Unavailable) : err);
 		}
+	},
+
+	/**
+	 * The mark of the person a page is rendered for, which `(app)/+layout.server.ts` gives tenant-kit-ui: always the
+	 * session's own user, as `sessionHandle` compares it, also where the app's handle puts another in `event.locals`.
+	 */
+	async personMark(
+		event: Pick<RequestEvent, 'request'>,
+		api: ApiClient
+	): Promise<string | undefined> {
+		const user = await sessionUsers.get(event.request)?.();
+		return user ? api.person.mark(user.id) : undefined;
 	}
 };
+
+/** The user of each request's session, asked of the API at most once. */
+const sessionUsers = new WeakMap<Request, () => Promise<User | null>>();
 
 const SOMEONE_ELSE = 'Someone else is signed in on this device.';
 
@@ -97,16 +112,18 @@ const SOMEONE_ELSE = 'Someone else is signed in on this device.';
 export function sessionHandle(api: ApiClient): Handle {
 	return async ({ event, resolve }) => {
 		let user: Promise<User | null> | undefined;
+		const sessionUser = () => (user ??= auth.currentUser(event, api));
+		sessionUsers.set(event.request, sessionUser);
 		Object.defineProperty(event.locals, 'user', {
 			configurable: true,
 			enumerable: true,
-			get: () => (user ??= auth.currentUser(event, api))
+			get: sessionUser
 		});
 		const mark = event.request.method === 'POST' && event.url.searchParams.get(PERSON_PARAM);
 		if (typeof mark === 'string') {
 			// Before the app sees the address, which SvelteKit puts in the result.
 			event.url.searchParams.delete(PERSON_PARAM);
-			const now = await event.locals.user;
+			const now = await sessionUser();
 			if (now && !api.person.is(mark, now.id))
 				return json(
 					{ type: 'error', error: { status: 409, message: SOMEONE_ELSE } },
