@@ -67,11 +67,15 @@ const lostFrom = (handle: { refused: boolean }) => (e: unknown) => {
 };
 const lost = lostFrom({ refused: false });
 
-/** The store as the tenant's pages see it: a storage_unavailable refusal also sets storageLost. */
+/** The store as the tenant's pages see it: a storage_unavailable refusal also sets storageLost, a write clears it. */
 function watched(store: Store, handle: { refused: boolean }): Store {
 	const lost = lostFrom(handle);
 	return {
-		write: (fn) => store.write(fn).catch(lost),
+		write: (fn) =>
+			store.write(fn).then((result) => {
+				storageLost.set(false);
+				return result;
+			}, lost),
 		read: <T>(collection: string, key: IDBValidKey) => store.read<T>(collection, key).catch(lost),
 		list: <T>(collection: string, opts?: Parameters<Store['list']>[1]) =>
 			store.list<T>(collection, opts).catch(lost),

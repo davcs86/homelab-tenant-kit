@@ -538,6 +538,8 @@ const stops = {
 			queueMicrotask(() => tx.abort());
 			return tx;
 		};
+		// The person has freed some space.
+		addEventListener('e2e:room', () => (IDBDatabase.prototype.transaction = real), { once: true });
 	}
 };
 
@@ -561,6 +563,21 @@ for (const [sentence, stop] of Object.entries(stops)) {
 			await expect(page.getByText(other)).toHaveCount(other === sentence ? 1 : 0);
 	});
 }
+
+test('the alert of a full phone goes with the next save that works', async ({ page }) => {
+	const [full, stop] = Object.entries(stops).at(-1)!;
+	await signIn(page, person);
+	await page.goto('/items/new');
+	await expect(status(page, 'Synced')).toBeVisible();
+	await page.evaluate(stop, '');
+	await page.getByLabel('Title').fill(newTitle());
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(full)).toBeVisible();
+	await page.evaluate(() => dispatchEvent(new Event('e2e:room')));
+	await page.getByRole('button', { name: 'Add item' }).click();
+	await expect(page.getByText(SAVED)).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+});
 
 test("after such a refusal the first person's cached identity opens nothing, online or off", async ({
 	page,
