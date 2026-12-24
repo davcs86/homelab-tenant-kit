@@ -199,13 +199,21 @@ test('a refusal about no field is the one alert, in view on a phone on its side,
 		javaScriptEnabled: false
 	});
 	const form = await plain.newPage();
+	await form.goto('/admin/users/new');
+	await form.getByLabel('Username').fill('not a username');
+	await form.getByLabel('Password', { exact: true }).fill(fresh.password);
+	await form.getByLabel('Repeat the password').fill(fresh.password);
+	await form.getByRole('button', { name: 'Add user' }).click();
+	await expect(form.getByRole('alert')).toHaveText('The request is not valid');
+	// A problem of a field stands under the field, and the alert leads to it.
 	await form.goto('/admin/users');
 	await openUserRow(form, member.username);
 	await form.getByRole('link', { name: `Reset password for ${member.username}`, exact: true }).click();
 	await form.getByLabel('New password', { exact: true }).fill(fresh.password);
 	await form.getByLabel('Repeat the password').fill(`${fresh.password}-x`);
 	await form.getByRole('button', { name: 'Reset password' }).click();
-	await expect(form.getByRole('alert')).toHaveText('The passwords do not match');
+	await expect(form.getByLabel('Repeat the password')).toHaveAccessibleDescription('The passwords do not match');
+	await expect(form.getByRole('alert').getByRole('link', { name: 'The passwords do not match' })).toBeVisible();
 	await plain.close();
 });
 
