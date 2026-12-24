@@ -8,6 +8,7 @@
 		class: className,
 		variant = 'outline',
 		size = 'default',
+		type = 'button',
 		...restProps
 	}: AlertDialogPrimitive.CancelProps & { variant?: ButtonVariant; size?: ButtonSize } = $props();
 </script>
@@ -15,6 +16,7 @@
 <AlertDialogPrimitive.Cancel
 	bind:ref
 	data-slot="alert-dialog-cancel"
+	{type}
 	class={cn(buttonVariants({ variant, size }), className)}
 	{...restProps}
 />

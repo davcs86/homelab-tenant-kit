@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { kit } from './app/kit.svelte.js';
 import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
+import ConfirmFormHarness from './fixtures/ConfirmFormHarness.svelte';
 import DialogHarness from './fixtures/DialogHarness.svelte';
 import DrawerHarness from './fixtures/DrawerHarness.svelte';
 import QuestionOverSheetHarness from './fixtures/QuestionOverSheetHarness.svelte';
@@ -123,6 +124,17 @@ describe('the action comes first, then Cancel (KIT-45)', () => {
 			}
 		});
 	}
+
+	it('Cancel closes a question that stands in a form, and sends nothing', async () => {
+		const onsubmit = vi.fn();
+		const screen = await renderInMain(ConfirmFormHarness, { onsubmit });
+		await screen.getByRole('button').click();
+		const dialog = page.getByRole('alertdialog');
+		// As voice control and extensions press a button: the form is still there when the browser acts on the click.
+		(dialog.getByRole('button', { name: 'Cancel' }).element() as HTMLElement).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		expect(onsubmit).not.toHaveBeenCalled();
+	});
 
 	it('an alert dialog opens with the focus on its Cancel', async () => {
 		const dialog = await open('alert dialog');
