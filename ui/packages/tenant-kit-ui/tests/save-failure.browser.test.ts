@@ -293,6 +293,37 @@ describe('a save after the session ended (KIT-66)', () => {
 	});
 });
 
+describe('a list in what a page posts', () => {
+	const posts: [string, FormDataEntryValue][][] = [];
+	const items = { id: 'i-7', content: ['a', 'b, c'], none: [] };
+	const sent = [
+		['id', 'i-7'],
+		['content', 'a'],
+		['content', 'b, c']
+	];
+	beforeEach(() => {
+		posts.length = 0;
+		vi.stubGlobal('fetch', async (_: string, init?: RequestInit) => {
+			if (init?.body instanceof FormData) posts.push([...init.body]);
+			return Response.json(SAVED);
+		});
+	});
+
+	it('is one value for each of its entries, as a form sends it', async () => {
+		await postAction('?/restore', items);
+		expect(posts).toEqual([sent]);
+	});
+
+	it('is so in an Undo too', async () => {
+		kit.result = SAVED;
+		saved.options = { message: 'Item removed', undo: { action: '?/restore', data: items } };
+		const { save } = await openSheet();
+		await save();
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await vi.waitFor(() => expect(posts).toEqual([sent]));
+	});
+});
+
 describe("the answer to a page's own action and to an Undo", () => {
 	/** An answer that breaks off after its headers. */
 	const cut = () =>

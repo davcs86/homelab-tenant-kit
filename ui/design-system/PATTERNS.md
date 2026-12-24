@@ -31,7 +31,7 @@ The kit's parts:
   `{ message, after, inPlace, undo }`. `after` is `'close'` (the default, as with a string), `'follow'` (close and go
   where the action redirected, a fresh page) or `'stay'` (keep the sheet open with the form reset, to add another);
   `inPlace: true` skips the refresh of the page under the sheet, which shows the change itself; `undo` (`SavedUndo`:
-  `action`, `data`, `label`, `message`) puts Undo in the toast (P2), which posts that action with that data, then
+  `action`, `data`, `label`, `message`) puts Undo in the toast (P2), which posts that action with that data (a list as one value for each entry), then
   refreshes and toasts `message` ("Undone"); an Undo without an answer has no Try again, which could undo twice _(UX audit, 2026-12-23)_. Without JavaScript the action redirects to a page that shows `UndoAlert`
   (`message`, `action`, `data`): the saved sentence and an Undo form posting the same action. A post with JavaScript
   (it carries the header `x-sveltekit-action`) gets the plain redirect, so nothing is said twice. A form is sent once: a

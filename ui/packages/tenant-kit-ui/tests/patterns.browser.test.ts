@@ -573,6 +573,8 @@ describe('DrawerHost and FormSheet', () => {
 			expect(form.getAttribute('action')).toBe('?/undo');
 			expect(Object.fromEntries(new FormData(form))).toEqual({ id: 'i-7' });
 			await expectNoAxeViolations('component');
+			await screen.rerender({ data: { id: 'i-7', content: ['a', 'b'] } });
+			expect(new FormData(form).getAll('content')).toEqual(['a', 'b']);
 		});
 	});
 

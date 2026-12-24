@@ -6,7 +6,7 @@ import { toast } from '../components/toaster/toast.js';
 import { once } from './once.js';
 import { loadAgain, loadPage } from './load-again.js';
 import { frontForm } from './places.js';
-import { postAction } from './post-action.js';
+import { postAction, type PostData } from './post-action.js';
 import { awayFailure, saveFailure, tell, unanswered } from './save-failure.js';
 import { arrived, stillAt } from './still-at.js';
 import { keepTyped } from './typed.js';
@@ -177,7 +177,7 @@ export async function openOnce(
 /** savedAs's Undo: the action it posts (with data) when the person taps Undo in the toast; message is toasted after. */
 export type SavedUndo = {
 	action: string;
-	data?: Record<string, string>;
+	data?: PostData;
 	label?: string;
 	message?: string;
 };
