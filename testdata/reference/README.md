@@ -70,7 +70,9 @@ them as an artefact.
   `palette.spec.ts` (below). They are copied into the copy's `ui/` in the same way.
 - `palettes/warm/`: the palette proof's fixture: `palette.css`, `SOURCE`, and `baselines/` with its `app-name`.
 - `baselines/<project>/<page>/<NN-state>.png`: kit-owned, in git without LFS. Their total is held to 10,000,000 bytes
-  (OQ-4). The script prints the total and fails above it.
+  (OQ-4). The script prints the total and fails above it. Chromium packs its PNGs loosely: where an `--update` goes over
+  the budget, write the files again with a lossless PNG optimiser before you commit them. The comparison reads pixels, so
+  the same pixels in fewer bytes match.
 
 ## What makes a capture the same on every run
 
