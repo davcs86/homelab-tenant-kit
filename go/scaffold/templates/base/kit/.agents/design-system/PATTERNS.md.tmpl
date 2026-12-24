@@ -47,6 +47,8 @@ The kit's parts:
   sheet kept open for the next one as well _(UX audit, 2026-12-23)_. An action of the page itself
   posts with `postAction(action, data)`, whose result `saveFailure` words, and calls `loadAgain()` after a stored change
   and after no answer, and a sheet or form page with a list of its own `loadAgain(load)` _(UX audit, 2026-12-23)_.
+  A button whose second tap would store another entry awaits it, and is busy until the page shows the first
+  _(kit 1.8.0)_.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
   title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment

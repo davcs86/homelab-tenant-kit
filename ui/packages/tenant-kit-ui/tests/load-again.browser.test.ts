@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '$app/forms';
 import { loadAgain, toast } from '../src/lib/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
+import AddDoseHarness from './fixtures/AddDoseHarness.svelte';
 import FormPageHarness from './fixtures/FormPageHarness.svelte';
 import SavedAsHarness from './fixtures/SavedAsHarness.svelte';
 import { saved } from './fixtures/saved-options.js';
@@ -248,6 +249,80 @@ describe('loadAgain (KIT-67)', () => {
 		loadAgain(own);
 		await vi.waitFor(() => expect(own).toHaveBeenCalledOnce());
 		expect(kit.refreshes).toBe(0);
+	});
+});
+
+describe('a button that waits for loadAgain', () => {
+	/** Holds the page's data back until the returned function is called. */
+	const holdData = () => {
+		let come!: () => void;
+		kit.loading = new Promise((resolve) => (come = resolve));
+		return come;
+	};
+	/** Whether what `loadAgain` returned has resolved. */
+	const waitsFor = (shown: Promise<void>) => {
+		const done = vi.fn();
+		void shown.then(done);
+		return done;
+	};
+
+	it('a second tap adds nothing until the page shows the first', async () => {
+		kit.result = STORED;
+		const come = holdData();
+		const screen = await renderInMain(AddDoseHarness, {});
+		const give = screen.getByRole('button', { name: 'Give dose' });
+		await give.click();
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+		await expect.element(give).toHaveAttribute('aria-busy', 'true');
+		await give.click({ force: true });
+		await soon();
+		expect(kit.submissions).toHaveLength(1);
+		come();
+		await expect.element(give).not.toHaveAttribute('aria-busy');
+		await give.click();
+		await vi.waitFor(() => expect(kit.submissions).toHaveLength(2));
+	});
+
+	it('is free again after 5 s without an answer, and the page still loads later', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		status = 0;
+		const done = waitsFor(loadAgain());
+		await vi.waitUntil(() => asked === 1);
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(done).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(done).toHaveBeenCalledOnce();
+		expect(kit.refreshes).toBe(0);
+		status = 200;
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(kit.refreshes).toBe(1);
+	});
+
+	it('is free at once where nothing loads: signed out, on a form page, under an open sheet', async () => {
+		body = SIGNED_OUT;
+		await loadAgain();
+		expect([asked, kit.refreshes]).toEqual([1, 0]);
+		body = good;
+		const { close } = await openSheet();
+		await loadAgain();
+		expect([asked, kit.refreshes]).toEqual([1, 0]);
+		await close();
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+		await renderInMain(FormPageHarness, {});
+		await loadAgain();
+		expect(kit.refreshes).toBe(1);
+	});
+
+	it("waits for a sheet's own load", async () => {
+		let come!: () => void;
+		const own = vi.fn(() => new Promise<void>((resolve) => (come = resolve)));
+		await openSheet();
+		const done = waitsFor(loadAgain(own));
+		await vi.waitFor(() => expect(own).toHaveBeenCalledOnce());
+		await soon();
+		expect(done).not.toHaveBeenCalled();
+		come();
+		await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
 	});
 });
 

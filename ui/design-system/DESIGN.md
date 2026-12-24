@@ -401,7 +401,8 @@ Revoke) calls `loadAgain()`. After a save, stored or not answered, the old list 
 has come: a load that fails puts no error page in their place. It is tried again when the connection is back or the
 page is seen again, else ever more seldom (after 5 s, then twice as long each time, at most 5 minutes), never while the
 page is hidden, and not once the session has ended. Neither the button nor a toast waits for it
-_(UX audit, 2026-12-23)_.
+_(UX audit, 2026-12-23)_, but for a button on the page whose second tap would store another entry: it stays busy until
+the page shows the first one, 5 s at most _(kit 1.8.0)_.
 
 An answer moves nobody. Somebody who has left the form or the page before it came (another page, another record, the
 sheet closed) stays where they are, also when the action redirects, and a toast says what became of it: the message of
