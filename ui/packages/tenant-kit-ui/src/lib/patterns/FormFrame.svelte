@@ -35,6 +35,9 @@
 		return registerForm({ sheet: false, fail: (told) => failure?.show(told) });
 	});
 
+	// A frame that is itself a column with a gap keeps its own under the alert.
+	const under = $derived(/\bgap-/.test(className ?? '') ? '' : 'mb-3.5');
+
 	const first = untrack(() => answer);
 	$effect(() => {
 		if (!answer?.message || answer === first) return;
@@ -57,12 +60,13 @@
 			'max-w-112',
 			PAGE_BLOCK,
 			"xl:[&_form:not([class*='xl:grid-cols-'],:has([class*='xl:grid-cols-']))]:max-w-112",
+			"xl:[&:not(:has(form[class*='xl:grid-cols-'],form_[class*='xl:grid-cols-']))>[data-slot=form-failure]]:max-w-112",
 			className
 		)}
 		onsubmitcapture={(event) => failure?.submitted(event)}
 	>
 		{@render chrome()}
-		<FormFailure bind:this={failure} {scroller} first={first?.message} class="top-0" />
+		<FormFailure bind:this={failure} {scroller} first={first?.message} class={cn('top-0', under)} />
 		{@render children()}
 	</div>
 {/if}

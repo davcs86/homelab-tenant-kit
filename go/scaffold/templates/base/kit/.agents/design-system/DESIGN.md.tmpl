@@ -266,7 +266,7 @@ palette token). Opening a sheet moves focus into it; the trigger's name is stabl
 - A form-level summary alert ("Check the fields with a message.") appears above the fields when any field is refused
   (`FormErrorSummary`).
 - A **failed save** (offline/server) keeps the form, in a sheet or as a page, with every value, and shows an alert
-  "Couldn’t save. {reason}" above it (`failedSave`, `FormSheet`, `FormFrame`), which goes at the next submit. Retry is
+  "Couldn’t save. {reason}" 14 px above it and as wide (`failedSave`, `FormSheet`, `FormFrame`), which goes at the next submit. Retry is
   the same button. The alert sticks to the top of what scrolls, the sheet or the page, so it is seen from a Save at the
   end of a long form; Save stays where it was pressed, the focus does not move, and a focused field is never under the
   alert. A refusal about no field (`FormFrame`'s `answer`) and too many attempts are told there too, with their own
