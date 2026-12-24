@@ -734,6 +734,8 @@ test('signing out with a refused change asks first, and the change is still here
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.getByRole('button', { name: 'More' }).click();
 	const more = page.getByRole('dialog', { name: 'More' });
+	// Where More is the only tab this row comes up under it, and a click within half a second is its double tap.
+	await page.waitForTimeout(600);
 	await more.getByRole('button', { name: 'Sign out' }).click();
 	await dialog.getByRole('button', { name: 'Stay' }).click();
 	await expect(more.getByRole('button', { name: 'Sign out' })).toBeFocused();

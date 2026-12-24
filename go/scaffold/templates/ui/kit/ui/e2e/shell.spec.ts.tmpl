@@ -94,6 +94,8 @@ test.describe('at 390 px', () => {
 			if (!(await more.isVisible())) await nav.getByRole('button', { name: 'More' }).click();
 			await expect(more).toBeVisible({ timeout: 1000 });
 		}).toPass();
+		// Where More is the only tab this row comes up under it, and a click within half a second is its double tap.
+		await page.waitForTimeout(600);
 		await more.getByRole('button', { name: /^Sign out/ }).click();
 		await expect(page).toHaveURL('/login');
 		await page.goto('/account');
