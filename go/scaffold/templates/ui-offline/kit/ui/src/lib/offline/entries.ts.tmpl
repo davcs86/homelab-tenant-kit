@@ -1,4 +1,4 @@
-import { readable } from 'svelte/store';
+import { derived, readable } from 'svelte/store';
 import type { NavEntry } from '@hom3lab/tenant-kit-ui';
 import { readIdentity } from '@hom3lab/tenant-kit-ui/offline';
 import { appName } from '../app.js';
@@ -16,13 +16,19 @@ const entriesFor = (permissions: string[]): NavEntry[] => [
 	})
 ];
 
-/**
- * The pages that work with no connection: the kit's sync page, then the app's entries under the (offline) group. An
- * entry with a permission joins once the identity on this device holds it.
- */
-export const offlineEntries = readable(entriesFor([]), (set) => {
+/** The permissions of whoever is signed in on this device, null for nobody; undefined until they are read. */
+const permissions = readable<string[] | null | undefined>(undefined, (set) => {
 	void readIdentity(appName).then(
-		(identity) => identity && set(entriesFor(identity.permissions)),
-		() => undefined
+		(identity) => set(identity?.permissions ?? null),
+		() => set(null)
 	);
 });
+
+/** Nobody has signed in on this device, or its storage does not say: no screen opens here without a connection. */
+export const nobodyHere = derived(permissions, (p) => p === null);
+
+/**
+ * The pages that work with no connection, for the person signed in on this device: the kit's sync page, then the app's
+ * entries under the (offline) group that they may open. None until that is read.
+ */
+export const offlineEntries = derived(permissions, (p) => (p ? entriesFor(p) : []));

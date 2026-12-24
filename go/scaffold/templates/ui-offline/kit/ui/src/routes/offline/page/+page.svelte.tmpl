@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { ErrorScreen } from '@hom3lab/tenant-kit-ui';
 	import { appName } from '../../../lib/app.js';
-	import { offlineEntries } from '../../../lib/offline/entries.js';
+	import { nobodyHere, offlineEntries } from '../../../lib/offline/entries.js';
 </script>
 
-<ErrorScreen
-	{appName}
-	notice={{ title: 'You are offline', text: 'These screens work without a connection.' }}
-	entries={$offlineEntries}
-/>
+<!-- The page stands at another page's address, so its links ask the worker and not the router. -->
+<div class="contents" data-sveltekit-reload>
+	<ErrorScreen
+		{appName}
+		notice={$nobodyHere
+			? { title: 'Sign in needs a connection', text: 'Connect this device once to sign in.' }
+			: { title: 'You are offline', text: 'These screens work without a connection.' }}
+		entries={$offlineEntries}
+	/>
+</div>

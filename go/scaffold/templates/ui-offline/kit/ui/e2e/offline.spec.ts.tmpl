@@ -81,6 +81,7 @@ test.describe('with the network gone', () => {
 		await signIn(page, person);
 		await workerActive(page);
 		await identityCached(page);
+		const { permissions } = await (await page.request.get('/offline/identity')).json();
 		await context.setOffline(true);
 		await page.goto('/account');
 		await expect(page.getByRole('heading', { level: 1, name: 'You are offline' })).toBeVisible();
@@ -90,8 +91,7 @@ test.describe('with the network gone', () => {
 		const offline = [
 			{ href: '/offline/sync', label: 'Sync' },
 			...nav.filter((e) => {
-				// The page is kept for whoever uses the device, so it lists what everyone may open.
-				if (e.permission !== undefined) return false;
+				if (e.permission !== undefined && !permissions.includes(e.permission)) return false;
 				const path = new URL(e.href, origin).pathname;
 				return path !== '/offline/sync' && patterns.some((p) => p.test(path));
 			})
@@ -532,6 +532,12 @@ test('offline with no one signed in on the device, an (offline) page says sign-i
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Sign in needs a connection' })
 		).toBeVisible();
+		await expect(page.getByText('Connect this device once to sign in.')).toBeVisible();
+		// Nor does the page of any other address offer them a screen that they cannot open.
+		await page.goto('/account');
+		await expect(page.getByText('Connect this device once to sign in.')).toBeVisible();
+		await expect(page.getByRole('navigation')).toHaveCount(0);
+		await page.goto('/offline/sync');
 		await expect(page.getByText('Connect this device once to sign in.')).toBeVisible();
 	} finally {
 		await context.setOffline(false);

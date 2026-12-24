@@ -220,8 +220,8 @@ another page closes it too _(UX audit, 2026-12-23)_.
   a connection" when no one has signed in on the device, "Connect this device once to sign in." and "Try again"; "This
   screen can't open here" when the device's storage does not open, the reason in the words below and "Reload"
   _(UX audit, 2026-12-23)_.
-  A list of the screens that work offline leaves out those that the signed-in person may not open; the page kept for
-  whoever uses the device lists what everyone may open _(UX audit, 2026-12-23)_.
+  A list of the screens that work offline holds exactly those that the person signed in on this device may open. Where
+  nobody has signed in, "You are offline" lists none and is "Sign in needs a connection" _(UX audit, 2026-12-23)_.
 - **The device's storage stopped** _(UX audit, 2026-12-23)_: the shell says why, with Reload: "This app was updated in
   another tab. Reload to keep saving on this device."; "You signed out in another tab. Reload to sign in."; "This phone
   has no room left for this app. Free some space, then reload."; and where the browser gives no other cause, "This
