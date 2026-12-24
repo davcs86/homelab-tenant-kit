@@ -254,6 +254,20 @@ circle, `--accent` fill, `--primary-ink` 600 text, decorative.
 Not kit components. SVG with `role="img"` and a text summary + a "Chart data" `Collapsible` holding a real table (the
 accessible equivalent). Marks use a category's colour; reference bands use `--border` and `--muted-foreground`; ticks
 11 px; no tooltips required to read a value. Empty and single-point charts show a sentence instead of an empty plot.
+
+Text inside an SVG shrinks with its drawing, so a chart as wide as its card has labels below the floor on a phone, and
+200 % text does not enlarge them. A chart's labels are HTML text beside the drawing, and only the drawing scales
+_(kit 1.8.0)_:
+
+- `role="img"`, its `aria-label` and `aria-describedby` with the summary's id stand on the box around both.
+- The box is a grid: a column for the value axis, `minmax(0, 1fr)` for the plot, a row for the time axis. The value
+  labels are a column spread from half a line above the plot to half a line below it, so each stands at its line.
+- The SVG in it has a `viewBox`, `preserveAspectRatio="none"`, `overflow: visible` and only lines, bands and marks, with
+  `vector-effect="non-scaling-stroke"`. A mark with a shape of its own (a point, a square) is HTML at a percentage of
+  the plot, or the drawing keeps its ratio.
+- A label on the picture, such as a map's scale, is HTML over it, placed in percent, and hidden by a container query
+  where the picture has no room for it.
+
 The [measurement] chart (owner decision 2026-12-02) adds [age]-axis zoom with three icon-button controls and a shared
 tooltip whose values are all also in the Chart data table. The generic rule: zoom is three 48 px icon buttons, and a
 tooltip shows nothing the table lacks.
