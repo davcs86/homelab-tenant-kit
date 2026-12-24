@@ -72,7 +72,7 @@
 		[ADD]: 'Add record',
 		'/reference.v1.RecordsService/RenameRecord': 'Rename record'
 	};
-	const REFUSALS = { title_taken: 'another record has this title' };
+	const REFUSALS = { title_taken: 'Another record has this title' };
 	const sheetStatus: OutboxStatus = {
 		state: 'blocked',
 		waiting: 4,
