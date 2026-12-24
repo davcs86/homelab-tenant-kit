@@ -222,8 +222,9 @@ another page closes it too _(UX audit, 2026-12-23)_.
   your account yet.", then "Sign out and keep N changes on this device" and "Stay". Where what is saved cannot be read,
   nobody can count it: "Sign out?", "What is saved on this device can’t be read, so there may be changes that have not
   been sent to your account yet. They stay on this device.", then "Sign out" and "Stay" _(kit 1.8.0)_.
-- **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else, in the same centred
-  card _(UX audit, 2026-12-23)_; the sync page is one of them.
+- **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" in the same centred card
+  _(UX audit, 2026-12-23)_, and under it links to the app's screens outside the group that the person may open, and to
+  Account _(kit 1.8.0)_. The sync page is one of the group.
 - **Offline shell notices** are cards outside the shell (`ErrorScreen` with a `notice`): "You are offline", "These screens
   work without a connection.", the screens as rows of 48 px with their icon and a chevron, and "Try again"; "Sign in needs
   a connection" when no one has signed in on the device, "Connect this device once to sign in." and "Try again"; "This

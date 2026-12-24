@@ -57,8 +57,8 @@ apply.
 4. **Server is the source of truth, JavaScript is an enhancement.** Every interaction has a stated no-JS fallback
    that works by navigation or a form POST. The enhanced behaviour (sheet, toast, live theme) must not change what
    the server accepts or refuses. _(owner decision: a screen under the `(offline)` route group is client-rendered and
-   needs JavaScript; with JavaScript off it shows one notice, "This screen needs JavaScript", and nothing else. Every
-   screen outside the group keeps this rule, and so do the kit's own forms. What the API accepts is unchanged by where
+   needs JavaScript; with JavaScript off it shows one notice, "This screen needs JavaScript", and links to the screens
+   that work (kit 1.8.0). Every screen outside the group keeps this rule, and so do the kit's own forms. What the API accepts is unchanged by where
    a command was queued.)_
 5. **One definition, many views.** Data, dates, copy, navigation lists and tokens each have one definition that every
    screen reads (one entry list, `navModel`, feeds the phone's tabs, its More sheet and the side nav). Two

@@ -36,3 +36,16 @@ test('the entries of nav.ts stand before the kit\'s, the kit\'s before Change th
 	const nav = page.getByRole('navigation', { name: 'Primary' });
 	await expect(nav.getByRole('button')).toHaveText(['Change theme', 'Sign out']);
 });
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('an (offline) screen leads to the entries that work, and to no other', async ({ page }) => {
+		await signIn(page, person);
+		await page.goto('/ride');
+		const links = page.locator('noscript > nav a');
+		await expect(links).toHaveText(['Home', 'Items', 'Account']);
+		await links.filter({ hasText: 'Items' }).click();
+		await expect(page).toHaveURL('/items');
+	});
+});

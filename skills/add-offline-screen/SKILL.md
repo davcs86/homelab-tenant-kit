@@ -254,7 +254,7 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    network with `context.setOffline(true)`, save, see "Offline · 1 waiting" in the header, restore the network, see
    "Synced" and the record on the server's list exactly once. Check what the device holds through IndexedDB (the
    sample's `onDevice`). Run axe on the page at 390, 980 and 1280 px in both themes, and check that with JavaScript
-   off it shows "This screen needs JavaScript" and nothing else, as the kit's `nojs.spec.ts` does for `/offline/sync`.
+   off it shows "This screen needs JavaScript" and links to the screens that work, as the kit's `nojs.spec.ts` checks for `/offline/sync`.
 
 ## Check
 

@@ -1,7 +1,11 @@
 import { redirect } from '@sveltejs/kit';
 import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
 import { originGuard, sessionHandle } from '@hom3lab/tenant-kit-server';
-import { readTheme, THEME_RESOLVE_SCRIPT } from '@hom3lab/tenant-kit-ui';
+import { readTheme, THEME_RESOLVE_SCRIPT[[if .Offline]], type NavEntry[[end]] } from '@hom3lab/tenant-kit-ui';
+[[- if .Offline]]
+import { nav } from './lib/nav.js';
+import { isOfflineRoute } from './lib/offline/routes.js';
+[[- end]]
 import { server } from './lib/server/api.js';
 import { handle as tenantHandle } from './lib/slots/handle.js';
 
@@ -51,14 +55,42 @@ function toLogin(method: string, url: URL): string {
 
 [[- if .Offline]]
 
-// The notice of an (offline) screen without JavaScript: one sentence, in the centred card of the pages outside the shell.
-const NO_JS =
-	'<noscript><p class="fixed inset-5 m-auto h-fit max-w-100 rounded-(--radius-card-section) border bg-card p-3.5 text-(length:--font-size-body) text-card-foreground">This screen needs JavaScript</p></noscript>';
+/** The app's screens that work without JavaScript, for a person with these permissions: lib/nav.ts's, and Account. */
+const withoutJs = (permissions: readonly string[]): NavEntry[] => [
+	...(nav as NavEntry[]).filter(
+		(e) =>
+			!isOfflineRoute(new URL(e.href, 'http://app.invalid').pathname) &&
+			(e.permission === undefined || permissions.includes(e.permission))
+	),
+	{ href: '/account', label: 'Account' }
+];
+
+const escaped = (text: string) => text.replace(/[&<"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// An (offline) screen without JavaScript: one sentence in the card of the pages outside the shell, and the ways on.
+const noJs = (links: NavEntry[]) =>
+	`<noscript><p class="fixed inset-x-5 bottom-1/2 mx-auto max-w-100 rounded-(--radius-card-section) border bg-card p-3.5 text-(length:--font-size-body) text-card-foreground">This screen needs JavaScript</p>${
+		links.length === 0
+			? ''
+			: `<nav aria-label="Pages" class="fixed inset-x-5 top-1/2 bottom-0 mx-auto flex max-w-100 flex-wrap content-start justify-center gap-x-5 overflow-y-auto pt-2">${links
+					.map(
+						(e) =>
+							`<a href="${escaped(e.href)}" class="flex min-h-11 items-center text-(length:--font-size-body) font-semibold underline">${escaped(e.label)}</a>`
+					)
+					.join('')}</nav>`
+	}</noscript>`;
 [[- end]]
 
 // The server renders the theme cookie into data-theme; the script first in <head> resolves auto before first paint.
-const theme: Handle = ({ event, resolve }) => {
+const theme: Handle = [[if .Offline]]async [[end]]({ event, resolve }) => {
 	const value = readTheme(event.request.headers.get('cookie') ?? '');
+[[- if .Offline]]
+	let notice = '';
+	if (event.route.id?.startsWith('/(offline)/')) {
+		const user = await event.locals.user;
+		notice = noJs(user ? withoutJs(user.permissions) : []);
+	}
+[[- end]]
 	return resolve(event, {
 		transformPageChunk: ({ html }) =>
 			html
@@ -66,11 +98,7 @@ const theme: Handle = ({ event, resolve }) => {
 				.replace('<head>', `<head><script>${THEME_RESOLVE_SCRIPT}</script>`)
 [[- if .Offline]]
 				.replace('</head>', '<link rel="manifest" href="/manifest.webmanifest" /></head>')
-				.replace(/<body[^>]*>/, (body) =>
-					event.route.id?.startsWith('/(offline)/')
-						? body + NO_JS
-						: body
-				)
+				.replace(/<body[^>]*>/, (body) => body + notice)
 [[- end]]
 	});
 };
