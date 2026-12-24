@@ -39,7 +39,7 @@
 	const { names, refusals }: { names: Record<string, string>; refusals?: Record<string, string> } =
 		collections;
 
-	let keep = $state(0);
+	let keep = $state<number | 'unread'>(0);
 	let asking = $state(false);
 	let opened = $state.raw<Offline>();
 	let note = $state<string>();
@@ -50,7 +50,7 @@
 	async function signOut() {
 		if (!opened) return postSignOut();
 		const left = await signOutOffline(opened);
-		if (left > 0) {
+		if (left !== 0) {
 			keep = left;
 			asking = true;
 		}
@@ -127,14 +127,22 @@
 <AlertDialog.Root bind:open={asking}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Sign out with unsent changes?</AlertDialog.Title>
-			<AlertDialog.Description>
-				{keep === 1 ? '1 change has' : `${keep} changes have`} not been sent to your account yet.
-			</AlertDialog.Description>
+			{#if keep === 'unread'}
+				<AlertDialog.Title>Sign out?</AlertDialog.Title>
+				<AlertDialog.Description>
+					What is saved on this device can’t be read, so there may be changes that have not been sent to
+					your account yet. They stay on this device.
+				</AlertDialog.Description>
+			{:else}
+				<AlertDialog.Title>Sign out with unsent changes?</AlertDialog.Title>
+				<AlertDialog.Description>
+					{keep === 1 ? '1 change has' : `${keep} changes have`} not been sent to your account yet.
+				</AlertDialog.Description>
+			{/if}
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Action onclick={postSignOut}>
-				{keepLabel(keep)}
+				{keep === 'unread' ? 'Sign out' : keepLabel(keep)}
 			</AlertDialog.Action>
 			<AlertDialog.Cancel>Stay</AlertDialog.Cancel>
 		</AlertDialog.Footer>

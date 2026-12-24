@@ -218,6 +218,10 @@ another page closes it too _(UX audit, 2026-12-23)_.
   browser that holds the new version back, and offers "Update ready" again if it still waits. Until then the sheet stays
   open, so nothing is typed that the reload would lose; where the page is still there after it, closing the sheet calls
   the update off. Only a tap reloads _(UX audit, 2026-12-23)_.
+- **Signing out** with something unsent asks first: "Sign out with unsent changes?", "N changes have not been sent to
+  your account yet.", then "Sign out and keep N changes on this device" and "Stay". Where what is saved cannot be read,
+  nobody can count it: "Sign out?", "What is saved on this device can’t be read, so there may be changes that have not
+  been sent to your account yet. They stay on this device.", then "Sign out" and "Stay" _(kit 1.8.0)_.
 - **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" and nothing else, in the same centred
   card _(UX audit, 2026-12-23)_; the sync page is one of them.
 - **Offline shell notices** are cards outside the shell (`ErrorScreen` with a `notice`): "You are offline", "These screens

@@ -265,14 +265,18 @@ export function postSignOut(): void {
 	form.submit();
 }
 
-/** Sign-out (spec 2026-12-15 §3): signs out unless changes are left, whose count it resolves for the person to choose. */
-export async function signOutOffline(o: Offline): Promise<number> {
+/**
+ * Sign-out (spec 2026-12-15 §3): signs out unless changes are left, or may be in a store that cannot be read; it then
+ * resolves their count, or 'unread', for the person to choose.
+ */
+export async function signOutOffline(o: Offline): Promise<number | 'unread'> {
 	const plan = await planSignOut({
 		outbox: o.outbox,
 		store: o.store,
 		clearIdentity: () => writeIdentity(appName, null)
 	});
 	if (plan.kind === 'keep') return plan.count;
+	if (plan.kind === 'unread') return 'unread';
 	postSignOut();
 	return 0;
 }
