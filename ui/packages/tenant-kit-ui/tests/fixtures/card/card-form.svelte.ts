@@ -27,6 +27,7 @@ export function put(field: HTMLInputElement, value: string): void {
 
 /** Notes what is changed in form from now on; `putBack` sets it again over the values that came with an answer. */
 function changesIn(form: HTMLFormElement) {
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- the notes are read once, and nothing draws them
 	const changes = new Map<HTMLInputElement, { value: string; checked: boolean }>();
 	const note = ({ target }: Event) => {
 		if (!(target instanceof HTMLInputElement)) return;
