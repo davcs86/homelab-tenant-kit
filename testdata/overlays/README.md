@@ -37,5 +37,7 @@ exercise what the kit lets a tenant replace, which the kit's own defaults cannot
   `ui/e2e/account-sections.spec.ts` checks the columns, that a section's
   answer reaches that section only, never the password card, and that the hidden section is not drawn and its action
   answers 404; the kit's `account.spec.ts` and `nojs.spec.ts` then change the password through `?/password`.
+  Its `ui/src/lib/nav.ts` has three primary entries, a full tab bar (UX audit 2026-12-24): the kit's `targets.spec.ts`
+  then measures the names of four tabs at 320 and 360 px and 200 % text, which the kit's own one tab cannot show.
   `api-ui-local-sso-v14/`'s `account.ts` keeps its own pre-v1.4.2 section type, so the same release runs a section that
   does not know the new fields, unchanged.

@@ -91,8 +91,10 @@
 	// The current entry's border takes its pixel from the padding, so nothing in the row moves.
 	const SIDE_ENTRY =
 		'flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-(--radius-compact) px-2.5 text-left text-(length:--font-size-secondary) font-semibold hover:bg-accent aria-[current=page]:border aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:px-[calc(--spacing(2.5)-1px)] aria-[current=page]:text-accent-foreground';
+	// A tab grows to its name. The share of the window is a last resort for 200 % text below 390 px: three names and
+	// More then fit 320 px.
 	const TAB =
-		'flex min-h-13 flex-col items-center justify-center gap-0.5 text-(length:--font-size-meta-sm) font-semibold';
+		'flex min-h-13 flex-col items-center justify-center gap-0.5 px-0.5 text-[length:min(var(--font-size-meta-sm),6.2vw)] font-semibold';
 	// From 768 px a toast stands over the main column, half the side nav to the right; a sheet or a dialog stands in the
 	// middle of the window, and so does a toast over it. Important: svelte-sonner's own `left` is not in a layer.
 	const TOAST_COLUMN =
@@ -226,7 +228,7 @@
 		{#if !bare}
 			<nav
 				aria-label="Primary"
-				class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t bg-card px-1.5 pt-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden"
+				class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-[minmax(min-content,1fr)] grid-flow-col border-t bg-card px-1.5 pt-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden"
 			>
 				{#each model.tabs as item (item.href)}
 					<a

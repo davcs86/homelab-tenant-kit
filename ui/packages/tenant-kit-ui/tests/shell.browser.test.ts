@@ -513,6 +513,60 @@ describe('AppShell with entries', () => {
 		});
 	}
 
+	// The primary entries of three tenants. The window's share limits a name only below 390 px, and only at large text.
+	for (const names of [
+		['Overview', 'Messages'],
+		['Home', 'Timeline', 'Insights'],
+		['Home', 'Timeline', 'Growth']
+	]) {
+		it(`the tabs ${names.join(', ')} and More: whole names, 4 px apart or more, from 320 px and at 200 % text`, async () => {
+			const root = document.documentElement;
+			try {
+				const screen = await render(ShellHarness, {
+					entries: names.map((label) => ({ href: `/${label}`, label, primary: true }))
+				});
+				const nav = screen.getByRole('navigation', { name: 'Primary' }).element();
+				await document.fonts.ready;
+				for (const width of [320, 340, 360, 375, 390, 430, 767]) {
+					await page.viewport(width, 640);
+					for (const size of [100, 200]) {
+						root.style.fontSize = `${size}%`;
+						const at = `${width} px, ${size} %`;
+						const tabs = [...nav.querySelectorAll('a, button')].map((tab) => {
+							const range = document.createRange();
+							range.selectNodeContents(tab.lastChild!);
+							const pill = tab.querySelector('[data-tab-icon]')!.getBoundingClientRect();
+							return {
+								box: tab.getBoundingClientRect(),
+								name: range.getBoundingClientRect(),
+								text: `${range}`.trim(),
+								fontSize: style(tab).fontSize,
+								pill: pill.width
+							};
+						});
+						expect(tabs.map((t) => t.text)).toEqual([...names, 'More']);
+						expect(nav.scrollWidth, at).toBe(nav.clientWidth);
+						for (const [i, tab] of tabs.entries()) {
+							const what = `${tab.text}, ${at}`;
+							expect(tab.name.left, what).toBeGreaterThanOrEqual(tab.box.left);
+							expect(tab.name.right, what).toBeLessThanOrEqual(tab.box.right);
+							expect(tab.pill, what).toBeLessThanOrEqual(tab.box.width);
+							if (i > 0)
+								expect(tab.name.left - tabs[i - 1].name.right, what).toBeGreaterThanOrEqual(4);
+							if (size === 100) {
+								expect(tab.fontSize, what).toBe('12px');
+								expect(tab.pill, what).toBe(56);
+								expect(tab.box.width, what).toBeCloseTo(tabs[0].box.width, 1);
+							} else if (width >= 390) expect(tab.fontSize, what).toBe('24px');
+						}
+					}
+				}
+			} finally {
+				root.style.fontSize = '';
+			}
+		});
+	}
+
 	it('a name or a label of one long word breaks inside the side nav and the More sheet, also at 200 % text', async () => {
 		const word = 'Benachrichtigungseinstellungen';
 		const root = document.documentElement;
