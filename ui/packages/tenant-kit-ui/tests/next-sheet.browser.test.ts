@@ -154,6 +154,46 @@ describe('a sheet tapped while the page loads again: it opens at once, and what 
 	});
 });
 
+describe('Back and Forward between two sheets', () => {
+	it('keep the refusal of the page under them, and what was typed after it', async () => {
+		late.at = 'own';
+		late.stored = { name: 'Sam', kind: 'a', daily: false };
+		const data = { name: 'Sam!' };
+		kit.result = { type: 'failure', status: 400, data, location: '' };
+		await renderInMain(LateAnswerHarness, {});
+		const [name, kind] = ['name', 'kind'].map((field) =>
+			document.querySelector<HTMLInputElement>(`main [name="${field}"]`)!
+		);
+		await userEvent.fill(name, 'Sam!');
+		await page.getByRole('button', { name: 'Save' }).click();
+		await vi.waitFor(() => expect(appPage.form).toEqual(data));
+		appPage.status = 400;
+		await userEvent.fill(name, 'Sammy');
+		await userEvent.selectOptions(kind, 'b');
+		const stays = async () => {
+			await soon();
+			expect([appPage.form, appPage.status]).toEqual([data, 400]);
+			expect([name.value, kind.value]).toEqual(['Sammy', 'b']);
+		};
+		for (const next of ['Add item', 'Add user']) {
+			tap(next);
+			await expect.element(sheet(next)).toBeVisible();
+		}
+		await stays();
+		history.back();
+		await expect.element(sheet('Add item')).toBeVisible();
+		await stays();
+		history.forward();
+		await expect.element(sheet('Add user')).toBeVisible();
+		await stays();
+		history.back();
+		await expect.element(sheet('Add item')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet('Add item')).not.toBeInTheDocument();
+		await stays();
+	});
+});
+
 describe('a tap while a sheet still loads', () => {
 	for (const [whose, list, next] of LISTS) {
 		it(`${whose} opens again without the last refusal`, async () => {

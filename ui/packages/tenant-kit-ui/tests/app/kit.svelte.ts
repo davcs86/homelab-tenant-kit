@@ -2,15 +2,23 @@
 // app. Shallow routing keeps its states here, with one history entry each, so Back pops them as in the browser.
 // The package test loads it on the server too, where there is no window.
 import type { ActionResult, SubmitFunction } from '$app/forms';
-import { tick } from 'svelte';
+import type { OnNavigate } from '$app/navigation';
+import { onMount, tick } from 'svelte';
 import { SvelteURL } from 'svelte/reactivity';
 
 type PageState = Record<string, unknown>;
 
-export const page = $state<{ url: URL; state: PageState; form: unknown; data: PageState }>({
+export const page = $state<{
+	url: URL;
+	state: PageState;
+	form: unknown;
+	status: number;
+	data: PageState;
+}>({
 	url: new SvelteURL(globalThis.location?.href ?? 'http://localhost/'),
 	state: {},
 	form: null,
+	status: 200,
 	data: { user: { username: 'sam' } }
 });
 
@@ -85,6 +93,7 @@ export const kit = {
 		arrived();
 		underWay = null;
 		page.form = null;
+		page.status = 200;
 	}
 };
 
@@ -101,9 +110,34 @@ globalThis.window?.addEventListener('popstate', (event) => {
 	moves++;
 	underWay = null;
 	const depth = (event.state as Record<string, number> | null)?.[DEPTH] ?? 0;
+	// To a sheet's entry SvelteKit navigates, though the page under the sheet stays: page.form goes.
+	const after = addresses[depth] === undefined ? undefined : toSheet();
 	page.state = states[depth] ?? {};
 	address = addresses[depth];
+	void after?.();
 });
+
+type Hook = (navigation: OnNavigate) => unknown;
+const hooks: Hook[] = [];
+
+export function onNavigate(hook: Hook): void {
+	onMount(() => {
+		hooks.push(hook);
+		return () => void hooks.splice(hooks.indexOf(hook), 1);
+	});
+}
+
+function toSheet(): () => Promise<void> {
+	const navigation = { type: 'popstate', shallow: true } as OnNavigate;
+	const then = hooks.map((hook) => hook(navigation));
+	arrived();
+	page.form = null;
+	page.status = 200;
+	return async () => {
+		await tick();
+		for (const go of then) if (typeof go === 'function') go();
+	};
+}
 
 /** The last answer of preloadData, which SvelteKit gives again for the same address, however old it is. */
 let last: { key: string; answer: Promise<unknown> } | undefined;
@@ -178,6 +212,14 @@ export async function invalidate(
 	keepState = false
 ): Promise<void> {
 	if ((await load()) && !keepState) page.state = {};
+}
+
+/** Only for a refusal: the page gets its form anew. */
+export async function applyAction(result: ActionResult): Promise<void> {
+	if (result.type !== 'failure') throw new Error(`not in this stand-in: ${result.type}`);
+	page.status = result.status;
+	page.form = result.data;
+	await tick();
 }
 
 export const deserialize = (text: string): ActionResult => JSON.parse(text) as ActionResult;
