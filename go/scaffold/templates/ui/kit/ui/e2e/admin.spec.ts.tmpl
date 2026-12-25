@@ -215,6 +215,27 @@ test('a sheet asks the server each time it opens, also while the list still load
 	await expect(userRow(page, username)).toBeVisible({ timeout: 15_000 });
 });
 
+test('a list whose load fails right after its data came is back by itself', async ({ page }) => {
+	const username = `e2e-${randomBytes(4).toString('hex')}`;
+	await signIn(page, person);
+	const skip = await adminSkipReason(page);
+	test.skip(skip !== undefined, skip);
+	await page.goto('/admin/users');
+	await page.waitForLoadState('networkidle');
+	let failed = 0;
+	await page.route('**/admin/users/__data.json?*x-sveltekit-invalidated*', (route) =>
+		failed++ ? route.continue() : route.fulfill({ status: 503, contentType: 'text/html', body: 'x' })
+	);
+	await page.getByRole('link', { name: 'Add user', exact: true }).click();
+	const sheet = page.getByRole('dialog', { name: 'Add user' });
+	await sheet.getByLabel('Username').fill(username);
+	await sheet.getByLabel('Password', { exact: true }).fill(fresh.password);
+	await sheet.getByLabel('Repeat the password').fill(fresh.password);
+	await sheet.getByRole('button', { name: 'Add user' }).click();
+	await expect(userRow(page, username)).toBeVisible({ timeout: 20_000 });
+	expect(failed).toBe(2);
+});
+
 test('a refusal about no field is the one alert, in view on a phone on its side, and drawn without JavaScript', async ({
 	page,
 	browser

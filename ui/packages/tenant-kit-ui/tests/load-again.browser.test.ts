@@ -132,6 +132,50 @@ describe('loadAgain (KIT-67)', () => {
 		expect(asked).toBe(13);
 	});
 
+	it('a load that fails after its data came is asked for again, ever more seldom, while the page is seen', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		kit.failing = 503;
+		loadAgain();
+		await vi.waitUntil(() => kit.refreshes === 1);
+		await vi.advanceTimersByTimeAsync(4_900);
+		expect(kit.refreshes).toBe(1);
+		const loads: number[] = [];
+		for (let minute = 0; minute < 30; minute++) {
+			await vi.advanceTimersByTimeAsync(60_000);
+			loads.push(kit.refreshes);
+		}
+		expect([loads[0], loads[4], loads[29]]).toEqual([4, 6, 11]);
+		hidden(true);
+		document.dispatchEvent(new Event('visibilitychange'));
+		await vi.advanceTimersByTimeAsync(3_600_000);
+		expect(kit.refreshes).toBe(11);
+		kit.failing = undefined;
+		hidden(false);
+		document.dispatchEvent(new Event('visibilitychange'));
+		await vi.waitUntil(() => kit.refreshes === 12);
+		expect(appPage.error).toBe(null);
+		await vi.advanceTimersByTimeAsync(3_600_000);
+		expect(kit.refreshes).toBe(12);
+	});
+
+	it('an error page that the app means is not asked again, and none is once the person has left', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		for (const [failing, path] of [
+			[404, home],
+			[403, home],
+			[503, '/elsewhere']
+		] as const) {
+			kit.failing = failing;
+			const before = kit.refreshes;
+			loadAgain();
+			await vi.waitUntil(() => kit.refreshes === before + 1);
+			await vi.advanceTimersByTimeAsync(0);
+			appPage.url.pathname = path;
+			await vi.advanceTimersByTimeAsync(3_600_000);
+			expect(kit.refreshes, String(failing)).toBe(before + 1);
+		}
+	});
+
 	it('without an answer it asks again when the connection is back, when the page is seen, and after 5 s', async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		status = 0;

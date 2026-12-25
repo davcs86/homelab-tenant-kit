@@ -25,9 +25,12 @@ let landing = 0;
 
 /**
  * Loads the page's data again after a change, so the list shows what is stored: also after a save without an answer.
- * It asks for the data first and starts once they come, because a load that fails would put an error page in the
- * page's place; until then it asks again, ever more seldom and only while the page is seen, and an ended session ends
- * it. It waits for an open FormSheet, does nothing on a page in FormFrame, whose typed values it would replace, and is
+ * It asks for the data first and starts once they come, because a load that fails puts an error page in the page's
+ * place; until then it asks again, ever more seldom and only while the page is seen, and an ended session ends it.
+ * Where the load fails all the same, right after those data, it is asked for again likewise: until it lands the page
+ * has given way to the error page of a server error, and what was typed there is gone.
+ *
+ * It waits for an open FormSheet, does nothing on a page in FormFrame, whose typed values it would replace, and is
  * dropped when the person goes to another page.
  *
  * A button whose second tap would store another entry awaits it in its submit function, inside `once`, and is busy
@@ -112,6 +115,10 @@ async function rounds(mine: Rounds): Promise<void> {
 		if (sheetOpen()) continue;
 		mine.again = false;
 		if (!(await landed(refresh))) mine.again = true;
+		if (page.error && passes(page.status)) {
+			mine.again = true;
+			wait = Math.max(wait, ASK_AGAIN_MS);
+		}
 		if (mine.again) await pause(wait, mine);
 		wait = Math.min(wait * 2, ASK_AGAIN_MAX_MS);
 	}

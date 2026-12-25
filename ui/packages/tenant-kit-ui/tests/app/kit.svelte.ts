@@ -13,12 +13,14 @@ export const page = $state<{
 	state: PageState;
 	form: unknown;
 	status: number;
+	error: { message: string } | null;
 	data: PageState;
 }>({
 	url: new SvelteURL(globalThis.location?.href ?? 'http://localhost/'),
 	state: {},
 	form: null,
 	status: 200,
+	error: null,
 	data: { user: { username: 'sam' } }
 });
 
@@ -54,6 +56,8 @@ export const kit = {
 	updated: false,
 	/** While it is set, a load of the page's data waits for it, as on a slow line. */
 	loading: undefined as Promise<void> | undefined,
+	/** While it is set, a load ends in an error page with this status. */
+	failing: undefined as number | undefined,
 	/** Runs when the page's data loads, as the page's own fields then take the stored values. */
 	loaded: () => {},
 	/**
@@ -90,11 +94,13 @@ export const kit = {
 		this.requests = false;
 		this.updated = false;
 		this.loading = undefined;
+		this.failing = undefined;
 		this.loaded = () => {};
 		arrived();
 		underWay = null;
 		page.form = null;
 		page.status = 200;
+		page.error = null;
 	}
 };
 
@@ -200,6 +206,10 @@ async function load(): Promise<boolean> {
 	if (kit.loading) await kit.loading;
 	if (moves !== since || turn !== mine) return false;
 	owed = false;
+	if (kit.failing || page.error) {
+		page.status = kit.failing ?? 200;
+		page.error = kit.failing ? { message: 'x' } : null;
+	}
 	kit.loaded();
 	return true;
 }

@@ -438,7 +438,9 @@ these an action's answer is, with its words and whether to offer Sign in _(UX au
 After "No answer" the list shows what is stored: a lost answer loads what a stored one would have loaded, and never
 replaces a typed value. The page under a sheet loads when the sheet closes; an action of the page itself (Disable,
 Revoke) calls `loadAgain()`. After a save, stored or not answered, the old list and its toast stay until the new list
-has come: a load that fails puts no error page in their place. It is tried again when the connection is back or the
+has come: the data are asked for first, so a load that fails puts no error page in their place. Only where the server is
+gone right after it gave them does the page give way to the error page of a server error, without what was typed on it,
+until the next try; a 403 or a 404 stays _(kit 1.11.0)_. It is tried again when the connection is back or the
 page is seen again, else ever more seldom (after 5 s, then twice as long each time, at most 5 minutes), never while the
 page is hidden, and not once the session has ended. Neither the button nor a toast waits for it
 _(UX audit, 2026-12-23)_, but for a button on the page whose second tap would store another entry: it stays busy until
