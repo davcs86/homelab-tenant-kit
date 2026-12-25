@@ -2321,7 +2321,7 @@
    },
    "same_as": [],
    "status": "fixed",
-   "resolution": "Decided by the owner on 2026-12-24 and built as written, for v1.8.0. The description is optional: a role without one shows its name alone, so a tenant writes it when it wants to."
+   "resolution": "Decided by the owner on 2026-12-24 and built as written, for v1.9.0. The description is optional: a role without one shows its name alone, so a tenant writes it when it wants to."
   },
   {
    "id": "KIT-33",
@@ -2631,7 +2631,7 @@
    },
    "same_as": [],
    "status": "fixed",
-   "resolution": "Decided by the owner on 2026-12-24 and built as written, for v1.8.0. A tenant exports its sentences as `refusals` in `lib/offline/collections.ts`, by the name of the refusal. The name and the field stay in Copy details, and DESIGN 8.2 says so."
+   "resolution": "Decided by the owner on 2026-12-24 and built as written, for v1.9.0. A tenant exports its sentences as `refusals` in `lib/offline/collections.ts`, by the name of the refusal. The name and the field stay in Copy details, and DESIGN 8.2 says so."
   },
   {
    "id": "KIT-48",

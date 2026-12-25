@@ -194,7 +194,7 @@ The generated sample is one of each: `CreateItem` is replay-marked, `(app)/items
    The handler also gets the server's answer as its third argument, for a field only the server sets.
 
    Something the person made may stay on the device with no entry left to send it: a recording whose upload was refused
-   and discarded, a draft. Export `unsent` then (v1.8.0): it counts them, and says what they are and where the person
+   and discarded, a draft. Export `unsent` then (v1.9.0): it counts them, and says what they are and where the person
    sends or deletes them. The status is then "N not sent" instead of "Synced", the sync sheet shows the sentence with the
    link, and signing out, which deletes the store, asks first. The kit asks it again after every write, so it reads
    little. An entry that waits is not one of them: the kit counts those.

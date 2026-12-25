@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { person, signIn } from './env';
 
-// collections.ts's unsent (kit v1.8.0): what the app keeps on this device alone is no "Synced", and not lost with a
+// collections.ts's unsent (kit v1.9.0): what the app keeps on this device alone is no "Synced", and not lost with a
 // sign-out that does not ask. Nor does the kit's sign-out go ahead unasked where nothing can be counted; the test is not
 // in the kit's offline.spec.ts, because an app may answer that case in a sign-out of its own.
 

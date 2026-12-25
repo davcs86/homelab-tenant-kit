@@ -216,7 +216,7 @@ func (c Config) UnlinkOff() bool { return c.AdminCLI.Unlink != nil && !*c.AdminC
 // user administration scripts/ui-e2e.sh gives the people its tests sign in: the member's, and the person's when no
 // role manages users; unset, the first such role api/acl/roles.yaml lists. offline (v1.5, spec 2026-12-15 §1) adds the
 // kit's service worker, the (offline) route group and the outbox's routes; it is set at tenantkit new only.
-// product_name (v1.8.0) is the name people read on the kit's screens and in page titles, the tenant's unless set.
+// product_name (v1.9.0) is the name people read on the kit's screens and in page titles, the tenant's unless set.
 type UI struct {
 	UserScreens *bool    `yaml:"user_screens"`
 	TokenScreen *bool    `yaml:"token_screen"`

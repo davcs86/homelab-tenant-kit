@@ -33,8 +33,8 @@ exercise what the kit lets a tenant replace, which the kit's own defaults cannot
   `(app)` and in that of `(offline)`, and that the entries of `nav.ts` stand before the kit's. It also checks the two error pages a new tenant gets (KIT-03), which are the
   tenant's own, so the kit's specs do not read them: `ui/e2e/error-page.spec.ts` for `+error.svelte`, and
   `ui/e2e/errors/api-down.spec.ts` for `error.html`, in the project that runs with the API stopped. Their titles, and the
-  first link of the navigation, read the configuration's `ui.product_name` (kit v1.8.0). Its `collections.ts` exports
-  `unsent` (kit v1.8.0), which the generated sample has no use for: `/drafts` writes a row that no outbox entry stands
+  first link of the navigation, read the configuration's `ui.product_name` (kit v1.9.0). Its `collections.ts` exports
+  `unsent` (kit v1.9.0), which the generated sample has no use for: `/drafts` writes a row that no outbox entry stands
   for, and `ui/e2e/unsent.spec.ts` reads the status, the sync sheet and the question before signing out.
 - `api-ui-local-sso-v13/`: kit v1.4.2's account-section API (owner decision 2026-12-16). Its `ui/src/lib/slots/account.ts`
   takes `AccountSection` from the kit's `lib/account-sections.ts`: `nickname` has an action of its own, with a refusal,

@@ -344,8 +344,8 @@ One `DevicesSection` for the account page: every session with its device and its
 | A sheet that cannot open replaces the page with an error | GB-04; the same line is in the kit's `DrawerHost`, in the add-screen skill and in commsgun | K8 (KIT-34) |
 | A form on a page that keeps its values and says the failure beside its button | GB-02, TS-12, HB-04 | K8 gives the outcome and the sentence. A component for it is left out: the three places look different |
 | Groups in the menu | GB-11 | Left out: one tenant only |
-| Dates in four formats | CG-02, CG-17, GB-21, HB-20, TS-18 | Rule 9 of DESIGN 9 and the functions of v1.8.0, decided below |
-| Straight and curved apostrophes | GB-47, TS-42 | Curved everywhere since v1.8.0, decided below |
+| Dates in four formats | CG-02, CG-17, GB-21, HB-20, TS-18 | Rule 9 of DESIGN 9 and the functions of v1.9.0, decided below |
+| Straight and curved apostrophes | GB-47, TS-42 | Curved everywhere since v1.9.0, decided below |
 
 ## For the owner to decide
 
@@ -462,7 +462,7 @@ The rules that saving, sheets and toasts need beyond the first table:
 
 ### May a refusal in the sync sheet be a sentence?
 
-**Decided by the owner on 2026-12-24: yes.** Built for v1.8.0.
+**Decided by the owner on 2026-12-24: yes.** Built for v1.9.0.
 
 The sentence stays "This couldn’t be saved to your account: {refusal}. It’s kept here until you discard it." {refusal} is now the sentence that the tenant gives for it, as it gives display names for methods: `refusals` in `lib/offline/collections.ts`, by the name the API gives. A refusal without a sentence is told as before, by its name and its field, for example `title_taken (title)`. Copy details always has the name. DESIGN 8.2 and PATTERNS P15 say so.
 
@@ -472,7 +472,7 @@ Findings: [KIT-47](README.md#kit-47)
 
 ### Should a role say what it allows?
 
-**Decided by the owner on 2026-12-24: yes.** Built for v1.8.0.
+**Decided by the owner on 2026-12-24: yes.** Built for v1.9.0.
 
 A role in `api/acl/roles.yaml` may have a `description` of one line. It is an additive field on `tenantkit.identity.v1.Role`, and it stands under the role's name in the Roles sheet, in Add user and on the Roles page. The kit's own `admin` and `member` come with one in a new tenant. It is optional: a role without one shows its name alone, and a tenant that writes none sees no change. PATTERNS P10 says so.
 
@@ -480,7 +480,7 @@ Findings: [KIT-32](README.md#kit-32)
 
 ### One format for dates in every app?
 
-**Decided by the owner on 2026-12-24: yes, one format, built in the kit.** Built for v1.8.0 as rule 9 of DESIGN 9.
+**Decided by the owner on 2026-12-24: yes, one format, built in the kit.** Built for v1.9.0 as rule 9 of DESIGN 9.
 
 "09:37" today, "Yesterday 09:37", "22 Dec, 09:37" this year, "22 Dec 2026" before that. "Today" and "Yesterday" as headings. One line names the time zone where it is not the reader's: "Times are in America/Los_Angeles".
 
@@ -488,6 +488,6 @@ The functions are `when`, `dayHeading`, `dayLabel`, `clock`, `zoneLine` and `rea
 
 ### Which apostrophe?
 
-**Decided by the owner on 2026-12-24: curved everywhere.** Built for v1.8.0 in one change of the exported sentences, the kit's screens and the generated pages. DESIGN 9 (6) covers the fixed sentences of DESIGN 8 too, and a test of the kit keeps them so.
+**Decided by the owner on 2026-12-24: curved everywhere.** Built for v1.9.0 in one change of the exported sentences, the kit's screens and the generated pages. DESIGN 9 (6) covers the fixed sentences of DESIGN 8 too, and a test of the kit keeps them so.
 
 An end-to-end spec that reads one of the kit's sentences changes with it. The files that are a tenant's own, such as `error.html`, keep what is in them.

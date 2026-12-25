@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestUIProductName (kit v1.8.0, owner, 2026-12-24): ui.product_name is the name people read on the kit's screens, in
+// TestUIProductName (kit v1.9.0, owner, 2026-12-24): ui.product_name is the name people read on the kit's screens, in
 // its pages' titles and in a new tenant's own files; unset, they show the tenant's name, as before. The session
 // cookie, the sign-in flow and what the app keeps on a device carry the tenant's name either way.
 func TestUIProductName(t *testing.T) {

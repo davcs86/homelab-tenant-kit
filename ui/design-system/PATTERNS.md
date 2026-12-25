@@ -48,7 +48,7 @@ The kit's parts:
   posts with `postAction(action, data)`, whose result `saveFailure` words, and calls `loadAgain()` after a stored change
   and after no answer, and a sheet or form page with a list of its own `loadAgain(load)` _(UX audit, 2026-12-23)_.
   A button whose second tap would store another entry awaits it, and is busy until the page shows the first
-  _(kit 1.8.0)_.
+  _(kit 1.9.0)_.
 - **The shell's sheet:** `AppShell` takes `drawer`, a `DrawerRoutes` from `drawerRoutes(import.meta.glob(...))`, and
   its `DrawerHost` opens a plain click on a `data-drawer` link to one of those pages in a `FormSheet`, the sheet's
   title from the attribute, the page's data from `preloadData` (`DrawerState`, `DrawerLoader`). A `[param]` segment
@@ -198,7 +198,7 @@ another page closes it too _(UX audit, 2026-12-23)_.
 | Part                  | Content                                                                                                                                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Note                  | what the status said when it opened the sheet (`note`), the first line: a deferred sign-in's sentence _(UX audit, 2026-12-23)_                                                                                                                                                                                                                     |
-| The app's own         | what the app keeps on this device with no entry to send it, as the app says it (`unsent`: its `sentence`, and a link to its screen) _(kit 1.8.0)_                                                                                                                                                                                                  |
+| The app's own         | what the app keeps on this device with no entry to send it, as the app says it (`unsent`: its `sentence`, and a link to its screen) _(kit 1.9.0)_                                                                                                                                                                                                  |
 | Waiting entry         | the display name from `names` (the method's own name in words, "Archive ride", when it has none _(UX audit, 2026-12-23)_) and its age; no actions                                                                                                                                                                                                  |
 | Group                 | entries that share a group, a state and a refusal are one row, and one in every count (the status, the question before signing out) _(UX audit, 2026-12-23)_; its actions act on all of them                                                                                                                                                       |
 | Refused entry         | the refused sentence of `DESIGN.md` §8.2, with the app's own sentence for the refusal from `refusals` _(owner decision, 2026-12-24)_, then "Discard" and "Copy details"                                                                                                                                                                            |
@@ -224,10 +224,10 @@ another page closes it too _(UX audit, 2026-12-23)_.
 - **Signing out** with something unsent asks first: "Sign out with unsent changes?", "N changes have not been sent to
   your account yet.", then "Sign out and keep N changes on this device" and "Stay". Where what is saved cannot be read,
   nobody can count it: "Sign out?", "What is saved on this device can’t be read, so there may be changes that have not
-  been sent to your account yet. They stay on this device.", then "Sign out" and "Stay" _(kit 1.8.0)_.
+  been sent to your account yet. They stay on this device.", then "Sign out" and "Stay" _(kit 1.9.0)_.
 - **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" in the same centred card
   _(UX audit, 2026-12-23)_, and under it links to the app's screens outside the group that the person may open, and to
-  Account _(kit 1.8.0)_. The sync page is one of the group.
+  Account _(kit 1.9.0)_. The sync page is one of the group.
 - **Offline shell notices** are cards outside the shell (`ErrorScreen` with a `notice`): "You are offline", "These screens
   work without a connection.", the screens as rows of 48 px with their icon and a chevron, and "Try again"; "Sign in needs
   a connection" when no one has signed in on the device, "Connect this device once to sign in." and "Try again"; "This

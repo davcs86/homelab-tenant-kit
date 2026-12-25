@@ -58,7 +58,7 @@ apply.
    that works by navigation or a form POST. The enhanced behaviour (sheet, toast, live theme) must not change what
    the server accepts or refuses. _(owner decision: a screen under the `(offline)` route group is client-rendered and
    needs JavaScript; with JavaScript off it shows one notice, "This screen needs JavaScript", and links to the screens
-   that work (kit 1.8.0). Every screen outside the group keeps this rule, and so do the kit's own forms. What the API
+   that work (kit 1.9.0). Every screen outside the group keeps this rule, and so do the kit's own forms. What the API
    accepts is unchanged by where a command was queued.)_
 5. **One definition, many views.** Data, dates, copy, navigation lists and tokens each have one definition that every
    screen reads (one entry list, `navModel`, feeds the phone's tabs, its More sheet and the side nav). Two
@@ -100,7 +100,7 @@ and confirmed. Meaning of "two columns": a main column plus a context column.)_
 - **Three layouts, not two.** Phone (< 768, designed at 390), side-nav (768 to 1279, designed at 980, one column) and
   wide (≥ 1280, designed at 1280). Nothing changes below 1280.
 - **Fixed block.** At ≥ 1280 the content block beside the 225 px side nav is **920 px** wide (448 + 24 gap + 448),
-  centred in the main area, and the header row above it has its edges _(kit 1.8.0)_. It does not grow above 1280; extra
+  centred in the main area, and the header row above it has its edges _(kit 1.9.0)_. It does not grow above 1280; extra
   width is empty margin. Columns are 448 px; row gap 18, column gap 24. `main` padding is unchanged. Enlarged text
   widens the side nav; the two columns then narrow alike, so the page never scrolls sideways at 200 % text
   _(owner decision, 2026-12-23)_.
@@ -182,7 +182,7 @@ _(owner decision, 2026-12-24: "Take fluid design to kit as well", with cards use
   same mark, and `aria-current="true"`, while the current page is in its sheet _(UX audit, 2026-12-23)_. A tenant marks
   its own entries, and may mark one of the kit's, such as Users for its administrators. More never stands alone: where
   none of a person's entries is `primary`, the tab is Users, or the first entry for a person who may not read users
-  _(kit 1.8.0)_.
+  _(kit 1.9.0)_.
 - **Side nav (≥ 768, including wide):** the primary entries, a hairline, then every More entry inline, so each is one
   click. "More" does not exist at ≥ 768. _(owner decision: two fewer clicks.)_
 - **One source of both lists.** A single function (`navModel`) returns the tabs, the More list and the side list from
@@ -440,7 +440,7 @@ has come: a load that fails puts no error page in their place. It is tried again
 page is seen again, else ever more seldom (after 5 s, then twice as long each time, at most 5 minutes), never while the
 page is hidden, and not once the session has ended. Neither the button nor a toast waits for it
 _(UX audit, 2026-12-23)_, but for a button on the page whose second tap would store another entry: it stays busy until
-the page shows the first one, 5 s at most _(kit 1.8.0)_.
+the page shows the first one, 5 s at most _(kit 1.9.0)_.
 
 An answer moves nobody. Somebody who has left the form or the page before it came (another page, another record, the
 sheet closed) stays where they are, also when the action redirects, and a toast says what became of it: the message of
@@ -508,7 +508,7 @@ why (`lockedOut`).
 In a tenant with offline screens a status in the shell header says where the person's changes are, in one word and a
 count, with an icon, never colour alone (principle 2): "Synced", "N waiting", "Offline · N waiting", "Sign in to sync",
 "N not accepted" or, for what the app itself keeps on the device with nothing waiting to send it, "N not sent"
-_(kit 1.8.0)_ (`SyncStatus`, `COMPONENTS.md` §19). It opens the sync sheet (`SyncSheet`, `PATTERNS.md` P15).
+_(kit 1.9.0)_ (`SyncStatus`, `COMPONENTS.md` §19). It opens the sync sheet (`SyncSheet`, `PATTERNS.md` P15).
 Offline with nothing waiting reads "Synced": there is nothing to say. The offline shell's own notices, each in the
 card of the pages outside the shell (`ErrorScreen`) with a sentence and one action, are "You are offline", "Sign in needs
 a connection" and, where the device's storage does not open, "This screen can’t open here" _(UX audit, 2026-12-23)_.
@@ -540,7 +540,7 @@ a connection" and, where the device's storage does not open, "This screen can’
    JavaScript the reader's zone is not known: the times are in UTC and the line says so. The functions are `when`,
    `dayHeading`, `dayLabel`, `clock`, `zoneLine` and `readerZone` of the UI package; no screen formats a date by itself.
    A `Chart` uses them for its points, and keeps the time of an earlier year, "22 Dec 2025, 09:37", or the points of a
-   day would read the same _(kit 1.8.0)_.
+   day would read the same _(kit 1.9.0)_.
    How long ago something was ("3 hours ago") is an age, not a date.
 
 ## 10. Accessibility contract

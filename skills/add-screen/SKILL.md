@@ -43,7 +43,7 @@ Three files under `ui/src/lib/slots/` are yours, written once with a default tha
 `tenantkit upgrade` too, when absent); the kit's own files call them:
 
 - `Layout.svelte` draws the shell around every page in `(app)`. The kit's layout hands it `appName` (the tenant's
-  `name`; the name people read is `productName` of `lib/app.ts`, v1.8.0), `entries`
+  `name`; the name people read is `productName` of `lib/app.ts`, v1.9.0), `entries`
   (`lib/nav.ts`, then the kit's), `drawer` (the kit's pages a drawer link opens in a sheet), the signed-in `user` and
   `children`. The default draws the kit's `AppShell`; draw your own there, following the design system.
 - `account.ts` exports `sections`, drawn in order after the kit's own on the account page, each in a card titled
@@ -331,7 +331,7 @@ goes under `ui/src/routes/(offline)/`: the `add-offline-screen` skill.
    `note` is its line in More; `group: 'Reports'` puts neighbouring entries under one name in the side navigation
    and in More, for an app with many entries. `permission: 'item:read'` leaves an entry out for a person who does not
    hold it; the API still refuses the page's calls. One of the kit's entries becomes a tab in
-   `ui/src/lib/slots/Layout.svelte` (v1.8.0), where the shell gets `entries={shown}`:
+   `ui/src/lib/slots/Layout.svelte` (v1.9.0), where the shell gets `entries={shown}`:
 
    ```ts
    const shown = $derived(entries.map((e) => (e.href === '/admin/users' ? { ...e, primary: true } : e)));

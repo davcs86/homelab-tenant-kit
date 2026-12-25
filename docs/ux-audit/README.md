@@ -4,7 +4,7 @@ This is the kit as a tenant receives it: the reference tenant (`testdata/configs
 `testdata/reference/overlay`), generated from this checkout, in the default grey palette.
 
 **Progress.** Everything below is fixed: in v1.7.0, and the two points that waited for the owner (KIT-32, KIT-47) in
-v1.8.0. The text that follows describes the kit as it was audited, v1.6.0; each finding says what was built.
+v1.9.0. The text that follows describes the kit as it was audited, v1.6.0; each finding says what was built.
 
 The foundations hold. Fields, sheets, alerts, radio rows and dark mode are consistent, targets are large, and axe finds
 nothing but on the two bare error pages. Those parts must be kept as they are.
@@ -658,7 +658,7 @@ Not covered: Safari and Firefox, real devices, screen readers and the LDAP-only 
 - **Why it matters:** The person has to decide whether to discard their own work from a string they cannot read.
 - **Fix:** Let a tenant give a sentence for each refusal, as it gives display names for methods, and fall back to the code.
 - **Code:** ui/packages/tenant-kit-ui/src/lib/patterns/SyncSheet.svelte
-- **Resolution:** Decided by the owner on 2026-12-24 and built as written, for v1.8.0. A tenant exports its sentences as `refusals` in `lib/offline/collections.ts`, by the name of the refusal. The name and the field stay in Copy details, and DESIGN 8.2 says so.
+- **Resolution:** Decided by the owner on 2026-12-24 and built as written, for v1.9.0. A tenant exports its sentences as `refusals` in `lib/offline/collections.ts`, by the name of the refusal. The name and the field stay in Copy details, and DESIGN 8.2 says so.
 - **Screens:** [Sync sheet](screens/sync-sheet/README.md)
 
 ### KIT-48
@@ -814,7 +814,7 @@ Not covered: Safari and Firefox, real devices, screen readers and the LDAP-only 
 - **Why it matters:** The person grants access from memory.
 - **Fix:** A role gets a description of one line in api/acl/roles.yaml, an additive field on tenantkit.identity.v1.Role, and it is shown under the name in the Roles sheet, in Add user and on the Roles page.
 - **Code:** go/acl/roles.go; proto/tenantkit/identity/v1/admin.proto; ui/packages/tenant-kit-ui/src/lib/screens/UsersScreen.svelte
-- **Resolution:** Decided by the owner on 2026-12-24 and built as written, for v1.8.0. The description is optional: a role without one shows its name alone, so a tenant writes it when it wants to.
+- **Resolution:** Decided by the owner on 2026-12-24 and built as written, for v1.9.0. The description is optional: a role without one shows its name alone, so a tenant writes it when it wants to.
 - **Screens:** [Add user sheet](screens/admin-users-add/README.md), [Add user, as a page](screens/admin-users-add-page/README.md), [Add user sheet, refused](screens/admin-users-add-refused/README.md), [Roles sheet of a user](screens/admin-users-roles/README.md)
 
 ### KIT-40
