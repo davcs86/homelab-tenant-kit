@@ -3,6 +3,7 @@
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import type { Snippet } from 'svelte';
 	import { cn, type WithoutChildrenOrChild } from '../../utils.js';
+	import { useMenu } from './context.js';
 	import { buttonVariants, type ButtonSize, type ButtonVariant } from '../button/index.js';
 
 	// The button that opens a menu. With `label` alone it is the 48 px icon button of a row's actions, named and
@@ -22,6 +23,11 @@
 		size?: ButtonSize;
 		children?: Snippet;
 	} = $props();
+
+	const menu = useMenu();
+	$effect(() => {
+		if (menu) menu.trigger = ref;
+	});
 </script>
 
 <MenuPrimitive.Trigger
