@@ -159,8 +159,32 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(closer).not.toBe(all);
 		const back = await inkAfter(() => screen.getByRole('button', { name: 'Show all' }).click());
 		expect(back).toBe(all);
-		const wider = await inkAfter(() => screen.getByRole('button', { name: 'Zoom out' }).click());
-		expect(wider).not.toBe(all);
+		const closest = await inkAfter(async () => {
+			for (let i = 0; i < 3; i++) await screen.getByRole('button', { name: 'Zoom in' }).click();
+		});
+		const out = () => inkAfter(() => screen.getByRole('button', { name: 'Zoom out' }).click());
+		expect([closest, all]).not.toContain(await out());
+		// It ends at the first and the last point.
+		for (let i = 0; i < 6; i++) await screen.getByRole('button', { name: 'Zoom out' }).click();
+		const widest = await out();
+		expect(await out()).toBe(widest);
+	});
+
+	it('every mark of the time axis is whole, the first and the last too', async () => {
+		await page.viewport(390, 844);
+		const from = Date.UTC(2025, 11, 22, 8, 37) / 1000;
+		const data = Array.from({ length: 72 }, (_, i) => ({ time: from + i * 3600, value: i % 7 }));
+		const texts = drawnTexts();
+		const screen = await renderInMain(ChartHarness, {
+			panes: [{ series: [{ type: 'line', name: 'Load', data }] }],
+			zone: 'UTC'
+		});
+		await ready();
+		await inkAfter(() => screen.getByRole('button', { name: 'Zoom in' }).click());
+		texts.length = 0;
+		await inkAfter(() => screen.getByRole('button', { name: 'Show all' }).click());
+		expect(texts.length).toBeGreaterThan(3);
+		expect(texts.filter((t) => t.cut)).toEqual([]);
 	});
 
 	it('Chart data holds every value the plot draws: a row per time, candles as four columns, a gap as a dash, a zero as zero', async () => {
@@ -186,16 +210,23 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		await expectNoAxeViolations('component');
 	});
 
-	/** Every text the canvas is given from here on, and its size in CSS px. */
-	function drawnTexts(): { text: string; px: number }[] {
-		const texts: { text: string; px: number }[] = [];
+	/** Every text the canvas is given from here on, its size in CSS px, and whether a side of the canvas cuts it. */
+	function drawnTexts(): { text: string; px: number; cut: boolean }[] {
+		const texts: { text: string; px: number; cut: boolean }[] = [];
 		const fill = CanvasRenderingContext2D.prototype.fillText;
 		vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText').mockImplementation(function (
 			this: CanvasRenderingContext2D,
 			...args: Parameters<typeof fill>
 		) {
 			const px = parseFloat(/([\d.]+)px/.exec(this.font)![1]);
-			texts.push({ text: args[0], px: (px * this.getTransform().d) / devicePixelRatio });
+			const { a, d, e } = this.getTransform();
+			const width = this.measureText(args[0]).width;
+			const before = { center: width / 2, right: width, end: width, left: 0, start: 0 }[
+				this.textAlign
+			];
+			const left = (args[1] - before) * a + e;
+			const cut = left < -1 || left + width * a > this.canvas.width + 1;
+			texts.push({ text: args[0], px: (px * d) / devicePixelRatio, cut });
 			fill.apply(this, args);
 		});
 		onTestFinished(() => void vi.restoreAllMocks());
@@ -242,8 +273,8 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(document.querySelector('[data-slot="chart-zone"]')).toBeNull();
 	});
 
-	it('its labels are 11 px on the canvas, and grow with the size of text while it is open', async () => {
-		await page.viewport(390, 844);
+	it('its labels are 11 px on the canvas; they and the plot grow with the size of text while it is open', async () => {
+		await page.viewport(360, 844);
 		const root = document.documentElement;
 		onTestFinished(() => void root.style.removeProperty('font-size'));
 		const texts = drawnTexts();
@@ -251,13 +282,22 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		await ready();
 		await inkAfter(() => {});
 		expect(new Set(texts.map((t) => t.px))).toEqual(new Set([11]));
+		const drawn = () => plot().firstElementChild!.getBoundingClientRect().height;
+		expect(drawn()).toBe(380);
 		await inkAfter(() => {
 			root.style.fontSize = '200%';
 		});
 		texts.length = 0;
 		await inkAfter(() => page.getByRole('button', { name: 'Zoom in' }).click());
 		expect(new Set(texts.map((t) => t.px))).toEqual(new Set([22]));
-		expect(root.scrollWidth).toBe(390);
+		expect(drawn()).toBe(760);
+		expect(root.scrollWidth).toBe(360);
+		// The zoom buttons, 96 px each now, stay in the card.
+		const edge = document.querySelector('[data-slot="chart"]')!.getBoundingClientRect().right;
+		for (const name of ['Zoom in', 'Zoom out', 'Show all']) {
+			const button = page.getByRole('button', { name, exact: true }).element();
+			expect(button.getBoundingClientRect().right, name).toBeLessThanOrEqual(edge);
+		}
 	});
 
 	it('reference lines are drawn and listed with the Chart data', async () => {

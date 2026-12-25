@@ -78,9 +78,8 @@
 	// One width for every pane's value scale, so the plots line up.
 	const SCALE_WIDTH = 64;
 	const TICK_SIZE = 11;
-	/** The ticks' size at the reader's text size: text on a canvas does not grow by itself. */
-	const tickSize = () =>
-		(TICK_SIZE * parseFloat(getComputedStyle(document.documentElement).fontSize)) / 16;
+	/** How large the reader's text is: a canvas and the text on it do not grow by themselves. */
+	const textScale = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
 	// One step of Zoom in or Zoom out: a quarter of what shows.
 	const ZOOM_STEP = 0.25;
 
@@ -97,7 +96,7 @@
 	let lib: typeof import('lightweight-charts') | undefined;
 	// Counted up when the theme or the size of text changes, so the colours and the ticks' size are read again.
 	let themed = $state(0);
-	let drawnSize = 0;
+	let drawnScale = 0;
 	let readout = $state.raw<{ name: string; value: string }[] | null>(null);
 
 	type Drawn = { series: ISeriesApi<SeriesType>; spec: ChartSeries; pane: number };
@@ -155,7 +154,7 @@
 	}
 
 	function height() {
-		return MAIN_PANE + PANE * Math.max(0, panes.length - 1);
+		return (MAIN_PANE + PANE * Math.max(0, panes.length - 1)) * textScale();
 	}
 
 	function draw(c: IChartApi, at: HTMLDivElement) {
@@ -175,12 +174,12 @@
 		const grid = tokenColour(at, '--border');
 		const text = tokenColour(at, '--muted-foreground');
 		const tick = tickText(days, zone);
-		drawnSize = tickSize();
+		drawnScale = textScale();
 		c.applyOptions({
 			layout: {
 				background: { color: 'transparent' },
 				textColor: text,
-				fontSize: drawnSize,
+				fontSize: TICK_SIZE * drawnScale,
 				fontFamily: getComputedStyle(at).fontFamily,
 				panes: { separatorColor: grid, separatorHoverColor: grid, enableResize: false }
 			},
@@ -243,13 +242,15 @@
 				// The library's own mark is a small link inside the image; the line under the chart stands for it.
 				layout: { attributionLogo: false },
 				crosshair: { mode: module.CrosshairMode.Magnet },
+				// At a fixed end the library draws the outermost mark whole: "14:07", not a cut "4:07".
+				timeScale: { fixLeftEdge: true, fixRightEdge: true },
 				kineticScroll: { mouse: false, touch: !still }
 			});
 			made.subscribeCrosshairMove(onCrosshair);
 			// Larger text makes the whole chart taller, and the plot no wider.
 			sized = new ResizeObserver(() => {
 				made?.resize(at.clientWidth, height());
-				if (tickSize() !== drawnSize) themed++;
+				if (textScale() !== drawnScale) themed++;
 			});
 			sized.observe(at.parentElement ?? at);
 			chart = made;
@@ -359,7 +360,7 @@
 					{/each}
 				</ul>
 			{/if}
-			<div class="ml-auto flex shrink-0 items-center">
+			<div class="ml-auto flex flex-wrap items-center justify-end">
 				<Button
 					variant="ghost"
 					size="icon"
