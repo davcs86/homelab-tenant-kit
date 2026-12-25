@@ -31,15 +31,20 @@
 
 	// The current row's border takes its pixel from the padding, so nothing in the row moves.
 	const ROW =
-		'flex min-h-14 w-full items-center gap-3 rounded-(--radius-control) px-3 text-left hover:bg-accent aria-[current=page]:border aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:px-[calc(--spacing(3)-1px)] aria-[current=page]:text-accent-foreground';
+		'flex min-h-14 w-full flex-wrap items-center gap-x-3 rounded-(--radius-control) px-[12px] py-2 text-left hover:bg-accent aria-[current=page]:border aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:px-[11px] aria-[current=page]:text-accent-foreground';
 </script>
 
 {#snippet row(item: NavItem, note: string | undefined)}
 	<NavMark icon={item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]} class="size-5" />
-	<span data-label class="min-w-0 flex-1 font-semibold wrap-anywhere">{item.label}</span>
-	{#if note}
-		<span class="text-(length:--font-size-secondary-sm) text-muted-foreground">{note}</span>
-	{/if}
+	<!-- The words wrap as a radio row's do; the note goes under the label where it does not fit beside it. -->
+	<span class="flex min-w-0 grow basis-[min-content] flex-wrap items-center gap-x-3">
+		<span data-label class="min-w-0 grow basis-[min-content] font-semibold wrap-break-word">
+			{item.label}
+		</span>
+		{#if note}
+			<span class="text-(length:--font-size-secondary-sm) text-muted-foreground">{note}</span>
+		{/if}
+	</span>
 {/snippet}
 
 <Sheet.Root bind:open>
