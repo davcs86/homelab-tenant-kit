@@ -38,6 +38,7 @@ export const updated = { current: false, check: async () => kit.updated };
 export const kit = {
 	preload: (href: string): unknown => ({ type: 'loaded', status: 200, data: { href } }),
 	result: { type: 'success', status: 200, location: '/' } as ActionResult,
+	/** The addresses the server was asked for by preloadData. */
 	preloads: [] as string[],
 	gotos: [] as string[],
 	refreshes: 0,
@@ -154,11 +155,13 @@ function arrived(): void {
 
 export async function preloadData(href: string) {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- the asked address, not page state
-	const { pathname, search } = new URL(href, location.href);
+	const { pathname, search, searchParams } = new URL(href, location.href);
 	const key = pathname + search;
 	if (last?.key !== key) {
-		kit.preloads.push(href);
-		const mine = { key, answer: (async () => kit.preload(href))() };
+		// The server gets the parameters, not the query as it is spelled.
+		const asked = pathname + (searchParams.size ? `?${searchParams}` : '');
+		kit.preloads.push(asked);
+		const mine = { key, answer: (async () => kit.preload(asked))() };
 		last = mine;
 		// SvelteKit does not keep an answer that failed.
 		void mine.answer.then((answer) => {

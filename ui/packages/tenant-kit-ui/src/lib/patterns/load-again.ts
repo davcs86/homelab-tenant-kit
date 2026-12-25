@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { refreshAll } from '$app/navigation';
+import { invalidate, refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import { keepTyped } from './typed.js';
 import { frontForm, isOpen, pageIsForm, sheetOpen, sheetsClosed, sheetsOpened } from './places.js';
@@ -20,11 +20,8 @@ type Waiting = { now?: () => void };
 type Rounds = Waiting & { path: string; again: boolean; done: Promise<void> };
 /** The one waiting load of the page. */
 let waiting: Rounds | undefined;
-/** The load that SvelteKit still has open: it runs, or a sheet stopped it. */
-let pending: { path: string } | undefined;
-
-/** Whether SvelteKit's next invalidation, whatever it is for, would load the page's data. */
-export const loadOwed = () => pending?.path === page.url.pathname;
+/** The loads of the page that `landed` awaits. */
+let landing = 0;
 
 /**
  * Loads the page's data again after a change, so the list shows what is stored: also after a save without an answer.
@@ -64,13 +61,23 @@ export async function landed(load: () => Promise<void>): Promise<boolean> {
 	const drawer = () => (page.state as { drawer?: unknown }).drawer;
 	const under = drawer();
 	const opened = sheetsOpened();
-	const mine = (pending = { path: page.url.pathname });
-	await load();
-	await tick();
-	const here = page.url.pathname === mine.path;
-	if (here && (drawer() !== under || opened !== sheetsOpened())) return false;
-	if (pending === mine) pending = undefined;
-	return true;
+	const path = page.url.pathname;
+	landing++;
+	try {
+		await load();
+		await tick();
+	} finally {
+		landing--;
+	}
+	return page.url.pathname !== path || (drawer() === under && opened === sheetsOpened());
+}
+
+/**
+ * Makes a load of the app's own that a sheet stopped as it opened or closed: SvelteKit keeps it for the next
+ * invalidation, whatever that is for. One of the kit's comes again without it, once no sheet is open.
+ */
+export function resume(): void {
+	if (landing === 0 && !waiting) void keepTyped(() => invalidate(() => false, true));
 }
 
 /** Loads the page's data and keeps what is typed. */
@@ -108,10 +115,7 @@ async function rounds(mine: Rounds): Promise<void> {
 		if (mine.again) await pause(wait, mine);
 		wait = Math.min(wait * 2, ASK_AGAIN_MAX_MS);
 	}
-	if (waiting !== mine) return;
-	waiting = undefined;
-	// The page was left, which ends what SvelteKit had open.
-	if (pending?.path === path) pending = undefined;
+	if (waiting === mine) waiting = undefined;
 }
 
 async function loadOwn(load: () => unknown): Promise<void> {

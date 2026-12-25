@@ -2,7 +2,7 @@ import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '$app/forms';
 import { SENTENCES, loadAgain, toast, type SavedOptions } from '../src/lib/index.js';
-import { kit, page as appPage } from './app/kit.svelte.js';
+import { kit, page as appPage, refreshAll } from './app/kit.svelte.js';
 import LateAnswerHarness from './fixtures/LateAnswerHarness.svelte';
 import { late } from './fixtures/late.svelte.js';
 import { saved } from './fixtures/saved-options.js';
@@ -222,6 +222,26 @@ describe('what is typed while a save runs', () => {
 		await expect.element(page.getByLabelText('Name')).toHaveValue('Samuel');
 		await expect.element(page.getByLabelText('Kind')).toHaveValue('b');
 		await expect.element(page.getByLabelText('Daily')).toBeChecked();
+	});
+
+	it("stays under a sheet when a load of the app's own, which the sheet stopped, comes after all", async () => {
+		late.at = 'own';
+		kit.loaded = () => (late.stored = { name: 'Samuel', kind: 'c', daily: true });
+		let arrive!: () => void;
+		kit.loading = new Promise((resolve) => (arrive = resolve));
+		await renderInMain(LateAnswerHarness, {});
+		void refreshAll();
+		await page.getByLabelText('Name').fill('sam the second');
+		await page.getByLabelText('Kind').selectOptions('b');
+		await page.getByRole('link', { name: 'Add item' }).click();
+		await expect.element(page.getByRole('dialog', { name: 'Add item' })).toBeVisible();
+		arrive();
+		// Nobody had touched it: the load has come.
+		const daily = page.getByLabelText('Daily', { exact: true });
+		await expect.element(daily).toBeChecked();
+		const named = document.querySelector<HTMLInputElement>('input[name="name"]')!;
+		expect(named.value).toBe('sam the second');
+		expect(document.querySelector<HTMLSelectElement>('select')!.value).toBe('b');
 	});
 
 	it('stays in a sheet that is kept for the next one', async () => {

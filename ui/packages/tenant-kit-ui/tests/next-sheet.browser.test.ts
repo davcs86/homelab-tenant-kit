@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import type { ActionResult } from '$app/forms';
 import { SENTENCES, toast } from '../src/lib/index.js';
-import { kit, page as appPage } from './app/kit.svelte.js';
+import { kit, page as appPage, refreshAll } from './app/kit.svelte.js';
 import LateAnswerHarness from './fixtures/LateAnswerHarness.svelte';
+import OldEffectHarness from './fixtures/OldEffectHarness.svelte';
 import OwnListHarness from './fixtures/OwnListHarness.svelte';
 import { late } from './fixtures/late.svelte.js';
 import { closeAnyDrawer, renderInMain } from './render.js';
@@ -52,7 +53,8 @@ afterEach(async () => {
 /** Who opens the sheet, and the name of its second link. */
 const LISTS = [
 	["the shell's sheet", LateAnswerHarness, 'Add user'],
-	["a list's own sheet", OwnListHarness, 'Edit item']
+	["a list's own sheet", OwnListHarness, 'Edit item'],
+	["the shell's sheet, with the effect of kit 1.9.0", OldEffectHarness, 'Add user']
 ] as const;
 
 describe('the next sheet, opened while the last one closes', () => {
@@ -225,6 +227,73 @@ describe('a tap while a sheet still loads', () => {
 				expect(appPage.state.drawer).toMatchObject({ data: { now: again } });
 			}
 			expect([kit.preloads.length, kit.refreshes]).toEqual([3, 0]);
+		});
+
+		describe(`${whose}, while a load of the page is held`, () => {
+			let arrive!: () => void;
+			let answer!: () => void;
+			// The effect makes the held load once for each sheet, under it.
+			const byEffect = list === OldEffectHarness ? 1 : 0;
+			const hold = () => (kit.loading = new Promise((resolve) => (arrive = resolve)));
+			// Ends both, so that no load is left for the next test.
+			const end = async () => {
+				arrive();
+				answer();
+				await soon();
+			};
+			beforeEach(() => (answer = () => {}));
+
+			it("opens at once, though the load is the app's own, which ends under it", async () => {
+				await renderInMain(list as Component, {});
+				hold();
+				kit.loaded = vi.fn();
+				void refreshAll();
+				tap('Add item');
+				await soon();
+				const open = sheet('Add item').elements().length;
+				await end();
+				expect([open, vi.mocked(kit.loaded).mock.calls.length]).toEqual([1, 1]);
+				await expect.element(sheet('Add item')).toBeVisible();
+			});
+
+			it("leaves the app's own load to end also after a sheet that is closed meanwhile", async () => {
+				await renderInMain(list as Component, {});
+				hold();
+				kit.loaded = vi.fn();
+				void refreshAll();
+				tap('Add item');
+				await expect.element(sheet('Add item'), { timeout: 1000 }).toBeVisible();
+				await userEvent.keyboard('{Escape}');
+				await expect.element(sheet('Add item')).not.toBeInTheDocument();
+				await end();
+				expect(kit.loaded).toHaveBeenCalledTimes(1);
+			});
+
+			it('opens again with the data of now each time, after a save', async () => {
+				let now = 0;
+				kit.preload = () => ({ type: 'loaded', status: 200, data: { now: ++now } });
+				await openIn(list as Component);
+				hold();
+				await sheet('Add item').getByRole('button', { name: 'Add item' }).click();
+				await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+				const asked = new Promise<void>((resolve) => (answer = resolve));
+				vi.stubGlobal('fetch', async () => {
+					await asked;
+					return new Response('{"username":"sam"}', { status: 200 });
+				});
+				const seen: unknown[] = [];
+				for (let again = 0; again < 3; again++) {
+					tap('Add item');
+					await expect.element(sheet('Add item'), { timeout: 1000 }).toBeVisible();
+					seen.push((appPage.state.drawer as { data: { now: number } }).data.now);
+					await userEvent.keyboard('{Escape}');
+					await expect.element(sheet('Add item')).not.toBeInTheDocument();
+				}
+				// No sheet has made that load.
+				const loads = kit.refreshes;
+				await end();
+				expect([seen, loads]).toEqual([[2, 3, 4], 1 + 3 * byEffect]);
+			});
 		});
 
 		/** Holds back every load, until those of a link's page are let go, once one is asked for. */
