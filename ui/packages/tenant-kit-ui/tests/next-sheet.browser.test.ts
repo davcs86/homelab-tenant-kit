@@ -2,7 +2,7 @@ import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import type { ActionResult } from '$app/forms';
-import { SENTENCES, toast } from '../src/lib/index.js';
+import { loadAgain, SENTENCES, toast } from '../src/lib/index.js';
 import { kit, page as appPage, refreshAll } from './app/kit.svelte.js';
 import LateAnswerHarness from './fixtures/LateAnswerHarness.svelte';
 import OldEffectHarness from './fixtures/OldEffectHarness.svelte';
@@ -180,6 +180,44 @@ describe("a load of the app's own that a sheet stopped", () => {
 			await close();
 			await expect.element(sheet('Add item')).not.toBeInTheDocument();
 			await vi.waitFor(() => expect(kit.loaded).toHaveBeenCalled());
+			await soon();
+		});
+	}
+
+	for (const [what, before] of [
+		[
+			'waits for its data',
+			async () => {
+				vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
+				loadAgain();
+			}
+		],
+		['hangs after a save', () => page.getByRole('button', { name: 'Save' }).click()]
+	] as const) {
+		it(`comes also where the load of the page before ${what}`, async () => {
+			let end!: () => void;
+			let arrive!: () => void;
+			late.at = 'own';
+			kit.result = { type: 'success', status: 200, location: '' };
+			kit.loading = new Promise((resolve) => (end = resolve));
+			await renderInMain(LateAnswerHarness, {});
+			await before();
+			await soon();
+			await kit.leave('/elsewhere');
+			kit.loading = new Promise((resolve) => (arrive = resolve));
+			kit.loaded = vi.fn();
+			const own = refreshAll();
+			await page.getByRole('link', { name: 'Add item' }).click();
+			await expect.element(sheet('Add item')).toBeVisible();
+			arrive();
+			await own;
+			await soon();
+			expect(kit.loaded).not.toHaveBeenCalled();
+			await userEvent.keyboard('{Escape}');
+			await vi.waitFor(() => expect(kit.loaded).toHaveBeenCalledOnce());
+			// Ends what the page before still asks.
+			end();
+			dispatchEvent(new Event('online'));
 			await soon();
 		});
 	}

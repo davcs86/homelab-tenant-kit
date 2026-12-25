@@ -20,8 +20,8 @@ type Waiting = { now?: () => void };
 type Rounds = Waiting & { path: string; again: boolean; done: Promise<void> };
 /** The one waiting load of the page. */
 let waiting: Rounds | undefined;
-/** The loads of the page that `landed` awaits. */
-let landing = 0;
+/** The page of each load that `landed` awaits. */
+const landing: string[] = [];
 
 /**
  * Loads the page's data again after a change, so the list shows what is stored: also after a save without an answer.
@@ -71,12 +71,12 @@ export async function landed(load: () => Promise<void>): Promise<boolean> {
 	const under = drawer();
 	const opened = sheetsOpened();
 	const path = page.url.pathname;
-	landing++;
+	landing.push(path);
 	try {
 		await load();
 		await tick();
 	} finally {
-		landing--;
+		landing.splice(landing.indexOf(path), 1);
 	}
 	if (page.url.pathname !== path) return true;
 	return !failed() && drawer() === under && opened === sheetsOpened();
@@ -85,10 +85,12 @@ export async function landed(load: () => Promise<void>): Promise<boolean> {
 /**
  * Makes a load of the app's own that a sheet stopped as it opened, once that sheet has closed: under it a load that
  * fails would take the sheet away. SvelteKit keeps the load for the next invalidation, whatever that is for. One of the
- * kit's comes again without it.
+ * kit's comes again without it; one for a page that the person has left does not count.
  */
 export function resume(): void {
-	if (landing === 0 && !waiting) void keepTyped(() => invalidate(() => false, true));
+	const { pathname } = page.url;
+	if (landing.includes(pathname) || waiting?.path === pathname) return;
+	void keepTyped(() => invalidate(() => false, true));
 }
 
 /** Loads the page's data and keeps what is typed. */
