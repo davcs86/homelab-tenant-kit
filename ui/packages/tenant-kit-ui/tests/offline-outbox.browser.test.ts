@@ -613,6 +613,20 @@ describe('sign-in', () => {
 		expect(await outbox.refreshIdentity()).toMatchObject({ userId: 'u1' });
 		expect(await readIdentity(app)).toMatchObject({ userId: 'u1' });
 	});
+
+	it('refreshIdentity: nor in the place of somebody who has signed in since', async () => {
+		const { app, srv, outbox } = await setup();
+		let answer!: (r: Response) => void;
+		srv.identity.push(new Promise<Response>((r) => (answer = r)));
+		const pending = outbox.refreshIdentity();
+		await vi.waitFor(() => expect(srv.fetch).toHaveBeenCalled());
+		await writeIdentity(app, null);
+		const next = { ...IDENTITY, userId: 'u2', fetchedAt: '2026-12-01T00:00:00.000Z' };
+		await writeIdentity(app, next);
+		answer(json(200, IDENTITY));
+		expect(await pending).toBeUndefined();
+		expect(await readIdentity(app)).toEqual(next);
+	});
 });
 
 describe('triggers and tabs', () => {

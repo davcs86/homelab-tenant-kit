@@ -321,7 +321,7 @@ describe('identity and persistence', () => {
 
 		await writeIdentity(app, { ...identity, username: 'bo' });
 		expect((await readIdentity(app))?.username).toBe('bo');
-		expect(marks(app)).toEqual([]);
+		expect(JSON.stringify(marks(app))).not.toMatch(/u1|ana|bo/);
 	});
 
 	it('a sign-out that waits for a silent database has left nobody already', async () => {
@@ -344,6 +344,31 @@ describe('identity and persistence', () => {
 		// Asked after it, it is.
 		await writeIdentity(app, identity, signOutMark(app));
 		expect(await readIdentity(app)).toEqual(identity);
+	});
+
+	it('nor once somebody else has signed in after that sign-out, and says so', async () => {
+		const app = freshApp();
+		const next = { ...identity, userId: 'u2' };
+		for (const round of ['the first sign-out on this device', 'a later one']) {
+			const asked = signOutMark(app);
+			await writeIdentity(app, null);
+			// Two tabs of the next person ask who it is, one after the other's answer is stored.
+			const since = signOutMark(app);
+			expect(await writeIdentity(app, next, since), round).toBe(true);
+			expect(await writeIdentity(app, next, since), round).toBe(true);
+			expect(await writeIdentity(app, identity, asked), round).toBe(false);
+			expect(await readIdentity(app), round).toEqual(next);
+		}
+	});
+
+	it('nor when the sign-out comes while the database opens', async () => {
+		const app = freshApp();
+		await writeIdentity(app, identity);
+		const written = writeIdentity(app, identity);
+		const cleared = writeIdentity(app, null);
+		expect(await written).toBe(false);
+		await cleared;
+		expect(await readIdentity(app)).toBeUndefined();
 	});
 
 	it('without localStorage a sign-out still deletes the record, and the next sign-in stores one', async () => {
@@ -374,7 +399,7 @@ describe('identity and persistence', () => {
 		await writeIdentity(app, identity);
 		const transactions = vi.spyOn(IDBDatabase.prototype, 'transaction');
 		const realGet = IDBObjectStore.prototype.get;
-		let writing: Promise<void> | undefined;
+		let writing: Promise<boolean> | undefined;
 		// The other tab's write is asked for the moment the record has been read for the comparison.
 		vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (
 			this: IDBObjectStore,

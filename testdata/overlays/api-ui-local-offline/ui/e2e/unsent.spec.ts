@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { person, signIn } from './env';
+import { member, person, signIn } from './env';
 
 // collections.ts's unsent (kit v1.9.0): what the app keeps on this device alone is no "Synced", and not lost with a
 // sign-out that does not ask. Nor does the kit's sign-out go ahead unasked where nothing can be counted; the test is not
@@ -165,6 +165,81 @@ test('a tab opened while the sign-out is under way brings nobody back', async ({
 	answer();
 	await expect(page).toHaveURL('/login');
 	await opensForNobody(page);
+});
+
+/** A tab that has asked who is signed in, and gets that answer only once the returned function is called. */
+async function tabThatWaits(page: Page) {
+	const tab = await page.context().newPage();
+	// The answer still comes in time, however slow the machine is.
+	await tab.addInitScript(() => {
+		AbortSignal.timeout = () => new AbortController().signal;
+	});
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	let given = () => {};
+	const has = new Promise<void>((resolve) => (given = resolve));
+	await tab.route('**/offline/identity', async (route) => {
+		const answered = await route.fetch();
+		const body = await answered.body();
+		given();
+		await held;
+		// Without its cookie, which would end the session of whoever has signed in since.
+		await route.fulfill({ status: answered.status(), contentType: 'application/json', body });
+	}, { times: 1 });
+	await tab.goto('/drafts');
+	await has;
+	return { tab, answer };
+}
+
+test('a tab that asked before the sign-out opens for nobody after it, and takes no draft', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/drafts');
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	const { tab, answer } = await tabThatWaits(page);
+	await signOutButton(page).click();
+	await expect(page).toHaveURL('/login');
+	answer();
+	await expect(tab).toHaveURL('/login?next=%2Fdrafts');
+	const stores = await tab.evaluate(async () => (await indexedDB.databases()).filter((d) => d.name?.includes(':u:')));
+	expect(stores).toEqual([]);
+	await opensForNobody(page);
+});
+
+test('a tab that asked before the sign-out does not take the place of who signed in after it', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/drafts');
+	await page.getByRole('button', { name: 'Keep a draft' }).click();
+	await expect(page.getByRole('status').getByRole('link', { name: '1 not sent' })).toBeVisible();
+	const { tab, answer } = await tabThatWaits(page);
+	await page.getByRole('button', { name: 'Delete the draft' }).click();
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	await signOutButton(page).click();
+	await expect(page).toHaveURL('/login');
+	await signIn(page, member);
+	await page.goto('/drafts');
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	const named = () =>
+		page.evaluate(async () => {
+			const { name } = (await indexedDB.databases()).find((d) => d.name?.endsWith(':kit'))!;
+			return new Promise<string[]>((resolve, reject) => {
+				const open = indexedDB.open(name!);
+				open.onerror = () => reject(open.error);
+				open.onsuccess = () => {
+					const all = open.result.transaction('identity').objectStore('identity').getAll();
+					all.onsuccess = () => {
+						open.result.close();
+						resolve(all.result.map((r: { username: string }) => r.username));
+					};
+				};
+			});
+		});
+	expect(await named()).toEqual([member.username]);
+	answer();
+	await expect(tab).toHaveURL('/login?next=%2Fdrafts');
+	expect(await named()).toEqual([member.username]);
+	await tab.goto('/drafts');
+	await expect(tab.getByRole('link', { name: 'Synced' })).toBeVisible();
+	expect(await named()).toEqual([member.username]);
 });
 
 test('"Sign out and keep" keeps the screens of the person open without a connection', async ({ page }) => {

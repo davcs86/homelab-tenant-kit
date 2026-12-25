@@ -721,12 +721,11 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 				fetchedAt: new Date(now()).toISOString()
 			};
 			try {
-				await writeIdentity(app, identity, mark);
+				// Signed out since: the answer is from before it.
+				if (!(await writeIdentity(app, identity, mark))) return undefined;
 			} catch {
 				return undefined;
 			}
-			// Signed out since: the answer is from before it.
-			if (signOutMark(app) !== null) return undefined;
 			// Another person's session: this store's entries wait for their own user, in their own database.
 			if (identity.userId !== own.userId) end(identity.userId);
 			else if (asked === signIns) {

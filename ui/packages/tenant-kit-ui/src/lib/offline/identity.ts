@@ -69,10 +69,14 @@ export async function withKit<T>(
 }
 
 const markKey = (app: string) => `tk:${app}:signed-out`;
+// The second is no longer than the first: a full localStorage takes it too.
+const OUT = 'out:';
+const IN = 'in:';
 
 /**
- * The mark of the last sign-out on this device, null once somebody has signed in since. It names nobody; while it is
- * there `readIdentity` answers nobody, whatever the database still holds.
+ * The mark of the last sign-out on this device, null before the first: `out:` and a random id, which names nobody. While
+ * it is there `readIdentity` answers nobody, whatever the database still holds. The next sign-in makes it `in:` and the
+ * same id, so an answer from before that sign-out is known as one also after it.
  */
 export function signOutMark(app: string): string | null {
 	try {
@@ -83,39 +87,52 @@ export function signOutMark(app: string): string | null {
 	}
 }
 
-function setMark(app: string, mark: string | null): void {
+function setMark(app: string, mark: string): void {
 	try {
-		if (mark === null) localStorage.removeItem(markKey(app));
-		else localStorage.setItem(markKey(app), mark);
+		localStorage.setItem(markKey(app), mark);
 	} catch {
 		// As above.
 	}
 }
 
+/** Which sign-out a mark is of. */
+const signOutOf = (mark: string | null) => mark?.slice(mark.indexOf(':') + 1);
+
 export async function readIdentity(app: string): Promise<Identity | undefined> {
 	assertApp(app);
-	if (signOutMark(app) !== null) return undefined;
+	if (signOutMark(app)?.startsWith(OUT)) return undefined;
 	return withKit(app, 'readonly', (s) => request<Identity | undefined>(s.get(CURRENT)));
 }
 
 /**
  * Stores the identity the server named, or clears it with `null`, which leaves nobody signed in at once and also when
  * the database refuses. `asked` is `signOutMark` from before the server was asked: after a later sign-out nothing is
- * written.
+ * stored, whoever has signed in since, and it resolves false.
  */
+export function writeIdentity(app: string, identity: null): Promise<void>;
+export function writeIdentity(
+	app: string,
+	identity: Identity | null,
+	asked?: string | null
+): Promise<boolean>;
 export async function writeIdentity(
 	app: string,
 	identity: Identity | null,
 	asked = signOutMark(app)
-): Promise<void> {
+): Promise<boolean | void> {
 	assertApp(app);
-	if (identity === null) setMark(app, newEntryId());
-	else if (signOutMark(app) !== asked) return;
-	await withKit(app, 'readwrite', (s) => {
-		if (identity === null) s.delete(CURRENT);
-		else s.put(identity, CURRENT);
-	});
-	if (identity !== null && signOutMark(app) === asked) setMark(app, null);
+	if (identity === null) {
+		setMark(app, OUT + newEntryId());
+		await withKit(app, 'readwrite', (s) => void s.delete(CURRENT));
+		return;
+	}
+	const id = signOutOf(asked);
+	const stands = () => signOutOf(signOutMark(app)) === id;
+	// Compared inside the transaction, which comes before those of whoever signs out or in after it.
+	await withKit(app, 'readwrite', (s) => void (stands() && s.put(identity, CURRENT)));
+	if (!stands()) return false;
+	if (id !== undefined) setMark(app, IN + id);
+	return true;
 }
 
 /** Removes the stored identity only if it is userId's: the comparison and the delete are one transaction. */

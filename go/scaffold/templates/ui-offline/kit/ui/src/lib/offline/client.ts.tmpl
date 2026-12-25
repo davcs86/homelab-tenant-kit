@@ -32,7 +32,10 @@ export const unsent = optional.unsent;
 
 export type Offline = { store: Store; outbox: Outbox; identity: Identity };
 
-/** No one has signed in on this device; signedOut when the server answered that this browser has no session. */
+/**
+ * No one has signed in on this device; signedOut when the server answered that this browser has no session, or it was
+ * signed out while the server was asked.
+ */
 export type NoIdentity = { reason: 'no_identity'; signedOut: boolean };
 
 /**
@@ -151,7 +154,8 @@ async function open(): Promise<Offline | NoIdentity> {
 		if (known !== undefined && fetched.userId !== known) return reload();
 		known = fetched.userId;
 		refused.delete(fetched.userId);
-		await writeIdentity(appName, fetched, mark);
+		// Nobody's store is made again for an answer from before a sign-out.
+		if (!(await writeIdentity(appName, fetched, mark))) return { reason: 'no_identity', signedOut: true };
 		announceIdentity(appName, fetched.userId);
 		identity = fetched;
 	} else {
@@ -300,8 +304,8 @@ function clearIdentity(): Promise<void> {
 export async function signOutUnread(): Promise<void> {
 	const cleared = within(STORE_TIMEOUT_MS, clearIdentity()).catch(() => undefined);
 	// Where localStorage refused the mark, the delete is all there is.
-	if (signOutMark(appName) === null) await cleared;
-	postSignOut();
+	if (signOutMark(appName) === before) await cleared;
+	await postSignOut();
 }
 
 /**
@@ -311,6 +315,7 @@ export async function signOutUnread(): Promise<void> {
 export async function signOutOffline(
 	o: Offline,
 	counted?: (kept: Unsent | undefined) => void
+	const before = signOutMark(appName);
 ): Promise<number | 'unread'> {
 	const plan = await planSignOut({
 		outbox: o.outbox,
