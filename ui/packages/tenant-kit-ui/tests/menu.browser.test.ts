@@ -104,16 +104,26 @@ describe('Menu on a small window and in a page (v1.9)', () => {
 			await trigger.click();
 			const menu = page.getByRole('menu', { name: /^Actions for/ });
 			await expect.element(menu).toBeVisible();
+			const rows = [...menu.element().querySelectorAll('[role^=menuitem]')];
+			// The row itself is on top, not cut off by what the menu opened in.
+			const onTop = (row: Element) => {
+				const { left, right, top } = row.getBoundingClientRect();
+				return row.contains(document.elementFromPoint((left + right) / 2, top + 22));
+			};
+			// Within its first frame the menu is off the window, then in its place under the sheet's overlay.
+			await vi.waitFor(() => expect(onTop(rows[0]!)).toBe(true));
 			const box = menu.element().getBoundingClientRect();
-			expect([box.left >= 0, box.right <= 360, box.bottom <= 780]).toEqual([true, true, true]);
+			expect(box.left).toBeGreaterThanOrEqual(0);
+			expect(box.right).toBeLessThanOrEqual(360);
+			expect(box.top).toBeGreaterThanOrEqual(0);
+			expect(box.bottom).toBeLessThanOrEqual(780);
 			expect(menu.element().scrollWidth).toBe(menu.element().clientWidth);
-			for (const row of menu.element().querySelectorAll('[role^=menuitem]')) {
+			for (const row of rows) {
 				expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 				expect(row.scrollWidth, row.textContent!).toBeLessThanOrEqual(row.clientWidth);
-				// The row itself is on top, not cut off by what the menu opened in; the list scrolls to its last rows.
+				// The list scrolls to its last rows.
 				row.scrollIntoView({ block: 'nearest' });
-				const { left, right, top } = row.getBoundingClientRect();
-				expect(row.contains(document.elementFromPoint((left + right) / 2, top + 22))).toBe(true);
+				expect(onTop(row), row.textContent!).toBe(true);
 			}
 			expect(document.documentElement.scrollWidth).toBe(360);
 			await userEvent.keyboard('{Escape}');
