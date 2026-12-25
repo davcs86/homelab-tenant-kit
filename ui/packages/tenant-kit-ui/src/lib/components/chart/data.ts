@@ -1,3 +1,5 @@
+import { clock, dayLabel, when } from '../../dates.js';
+
 /** A point of a line, an area or bars: seconds since the epoch (UTC) and its value; no value is a gap. */
 export type ChartPoint = { time: number; value?: number };
 
@@ -89,12 +91,38 @@ export function chartColumns(panes: readonly ChartPane[]): ChartColumn[] {
 	);
 }
 
-/** UTC, to the day when every time is a midnight, to the minute otherwise. */
-export function timeFormatter(times: readonly number[]): (time: number) => string {
-	const days = times.every((t) => t % 86400 === 0);
+/** Whether every time is a midnight UTC: the points are days then, and a day is that day in every zone. */
+export const inDays = (times: readonly number[]): boolean => times.every((t) => t % 86400 === 0);
+
+const calendarDate = (time: number) => new Date(time * 1000).toISOString().slice(0, 10);
+
+/**
+ * How a time reads in the table and at the crosshair (DESIGN 9): a day as `dayLabel`, a time as `when`, which here keeps
+ * the clock in an earlier year too, or all points of a day would read the same.
+ */
+export function timeText(days: boolean, now: number, zone: string): (time: number) => string {
+	if (days) return (time) => dayLabel(calendarDate(time), now, zone);
 	return (time) => {
-		const iso = new Date(time * 1000).toISOString();
-		return days ? iso.slice(0, 10) : `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+		const at = clock(time * 1000, zone);
+		const text = when(time * 1000, now, zone);
+		return text.includes(at) ? text : `${text}, ${at}`;
+	};
+}
+
+/** What a mark of the time axis starts, as the library numbers it (its `TickMarkType`). */
+const STARTS = { year: 0, month: 1, day: 2, time: 3, second: 4 };
+
+/**
+ * A mark of the time axis, which has room for 8 characters: "09:37", "22 Dec", "Jan", "2027". The library starts days,
+ * months and years at midnight UTC only; where it is another day in `zone` then, the mark says that day.
+ */
+export function tickText(days: boolean, zone: string): (time: number, starts: number) => string {
+	return (time, starts) => {
+		const at = time * 1000;
+		if (starts >= STARTS.time) return clock(at, zone, starts === STARTS.second);
+		const [day, utcDay] = [dayLabel(at, at, days ? 'UTC' : zone), dayLabel(at, at, 'UTC')];
+		if (starts === STARTS.day || day !== utcDay) return day;
+		return starts === STARTS.month ? day.slice(-3) : calendarDate(time).slice(0, 4);
 	};
 }
 

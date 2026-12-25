@@ -4,7 +4,9 @@ import {
 	chartRows,
 	drawable,
 	structureKey,
-	timeFormatter,
+	inDays,
+	tickText,
+	timeText,
 	type ChartPane
 } from '../src/lib/components/chart/data.js';
 
@@ -113,8 +115,57 @@ describe('chart data', () => {
 		expect(rows).toEqual([{ time: DAY, cells: ['12 sh'] }]);
 	});
 
-	it('timeFormatter: UTC, to the day when every time is a midnight, to the minute otherwise', () => {
-		expect(timeFormatter([DAY, 2 * DAY])(DAY)).toBe('1970-01-02');
-		expect(timeFormatter([DAY, DAY + 5400])(DAY + 5400)).toBe('1970-01-02 01:30');
+	const at = (iso: string) => Date.parse(iso) / 1000;
+	const NOW = Date.parse('2026-12-24T18:00:00Z');
+	const [MADRID, LA] = ['Europe/Madrid', 'America/Los_Angeles'];
+
+	it('inDays: the points are days when every time is a midnight UTC', () => {
+		expect(inDays([DAY, 2 * DAY])).toBe(true);
+		expect(inDays([DAY, DAY + 5400])).toBe(false);
+	});
+
+	it('timeText: a day is that day in every zone; a time is in the zone, and an earlier year keeps it', () => {
+		for (const zone of ['UTC', MADRID, LA]) {
+			const day = timeText(true, NOW, zone);
+			expect(day(at('2026-12-22T00:00:00Z')), zone).toBe('22 Dec');
+			expect(day(at('2025-12-22T00:00:00Z')), zone).toBe('22 Dec 2025');
+		}
+		for (const [iso, zone, text] of [
+			['2026-12-24T08:37:00Z', MADRID, '09:37'],
+			['2026-12-23T08:37:00Z', MADRID, 'Yesterday 09:37'],
+			['2026-12-22T08:37:00Z', MADRID, '22 Dec, 09:37'],
+			['2026-12-22T07:59:00Z', LA, '21 Dec, 23:59'],
+			['2025-12-22T08:37:00Z', MADRID, '22 Dec 2025, 09:37'],
+			['2027-01-05T08:37:00Z', MADRID, '5 Jan 2027, 09:37']
+		]) {
+			expect(timeText(false, NOW, zone)(at(iso)), `${iso} ${zone}`).toBe(text);
+		}
+	});
+
+	it('tickText: what a mark of the axis starts, in 8 characters; the day it is where the zone is on another', () => {
+		const [year, month, day, time, second] = [0, 1, 2, 3, 4];
+		const midnight = at('2027-01-01T00:00:00Z');
+		for (const zone of ['UTC', MADRID, LA]) {
+			const tick = tickText(true, zone);
+			expect(
+				[year, month, day].map((s) => tick(midnight, s)),
+				zone
+			).toEqual(['2027', 'Jan', '1 Jan']);
+		}
+		const marks = [year, month, day, time, second];
+		expect(marks.map((s) => tickText(false, MADRID)(midnight, s))).toEqual([
+			'2027',
+			'Jan',
+			'1 Jan',
+			'01:00',
+			'01:00:00'
+		]);
+		expect(marks.map((s) => tickText(false, LA)(midnight, s))).toEqual([
+			'31 Dec',
+			'31 Dec',
+			'31 Dec',
+			'16:00',
+			'16:00:00'
+		]);
 	});
 });
