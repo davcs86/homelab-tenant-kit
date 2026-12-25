@@ -313,3 +313,6 @@
 - path: ui/src/routes/(app)/admin/roles/+page.svelte
   change: modified
   reason: "kit v1.9.0 (owner, 2026-12-24): a role says what it allows, in one line under its name; the title says productName"
+- path: ui/src/app.html
+  change: modified
+  reason: "Kit v1.9.0: a new app fetches only the code of a link early, not its data, which SvelteKit keeps with no time limit (tenant-owned, so upgrade leaves a tenant's file alone; TestUILinksNeverFetchDataEarly)"
