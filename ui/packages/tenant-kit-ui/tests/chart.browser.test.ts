@@ -127,7 +127,7 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(getComputedStyle(marks[1]).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
 	});
 
-	it('names the charting library in a link of 44 px, outside the image, which holds no link', async () => {
+	it('credits the charting library with its copyright line and a link of 44 px, outside the image, which holds no link', async () => {
 		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain });
 		await ready();
 		const link = screen.getByRole('link', { name: 'TradingView Lightweight Charts™' });
@@ -135,6 +135,17 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(link.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 		expect(plot().contains(link.element())).toBe(false);
 		expect(plot().querySelectorAll('a, button')).toHaveLength(0);
+		const credit = document.querySelector<HTMLElement>('[data-slot="chart-attribution"]')!;
+		expect(credit.contains(link.element())).toBe(true);
+		expect(credit.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'Charts by TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc.'
+		);
+		// It wraps on a small phone at 200 % text.
+		await page.viewport(360, 844);
+		const root = document.documentElement;
+		onTestFinished(() => void root.style.removeProperty('font-size'));
+		root.style.fontSize = '200%';
+		expect(credit.scrollWidth).toBeLessThanOrEqual(credit.clientWidth);
 	});
 
 	it('one series needs no legend', async () => {

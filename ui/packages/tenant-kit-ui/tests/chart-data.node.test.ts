@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
 	ascending,
@@ -140,6 +141,18 @@ describe('chart data', () => {
 		]) {
 			expect(timeText(false, NOW, zone)(at(iso)), `${iso} ${zone}`).toBe(text);
 		}
+	});
+
+	it('the credit is the notice of the charting library that is installed', () => {
+		const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+		const [, noted] = /notice of lightweight-charts ([\d.]+),/.exec(
+			read('../src/lib/components/chart/data.ts')
+		)!;
+		const { version } = JSON.parse(read('../node_modules/lightweight-charts/package.json'));
+		expect(
+			noted,
+			"lightweight-charts was updated: look at the library's NOTICE file of the new version, correct CREDIT in data.ts if the text changed, and name the new version in its comment."
+		).toBe(version);
 	});
 
 	it('tickText: what a mark of the axis starts, in 8 characters; the day it is where the zone is on another', () => {

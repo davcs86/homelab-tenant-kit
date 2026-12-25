@@ -32,6 +32,12 @@ const CANDLE_FIELDS = ['open', 'high', 'low', 'close'] as const;
 /** How a missing value reads, in the table and in the readout. */
 export const CHART_GAP = '—';
 
+/** The notice of lightweight-charts 5.2.1, which its licence asks for under every chart. */
+export const CREDIT = {
+	name: 'TradingView Lightweight Charts™',
+	copyright: 'Copyright (c) 2025 TradingView, Inc.'
+};
+
 /** A column of the Chart data table, and a row of it: the time, then a cell per column. */
 export type ChartColumn = {
 	name: string;
