@@ -181,17 +181,21 @@ test('a sheet asks the server each time it opens, also while the list still load
 		await route.fulfill({ response, body });
 	});
 	const sheet = page.getByRole('dialog', { name: 'Add user' });
-	const opens = async (answer: number) => {
+	const shown = async () =>
+		Math.max(0, ...(await sheet.getByText(/^answer-\d+$/).allTextContents()).map((text) => +text.replace(/\D/g, '')));
+	const opens = async () => {
+		const before = answers;
 		await page.getByRole('link', { name: 'Add user', exact: true }).click();
-		await expect(sheet.getByText(`answer-${answer}`, { exact: true })).toBeVisible();
+		// Not the next one: an app whose app.html loads a link's data on hover has asked once more.
+		await expect.poll(shown).toBeGreaterThan(before);
 	};
 	const closes = async () => {
 		await page.keyboard.press('Escape');
 		await expect(sheet).toBeHidden();
 	};
-	await opens(1);
+	await opens();
 	await closes();
-	await opens(2);
+	await opens();
 	await sheet.getByLabel('Username').fill(username);
 	await sheet.getByLabel('Password', { exact: true }).fill(fresh.password);
 	await sheet.getByLabel('Repeat the password').fill(fresh.password);
@@ -207,8 +211,8 @@ test('a sheet asks the server each time it opens, also while the list still load
 	});
 	await sheet.getByRole('button', { name: 'Add user' }).click();
 	await expect.poll(() => loads).toBe(true);
-	for (const answer of [3, 4]) {
-		await opens(answer);
+	for (let i = 0; i < 2; i++) {
+		await opens();
 		await closes();
 	}
 	release();
