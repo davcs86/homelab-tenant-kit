@@ -27,6 +27,15 @@ export type ChartPane = { name?: string; series: ChartSeries[] };
 /** A reference line at one value of a pane's scale (the first pane unless `pane` says otherwise). */
 export type ChartLine = { label: string; value: number; pane?: number; color?: string };
 
+/**
+ * A marker at one time, such as a trade: a vertical line through every pane with a number at its head. Its label is
+ * read in the Markers list of the Chart data and at the crosshair; `color` is a token's name.
+ */
+export type ChartMarker = { time: number; label: string; color?: string };
+
+/** A marker with its number, in order of time, and the point it stands at: none before the first point. */
+export type ChartMark = ChartMarker & { n: number; at: number | null };
+
 const CANDLE_FIELDS = ['open', 'high', 'low', 'close'] as const;
 
 /** How a missing value reads, in the table and in the readout. */
@@ -54,6 +63,20 @@ export function ascending<T extends { time: number }>(points: readonly T[]): T[]
 		else out.push(p);
 	}
 	return out;
+}
+
+/**
+ * The markers in order of time, numbered from 1. A marker stands at the last of `times` (ascending) at or before its
+ * own, as the plot has no place between two points and none past its ends. One whose time is not a number is left out.
+ */
+export function chartMarkers(
+	markers: readonly ChartMarker[],
+	times: readonly number[]
+): ChartMark[] {
+	return markers
+		.filter((m) => Number.isFinite(m.time))
+		.toSorted((a, b) => a.time - b.time)
+		.map((m, i) => ({ ...m, n: i + 1, at: times.findLast((t) => t <= m.time) ?? null }));
 }
 
 /** Whether there is a plot to draw: some series with two points that have a value. */

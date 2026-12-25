@@ -1,15 +1,23 @@
 <script lang="ts">
-	import { Card, Chart, type ChartLine, type ChartPane } from '../../src/lib/index.js';
+	import {
+		Card,
+		Chart,
+		type ChartLine,
+		type ChartMarker,
+		type ChartPane
+	} from '../../src/lib/index.js';
 
 	let {
 		panes,
 		lines,
+		markers,
 		source,
 		format,
 		zone
 	}: {
 		panes: ChartPane[];
 		lines?: ChartLine[];
+		markers?: ChartMarker[];
 		source?: string;
 		format?: (value: number) => string;
 		zone?: string;
@@ -24,6 +32,7 @@
 			summary="ACME, 40 daily bars: the last close is 139.5."
 			{panes}
 			{lines}
+			{markers}
 			{source}
 			{format}
 			{zone}

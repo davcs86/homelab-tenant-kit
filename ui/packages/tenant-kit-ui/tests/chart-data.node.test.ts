@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ascending,
+	chartMarkers,
 	chartRows,
 	drawable,
 	structureKey,
@@ -166,6 +167,64 @@ describe('chart data', () => {
 			'31 Dec',
 			'16:00',
 			'16:00:00'
+		]);
+	});
+});
+
+describe('chartMarkers (v1.9, COMPONENTS §12)', () => {
+	const times = [DAY, 2 * DAY, 4 * DAY];
+
+	it('numbers the markers in order of time, whatever order they come in', () => {
+		const marks = chartMarkers(
+			[
+				{ time: 4 * DAY, label: 'Sold' },
+				{ time: DAY, label: 'Bought' }
+			],
+			times
+		);
+		expect(marks.map((m) => [m.n, m.label, m.at])).toEqual([
+			[1, 'Bought', DAY],
+			[2, 'Sold', 4 * DAY]
+		]);
+	});
+
+	it('stands at the last point at or before its time: the plot has no place between two points', () => {
+		const [between, after] = chartMarkers(
+			[
+				{ time: 3 * DAY, label: 'Between' },
+				{ time: 9 * DAY, label: 'After the last' }
+			],
+			times
+		);
+		expect(between.at).toBe(2 * DAY);
+		expect(between.time).toBe(3 * DAY);
+		expect(after.at).toBe(4 * DAY);
+	});
+
+	it('a marker before the first point has no place in the plot, and keeps its number for the list', () => {
+		const [early, first] = chartMarkers(
+			[
+				{ time: DAY, label: 'First' },
+				{ time: 0, label: 'Early' }
+			],
+			times
+		);
+		expect([early.n, early.label, early.at]).toEqual([1, 'Early', null]);
+		expect([first.n, first.at]).toEqual([2, DAY]);
+	});
+
+	it('leaves out a marker whose time is not a number, and keeps two at one time', () => {
+		const marks = chartMarkers(
+			[
+				{ time: Number.NaN, label: 'No time' },
+				{ time: 2 * DAY, label: 'Bought' },
+				{ time: 2 * DAY, label: 'Sold' }
+			],
+			times
+		);
+		expect(marks.map((m) => [m.n, m.label])).toEqual([
+			[1, 'Bought'],
+			[2, 'Sold']
 		]);
 	});
 });
