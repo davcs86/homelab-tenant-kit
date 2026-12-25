@@ -752,6 +752,37 @@ describe('Fieldset', () => {
 	});
 });
 
+describe('Input', () => {
+	it('shows its whole date on lines of its own where it does not fit, inside its place', async () => {
+		await renderInMain(FieldsetWidthHarness, {});
+		const root = document.documentElement;
+		const field = document.querySelector<HTMLInputElement>('input[type="date"]')!;
+		try {
+			for (const type of ['date', 'time', 'datetime-local', 'month', 'week']) {
+				field.type = type;
+				for (const [width, text, lines] of [
+					[360, '', 1],
+					[320, '200%', type === 'time' ? 1 : 2]
+				] as const) {
+					await page.viewport(width, 800);
+					root.style.fontSize = text;
+					const { paddingTop, lineHeight, borderTopWidth } = getComputedStyle(field);
+					const [padding, line, border] = [paddingTop, lineHeight, borderTopWidth].map(parseFloat);
+					const what = `${type} at ${width} px ${text}`;
+					// The rest of a line that is cut off would leave the field at the height of one line.
+					if (lines === 1) expect(field.offsetHeight, what).toBe(text ? 96 : 48);
+					else expect(field.offsetHeight, what).toBeGreaterThan(2 * (line + border + padding) - 1);
+					expect(padding, what).toBeGreaterThanOrEqual(6);
+					expect(document.scrollingElement!.scrollWidth, what).toBe(width);
+				}
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+});
+
 describe('RadioGroup', () => {
 	it('puts its words under the radio where a word does not fit beside it, inside its row', async () => {
 		const screen = await renderInMain(RadioLabelHarness, {});

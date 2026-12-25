@@ -96,6 +96,9 @@ Forms use `novalidate`; the app's messages replace browser bubbles. Dates use `<
 (`username`, `new-password`, `current-password`). The `add-screen` skill shows a `Field` around an `Input` in a form
 page.
 
+An `Input` of a date, a time, a month or a week is 48 px high and grows where the browser's own date does not fit in one
+line: its parts go on to the next, 6 px clear of the edge above and below _(kit 1.11.0)_.
+
 ## 3. Checkbox, RadioGroup, Switch
 
 - **`Checkbox`**: a native `input[type=checkbox]`: 20 × 20 box, radius 4, 1 px `--input` border, `--background` fill;
