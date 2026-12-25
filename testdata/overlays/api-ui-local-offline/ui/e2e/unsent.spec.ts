@@ -242,6 +242,22 @@ test('a tab that asked before the sign-out does not take the place of who signed
 	expect(await named()).toEqual([member.username]);
 });
 
+test('a sign-out leaves nobody signed in, though the server never named who signed out', async ({ page, context }) => {
+	await signIn(page, person);
+	await page.goto('/drafts');
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	// The session of the first person has run out, and the next one's name never comes.
+	await context.clearCookies();
+	await page.route('**/offline/identity', (route) => route.fulfill({ status: 503 }));
+	await signIn(page, member);
+	await page.goto('/account', { waitUntil: 'networkidle' });
+	await expect(page.getByRole('link', { name: 'Synced' })).toHaveCount(0);
+	await signOutButton(page).click();
+	await expect(page).toHaveURL('/login');
+	await page.unroute('**/offline/identity');
+	await opensForNobody(page);
+});
+
 test('Sign out stays busy until its answer comes: a second tap asks nothing', async ({ page }) => {
 	await signIn(page, person);
 	await page.goto('/account');

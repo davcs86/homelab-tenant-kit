@@ -164,7 +164,8 @@ routes read that record.
   press does nothing until the answer comes, 10 s at most (kit 1.11.0).
 - **Nobody stays signed in on the device after a sign-out, whatever its storage does** (call, 2026-12-25, kit 1.11.0),
   but for "Sign out and keep" above: neither when the person signed out though the store could not be read or did not
-  open, nor when everything was sent and the store could not be deleted. Their database stays, and the `(offline)`
+  open, nor when everything was sent and the store could not be deleted, nor when the server never named them to this
+  device, which then still holds the record of whoever was here before. The database stays, and the `(offline)`
   pages show "Sign in needs a connection". The identity record is itself in IndexedDB, which can refuse too, so a
   sign-out first sets a mark in `localStorage`, `tk:<app>:signed-out`: `out:` and a random id, which names no person.
   While it says that, the record counts as nobody's. It becomes `in:` with the same id when the server has named who is
