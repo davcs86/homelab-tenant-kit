@@ -184,7 +184,7 @@ describe('chart data', () => {
 	});
 });
 
-describe('chartMarkers (v1.9, COMPONENTS §12)', () => {
+describe('chartMarkers (v1.10, COMPONENTS §12)', () => {
 	const times = [DAY, 2 * DAY, 4 * DAY];
 
 	it('numbers the markers in order of time, whatever order they come in', () => {

@@ -327,7 +327,7 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(list.element().textContent?.replace(/\s+/g, ' ').trim()).toBe('Entry: 120.00');
 	});
 
-	it('markers are numbered vertical lines, listed with the Chart data and named at the crosshair (v1.9)', async () => {
+	it('markers are numbered vertical lines, listed with the Chart data and named at the crosshair (v1.10)', async () => {
 		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain });
 		await ready();
 		const bare = await inkAfter(() => {});
@@ -357,7 +357,7 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		await expectNoAxeViolations('component');
 	});
 
-	it('the readout names the marker at the crosshair, after the values (v1.9)', async () => {
+	it('the readout names the marker at the crosshair, after the values (v1.10)', async () => {
 		// A marker at every bar, so wherever the pointer stands there is one.
 		const markers = candles(40).map((c, i) => ({ time: c.time, label: `Trade ${i + 1}` }));
 		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain, markers });
@@ -368,7 +368,7 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(readout.textContent).toMatch(/^\s*Price /);
 	});
 
-	it('a marker is drawn again in the new colours when the theme changes (v1.9)', async () => {
+	it('a marker is drawn again in the new colours when the theme changes (v1.10)', async () => {
 		await renderInMain(ChartHarness, {
 			panes: panes(),
 			format: plain,
