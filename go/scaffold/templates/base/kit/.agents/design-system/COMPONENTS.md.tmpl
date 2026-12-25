@@ -113,8 +113,9 @@ page.
 
 ## 4. ToggleGroup chip (filters and multi-select)
 
-`ToggleGroup.Root` with `type="multiple"`: each `ToggleGroup.Item` is a 44 px high chip, radius 8, 1 px `--border`,
-`--card` fill, 14/500 text, `padding: 0 14px`, gap 6 inside, 8 between chips (wraps); optional 16 px leading icon.
+`ToggleGroup.Root` with `type="multiple"`: each `ToggleGroup.Item` is a chip at least 44 px high, radius 8, 1 px
+`--border`, `--card` fill, 14/500 text, `padding: 0 14px`, gap 6 inside, 8 between chips (wraps); a label wider than its
+place wraps in the chip, as in a button _(kit 1.10.0)_; optional 16 px leading icon.
 Pressed: `--accent` fill, 1 px `--primary` border, 600 weight, plus a 14 px check **before** the label (the check makes
 it non-colour-only). `aria-pressed` on each item. `Toggle` is one such chip on its own (`pressed` binds). Without JS:
 each chip is a `label` around a visible checkbox in a GET form. A chip that is a link (a GET filter's choices, one of

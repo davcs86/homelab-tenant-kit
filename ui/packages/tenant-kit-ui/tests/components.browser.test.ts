@@ -93,9 +93,10 @@ describe('Button', () => {
 		const root = document.documentElement;
 		const at = (id: string) => {
 			const place = page.getByTestId(id).element();
-			const button = place.querySelector<HTMLElement>('[data-slot="button"]')!;
+			const button = place.querySelector<HTMLElement>('button, a')!;
 			const text = document.createRange();
-			text.selectNodeContents(button);
+			// The words alone: a chip that is on has its check before them.
+			text.selectNode([...button.childNodes].find((n) => n.textContent!.trim())!);
 			const lines = new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size;
 			return { place, button, lines, box: button.getBoundingClientRect() };
 		};
@@ -106,8 +107,13 @@ describe('Button', () => {
 				expect(lines, id).toBe(1);
 				expect(box.height, id).toBe(48);
 			}
+			for (const id of ['toggle', 'chip', 'chip link']) {
+				const { lines, box } = at(id);
+				expect(lines, id).toBe(1);
+				expect(box.height, id).toBe(44);
+			}
 			root.style.fontSize = '200%';
-			for (const id of ['column', 'form', 'link']) {
+			for (const id of ['column', 'form', 'link', 'toggle', 'chip', 'chip link']) {
 				const { place, button, lines, box } = at(id);
 				expect(lines, id).toBeGreaterThan(1);
 				expect(box.right, id).toBeLessThanOrEqual(place.getBoundingClientRect().right);
