@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { EmptyState, FormErrorSummary, Spinner, toast } from '../src/lib/index.js';
+import { EmptyState, FormErrorSummary, Input, Spinner, toast } from '../src/lib/index.js';
 import { expectNoAxeViolations } from './axe.js';
 import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
 import AlertHarness from './fixtures/AlertHarness.svelte';
@@ -779,6 +779,27 @@ describe('Input', () => {
 		} finally {
 			root.style.fontSize = '';
 			await page.viewport(414, 896);
+		}
+	});
+
+	it('has the 44 px that a class gives it for a narrow field, for a date too, which still grows', async () => {
+		const root = document.documentElement;
+		try {
+			for (const type of ['text', 'date'] as const) {
+				const screen = await renderInMain(Input, {
+					type,
+					class: 'h-11',
+					style: 'width: 176px',
+					'aria-label': type
+				});
+				const field = screen.getByLabelText(type).element() as HTMLInputElement;
+				expect(field.offsetHeight, type).toBe(44);
+				root.style.fontSize = '200%';
+				if (type === 'date') expect(field.offsetHeight).toBeGreaterThan(100);
+				root.style.fontSize = '';
+			}
+		} finally {
+			root.style.fontSize = '';
 		}
 	});
 });

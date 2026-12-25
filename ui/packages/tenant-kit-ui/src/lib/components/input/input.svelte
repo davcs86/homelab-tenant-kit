@@ -10,7 +10,7 @@
 
 	// The parts of the browser's own date go on to the next line where they do not fit, as at 200 % text on a phone.
 	const PARTED =
-		'min-h-(--control-height) py-1.5 [&::-webkit-datetime-edit-fields-wrapper]:flex [&::-webkit-datetime-edit-fields-wrapper]:flex-wrap [&::-webkit-datetime-edit-fields-wrapper]:items-baseline';
+		'h-(--control-height) min-h-fit py-1.5 [&::-webkit-datetime-edit-fields-wrapper]:flex [&::-webkit-datetime-edit-fields-wrapper]:flex-wrap [&::-webkit-datetime-edit-fields-wrapper]:items-baseline';
 	const PARTED_TYPES = ['date', 'time', 'datetime-local', 'month', 'week'];
 
 	let {
