@@ -13,6 +13,7 @@ import ButtonsHarness from './fixtures/ButtonsHarness.svelte';
 import CardHarness from './fixtures/CardHarness.svelte';
 import CheckboxHarness from './fixtures/CheckboxHarness.svelte';
 import CollapsibleHarness from './fixtures/CollapsibleHarness.svelte';
+import CollapsibleLabelHarness from './fixtures/CollapsibleLabelHarness.svelte';
 import DialogHarness from './fixtures/DialogHarness.svelte';
 import DisabledHarness from './fixtures/DisabledHarness.svelte';
 import EmptyStateHarness from './fixtures/EmptyStateHarness.svelte';
@@ -956,6 +957,48 @@ describe('Toggle and ToggleGroup', () => {
 });
 
 describe('Collapsible', () => {
+	it('its words wrap inside it, and its mark stays beside the first line', async () => {
+		await renderInMain(CollapsibleLabelHarness, {});
+		const root = document.documentElement;
+		const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+		const at = (id: string) => {
+			const summary = page.getByTestId(id).element().querySelector('summary')!;
+			const words = document.createRange();
+			words.selectNodeContents(summary.querySelector('span')!);
+			const lines = [...words.getClientRects()];
+			const mark = summary.querySelector('svg')!.getBoundingClientRect();
+			return { summary: summary.getBoundingClientRect(), lines, mark };
+		};
+		try {
+			for (const [width, text] of [
+				[360, ''],
+				[390, '200%'],
+				[360, '200%'],
+				[320, '200%']
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				for (const id of ['short', 'sentence', 'too long']) {
+					const { summary, lines, mark } = at(id);
+					const name = `${id} at ${width} px ${text}`;
+					expect(Math.max(...lines.map((r) => r.right)), name).toBeLessThanOrEqual(mark.left);
+					expect(Math.abs(middle(mark) - middle(lines[0])), name).toBeLessThanOrEqual(1);
+					expect(lines[0].top - summary.top, name).toBeGreaterThanOrEqual(8);
+					if (!text) expect(summary.height, name).toBe(52);
+					// "Send the", "summary" and "automatically", whole from 360 px.
+					if (id === 'sentence' && text && width >= 360) expect(lines, name).toHaveLength(3);
+				}
+				// A row of a list holds a name and its details: the mark is in the middle of both.
+				const { summary, mark } = at('row');
+				expect(Math.abs(middle(mark) - middle(summary))).toBeLessThanOrEqual(1);
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('is a native disclosure: a summary of at least 44 px that Enter and Space open and close', async () => {
 		const screen = await renderInMain(CollapsibleHarness, {});
 		const summary = screen.getByText('Details').element().closest('summary')!;
