@@ -98,6 +98,27 @@ test('a last attempt that fails or hangs goes on to count what is left', async (
 	expect(hanging.calls.destroyed).toBe(0);
 });
 
+test('a store that never answers ends a sign-out all the same: unread before the delete, undeleted at it', async () => {
+	const never = <T>() => new Promise<T>(() => undefined);
+	const started = Date.now();
+	const entries = stub({ entries: never });
+	expect(await planSignOut({ ...entries.deps, storeTimeoutMs: 50 })).toEqual({ kind: 'unread' });
+	const unsent = stub({});
+	expect(await planSignOut({ ...unsent.deps, unsent: never, storeTimeoutMs: 50 })).toEqual({ kind: 'unread' });
+	for (const { calls } of [entries, unsent]) expect(calls).toEqual({ destroyed: 0, stopped: 0, cleared: 0 });
+
+	const deleting = stub({});
+	const store = { ...deleting.deps.store, destroy: () => never<void>() };
+	expect(await planSignOut({ ...deleting.deps, store, storeTimeoutMs: 50 })).toEqual({ kind: 'undeleted' });
+	expect(deleting.calls).toEqual({ destroyed: 0, stopped: 1, cleared: 0 });
+
+	const cleared = stub({});
+	expect(await planSignOut({ ...cleared.deps, clearIdentity: () => never<void>(), storeTimeoutMs: 50 })).toEqual({
+		kind: 'cleared'
+	});
+	expect(Date.now() - started).toBeLessThan(5_000);
+});
+
 test('the sign-out action counts the changes it keeps', () => {
 	expect(keepLabel(1)).toBe('Sign out and keep 1 change on this device');
 	expect(keepLabel(3)).toBe('Sign out and keep 3 changes on this device');
