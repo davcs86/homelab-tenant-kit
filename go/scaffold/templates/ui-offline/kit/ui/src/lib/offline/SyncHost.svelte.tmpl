@@ -16,9 +16,8 @@
 		holdOutbox,
 		left,
 		offline,
-		postSignOut,
+		signOutKeeping,
 		signOutOffline,
-		signOutUnread,
 		storageLost,
 		unsent,
 		updateHeld,
@@ -68,7 +67,7 @@
 		if (leaving) return leaving;
 		const o = opened ?? (await within(STORE_TIMEOUT_MS, coming).catch(() => 'unread' as const));
 		// No store for this person: the record on the device can still name whoever was here before.
-		if (!o) return leave(signOutUnread);
+		if (!o) return leave(signOutKeeping);
 		const left = o === 'unread' ? o : await signOutOffline(o, answered);
 		if (left !== 0) {
 			keep = left;
@@ -196,7 +195,7 @@
 			{/if}
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Action onclick={() => void leave(keep === 'unread' ? signOutUnread : postSignOut)}>
+			<AlertDialog.Action onclick={() => void leave(signOutKeeping)}>
 				{keep === 'unread' ? 'Sign out' : keepLabel(keep)}
 			</AlertDialog.Action>
 			<AlertDialog.Cancel>Stay</AlertDialog.Cancel>

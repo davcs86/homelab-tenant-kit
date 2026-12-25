@@ -313,8 +313,8 @@ function clearIdentity(): Promise<void> {
 	return clear();
 }
 
-/** Signs out though what is saved on this device could not be read: it stays, and nobody is signed in to open it. */
-export async function signOutUnread(): Promise<void> {
+/** Signs out without a question. What is saved on this device stays, and nobody is signed in to open it. */
+export async function signOutKeeping(): Promise<void> {
 	const before = signOutMark(appName);
 	const cleared = within(STORE_TIMEOUT_MS, clearIdentity()).catch(() => undefined);
 	// Where localStorage refused the mark, the delete is all there is.

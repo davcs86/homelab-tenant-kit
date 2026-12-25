@@ -315,7 +315,7 @@ test('a sign-out that comes to nothing signs nobody out later, when its tab clos
 	await context.setOffline(false);
 });
 
-test('"Sign out and keep" keeps the screens of the person open without a connection', async ({ page }) => {
+test('"Sign out and keep" leaves nobody signed in, and what stayed opens again after a sign-in', async ({ page }) => {
 	await signIn(page, person);
 	await page.goto('/drafts');
 	await page.getByRole('button', { name: 'Keep a draft' }).click();
@@ -323,10 +323,11 @@ test('"Sign out and keep" keeps the screens of the person open without a connect
 	await signOutButton(page).click();
 	await page.getByRole('button', { name: 'Sign out and keep 1 change on this device' }).click();
 	await expect(page).toHaveURL('/login');
-	await page.context().setOffline(true);
+	await opensForNobody(page);
+	await signIn(page, person);
 	await page.goto('/drafts');
 	await expect(page.getByRole('button', { name: 'Delete the draft' })).toBeVisible();
-	await page.context().setOffline(false);
+	await expect(page.getByRole('status').getByRole('link', { name: '1 not sent' })).toBeVisible();
 });
 
 /** Holds one transaction over the whole store open, from another tab: no other tab's read or write is answered. */
