@@ -73,7 +73,7 @@
 		toast('Item saved');
 	}
 	function failureToast() {
-		toast.failure("No connection, so this wasn't saved. Try again when you're back online.", {
+		toast.failure('No connection, so this wasn’t saved. Try again when you’re back online.', {
 			retry: () => {}
 		});
 	}
@@ -154,7 +154,7 @@
 				<Alert.Description>A status with a description only.</Alert.Description>
 			</Alert.Root>
 			<Alert.Root variant="destructive">
-				<Alert.Title>Couldn't save.</Alert.Title>
+				<Alert.Title>Couldn’t save.</Alert.Title>
 				<Alert.Description>The name is already used by another item.</Alert.Description>
 			</Alert.Root>
 		</section>

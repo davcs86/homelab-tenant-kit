@@ -59,6 +59,8 @@
 	import * as RowList from '../components/row-list/index.js';
 	import { Spinner } from '../components/spinner/index.js';
 	import { toast } from '../components/toaster/toast.js';
+	import { when, zoneLine } from '../dates.js';
+	import { readerZone } from '../reader-zone.svelte.js';
 	import FailureAlert from '../patterns/FailureAlert.svelte';
 
 	type Token = AccessTokensScreenProps['tokens'][number];
@@ -87,7 +89,8 @@
 		label: `${days} days`,
 		seconds: days * DAY
 	}));
-	const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+	const reader = readerZone();
+	const zone = $derived(reader.current ?? 'UTC');
 
 	let name = $state('');
 	let chosenScopes = $state<string[]>([]);
@@ -201,7 +204,6 @@
 							/>
 							<Button
 								variant={copyLeads ? 'default' : 'outline'}
-								class="max-w-full text-center whitespace-normal"
 								onclick={() => copy(created.token)}
 							>
 								Copy the token
@@ -280,12 +282,7 @@
 								</NativeSelect>
 							{/snippet}
 						</Field>
-						<Button
-							type="submit"
-							class="max-w-full self-start text-center whitespace-normal"
-							aria-busy={busy}
-							aria-disabled={busy}
-						>
+						<Button type="submit" class="self-start" aria-busy={busy} aria-disabled={busy}>
 							Create token
 						</Button>
 					</form>
@@ -315,7 +312,7 @@
 							<span>
 								Expires
 								<time datetime={token.expiresAt}>
-									{dateFormat.format(new Date(token.expiresAt))}
+									{when(token.expiresAt, Date.now(), zone)}
 								</time>
 							</span>
 						{/snippet}
@@ -341,6 +338,11 @@
 					</RowList.Row>
 				{/each}
 			</RowList.Root>
+			<noscript>
+				<p class="text-(length:--font-size-secondary) text-muted-foreground">
+					{zoneLine(zone, reader.current)}
+				</p>
+			</noscript>
 		{/if}
 	</Page.Main>
 </Page.Root>

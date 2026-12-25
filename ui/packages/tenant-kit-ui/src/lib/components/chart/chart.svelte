@@ -8,9 +8,12 @@
 		ISeriesApi,
 		MouseEventParams,
 		SeriesType,
+		Time,
 		UTCTimestamp
 	} from 'lightweight-charts';
 	import type { HTMLAttributes } from 'svelte/elements';
+	import { zoneLine } from '../../dates.js';
+	import { readerZone } from '../../reader-zone.svelte.js';
 	import { cn, type WithElementRef } from '../../utils.js';
 	import { Button } from '../button/index.js';
 	import * as Collapsible from '../collapsible/index.js';
@@ -20,10 +23,13 @@
 		ascending,
 		CHART_GAP,
 		chartRows,
+		CREDIT,
 		defaultFormat,
 		drawable,
+		inDays,
 		structureKey,
-		timeFormatter,
+		tickText,
+		timeText,
 		type ChartLine,
 		type ChartPane,
 		type ChartSeries
@@ -42,6 +48,7 @@
 		empty = 'There is not enough data to draw a chart yet.',
 		format = defaultFormat,
 		timeFormat,
+		zone: ownZone,
 		class: className,
 		...restProps
 	}: WithElementRef<Omit<HTMLAttributes<HTMLDivElement>, 'children'>, HTMLDivElement> & {
@@ -58,8 +65,10 @@
 		empty?: string;
 		/** How a value reads, on the scale, in the readout and in the table. */
 		format?: (value: number) => string;
-		/** How a time reads in the table; UTC to the day or the minute by default. */
+		/** How a time reads in the table and at the crosshair, instead of the kit's form (DESIGN 9). */
 		timeFormat?: (time: number) => string;
+		/** The time zone of what the chart is about, named under it; its reader's by default. */
+		zone?: string;
 	} = $props();
 
 	const uid = $props.id();
@@ -70,19 +79,25 @@
 	// One width for every pane's value scale, so the plots line up.
 	const SCALE_WIDTH = 64;
 	const TICK_SIZE = 11;
+	/** How large the reader's text is: a canvas and the text on it do not grow by themselves. */
+	const textScale = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
 	// One step of Zoom in or Zoom out: a quarter of what shows.
 	const ZOOM_STEP = 0.25;
 
 	const table = $derived(chartRows(panes, format));
-	const readTime = $derived(timeFormat ?? timeFormatter(table.rows.map((r) => r.time)));
+	const days = $derived(inDays(table.rows.map((r) => r.time)));
+	const reader = readerZone();
+	const zone = $derived(ownZone ?? reader.current ?? 'UTC');
+	const readTime = $derived(timeFormat ?? timeText(days, Date.now(), zone));
 	const hasPlot = $derived(drawable(panes));
 	const seriesCount = $derived(panes.reduce((n, p) => n + p.series.length, 0));
 
 	let plot = $state<HTMLDivElement | null>(null);
 	let chart = $state.raw<IChartApi | null>(null);
 	let lib: typeof import('lightweight-charts') | undefined;
-	// Counted up when the theme changes, so the colours are read again.
+	// Counted up when the theme or the size of text changes, so the colours and the ticks' size are read again.
 	let themed = $state(0);
+	let drawnScale = 0;
 	let readout = $state.raw<{ name: string; value: string }[] | null>(null);
 
 	type Drawn = { series: ISeriesApi<SeriesType>; spec: ChartSeries; pane: number };
@@ -140,7 +155,7 @@
 	}
 
 	function height() {
-		return MAIN_PANE + PANE * Math.max(0, panes.length - 1);
+		return (MAIN_PANE + PANE * Math.max(0, panes.length - 1)) * textScale();
 	}
 
 	function draw(c: IChartApi, at: HTMLDivElement) {
@@ -159,18 +174,24 @@
 
 		const grid = tokenColour(at, '--border');
 		const text = tokenColour(at, '--muted-foreground');
+		const tick = tickText(days, zone);
+		drawnScale = textScale();
 		c.applyOptions({
 			layout: {
 				background: { color: 'transparent' },
 				textColor: text,
-				fontSize: TICK_SIZE,
+				fontSize: TICK_SIZE * drawnScale,
 				fontFamily: getComputedStyle(at).fontFamily,
 				panes: { separatorColor: grid, separatorHoverColor: grid, enableResize: false }
 			},
 			grid: { vertLines: { color: grid }, horzLines: { color: grid } },
 			rightPriceScale: { borderColor: grid, minimumWidth: SCALE_WIDTH },
-			timeScale: { borderColor: grid, timeVisible: table.rows.some((r) => r.time % 86400 !== 0) },
-			localization: { priceFormatter: format }
+			timeScale: {
+				borderColor: grid,
+				timeVisible: !days,
+				tickMarkFormatter: (t: Time, starts: number) => tick(t as number, starts)
+			},
+			localization: { priceFormatter: format, timeFormatter: (t: Time) => readTime(t as number) }
 		});
 		for (const d of drawn) {
 			d.series.applyOptions(seriesOptions(d.spec, at));
@@ -222,11 +243,17 @@
 				// The library's own mark is a small link inside the image; the line under the chart stands for it.
 				layout: { attributionLogo: false },
 				crosshair: { mode: module.CrosshairMode.Magnet },
+				// At a fixed end the library draws the outermost mark whole: "14:07", not a cut "4:07".
+				timeScale: { fixLeftEdge: true, fixRightEdge: true },
 				kineticScroll: { mouse: false, touch: !still }
 			});
 			made.subscribeCrosshairMove(onCrosshair);
-			sized = new ResizeObserver(() => made?.resize(at.clientWidth, height()));
-			sized.observe(at);
+			// Larger text makes the whole chart taller, and the plot no wider.
+			sized = new ResizeObserver(() => {
+				made?.resize(at.clientWidth, height());
+				if (textScale() !== drawnScale) themed++;
+			});
+			sized.observe(at.parentElement ?? at);
 			chart = made;
 		});
 		return () => {
@@ -334,7 +361,7 @@
 					{/each}
 				</ul>
 			{/if}
-			<div class="ml-auto flex shrink-0 items-center">
+			<div class="ml-auto flex flex-wrap items-center justify-end">
 				<Button
 					variant="ghost"
 					size="icon"
@@ -390,6 +417,11 @@
 			{source}
 		</p>
 	{/if}
+	{#if table.rows.length > 0 && !days && zoneLine(zone, reader.current)}
+		<p data-slot="chart-zone" class="text-(length:--font-size-secondary) text-muted-foreground">
+			{zoneLine(zone, reader.current)}
+		</p>
+	{/if}
 	{#if hasPlot}
 		<p
 			data-slot="chart-attribution"
@@ -401,8 +433,9 @@
 				rel="external noopener"
 				class="inline-flex min-h-11 items-center text-primary-ink underline underline-offset-4"
 			>
-				TradingView Lightweight Charts™
+				{CREDIT.name}
 			</a>
+			{CREDIT.copyright}
 		</p>
 	{/if}
 	{#if table.rows.length > 0}

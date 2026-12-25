@@ -71,6 +71,36 @@ describe('Page (KIT-06, KIT-16)', () => {
 			root.style.fontSize = '';
 		}
 	});
+
+	it('the header row has the edges of the block from 1280 px, at 200 % text too; below it is as wide as main', async () => {
+		const root = document.documentElement;
+		await render(PageShellHarness);
+		const edges = (r: DOMRect) => [r.left, r.right];
+		try {
+			for (const width of [1280, 1920]) {
+				await page.viewport(width, 800);
+				for (const size of ['', '200%']) {
+					root.style.fontSize = size;
+					const name = `${width} px ${size}`;
+					expect(edges(slot('app-shell-header')), name).toEqual(edges(slot('page')));
+					if (!size) {
+						const row = slot('app-shell-header');
+						expect([row.top, row.height, row.width], name).toEqual([16, 48, 920]);
+					}
+				}
+			}
+			root.style.fontSize = '';
+			for (const width of [390, 1279]) {
+				await page.viewport(width, 800);
+				const main = getComputedStyle(document.querySelector('main')!);
+				const inner =
+					document.querySelector('main')!.clientWidth - 2 * parseFloat(main.paddingLeft);
+				expect(slot('app-shell-header').width, `${width} px`).toBe(inner);
+			}
+		} finally {
+			root.style.fontSize = '';
+		}
+	});
 });
 
 describe('Page, fluid: a workspace (v1.8, DESIGN §2.2)', () => {
@@ -122,6 +152,26 @@ describe('Page, fluid: a workspace (v1.8, DESIGN §2.2)', () => {
 		expect(rect('three').top - rect('one').bottom).toBe(18);
 	});
 
+	it('the header row has the edges of the workspace at every width, 48 px high and 16 px from the top', async () => {
+		const root = document.documentElement;
+		await render(PageFluidShellHarness);
+		const edges = (r: DOMRect) => [r.left, r.right];
+		try {
+			for (const width of [390, 1279, 1280, 1920]) {
+				await page.viewport(width, 800);
+				for (const size of ['', '200%']) {
+					root.style.fontSize = size;
+					const [row, name] = [slot('app-shell-header'), `${width} px ${size}`];
+					expect(edges(row), name).toEqual(edges(slot('page')));
+					expect(edges(row), name).toEqual(edges(slot('page-grid')));
+					if (!size) expect([row.top, row.height], name).toEqual([16, 48]);
+				}
+			}
+		} finally {
+			root.style.fontSize = '';
+		}
+	});
+
 	it('at 200 % text the columns give way to one rather than scroll sideways', async () => {
 		await page.viewport(1280, 800);
 		const root = document.documentElement;
@@ -157,6 +207,29 @@ describe("FormFrame's columns (KIT-06)", () => {
 		await renderInMain(FormColumnsHarness, { form: 'own grid' });
 		expect(rect('optional').left - rect('primary').right).toBe(24);
 		expect(rect('optional').width).toBe(448);
+	});
+
+	it('a failed save is as wide as its form, 14 px above it', async () => {
+		for (const width of [390, 1279, 1440]) {
+			await page.viewport(width, 900);
+			for (const form of ['plain', 'own grid', 'columns'] as const) {
+				const screen = await renderInMain(FormColumnsHarness, { form, message: 'It is locked.' });
+				const alert = screen.getByRole('alert').element().getBoundingClientRect();
+				const own = screen.getByRole('form').element().getBoundingClientRect();
+				const where = `${form} at ${width} px`;
+				expect([alert.left, alert.right], where).toEqual([own.left, own.right]);
+				expect(own.top - alert.bottom, where).toBe(14);
+				await screen.unmount();
+			}
+		}
+		const screen = await renderInMain(FormColumnsHarness, {
+			form: 'plain',
+			message: 'It is locked.',
+			class: 'flex flex-col gap-5'
+		});
+		const alert = screen.getByRole('alert').element().getBoundingClientRect();
+		const own = screen.getByRole('form').element().getBoundingClientRect();
+		expect(own.top - alert.bottom, 'a frame with a gap of its own').toBe(20);
 	});
 
 	it('Page.Columns puts the optional fields right and the buttons under the left ones', async () => {

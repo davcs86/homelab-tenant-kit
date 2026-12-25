@@ -255,7 +255,7 @@ describe('DevicesSection (KIT-63)', () => {
 		[
 			'an answer that was lost',
 			{ type: 'failure', status: 504 },
-			"No answer. We can't tell whether it worked.",
+			'No answer. We can’t tell whether it worked.',
 			true
 		],
 		[

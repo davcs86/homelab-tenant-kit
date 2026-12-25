@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { FormActions, FormFrame, Page, PageHeader } from '../../src/lib/index.js';
 
-	let { form = 'columns' }: { form?: 'plain' | 'columns' | 'own grid' } = $props();
+	let {
+		form = 'columns',
+		message,
+		class: className
+	}: { form?: 'plain' | 'columns' | 'own grid'; message?: string; class?: string } = $props();
 </script>
 
 {#snippet box(id: string)}
 	<div data-testid={id} class="h-10 border">{id}</div>
 {/snippet}
 
-<FormFrame documentTitle="Add user">
+<FormFrame documentTitle="Add user" answer={{ message }} class={className}>
 	{#snippet chrome()}<PageHeader title="Add user" />{/snippet}
 	{#if form === 'plain'}
 		<form aria-label="Add user" class="flex flex-col gap-3.5">

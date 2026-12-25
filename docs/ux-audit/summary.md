@@ -1,8 +1,8 @@
 This is the kit as a tenant receives it: the reference tenant (`testdata/configs/api-ui-local-sso.yaml` with
 `testdata/reference/overlay`), generated from this checkout, in the default grey palette.
 
-**Progress.** Everything below is fixed in v1.7.0 but two points that wait for the owner (KIT-32, KIT-47). The text
-that follows describes the kit as it was audited, v1.6.0; each finding says what was built.
+**Progress.** Everything below is fixed: in v1.7.0, and the two points that waited for the owner (KIT-32, KIT-47) in
+v1.9.0. The text that follows describes the kit as it was audited, v1.6.0; each finding says what was built.
 
 The foundations hold. Fields, sheets, alerts, radio rows and dark mode are consistent, targets are large, and axe finds
 nothing but on the two bare error pages. Those parts must be kept as they are.

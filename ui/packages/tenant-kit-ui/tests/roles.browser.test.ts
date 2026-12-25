@@ -37,6 +37,32 @@ describe('RolesScreen', () => {
 		).not.toBeNull();
 	});
 
+	it('a role that says what it allows shows it under its name, another shows nothing (KIT-32)', async () => {
+		const screen = await renderInMain(RolesScreen, {
+			roles: [
+				{ name: 'admin', permissions: ['report:read'], description: 'Manages people' },
+				{ name: 'editor', permissions: ['report:read'], description: '' },
+				{ name: 'viewer', permissions: ['report:read'] }
+			]
+		});
+		const words = screen.getByText('Manages people', { exact: true });
+		await expect.element(words).toBeVisible();
+		const name = screen.getByText('admin', { exact: true }).element().getBoundingClientRect();
+		const count = screen.getByText('1 permission').first().element();
+		const box = words.element().getBoundingClientRect();
+		expect(box.top).toBeGreaterThanOrEqual(name.bottom);
+		// The count keeps its line, under the words.
+		const range = document.createRange();
+		range.selectNodeContents(count.lastChild!);
+		expect(range.getBoundingClientRect().top).toBeGreaterThanOrEqual(box.bottom - 1);
+		expect(
+			[...document.querySelectorAll('summary')].map((s) =>
+				s.textContent?.replace(/\s+/g, ' ').trim()
+			)
+		).toEqual(['admin Manages people 1 permission', 'editor 1 permission', 'viewer 1 permission']);
+		await expectNoAxeViolations();
+	});
+
 	it('says so when there are no roles, in an empty state', async () => {
 		const screen = await renderInMain(RolesScreen, { roles: [] });
 		await expect.element(screen.getByText('No roles are defined')).toBeVisible();

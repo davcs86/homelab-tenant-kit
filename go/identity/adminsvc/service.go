@@ -219,7 +219,7 @@ func (s *Service) ListRoles(context.Context, *connect.Request[identityv1.ListRol
 	roles := s.roles.Roles()
 	res := &identityv1.ListRolesResponse{}
 	for _, name := range slices.Sorted(maps.Keys(roles)) {
-		res.Roles = append(res.Roles, &identityv1.Role{Name: name, Permissions: roles[name]})
+		res.Roles = append(res.Roles, &identityv1.Role{Name: name, Permissions: roles[name], Description: s.roles.Description(name)})
 	}
 	return connect.NewResponse(res), nil
 }

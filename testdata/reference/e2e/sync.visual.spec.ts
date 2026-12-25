@@ -1,8 +1,8 @@
 import { admin, dialog, hydrated, signIn, test } from './reference';
 
 // The offline components from fixed props (VERIFICATION §2 item 7): every word of SyncStatus, then SyncSheet with a
-// waiting entry, a group row, a refused and a stuck entry, "Update ready" and the unpersisted-storage note, then its
-// Discard confirmation.
+// waiting entry, a group row, a refused and a stuck entry, something of the app's own, "Update ready" and the
+// unpersisted-storage note, then its Discard confirmation.
 test('sync', async ({ page, capture }) => {
 	await signIn(page, admin);
 	await hydrated(page, '/reference/sync?section=statuses');

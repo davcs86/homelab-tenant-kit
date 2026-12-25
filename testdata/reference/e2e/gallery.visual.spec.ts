@@ -37,6 +37,6 @@ test('gallery', async ({ page, capture }) => {
 
 	await overlays();
 	await page.getByRole('button', { name: 'Show a failure toast', exact: true }).click();
-	await expect(page.getByText("No connection, so this wasn't saved.")).toBeVisible();
+	await expect(page.getByText('No connection, so this wasn’t saved.')).toBeVisible();
 	await capture(state(++n, 'failure-toast'));
 });

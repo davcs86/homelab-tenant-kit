@@ -86,7 +86,7 @@ describe('the key of a form belongs to one opening of it', () => {
 			status: 409,
 			error: { status: 409, message: SENTENCES.alreadySaved }
 		});
-		await told(`Couldn't save. ${SENTENCES.alreadySaved}`);
+		await told(`Couldn’t save. ${SENTENCES.alreadySaved}`);
 		await expect.element(title).toHaveValue('Dose 7.5 mg');
 		expect(keys()[1]).toBe(keys()[0]);
 	});

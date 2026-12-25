@@ -1,6 +1,9 @@
 <script lang="ts" module>
 	/** Read-only: roles are defined in code. */
-	export type RolesScreenProps = { roles: { name: string; permissions: string[] }[] };
+	export type RolesScreenProps = {
+		/** `description`: what the role allows, in one line, under its name; nothing is shown without it. */
+		roles: { name: string; permissions: string[]; description?: string }[];
+	};
 </script>
 
 <script lang="ts">
@@ -30,7 +33,10 @@
 						<Collapsible.Root row open>
 							<Collapsible.Trigger>
 								<RowListText title={role.name}>
-									{#snippet detail()}{count(role.permissions.length)}{/snippet}
+									{#snippet detail()}
+										{#if role.description}<span class="basis-full">{role.description}</span>{/if}
+										<span>{count(role.permissions.length)}</span>
+									{/snippet}
 								</RowListText>
 							</Collapsible.Trigger>
 							<Collapsible.Content>

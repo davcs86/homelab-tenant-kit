@@ -26,12 +26,14 @@ var (
 // RoleSet is a parsed roles.yaml: roles and scopes as permission sets, each service principal's permissions, and the
 // permissions of each class of keyed service.
 type RoleSet struct {
-	roles    map[string][]string
-	scopes   map[string][]string
-	services map[string][]string
-	classes  map[string][]string
-	retired  []string
-	types    map[string]ResourceType
+	roles map[string][]string
+	// described is what a role allows, in one line, for the roles roles.yaml says it of.
+	described map[string]string
+	scopes    map[string][]string
+	services  map[string][]string
+	classes   map[string][]string
+	retired   []string
+	types     map[string]ResourceType
 	// grantOnly is each grant-only role's holder roles; exclusive the pairs no one holds together (spec 2026-12-09 §6.9).
 	grantOnly map[string][]string
 	exclusive [][]string
@@ -44,10 +46,30 @@ type ResourceType struct {
 	DenyAsNotFound bool `yaml:"deny_as_not_found"`
 }
 
+// roleEntry is an entry of roles: the role's permissions, or a mapping of them and one line on what the role allows.
+type roleEntry struct {
+	Description string   `yaml:"description"`
+	Permissions []string `yaml:"permissions"`
+}
+
+// UnmarshalYAML reads either form. A node decoded by itself takes any key, so an unknown one is refused here.
+func (r *roleEntry) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return n.Decode(&r.Permissions)
+	}
+	for i := 0; i < len(n.Content); i += 2 {
+		if key := n.Content[i].Value; key != "description" && key != "permissions" {
+			return fmt.Errorf("line %d: a role has a description and permissions, not %q", n.Content[i].Line, key)
+		}
+	}
+	type mapping roleEntry
+	return n.Decode((*mapping)(r))
+}
+
 type rolesFile struct {
-	Roles    map[string][]string `yaml:"roles"`
-	Scopes   map[string][]string `yaml:"scopes"`
-	Services map[string][]string `yaml:"services"`
+	Roles    map[string]roleEntry `yaml:"roles"`
+	Scopes   map[string][]string  `yaml:"scopes"`
+	Services map[string][]string  `yaml:"services"`
 	// ServiceClasses are the permissions of each class a service key (SERVICE_KEYS) names (spec 2026-12-09 §6.7); a
 	// keyed service holds its class's, never a services entry's.
 	ServiceClasses map[string][]string `yaml:"service_classes"`
@@ -81,7 +103,17 @@ func LoadRoles(fsys fs.FS, path string) (RoleSet, error) {
 	if len(f.Roles) == 0 {
 		return RoleSet{}, fmt.Errorf("roles: %s declares no roles", path)
 	}
-	for section, m := range map[string]map[string][]string{"roles": f.Roles, "scopes": f.Scopes, "services": f.Services,
+	roles, described := map[string][]string{}, map[string]string{}
+	for name, r := range f.Roles {
+		roles[name] = r.Permissions
+		if d := r.Description; d != "" {
+			if strings.TrimSpace(d) != d || strings.ContainsAny(d, "\r\n") {
+				return RoleSet{}, fmt.Errorf("roles: %s: roles.%s: the description must be one line, with no space around it", path, name)
+			}
+			described[name] = d
+		}
+	}
+	for section, m := range map[string]map[string][]string{"roles": roles, "scopes": f.Scopes, "services": f.Services,
 		"service_classes": f.ServiceClasses} {
 		if err := check(section, m); err != nil {
 			return RoleSet{}, fmt.Errorf("roles: %s: %w", path, err)
@@ -102,7 +134,7 @@ func LoadRoles(fsys fs.FS, path string) (RoleSet, error) {
 	if err != nil {
 		return RoleSet{}, fmt.Errorf("roles: %s: %w", path, err)
 	}
-	return RoleSet{roles: f.Roles, scopes: f.Scopes, services: f.Services, classes: f.ServiceClasses, retired: f.Retired,
+	return RoleSet{roles: roles, described: described, scopes: f.Scopes, services: f.Services, classes: f.ServiceClasses, retired: f.Retired,
 		types: f.ResourceTypes, grantOnly: grantOnly, exclusive: f.Exclusive}, nil
 }
 
@@ -133,6 +165,9 @@ func (rs RoleSet) HasScope(name string) bool {
 
 // Roles returns a copy of every role's permissions, each list sorted, by role name.
 func (rs RoleSet) Roles() map[string][]string { return sortedCopy(rs.roles) }
+
+// Description is what roles.yaml says the role allows, one line; empty where it says nothing.
+func (rs RoleSet) Description(role string) string { return rs.described[role] }
 
 // Retired returns a copy of the roles roles.yaml retires, sorted.
 func (rs RoleSet) Retired() []string { return slices.Sorted(slices.Values(rs.retired)) }

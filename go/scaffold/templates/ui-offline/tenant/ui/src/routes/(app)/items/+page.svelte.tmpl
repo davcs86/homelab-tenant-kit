@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { Button, EmptyState, Page, PageHeader, RowList } from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../../lib/app.js';
+	import { productName } from '../../../lib/app.js';
 
 	// What the API holds. Add item is an (offline) page, rendered on the device: it opens as a page, not in a sheet.
 	let { data } = $props();
 </script>
 
-<svelte:head><title>Items · {appName}</title></svelte:head>
+<svelte:head><title>Items · {productName}</title></svelte:head>
 
 {#snippet add()}<Button href="/items/new">Add item</Button>{/snippet}
 

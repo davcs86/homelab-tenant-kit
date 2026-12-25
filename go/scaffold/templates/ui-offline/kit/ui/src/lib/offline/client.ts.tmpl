@@ -7,15 +7,27 @@ import {
 	readIdentity,
 	removeIdentity,
 	writeIdentity,
+	type Collections,
 	type Identity,
 	type Outbox,
 	type OutboxStatus,
-	type Store
+	type Store,
+	type Unsent
 } from '@hom3lab/tenant-kit-ui/offline';
 import { appName } from '../app.js';
-import { applied, collections, migrate, version } from './collections.js';
+import * as own from './collections.js';
 import { planSignOut } from './sign-out.js';
 import { afterReopen, lostBy, type StorageLost } from './storage-lost.js';
+
+const { applied, collections, migrate, version } = own;
+
+// Newer than collections.ts, which an upgrade does not write again.
+const optional: {
+	collections: Collections;
+	unsent?: (store: Store) => Promise<Unsent | undefined>;
+} = own;
+/** What the app keeps on this device alone, with no entry in the outbox to send it, if it says so. */
+export const unsent = optional.unsent;
 
 export type Offline = { store: Store; outbox: Outbox; identity: Identity };
 
@@ -38,6 +50,9 @@ const TAKE_OVER_TIMEOUT_MS = 3_000;
 
 /** Set, with its cause, when a store this document holds stopped answering: only a reload helps that page. */
 export const storageLost = writable<StorageLost>(false);
+
+/** Counts this document's writes: what the app keeps may have changed. */
+export const written = writable(0);
 
 /** Counts the stores this document left because the route refused the session as their person's: layouts open again. */
 export const left = writable(0);
@@ -74,13 +89,18 @@ function watched(store: Store, handle: { refused: boolean }): Store {
 		write: (fn) =>
 			store.write(fn).then((result) => {
 				storageLost.set(false);
+				written.update((n) => n + 1);
 				return result;
 			}, lost),
 		read: <T>(collection: string, key: IDBValidKey) => store.read<T>(collection, key).catch(lost),
 		list: <T>(collection: string, opts?: Parameters<Store['list']>[1]) =>
 			store.list<T>(collection, opts).catch(lost),
 		entries: (filter) => store.entries(filter).catch(lost),
-		discard: (filter) => store.discard(filter).catch(lost),
+		discard: (filter) =>
+			store.discard(filter).then((n) => {
+				written.update((w) => w + 1);
+				return n;
+			}, lost),
 		destroy: () => store.destroy().catch(lost)
 	};
 }
@@ -265,14 +285,19 @@ export function postSignOut(): void {
 	form.submit();
 }
 
-/** Sign-out (spec 2026-12-15 §3): signs out unless changes are left, whose count it resolves for the person to choose. */
-export async function signOutOffline(o: Offline): Promise<number> {
+/**
+ * Sign-out (spec 2026-12-15 §3): signs out unless changes are left, or may be in a store that cannot be read; it then
+ * resolves their count, or 'unread', for the person to choose.
+ */
+export async function signOutOffline(o: Offline): Promise<number | 'unread'> {
 	const plan = await planSignOut({
 		outbox: o.outbox,
 		store: o.store,
+		unsent: async () => (await unsent?.(o.store))?.count ?? 0,
 		clearIdentity: () => writeIdentity(appName, null)
 	});
 	if (plan.kind === 'keep') return plan.count;
+	if (plan.kind === 'unread') return 'unread';
 	postSignOut();
 	return 0;
 }

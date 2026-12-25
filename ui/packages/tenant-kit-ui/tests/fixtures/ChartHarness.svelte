@@ -5,12 +5,14 @@
 		panes,
 		lines,
 		source,
-		format
+		format,
+		zone
 	}: {
 		panes: ChartPane[];
 		lines?: ChartLine[];
 		source?: string;
 		format?: (value: number) => string;
+		zone?: string;
 	} = $props();
 </script>
 
@@ -24,6 +26,7 @@
 			{lines}
 			{source}
 			{format}
+			{zone}
 		/>
 	</Card.Content>
 </Card.Root>

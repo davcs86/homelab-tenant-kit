@@ -46,6 +46,7 @@
 
 {#if told}
 	<div
+		data-slot="form-failure"
 		class={cn('sticky z-10 [&~*_[data-slot=form-error-summary]]:hidden', className)}
 		bind:offsetHeight={height}
 	>

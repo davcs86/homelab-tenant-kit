@@ -22,7 +22,7 @@ import { renderInMain, settled } from './render.js';
 const LONG = 'quarterly-report-with-corrections-and-attachments-of-every-year-1';
 const long = (start: string) => (start + LONG).slice(0, 64);
 const failure = {
-	title: "Couldn't save.",
+	title: 'Couldn’t save.',
 	sentence: 'You were signed out. Sign in on another tab, then save again.',
 	offer: 'sign-in' as const
 };

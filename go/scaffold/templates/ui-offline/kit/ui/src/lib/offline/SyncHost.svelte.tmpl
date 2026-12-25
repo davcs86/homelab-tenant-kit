@@ -19,15 +19,18 @@
 		postSignOut,
 		signOutOffline,
 		storageLost,
+		unsent,
 		updateHeld,
 		updateReady,
 		watchUpdates,
+		written,
 		type Offline,
 		type Sync
 	} from './client.js';
-	import { names } from './collections.js';
+	import * as collections from './collections.js';
 	import { keepLabel } from './sign-out.js';
 	import { lostSentence } from './storage-lost.js';
+	import type { OutboxStatus, Unsent } from '@hom3lab/tenant-kit-ui/offline';
 
 	// The kit's offline wiring inside a layout: it keeps the outbox draining, hands out sync for the Layout slot, shows
 	// the sync sheet over the page, asks before a sign-out that would leave changes behind, and offers a reload when the
@@ -35,9 +38,17 @@
 	// userId is the user the server rendered the page for; the (offline) pages have none.
 	let { sync = $bindable(), userId }: { sync?: Sync; userId?: string } = $props();
 
-	let keep = $state(0);
+	// refusals is newer than collections.ts, which an upgrade does not write again.
+	const { names, refusals }: { names: Record<string, string>; refusals?: Record<string, string> } =
+		collections;
+
+	let keep = $state<number | 'unread'>(0);
 	let asking = $state(false);
 	let opened = $state.raw<Offline>();
+	let status = $state.raw<OutboxStatus>();
+	/** The app's own that is on this device alone; undefined until it was asked. */
+	let own = $state.raw<{ unsent?: Unsent } | undefined>(unsent ? undefined : {});
+	let asks = 0;
 	let note = $state<string>();
 	// The open sheet is a history entry of the page's address, as a form sheet is: Back closes it, and so does a new page.
 	const showing = $derived('sync' in page.state);
@@ -46,7 +57,7 @@
 	async function signOut() {
 		if (!opened) return postSignOut();
 		const left = await signOutOffline(opened);
-		if (left > 0) {
+		if (left !== 0) {
 			keep = left;
 			asking = true;
 		}
@@ -81,9 +92,7 @@
 				if (gone || 'reason' in o) return;
 				opened = o;
 				release = holdOutbox(o.outbox);
-				unsubscribe = o.outbox.status.subscribe((status) => {
-					sync = { status, href: '/offline/sync', signOut, open };
-				});
+				unsubscribe = o.outbox.status.subscribe((s) => (status = s));
 			},
 			() => undefined
 		);
@@ -92,8 +101,35 @@
 			unsubscribe?.();
 			release?.();
 			opened = undefined;
-			sync = undefined;
+			status = undefined;
+			own = unsent ? undefined : {};
+			asks++;
 		};
+	});
+
+	// Asked again after each write of this tab, each change of the status and as the sheet opens; the last asked counts.
+	$effect(() => {
+		void $written;
+		void status;
+		void showing;
+		if (!opened || !unsent) return;
+		const mine = ++asks;
+		unsent(opened.store).then(
+			(next) => {
+				if (mine === asks) own = { unsent: next?.count ? next : undefined };
+			},
+			() => {
+				if (mine === asks) own ??= {};
+			}
+		);
+	});
+
+	// No "Synced" before the app was asked.
+	$effect(() => {
+		sync =
+			status && own
+				? { status: { ...status, ...own }, href: '/offline/sync', signOut, open }
+				: undefined;
 	});
 </script>
 
@@ -112,6 +148,8 @@
 		outbox={opened.outbox}
 		store={opened.store}
 		{names}
+		{refusals}
+		unsent={own?.unsent}
 		{note}
 		updateReady={$updateReady || (sync?.status.reloadNeeded ?? false)}
 		updateHeld={$updateHeld}
@@ -122,14 +160,22 @@
 <AlertDialog.Root bind:open={asking}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Sign out with unsent changes?</AlertDialog.Title>
-			<AlertDialog.Description>
-				{keep === 1 ? '1 change has' : `${keep} changes have`} not been sent to your account yet.
-			</AlertDialog.Description>
+			{#if keep === 'unread'}
+				<AlertDialog.Title>Sign out?</AlertDialog.Title>
+				<AlertDialog.Description>
+					What is saved on this device can’t be read, so there may be changes that have not been sent to
+					your account yet. They stay on this device.
+				</AlertDialog.Description>
+			{:else}
+				<AlertDialog.Title>Sign out with unsent changes?</AlertDialog.Title>
+				<AlertDialog.Description>
+					{keep === 1 ? '1 change has' : `${keep} changes have`} not been sent to your account yet.
+				</AlertDialog.Description>
+			{/if}
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Action onclick={postSignOut}>
-				{keepLabel(keep)}
+				{keep === 'unread' ? 'Sign out' : keepLabel(keep)}
 			</AlertDialog.Action>
 			<AlertDialog.Cancel>Stay</AlertDialog.Cancel>
 		</AlertDialog.Footer>

@@ -147,7 +147,7 @@ test.describe(() => {
 [[- end]]
 [[- if .Offline]]
 
-test('an (offline) screen says it needs JavaScript, and nothing else', async ({ page }) => {
+test('an (offline) screen says it needs JavaScript, and leads to the screens that work', async ({ page }) => {
 	await signIn(page, person);
 	await page.goto('/offline/sync');
 	// Text locators skip noscript; this one shows only with JavaScript off.
@@ -156,10 +156,26 @@ test('an (offline) screen says it needs JavaScript, and nothing else', async ({ 
 	await expect(notice).toHaveText('This screen needs JavaScript');
 	await expect(page.getByRole('heading')).toHaveCount(0);
 	// In the centred card, not a bare line in the corner.
-	const box = (await notice.boundingBox())!;
-	const { width, height } = page.viewportSize()!;
-	expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
-	expect(box.y + box.height / 2).toBeCloseTo(height / 2, 0);
 	expect(await notice.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px');
+	const links = page.locator('noscript > nav a');
+	for (const [width, height] of [
+		[390, 844],
+		[1280, 800],
+		[568, 320]
+	]) {
+		await page.setViewportSize({ width, height });
+		const box = (await notice.boundingBox())!;
+		expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
+		expect(box.y + box.height).toBeCloseTo(height / 2, 0);
+		for (const link of await links.all()) {
+			const place = (await link.boundingBox())!;
+			expect(place.height).toBeGreaterThanOrEqual(44);
+			expect(place.y).toBeGreaterThanOrEqual(box.y + box.height);
+		}
+	}
+	const account = links.filter({ hasText: 'Account' }).last();
+	await expect(account).toBeInViewport({ ratio: 1 });
+	await account.click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
 });
 [[- end]]

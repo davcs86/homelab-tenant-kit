@@ -6,7 +6,7 @@
 	import { Spinner } from '../components/spinner/index.js';
 	import { Button } from '../components/button/index.js';
 	import * as Sheet from '../components/sheet/index.js';
-	import type { Entry, Outbox, OutboxStatus, Store, SyncRow } from '../offline/index.js';
+	import type { Entry, Outbox, OutboxStatus, Store, SyncRow, Unsent } from '../offline/index.js';
 	import { syncRows } from '../offline/rows.js';
 
 	// The sync sheet (PATTERNS P15): what waits, what the API refused, what is stuck. Nothing is dropped without the person.
@@ -15,6 +15,8 @@
 		outbox,
 		store,
 		names,
+		refusals = {},
+		unsent,
 		note,
 		updateReady,
 		updateHeld,
@@ -24,6 +26,10 @@
 		outbox: Outbox;
 		store: Store;
 		names: Record<string, string>;
+		/** The app's sentence for a refusal, by the name the API gives it; one without is said by that name and its field. */
+		refusals?: Record<string, string>;
+		/** What the app keeps on this device alone, with no entry here to send it. */
+		unsent?: Unsent;
 		/** What the status says when it opens the sheet: the sheet's first line. */
 		note?: string;
 		updateReady: boolean;
@@ -86,8 +92,12 @@
 	const inWords = (name: string) =>
 		name.charAt(0) + name.slice(1).replace(/[A-Z]+/g, (capitals) => ` ${capitals.toLowerCase()}`);
 
-	const refusalOf = (e: Entry) =>
-		e.refusal ? `${e.refusal.name}${e.refusal.field ? ` (${e.refusal.field})` : ''}` : '';
+	// The sentence stands inside another, which has the full stop.
+	const refusalOf = ({ refusal }: Entry) =>
+		refusal
+			? (refusals[refusal.name]?.replace(/\.$/, '') ??
+				`${refusal.name}${refusal.field ? ` (${refusal.field})` : ''}`)
+			: '';
 
 	function details(e: Entry): string {
 		return [
@@ -106,7 +116,7 @@
 			.then(() => navigator.clipboard.writeText(row.entries.map(details).join('\n\n')))
 			.then(() => true)
 			.catch(() => false);
-		said = { key: row.key, text: ok ? 'Copied' : "Couldn't copy" };
+		said = { key: row.key, text: ok ? 'Copied' : 'Couldn’t copy' };
 	}
 
 	async function discard(row: SyncRow): Promise<void> {
@@ -116,7 +126,7 @@
 			.discard({ ids: row.entries.map((e) => e.id) })
 			.then(() => true)
 			.catch(() => false);
-		if (!done) said = { key: row.key, text: "Couldn't discard" };
+		if (!done) said = { key: row.key, text: 'Couldn’t discard' };
 		await load();
 		// The row is gone, and with it the focus.
 		if (done) {
@@ -131,7 +141,7 @@
 		for (const e of row.entries) {
 			await outbox.retryStuck(e.id).catch(() => (failed = true));
 		}
-		if (failed) said = { key: row.key, text: "Couldn't try again" };
+		if (failed) said = { key: row.key, text: 'Couldn’t try again' };
 		await load();
 	}
 </script>
@@ -169,17 +179,25 @@
 				Update ready
 			</Button>
 		{/if}
+		{#if unsent}
+			<div class="grid justify-items-start gap-2">
+				<p class="text-(length:--font-size-body) wrap-anywhere">{unsent.sentence}</p>
+				<Button variant="outline" href={unsent.href}>{unsent.link}</Button>
+			</div>
+		{/if}
 		{#if phase === 'loading'}
 			<Spinner />
 		{:else if phase === 'failed'}
 			<Alert.Root variant="destructive">
-				<Alert.Description>Couldn't read what is saved on this phone.</Alert.Description>
+				<Alert.Description>Couldn’t read what is saved on this phone.</Alert.Description>
 			</Alert.Root>
 			<Button onclick={load}>Try again</Button>
 		{:else if rows.length === 0}
-			<p class="text-(length:--font-size-body) text-muted-foreground">
-				Nothing is waiting to be sent.
-			</p>
+			{#if !unsent}
+				<p class="text-(length:--font-size-body) text-muted-foreground">
+					Nothing is waiting to be sent.
+				</p>
+			{/if}
 		{:else}
 			<ul class="grid divide-y divide-border">
 				{#each rows as row (row.key)}
@@ -193,12 +211,12 @@
 						</div>
 						{#if first.state === 'refused'}
 							<p class="text-(length:--font-size-secondary-sm) wrap-anywhere">
-								This couldn't be saved to your account: {refusalOf(first)}. It's kept here until you
+								This couldn’t be saved to your account: {refusalOf(first)}. It’s kept here until you
 								discard it.
 							</p>
 						{:else if first.state === 'stuck'}
 							<p class="text-(length:--font-size-secondary-sm)">
-								Something went wrong on our side and this hasn't been sent. Try again, or discard
+								Something went wrong on our side and this hasn’t been sent. Try again, or discard
 								it.
 							</p>
 						{/if}

@@ -25,9 +25,9 @@ import PageUnderSheetHarness from './fixtures/PageUnderSheetHarness.svelte';
 import NewUserPage from './fixtures/routes/(app)/users/new/+page.svelte';
 import { closeAnyDrawer, renderInMain } from './render.js';
 
-const OFFLINE = "No connection, so this wasn't saved. Try again when you're back online.";
+const OFFLINE = 'No connection, so this wasn’t saved. Try again when you’re back online.';
 const SERVER_ERROR =
-	"Something went wrong on our side and this wasn't saved. Try again in a moment.";
+	'Something went wrong on our side and this wasn’t saved. Try again in a moment.';
 
 const SERVER_FAILED = {
 	type: 'error',
@@ -308,7 +308,7 @@ describe('DrawerHost and FormSheet', () => {
 		await sheet.getByRole('button', { name: 'Add user' }).click();
 		await vi.waitFor(() => expect(kit.errors).toEqual([404]));
 		await expect
-			.element(page.getByText("Couldn't save.", { exact: false }))
+			.element(page.getByText('Couldn’t save.', { exact: false }))
 			.not.toBeInTheDocument();
 	});
 
@@ -321,12 +321,12 @@ describe('DrawerHost and FormSheet', () => {
 		await save.click();
 		await vi.waitFor(() => expect(kit.errors).toEqual([404]));
 		await expect
-			.element(page.getByText("Couldn't save.", { exact: false }))
+			.element(page.getByText('Couldn’t save.', { exact: false }))
 			.not.toBeInTheDocument();
 		kit.result = SERVER_FAILED;
 		await save.click();
 		const alert = screen.getByRole('alert');
-		await expect.element(alert).toHaveTextContent(`Couldn't save. ${SERVER_ERROR}`);
+		await expect.element(alert).toHaveTextContent(`Couldn’t save. ${SERVER_ERROR}`);
 		expect(document.querySelector('[data-sonner-toast]')).toBeNull();
 		const form = save.element().closest('form')!;
 		expect(
@@ -358,7 +358,7 @@ describe('DrawerHost and FormSheet', () => {
 		await screen.getByRole('button', { name: 'Add user' }).click();
 		await expect
 			.element(screen.getByRole('alert'))
-			.toHaveTextContent(`Couldn't save. ${SERVER_ERROR}`);
+			.toHaveTextContent(`Couldn’t save. ${SERVER_ERROR}`);
 	});
 
 	it('a failure of a sheet that was closed meanwhile is not told on the form under it (KIT-38)', async () => {
@@ -372,7 +372,7 @@ describe('DrawerHost and FormSheet', () => {
 		await userEvent.keyboard('{Escape}');
 		await expect.element(sheet).not.toBeInTheDocument();
 		answer();
-		const failed = page.getByRole('listitem').filter({ hasText: "Couldn't save." });
+		const failed = page.getByRole('listitem').filter({ hasText: 'Couldn’t save.' });
 		await expect.element(failed).toBeVisible();
 		expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
 		expect(document.querySelector('[data-sonner-toast] [role="alert"]')).not.toBeNull();
@@ -480,7 +480,7 @@ describe('DrawerHost and FormSheet', () => {
 			await page.getByRole('button', { name: 'Undo' }).click();
 			const failed = page.getByRole('alert').filter({ hasText: SERVER_ERROR });
 			await expect.element(failed).toBeVisible();
-			await expect.element(failed).toHaveTextContent(`Couldn't save. ${SERVER_ERROR} Try again`);
+			await expect.element(failed).toHaveTextContent(`Couldn’t save. ${SERVER_ERROR} Try again`);
 			expect(kit.refreshes).toBe(1);
 			status = 200;
 			await failed.getByRole('button', { name: 'Try again' }).click();
@@ -516,7 +516,7 @@ describe('DrawerHost and FormSheet', () => {
 			answers(() => Response.json({ type: 'failure', status: 409 }, { status: 409 }));
 			await save({ message: 'Item added', undo: { action: '?/remove', data: { id: 'i-7' } } });
 			await page.getByRole('button', { name: 'Undo' }).click();
-			await expect.element(page.getByText(`Couldn't save. ${SERVER_ERROR}`)).toBeVisible();
+			await expect.element(page.getByText(`Couldn’t save. ${SERVER_ERROR}`)).toBeVisible();
 		});
 
 		for (const [what, lost] of [
@@ -573,6 +573,8 @@ describe('DrawerHost and FormSheet', () => {
 			expect(form.getAttribute('action')).toBe('?/undo');
 			expect(Object.fromEntries(new FormData(form))).toEqual({ id: 'i-7' });
 			await expectNoAxeViolations('component');
+			await screen.rerender({ data: { id: 'i-7', content: ['a', 'b'] } });
+			expect(new FormData(form).getAll('content')).toEqual(['a', 'b']);
 		});
 	});
 
@@ -622,12 +624,12 @@ describe('DrawerHost and FormSheet', () => {
 	});
 
 	for (const [cause, online, result, reason] of [
-		['offline', false, NO_REQUEST, `Couldn't save. ${OFFLINE}`],
+		['offline', false, NO_REQUEST, `Couldn’t save. ${OFFLINE}`],
 		[
 			'a server error',
 			true,
 			{ type: 'error', status: 500, error: { message: 'Internal Error' }, location: '/' },
-			`Couldn't save. ${SERVER_ERROR}`
+			`Couldn’t save. ${SERVER_ERROR}`
 		],
 		['an unreachable server', true, NO_REQUEST, SENTENCES.noAnswer]
 	] as [string, boolean, ActionResult, string][]) {
@@ -664,7 +666,7 @@ describe('DrawerHost and FormSheet', () => {
 		await sheet.getByRole('button', { name: 'Add user' }).click();
 		await expect
 			.element(sheet.getByRole('alert'))
-			.toHaveTextContent(`Couldn't save. ${SERVER_ERROR}`);
+			.toHaveTextContent(`Couldn’t save. ${SERVER_ERROR}`);
 		kit.result = { type: 'failure', status: 400, data: { message: 'Taken' }, location: '/' };
 		await sheet.getByRole('button', { name: 'Add user' }).click();
 		await expect.element(sheet.getByText('Answer: Taken')).toBeVisible();
@@ -699,7 +701,7 @@ describe('DrawerHost and FormSheet', () => {
 		failedSave('The list moved on.');
 		await expect
 			.element(sheet.getByRole('alert'))
-			.toHaveTextContent("Couldn't save. The list moved on.");
+			.toHaveTextContent('Couldn’t save. The list moved on.');
 		await expect.element(sheet.getByRole('textbox', { name: 'Username' })).toHaveValue('ada');
 		await userEvent.keyboard('{Escape}');
 		await expect.element(sheet).not.toBeInTheDocument();
@@ -712,7 +714,7 @@ describe('DrawerHost and FormSheet', () => {
 		await expect.element(sheet).not.toBeInTheDocument();
 
 		failedSave('The list moved on.');
-		await expect.element(page.getByText("Couldn't save. The list moved on.")).toBeVisible();
+		await expect.element(page.getByText('Couldn’t save. The list moved on.')).toBeVisible();
 	});
 
 	it('without a sheet the page is the no-JS route: its header, and Cancel a link', async () => {

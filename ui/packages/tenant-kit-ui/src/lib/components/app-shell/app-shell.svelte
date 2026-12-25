@@ -5,7 +5,9 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { buttonVariants } from '../button/index.js';
+	import { PAGE_BLOCK } from '../page/block.js';
 	import { Toaster } from '../toaster/index.js';
+	import { toastOffset } from '../toaster/toast.js';
 	import DrawerHost from '../../patterns/DrawerHost.svelte';
 	import ThemeSheet from '../../patterns/ThemeSheet.svelte';
 	import type { DrawerRoutes } from '../../patterns/drawer.js';
@@ -59,9 +61,13 @@
 	const model = $derived(navModel(entries ?? [], page.url.pathname));
 	const inMore = $derived(model.more.some((item) => item.current));
 	const grouped = $derived(hasNavGroups(model.side));
+	const sideRuns = $derived(navGroups(model.side));
 	const uid = $props.id();
 	let moreOpen = $state(false);
 	let themeOpen = $state(false);
+	let tabBar = $state(0);
+	// 0 from 768 px, where the bar is hidden.
+	const offset = $derived(toastOffset(bare ? 0 : tabBar));
 	let chosen = $state<Theme | null>(null);
 	// Light, Dark or Auto.
 	const themeNote = $derived.by(() => {
@@ -114,7 +120,7 @@
 	Skip to content
 </a>
 {#if entries}
-	{#snippet sideEntry(item: NavItem)}
+	{#snippet sideEntry(item: NavItem, apart = false)}
 		{#snippet content()}
 			<NavMark
 				icon={item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]}
@@ -126,7 +132,7 @@
 				data-entry
 				href={item.href}
 				aria-current={item.current ? 'page' : undefined}
-				class={SIDE_ENTRY}
+				class={cn(SIDE_ENTRY, apart && 'mt-2.5')}
 			>
 				{@render content()}
 			</a>
@@ -171,7 +177,7 @@
 					{appName}
 				</a>
 				{#if grouped}
-					{#each navGroups(model.side) as run, i (i)}
+					{#each sideRuns as run, i (i)}
 						{#if run.actions}<hr class="my-1.5 border-border" />{/if}
 						{#if run.label}
 							<div
@@ -185,8 +191,9 @@
 								{/each}
 							</div>
 						{:else}
-							{#each run.items as item (navKey(item))}
-								{@render sideEntry(item)}
+							{#each run.items as item, j (navKey(item))}
+								<!-- As far from the group before it as a group's name is. -->
+								{@render sideEntry(item, j === 0 && !!sideRuns[i - 1]?.label)}
 							{/each}
 						{/if}
 					{/each}
@@ -213,10 +220,13 @@
 			)}
 		>
 			{#if !bare}
-				<!-- From 768 px the app name stands in the side nav, so the row is drawn only with something in it. -->
+				<!-- From 768 px the app name stands in the side nav, so the row is drawn only with something in it. From
+				     1280 px it has the edges of the page's block (DESIGN §2.1), of a workspace too (§2.2). -->
 				<header
 					data-slot="app-shell-header"
 					class={cn(
+						PAGE_BLOCK,
+						'xl:[main:has([data-slot=page][data-width=fluid])_&]:w-full',
 						'mb-4.5 flex min-h-12 flex-wrap items-center gap-2',
 						!header && !actions && 'md:hidden'
 					)}
@@ -254,6 +264,7 @@
 
 		{#if !bare}
 			<nav
+				bind:offsetHeight={tabBar}
 				aria-label="Primary"
 				class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-[minmax(min-content,1fr)] grid-flow-col border-t bg-card px-1.5 pt-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden"
 			>
@@ -289,7 +300,7 @@
 	/>
 	<ThemeSheet bind:open={themeOpen} />
 	{#if drawer}<DrawerHost routes={drawer} />{/if}
-	<Toaster class={cn('toaster group', !bare && TOAST_COLUMN)} />
+	<Toaster {offset} mobileOffset={offset} class={cn('toaster group', !bare && TOAST_COLUMN)} />
 {:else}
 	<div data-slot="app-shell" class="flex min-h-screen flex-col bg-background text-foreground">
 		<header class="flex flex-wrap items-center gap-2 border-b px-4 py-2">

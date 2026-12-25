@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { SvelteURL } from 'svelte/reactivity';
+import { toast as sonner } from 'svelte-sonner';
 import { navGroups, navIcons, navModel, toast, type NavEntry } from '../src/lib/index.js';
 import type { OutboxStatus } from '../src/lib/offline/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
@@ -71,6 +72,33 @@ describe('navModel', () => {
 		expect(nav.side.map((e) => e.label)).toEqual(ALL);
 		expect(nav.more.at(-1)?.kind).toBe('signout');
 		expect(nav.side.at(-1)?.kind).toBe('signout');
+	});
+
+	it('More is never the only tab: without a primary entry it is Users, or else the first entry', () => {
+		const kitOnly = [
+			{ href: '/account', label: 'Account' },
+			{ href: '/account/tokens', label: 'Access tokens' },
+			{ href: '/admin/users', label: 'Users' },
+			{ href: '/admin/roles', label: 'Roles' }
+		];
+		const labels = (entries: NavEntry[]) => {
+			const { tabs, more } = navModel(entries, '/');
+			return [tabs, more].map((list) => list.map((e) => e.label));
+		};
+		expect(labels(kitOnly)).toEqual([
+			['Users'],
+			['Account', 'Access tokens', 'Roles', 'Change theme', 'Sign out']
+		]);
+		expect(labels(kitOnly.slice(0, 2))[0]).toEqual(['Account']);
+		expect(labels([{ href: '/people', label: 'People' }, ...kitOnly.slice(0, 2)])[0]).toEqual([
+			'People'
+		]);
+		expect(labels([])[0]).toEqual([]);
+		// One primary entry is enough, the kit's own among them.
+		expect(labels([{ href: '/', label: 'Home', primary: true }, ...kitOnly])[0]).toEqual(['Home']);
+		expect(
+			labels(kitOnly.map((e) => (e.label === 'Roles' ? { ...e, primary: true } : e)))[0]
+		).toEqual(['Roles']);
 	});
 
 	it('a child route counts as its section, and only the closest section is current', () => {
@@ -212,6 +240,93 @@ describe('navigation groups (v1.8)', () => {
 		]);
 	});
 
+	const KIT: NavEntry[] = [
+		{ href: '/account', label: 'Account' },
+		{ href: '/account/tokens', label: 'Access tokens' },
+		{ href: '/admin/users', label: 'Users' },
+		{ href: '/admin/roles', label: 'Roles' }
+	];
+	const people = (e: NavEntry) => (e.href.startsWith('/admin/') ? { ...e, group: 'People' } : e);
+	const usersTab = (e: NavEntry) => (e.href === '/admin/users' ? { ...e, primary: true } : e);
+	const STOCK: NavEntry = { href: '/stock', label: 'Stock', primary: true, group: 'Stores' };
+
+	it("with the kit's entries: each stands once, in the tabs or in More, and no group's name stands over nothing", () => {
+		// The entries, their tabs, and the names of groups in More and at the side.
+		const cases: [NavEntry[], string[], string[], string[]][] = [
+			// The group's only entry is a tab, beside one of the kit's.
+			[[STOCK, ...KIT.map(usersTab)], ['Stock', 'Users'], [], ['Stores']],
+			[
+				[STOCK, ...KIT.map(people).map(usersTab)],
+				['Stock', 'Users'],
+				['People'],
+				['Stores', 'People']
+			],
+			// An administrator without pages of the app's.
+			[KIT, ['Users'], [], []],
+			[KIT.map(people), ['Users'], ['People'], ['People']],
+			[KIT.map((e) => (e.label === 'Users' ? people(e) : e)), ['Users'], [], ['People']]
+		];
+		for (const [entries, tabs, inMore, atSide] of cases) {
+			const nav = navModel(entries, '/admin/users');
+			const labels = entries.map((e) => e.label);
+			const name = JSON.stringify(entries);
+			const links = (items: { kind: string; label: string }[]) =>
+				items.filter((i) => i.kind === 'link').map((i) => i.label);
+			expect(
+				nav.tabs.map((e) => e.label),
+				name
+			).toEqual(tabs);
+			expect([...tabs, ...links(nav.more)].toSorted(), name).toEqual(labels.toSorted());
+			expect(links(nav.side).toSorted(), name).toEqual(labels.toSorted());
+			expect(
+				nav.side.filter((e) => e.current).map((e) => e.label),
+				name
+			).toEqual(['Users']);
+			for (const [items, names] of [
+				[nav.more, inMore],
+				[nav.side, atSide]
+			] as const) {
+				const runs = navGroups(items);
+				expect(
+					runs.flatMap((r) => r.label ?? []),
+					name
+				).toEqual(names);
+				expect(
+					runs.every((r) => r.items.length > 0),
+					name
+				).toBe(true);
+			}
+		}
+	});
+
+	it("one of the kit's entries is a tab and its group's other entry is in More, each current on its own page", async () => {
+		await page.viewport(390, 844);
+		const entries = [STOCK, ...KIT.map(people).map(usersTab)];
+		at('/admin/users');
+		const first = await render(ShellGroupsHarness, { entries });
+		const bar = () => first.getByRole('navigation', { name: 'Primary' });
+		await expect
+			.element(bar().getByRole('link', { name: 'Users' }))
+			.toHaveAttribute('aria-current', 'page');
+		await expect
+			.element(bar().getByRole('button', { name: 'More' }))
+			.not.toHaveAttribute('aria-current');
+		at('/admin/roles');
+		await expect
+			.element(bar().getByRole('link', { name: 'Users' }))
+			.not.toHaveAttribute('aria-current');
+		const button = bar().getByRole('button', { name: 'More' });
+		await expect.element(button).toHaveAttribute('aria-current', 'true');
+		await button.click();
+		const more = page.getByRole('dialog', { name: 'More' });
+		const group = more.getByRole('list', { name: 'People' });
+		await expect.element(group.getByRole('listitem')).toHaveTextContent('Roles');
+		await expect
+			.element(group.getByRole('link', { name: 'Roles' }))
+			.toHaveAttribute('aria-current', 'page');
+		expect(more.element().querySelectorAll('[data-nav-group]')).toHaveLength(1);
+	});
+
 	it('without a group on any entry the side nav and More are drawn as before: no heading, one More list', async () => {
 		await page.viewport(980, 780);
 		const screen = await render(ShellGroupsHarness, { entries: ENTRIES });
@@ -219,6 +334,66 @@ describe('navigation groups (v1.8)', () => {
 		await expect.element(nav).toBeVisible();
 		expect(nav.element().querySelectorAll('[data-nav-group], [role=group]')).toHaveLength(0);
 		expect(nav.element().querySelectorAll('hr')).toHaveLength(1);
+	});
+
+	/** The space over each name of a group and each row, by its text; the first has none. */
+	function spaces(box: Element): Record<string, number> {
+		const parts = [...box.querySelectorAll('[data-nav-group], [data-entry], li :is(a, button)')];
+		return Object.fromEntries(
+			parts.slice(1).map((el, i) => {
+				const top = el.getBoundingClientRect().top;
+				const pad = el.matches('[data-nav-group]') ? parseFloat(style(el).paddingTop) : 0;
+				const label = (el.querySelector('[data-label]') ?? el).textContent!.trim();
+				return [label, Math.round(top + pad - parts[i].getBoundingClientRect().bottom)];
+			})
+		);
+	}
+
+	it("an entry with no group stands as far from the group before it as a group's name; without a group nothing moves", async () => {
+		const HOME: NavEntry = { href: '/', label: 'Home', primary: true };
+		const [items, orders, ledger] = ['Items', 'Orders', 'Ledger'].map((label, i) => ({
+			href: `/${label.toLowerCase()}`,
+			label,
+			group: i < 2 ? 'Stores' : 'Book'
+		}));
+		const side = async (entries: NavEntry[]) => {
+			await page.viewport(1280, 800);
+			const screen = await render(ShellGroupsHarness, { entries });
+			const nav = screen.getByRole('navigation', { name: 'Primary' });
+			await expect.element(nav).toBeVisible();
+			const found = spaces(nav.element());
+			await screen.unmount();
+			return found;
+		};
+		const more = async (entries: NavEntry[]) => {
+			await page.viewport(390, 844);
+			const screen = await render(ShellGroupsHarness, { entries });
+			await screen.getByRole('button', { name: 'More' }).click();
+			const sheet = page.getByRole('dialog', { name: 'More' });
+			await expect.element(sheet).toBeVisible();
+			const found = spaces(sheet.element().querySelector('div:has(> ul)')!);
+			await userEvent.keyboard('{Escape}');
+			await expect.element(sheet).not.toBeInTheDocument();
+			await screen.unmount();
+			return found;
+		};
+		const grouped = [HOME, items, orders, ledger, ...KIT];
+		const rows = { Orders: 4, Book: 14, Account: 14, 'Access tokens': 4, Users: 4, Roles: 4 };
+		expect(await side(grouped)).toMatchObject({ Stores: 14, ...rows, 'Change theme': 21 });
+		expect(await more(grouped)).toMatchObject({ ...rows, 'Change theme': 4, 'Sign out': 4 });
+		// The shell's own two may be what follows the group.
+		expect(await more([HOME, ledger])).toMatchObject({ 'Change theme': 14, 'Sign out': 4 });
+
+		const plain = [HOME, ...KIT];
+		expect(await side(plain)).toEqual({
+			Account: 21,
+			'Access tokens': 4,
+			Users: 4,
+			Roles: 4,
+			'Change theme': 4,
+			'Sign out': 4
+		});
+		expect(new Set(Object.values(await more(plain)))).toEqual(new Set([4]));
 	});
 
 	for (const [width, height] of [
@@ -890,6 +1065,91 @@ describe('Toaster', () => {
 		await vi.waitFor(() => expect(failed.element().getBoundingClientRect().height).toBe(48));
 	});
 
+	describe('at 200 % text on a phone', () => {
+		const LONG = 'The configuration of the second device was restored to what it was yesterday';
+		const undo = { action: { label: 'Undo', onClick: () => {} } };
+		const close = { cancel: { label: 'Close', onClick: () => {} } };
+		const box = (el: Element) => el.getBoundingClientRect();
+		/** The words that do not stand on one line. */
+		function brokenWords(el: Element): string[] {
+			const broken: string[] = [];
+			const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+			while (texts.nextNode()) {
+				const text = texts.currentNode as Text;
+				for (const { 0: word, index } of text.data.matchAll(/\S+/g)) {
+					const range = document.createRange();
+					range.setStart(text, index);
+					range.setEnd(text, index + word.length);
+					if (range.getClientRects().length > 1) broken.push(word);
+				}
+			}
+			return broken;
+		}
+		beforeEach(() => {
+			const root = document.documentElement;
+			root.style.fontSize = '200%';
+			onTestFinished(() => void root.style.removeProperty('font-size'));
+		});
+
+		it.each([320, 360, 390])(
+			'%i px: no word breaks, the buttons stay whole inside the toast, and the tab bar is free',
+			async (width) => {
+				await page.viewport(width, 844);
+				// A name of two words makes the bar higher still.
+				const entries = ENTRIES.with(1, { href: '/trips', label: 'Side trips', primary: true });
+				await render(ShellHarness, { entries });
+				const bar = page.getByRole('navigation', { name: 'Primary' }).element();
+				for (const show of [
+					() => toast('Configuration restored', undo),
+					() => toast(LONG, undo),
+					() => toast('Saved', { ...undo, description: LONG }),
+					() => toast.success('Configuration restored', undo),
+					() => toast('Configuration restored', { ...close, ...undo }),
+					() => toast.failure('Couldn’t save the configuration.', { retry: () => {} })
+				]) {
+					show();
+					const shown = () =>
+						document.querySelector<HTMLElement>('[data-sonner-toast][data-removed="false"]')!;
+					await vi.waitFor(() => expect(box(shown()).bottom).toBeLessThan(box(bar).top - 14));
+					expect(brokenWords(shown())).toEqual([]);
+					for (const button of shown().querySelectorAll('button')) {
+						expect(box(button).height).toBeGreaterThanOrEqual(44);
+						expect(box(button).left).toBeGreaterThan(box(shown()).left);
+						expect(box(button).right).toBeLessThan(box(shown()).right);
+						expect(box(button).bottom).toBeLessThan(box(shown()).bottom);
+					}
+				}
+			}
+		);
+
+		it('a word longer than the line breaks inside the toast', async () => {
+			await page.viewport(320, 844);
+			await render(ToasterHarness);
+			toast('Donaudampfschifffahrtsgesellschaftskapitän', undo);
+			const item = page.getByRole('listitem').filter({ hasText: 'Donau' });
+			await expect.element(item).toBeVisible();
+			expect(item.element().scrollWidth).toBe(item.element().clientWidth);
+		});
+
+		it('toasts on a stack keep their heights and stand clear of each other', async () => {
+			await page.viewport(360, 844);
+			await render(ToasterHarness);
+			// svelte-sonner's own, as the kit's shows one at a time.
+			sonner('Configuration restored', undo);
+			sonner('Couldn’t save the configuration', undo);
+			const behind = page.getByRole('listitem').filter({ hasText: 'restored' });
+			const front = page.getByRole('listitem').filter({ hasText: 'save' });
+			await expect.element(front).toBeVisible();
+			await userEvent.hover(front);
+			await vi.waitFor(() => {
+				expect(box(front.element()).top - box(behind.element()).bottom).toBeCloseTo(14, 0);
+				for (const item of [behind.element(), front.element()])
+					expect(item.scrollHeight).toBe(item.clientHeight);
+			});
+			await userEvent.unhover(front);
+		});
+	});
+
 	it('a new toast clears the one before, whichever way it is made (KIT-40)', async () => {
 		await render(ToasterHarness);
 		const shown = () => toast.getActiveToasts().length;
@@ -1008,15 +1268,15 @@ describe('Toaster', () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
 		await render(ToasterHarness);
 		const retry = vi.fn();
-		toast.failure("Couldn't save.", { retry });
-		const alert = page.getByRole('alert').filter({ hasText: "Couldn't save." });
+		toast.failure('Couldn’t save.', { retry });
+		const alert = page.getByRole('alert').filter({ hasText: 'Couldn’t save.' });
 		await expect.poll(() => alert.query()).not.toBeNull();
 		await vi.advanceTimersByTimeAsync(8_900);
 		expect(alert.query()).not.toBeNull();
 		await vi.advanceTimersByTimeAsync(1_000);
 		await expect.poll(() => alert.query()).toBeNull();
 
-		toast.failure("Couldn't save.", { retry });
+		toast.failure('Couldn’t save.', { retry });
 		await expect.poll(() => alert.query()).not.toBeNull();
 		// Clicked directly: the timers are fake.
 		(alert.getByRole('button', { name: 'Try again' }).element() as HTMLElement).click();

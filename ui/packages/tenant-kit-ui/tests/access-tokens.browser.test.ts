@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { Toaster } from '../src/lib/index.js';
+import { Toaster, when } from '../src/lib/index.js';
 import AccessTokensScreen from '../src/lib/screens/AccessTokensScreen.svelte';
 import { expectNoAxeViolations } from './axe.js';
 import { renderInMain } from './render.js';
@@ -11,6 +11,7 @@ const tokens = [
 ];
 const scopes = ['report:read', 'report:write'];
 const DAY = 24 * 60 * 60;
+const readerZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const token = (name: string) =>
 	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -63,9 +64,10 @@ describe('AccessTokensScreen', () => {
 			.toBeVisible();
 		const row = screen.getByRole('listitem').filter({ hasText: 'ci' });
 		await expect.element(row.getByText('report:read, report:write')).toBeVisible();
-		await expect.element(row.getByText('Expires Jan 31, 2027')).toBeVisible();
+		const expires = when(tokens[0].expiresAt, Date.now(), readerZone);
+		await expect.element(row.getByText(`Expires ${expires}`)).toBeVisible();
 		await expect
-			.element(row.getByText('Jan 31, 2027', { exact: true }))
+			.element(row.getByText(expires, { exact: true }))
 			.toHaveAttribute('datetime', '2027-01-31T00:00:00Z');
 		await expectNoAxeViolations();
 	});

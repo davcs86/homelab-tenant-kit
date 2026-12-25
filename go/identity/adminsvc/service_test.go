@@ -606,6 +606,9 @@ func TestListUsersAndRoles(t *testing.T) {
 		!slices.Equal(roles.Msg.GetRoles()[0].GetPermissions(), []string{"report:read", "tenantkit_users:manage", "tenantkit_users:read"}) {
 		t.Fatalf("ListRoles = %v", roles.Msg)
 	}
+	if got := roles.Msg.GetRoles(); got[0].GetDescription() != "Manages people, and reads reports" || got[1].GetDescription() != "" {
+		t.Fatalf("descriptions %q and %q, want admin's and none for editor", got[0].GetDescription(), got[1].GetDescription())
+	}
 	_, err = e.admin.ListUsers(ctx, req(as, &identityv1.ListUsersRequest{Limit: 101}))
 	wantCode(t, err, connect.CodeInvalidArgument)
 }

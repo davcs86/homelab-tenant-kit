@@ -60,13 +60,24 @@ test('sign-out deletes the local data only when the store reads back empty', asy
 	expect(left.calls).toEqual({ destroyed: 0, stopped: 0, cleared: 0 });
 });
 
-test('a store that cannot be read keeps everything and signs out', async () => {
+test('a store that cannot be read keeps everything, and the person is asked', async () => {
 	const unreadable = stub({
 		entries: () => Promise.reject(new Error('storage_unavailable'))
 	});
-	expect(await planSignOut(unreadable.deps)).toEqual({ kind: 'unknown' });
-	expect(unreadable.calls.destroyed).toBe(0);
-	expect(unreadable.calls.cleared).toBe(0);
+	expect(await planSignOut(unreadable.deps)).toEqual({ kind: 'unread' });
+	expect(unreadable.calls).toEqual({ destroyed: 0, stopped: 0, cleared: 0 });
+});
+
+test('what the app keeps on this device alone counts with the changes', async () => {
+	const own = stub({ entries: async () => [entry('a')] });
+	expect(await planSignOut({ ...own.deps, unsent: async () => 2 })).toEqual({ kind: 'keep', count: 3 });
+	const alone = stub({});
+	expect(await planSignOut({ ...alone.deps, unsent: async () => 1 })).toEqual({ kind: 'keep', count: 1 });
+	expect(alone.calls).toEqual({ destroyed: 0, stopped: 0, cleared: 0 });
+	const refused = stub({});
+	const unsent = () => Promise.reject(new Error('storage_unavailable'));
+	expect(await planSignOut({ ...refused.deps, unsent })).toEqual({ kind: 'unread' });
+	expect(refused.calls.destroyed).toBe(0);
 });
 
 test('a last attempt that fails or hangs goes on to count what is left', async () => {
@@ -102,7 +113,7 @@ test('each cause of a store that stopped has its own sentence, and nothing known
 		updated: 'This app was updated in another tab. Reload to keep saving on this device.',
 		signed_out: 'You signed out in another tab. Reload to sign in.',
 		full: 'This phone has no room left for this app. Free some space, then reload.',
-		blocked: "This device's storage is not available to this app."
+		blocked: 'This device’s storage is not available to this app.'
 	};
 	for (const [cause, sentence] of Object.entries(sentences))
 		expect(lostSentence(cause as keyof typeof sentences)).toBe(sentence);

@@ -31,8 +31,29 @@ test('the entries of nav.ts stand before the kit\'s, the kit\'s before Change th
 	await signIn(page, person);
 	const own = ['Home', 'Items', 'Add item', 'Stock'];
 	const users = (await adminSkipReason(page)) === undefined ? ['Users', 'Roles'] : [];
-	expect(await entries(page, '/account')).toEqual(['reports', ...own, 'Account', 'Access tokens', ...users]);
-	expect(await entries(page, '/offline/sync')).toEqual(['reports', ...own, 'Account']);
+	expect(await entries(page, '/account')).toEqual(['Happy reports', ...own, 'Account', 'Access tokens', ...users]);
+	expect(await entries(page, '/offline/sync')).toEqual(['Happy reports', ...own, 'Account']);
 	const nav = page.getByRole('navigation', { name: 'Primary' });
 	await expect(nav.getByRole('button')).toHaveText(['Change theme', 'Sign out']);
+});
+
+test('entries in a group stand under its name, and a group of entries the person does not get has none', async ({ page }) => {
+	await signIn(page, person);
+	await entries(page, '/account');
+	const nav = page.getByRole('navigation', { name: 'Primary' });
+	await expect(nav.locator('[data-nav-group]')).toHaveText(['Stores']);
+	await expect(nav.getByRole('group', { name: 'Stores' }).getByRole('link')).toHaveText(['Items', 'Add item']);
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('an (offline) screen leads to the entries that work, and to no other', async ({ page }) => {
+		await signIn(page, person);
+		await page.goto('/ride');
+		const links = page.locator('noscript > nav a');
+		await expect(links).toHaveText(['Home', 'Items', 'Account']);
+		await links.filter({ hasText: 'Items' }).click();
+		await expect(page).toHaveURL('/items');
+	});
 });

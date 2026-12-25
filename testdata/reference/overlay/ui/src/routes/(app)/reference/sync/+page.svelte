@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Button, PageHeader, SyncSheet, SyncStatus } from '@hom3lab/tenant-kit-ui';
-	import type { Entry, Outbox, OutboxStatus, Store } from '@hom3lab/tenant-kit-ui/offline';
+	import type { Entry, Outbox, OutboxStatus, Store, Unsent } from '@hom3lab/tenant-kit-ui/offline';
 	import { appName } from '../../../../lib/app.js';
 
 	// The offline components (PATTERNS P15, VERIFICATION §2 item 7) from fixed props: every word of SyncStatus, with
@@ -16,6 +16,12 @@
 		persisted: true,
 		reloadNeeded: false
 	};
+	const UNSENT: Unsent = {
+		count: 1,
+		sentence: '1 recording is on this device only.',
+		href: '/reference/records',
+		link: 'Your recordings'
+	};
 	const STATUSES: { status: OutboxStatus; deferSignIn?: string }[] = [
 		{ status: idle },
 		{ status: { ...idle, state: 'draining', waiting: 2 } },
@@ -25,7 +31,8 @@
 			status: { ...idle, state: 'sign_in', waiting: 2 },
 			deferSignIn: 'Sign in once you have finished here.'
 		},
-		{ status: { ...idle, state: 'blocked', waiting: 4, refused: 1, stuck: 1 } }
+		{ status: { ...idle, state: 'blocked', waiting: 4, refused: 1, stuck: 1 } },
+		{ status: { ...idle, unsent: UNSENT } }
 	];
 
 	// Ages against the reference's fixed clock, 2026-12-01T12:00:00Z.
@@ -65,6 +72,7 @@
 		[ADD]: 'Add record',
 		'/reference.v1.RecordsService/RenameRecord': 'Rename record'
 	};
+	const REFUSALS = { title_taken: 'Another record has this title' };
 	const sheetStatus: OutboxStatus = {
 		state: 'blocked',
 		waiting: 4,
@@ -115,6 +123,15 @@
 				<Button variant="outline" onclick={() => (open = true)}>Open the sync sheet</Button>
 			</div>
 		</section>
-		<SyncSheet bind:open {outbox} {store} names={NAMES} updateReady onUpdate={() => {}} />
+		<SyncSheet
+			bind:open
+			{outbox}
+			{store}
+			names={NAMES}
+			refusals={REFUSALS}
+			unsent={UNSENT}
+			updateReady
+			onUpdate={() => {}}
+		/>
 	{/if}
 </div>

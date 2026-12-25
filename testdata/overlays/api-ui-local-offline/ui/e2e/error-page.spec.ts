@@ -17,7 +17,7 @@ test('an unknown address and a page without permission are one Not found page, w
 	] as const) {
 		expect((await page.goto(path))?.status()).toBe(status);
 		await expect(heading(page, 'Page not found')).toBeVisible();
-		await expect(page).toHaveTitle(/^Page not found · /);
+		await expect(page).toHaveTitle('Page not found · Happy reports');
 		await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
 	}
 	await page.getByRole('link', { name: 'Go to the home page' }).click();
@@ -33,7 +33,7 @@ for (const status of [503, 504]) {
 		const data = /\/account\/tokens\/__data\.json/;
 		await page.route(data, (route) => route.fulfill({ status, json: { message: 'No answer.' } }));
 		await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Access tokens' }).click();
-		await expect(heading(page, "Can't reach the server")).toBeVisible();
+		await expect(heading(page, 'Can’t reach the server')).toBeVisible();
 		await expect(page.getByText('Try again in a moment.', { exact: true })).toBeVisible();
 		await expect(page.getByText('No answer.')).toHaveCount(0);
 		await page.unroute(data);
@@ -50,7 +50,7 @@ test('a page opened without a connection says so, lists what still works, and Tr
 	await context.setOffline(true);
 	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Access tokens' }).click();
 	await expect(heading(page, 'No connection')).toBeVisible();
-	await expect(page.getByText("Try again when you're back online.")).toBeVisible();
+	await expect(page.getByText('Try again when you’re back online.')).toBeVisible();
 	const list = page.getByRole('navigation', { name: 'Available offline' });
 	// The sample's screen under (offline); its list under (app) needs the server.
 	await expect(list.getByRole('link', { name: 'Add item' })).toBeVisible();

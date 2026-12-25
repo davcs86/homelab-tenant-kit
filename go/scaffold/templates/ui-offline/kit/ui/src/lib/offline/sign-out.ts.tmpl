@@ -3,9 +3,12 @@ import { syncRows, type Entry } from '@hom3lab/tenant-kit-ui/offline';
 /** How long a sign-out waits for the outbox's last attempt before counting what is left. */
 export const KICK_TIMEOUT_MS = 10_000;
 
-/** What a sign-out leaves on the device: nothing, a known number of changes (the sync sheet's rows), or an unknown one kept as it is. */
+/**
+ * What a sign-out leaves on the device: nothing; a known number of changes (the sync sheet's rows and the app's own);
+ * what could not be read; or nothing unsent, in a store that could not be deleted.
+ */
 export type SignOutPlan =
-	{ kind: 'cleared' } | { kind: 'keep'; count: number } | { kind: 'unknown' };
+	{ kind: 'cleared' } | { kind: 'keep'; count: number } | { kind: 'unread' } | { kind: 'undeleted' };
 
 /**
  * Sign-out's local half (spec 2026-12-15 §3): one last attempt to send, then the person's data is deleted only when
@@ -14,6 +17,8 @@ export type SignOutPlan =
 export async function planSignOut(o: {
 	outbox: { kick(): Promise<void>; stop(): void };
 	store: { entries(): Promise<Entry[]>; destroy(): Promise<void> };
+	/** How many things the app keeps on this device alone (collections.ts's unsent). */
+	unsent?: () => Promise<number>;
 	clearIdentity: () => Promise<void>;
 	timeoutMs?: number;
 }): Promise<SignOutPlan> {
@@ -27,16 +32,16 @@ export async function planSignOut(o: {
 	clearTimeout(timer);
 	let count: number;
 	try {
-		count = syncRows(await o.store.entries()).length;
+		count = syncRows(await o.store.entries()).length + ((await o.unsent?.()) ?? 0);
 	} catch {
-		return { kind: 'unknown' };
+		return { kind: 'unread' };
 	}
 	if (count > 0) return { kind: 'keep', count };
 	o.outbox.stop();
 	try {
 		await o.store.destroy();
 	} catch {
-		return { kind: 'unknown' };
+		return { kind: 'undeleted' };
 	}
 	await o.clearIdentity().catch(() => undefined);
 	return { kind: 'cleared' };

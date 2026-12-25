@@ -8,11 +8,11 @@ test('with the API down a page says that it cannot be shown, in a card with one 
 	await context.addCookies([{ name: sessionCookie, value: `${'S'.repeat(42)}A`, url }]);
 	expect((await page.goto('/account'))?.status()).toBe(503);
 	const main = page.getByRole('main');
-	await expect(main.getByRole('heading', { level: 1, name: "This page can't be shown" })).toBeVisible();
+	await expect(main.getByRole('heading', { level: 1, name: 'This page can’t be shown' })).toBeVisible();
 	await expect(main.getByText('Something went wrong on our side. Try again in a moment.')).toBeVisible();
-	await expect(page).toHaveTitle(/^This page can't be shown · /);
+	await expect(page).toHaveTitle('This page can’t be shown · Happy reports');
 	const again = main.getByRole('link', { name: 'Try again' });
 	expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	await again.click();
-	await expect(main.getByRole('heading', { level: 1, name: "This page can't be shown" })).toBeVisible();
+	await expect(main.getByRole('heading', { level: 1, name: 'This page can’t be shown' })).toBeVisible();
 });

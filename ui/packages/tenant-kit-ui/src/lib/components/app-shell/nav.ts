@@ -1,6 +1,9 @@
 import type { Component } from 'svelte';
 
-/** An entry of the app's navigation. Up to three `primary` entries are the phone's tabs; `note` shows in More. */
+/**
+ * An entry of the app's navigation. Up to three `primary` entries are the phone's tabs, and without one Users is, or
+ * else the first entry; `note` shows in More.
+ */
 export type NavEntry = {
 	href: string;
 	label: string;
@@ -36,6 +39,8 @@ export type NavGroup = { label?: string; actions: boolean; items: NavItem[] };
 export const navKey = (item: NavItem): string => (item.kind === 'link' ? item.href : item.kind);
 
 const MAX_TABS = 3;
+/** The kit's own entry that is the tab of a person none of whose entries is `primary`: an administrator's work. */
+const KIT_TAB = '/admin/users';
 
 function pathOf(href: string): string {
 	return new URL(href, 'http://x').pathname;
@@ -98,7 +103,10 @@ export function navModel(
 		if (covered > best) [closest, best] = [e, covered];
 	}
 	const links: NavLink[] = entries.map((e) => ({ ...e, kind: 'link', current: e === closest }));
-	const tabs = links.filter((e) => e.primary).slice(0, MAX_TABS);
+	const primary = links.filter((e) => e.primary).slice(0, MAX_TABS);
+	// More is never the only tab.
+	const alone = links.find((e) => e.href === KIT_TAB) ?? links[0];
+	const tabs = primary.length > 0 || !alone ? primary : [alone];
 	const actions: NavItem[] = [
 		{ kind: 'theme', label: 'Change theme', current: false },
 		{ kind: 'signout', label: 'Sign out', note: 'This device', current: false }

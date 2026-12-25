@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { SyncSheet, SyncStatus } from '../src/lib/index.js';
-import type { Entry, Outbox, OutboxStatus, Store } from '../src/lib/offline/index.js';
+import type { Entry, Outbox, OutboxStatus, Store, Unsent } from '../src/lib/offline/index.js';
 import { expectNoAxeViolations } from './axe.js';
 import { renderInMain, settled } from './render.js';
 
@@ -13,6 +13,13 @@ const idle: OutboxStatus = {
 	persisted: true,
 	reloadNeeded: false
 };
+
+const unsent = (count: number): Unsent => ({
+	count,
+	sentence: 'A ride on this phone was not uploaded.',
+	href: '/rides',
+	link: 'Your rides'
+});
 
 const status = (over: Partial<OutboxStatus>): OutboxStatus => ({ ...idle, ...over });
 
@@ -30,6 +37,9 @@ describe('SyncStatus', () => {
 		['not accepted beats offline', { state: 'offline', waiting: 1, refused: 1 }, '1 not accepted'],
 		['sign in beats not accepted', { state: 'sign_in', refused: 1 }, 'Sign in to sync'],
 		['the rows that wait, not their parts', { waiting: 7, waitingRows: 2 }, '2 waiting'],
+		['only something of the app’s own', { unsent: unsent(1) }, '1 not sent'],
+		['something of the app’s own, offline', { state: 'offline', unsent: unsent(2) }, '2 not sent'],
+		['what waits beats the app’s own', { waiting: 1, unsent: unsent(2) }, '1 waiting'],
 		[
 			'the rows not accepted, not their parts',
 			{ refused: 6, refusedRows: 1, stuck: 4, stuckRows: 1 },
@@ -289,7 +299,7 @@ describe('SyncSheet', () => {
 		await expect
 			.element(
 				sheet.getByText(
-					"This couldn't be saved to your account: ride_overlaps (started_at). It's kept here until you discard it."
+					'This couldn’t be saved to your account: ride_overlaps (started_at). It’s kept here until you discard it.'
 				)
 			)
 			.toBeVisible();
@@ -323,6 +333,45 @@ describe('SyncSheet', () => {
 		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
 	});
 
+	it('says a refusal in the sentence the app gives for it, and copies the code all the same (KIT-47)', async () => {
+		const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+		const refused = (id: string, name: string, field?: string) =>
+			entry({ id, state: 'refused', refusal: { name, field } });
+		const { store, outbox } = fakes(
+			[refused('r1', 'ride_overlaps', 'started_at'), refused('r2', 'title_taken', 'title')],
+			status({ state: 'draining', refused: 2 })
+		);
+		await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			refusals: { ride_overlaps: 'Another ride was recorded at this time.' },
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		const rows = sheet.getByRole('listitem');
+		await expect
+			.element(
+				rows
+					.nth(0)
+					.getByText(
+						'This couldn’t be saved to your account: Another ride was recorded at this time. It’s kept here until you discard it.',
+						{ exact: true }
+					)
+			)
+			.toBeVisible();
+		await expect.element(sheet.getByText(/ride_overlaps/)).not.toBeInTheDocument();
+		// One without a sentence is said by its code, as before.
+		await expect
+			.element(rows.nth(1).getByText(/account: title_taken \(title\)\. It’s kept/))
+			.toBeVisible();
+		await rows.nth(0).getByRole('button', { name: 'Copy details' }).click();
+		await expect.element(rows.nth(0).getByText('Copied')).toBeVisible();
+		expect(writeText.mock.calls[0][0]).toMatch(/Refusal: ride_overlaps\nField: started_at$/);
+	});
+
 	it('shows a stuck entry with its sentence and Try again, Discard and Copy details', async () => {
 		const { store, outbox } = fakes(
 			[entry({ id: 's1', state: 'stuck', serverErrors: 5 })],
@@ -340,7 +389,7 @@ describe('SyncSheet', () => {
 		await expect
 			.element(
 				sheet.getByText(
-					"Something went wrong on our side and this hasn't been sent. Try again, or discard it."
+					'Something went wrong on our side and this hasn’t been sent. Try again, or discard it.'
 				)
 			)
 			.toBeVisible();
@@ -609,6 +658,28 @@ describe('SyncSheet', () => {
 		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).not.toBeInTheDocument();
 	});
 
+	it('says what only the app holds, with the way to it, and not that nothing waits', async () => {
+		const { store, outbox } = fakes([], status({}));
+		const screen = await renderInMain(SyncSheet, {
+			open: true,
+			outbox,
+			store,
+			names,
+			unsent: unsent(1),
+			updateReady: false,
+			onUpdate: noop
+		});
+		const sheet = page.getByRole('dialog', { name: 'Sync' });
+		await expect.element(sheet.getByText('A ride on this phone was not uploaded.')).toBeVisible();
+		const link = sheet.getByRole('link', { name: 'Your rides' });
+		expect(link.element().getAttribute('href')).toBe('/rides');
+		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).not.toBeInTheDocument();
+		await settled(sheet.element());
+		await expectNoAxeViolations('component');
+		await screen.rerender({ unsent: undefined });
+		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).toBeVisible();
+	});
+
 	it('Done closes the sheet', async () => {
 		const { store, outbox } = fakes([], idle);
 		await renderInMain(SyncSheet, {
@@ -769,7 +840,7 @@ describe('SyncSheet', () => {
 		const sheet = page.getByRole('dialog', { name: 'Sync' });
 		await expect
 			.element(sheet.getByRole('alert'))
-			.toHaveTextContent("Couldn't read what is saved on this phone.");
+			.toHaveTextContent('Couldn’t read what is saved on this phone.');
 		await expect.element(sheet.getByText('Nothing is waiting to be sent.')).not.toBeInTheDocument();
 		await settled(sheet.element());
 		await expectNoAxeViolations('component');
@@ -794,7 +865,7 @@ describe('SyncSheet', () => {
 		const sheet = page.getByRole('dialog', { name: 'Sync' });
 		await sheet.getByRole('button', { name: 'Discard' }).click();
 		await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
-		await expect.element(sheet.getByText("Couldn't discard")).toBeVisible();
+		await expect.element(sheet.getByText('Couldn’t discard')).toBeVisible();
 		await expect.element(sheet.getByText('Add a ride')).toBeVisible();
 	});
 
@@ -818,7 +889,7 @@ describe('SyncSheet', () => {
 		await sheet.getByRole('button', { name: 'Try again' }).click();
 		expect(outbox.retryStuck).toHaveBeenCalledTimes(2);
 		expect(outbox.retryStuck).toHaveBeenCalledWith('d');
-		await expect.element(sheet.getByText("Couldn't try again")).toBeVisible();
+		await expect.element(sheet.getByText('Couldn’t try again')).toBeVisible();
 	});
 
 	it('says "Couldn\'t copy" when the clipboard is missing or refuses', async () => {
@@ -836,6 +907,6 @@ describe('SyncSheet', () => {
 		const sheet = page.getByRole('dialog', { name: 'Sync' });
 		vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined as unknown as Clipboard);
 		await sheet.getByRole('button', { name: 'Copy details' }).click();
-		await expect.element(sheet.getByText("Couldn't copy")).toBeVisible();
+		await expect.element(sheet.getByText('Couldn’t copy')).toBeVisible();
 	});
 });

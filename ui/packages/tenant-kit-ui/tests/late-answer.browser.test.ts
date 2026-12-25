@@ -64,11 +64,11 @@ describe('an answer that comes after the person has left', () => {
 	for (const [what, result, words] of [
 		['a save', STORED, 'User added'],
 		['a save that redirects', TO_LIST, 'User added'],
-		['a refusal', REFUSED, `Couldn't save. ${SENTENCES.notAccepted}`],
-		['a refusal with 503', refusal(503), `Couldn't save. ${SENTENCES.notSavedServerError}`],
+		['a refusal', REFUSED, `Couldn’t save. ${SENTENCES.notAccepted}`],
+		['a refusal with 503', refusal(503), `Couldn’t save. ${SENTENCES.notSavedServerError}`],
 		['a refusal with 504', refusal(504), SENTENCES.noAnswer],
 		['a record that is gone', GONE, SENTENCES.deletedElsewhere],
-		['a server error', DOWN, `Couldn't save. ${SENTENCES.notSavedServerError}`],
+		['a server error', DOWN, `Couldn’t save. ${SENTENCES.notSavedServerError}`],
 		['a lost answer', LOST, SENTENCES.noAnswer]
 	] as const) {
 		it(`${what} moves nobody, and a toast says what became of it`, async () => {
@@ -81,7 +81,7 @@ describe('an answer that comes after the person has left', () => {
 			expect(appPage.form).toBeNull();
 			await expect.element(page.getByRole('heading', { name: 'Users' })).toBeVisible();
 			// The page they are on now may be the list that shows it.
-			const nothingNew = words.startsWith("Couldn't save.");
+			const nothingNew = words.startsWith('Couldn’t save.');
 			expect(kit.refreshes).toBe(nothingNew ? 0 : 1);
 		});
 	}
@@ -114,7 +114,7 @@ describe('an answer that comes after the person has left', () => {
 	it('a session that had ended is said, with Sign in, and takes nobody to the login page', async () => {
 		const answer = await leaveWhileSaving({ type: 'redirect', status: 303, location: '/login' });
 		answer();
-		await expect.element(page.getByText(`Couldn't save. ${SENTENCES.signedOut}`)).toBeVisible();
+		await expect.element(page.getByText(`Couldn’t save. ${SENTENCES.signedOut}`)).toBeVisible();
 		await expect.element(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
 		expect(kit.gotos).toEqual([]);
 	});

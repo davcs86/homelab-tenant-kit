@@ -532,6 +532,8 @@ jobs:
           - {ref: v1.5.0, config: testdata/configs/api-ui-local-sso.yaml}
           - {ref: v1.5.4, config: testdata/configs/api-ui-local-sso.yaml}
           - {ref: v1.6.0, config: testdata/configs/api-ui-local-sso.yaml}
+          - {ref: v1.7.0, config: testdata/configs/api-ui-local-sso.yaml}
+          - {ref: v1.8.0, config: testdata/configs/api-ui-local-sso.yaml}
     env:
       GOTOOLCHAIN: local
     steps:
@@ -569,6 +571,9 @@ jobs:
           for ref in v1.4.2 v1.5.0 v1.5.4 v1.6.0; do
             test "$(scripts/upgrade-from-test.sh --expect-only "$ref")" = "(none)"
             test "$(scripts/upgrade-from-test.sh --expect-only "$ref" ui)" = "$v170"
+          done
+          for ref in v1.7.0 v1.8.0; do
+            test "$(scripts/upgrade-from-test.sh --expect-only "$ref" ui)" = "(none)"
           done
           test "$(scripts/upgrade-from-test.sh --expect-only v1.3.5)" = "$(printf '%s\n' .github/workflows/tenant.yml api/internal/hooks/prechange.go api/internal/hooks/usercreated.go)"
           test "$(scripts/upgrade-from-test.sh --expect-only v1.3.5 ui | wc -l)" -eq 8

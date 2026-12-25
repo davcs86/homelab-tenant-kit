@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import LoginScreen from '../src/lib/screens/LoginScreen.svelte';
+import { SENTENCES } from '../src/lib/sentences.js';
 import { expectNoAxeViolations } from './axe.js';
 
 describe('LoginScreen', () => {
@@ -44,6 +45,29 @@ describe('LoginScreen states', () => {
 			.element(screen.getByRole('alert'))
 			.toHaveTextContent('Incorrect username or password');
 		await expectNoAxeViolations();
+	});
+
+	it("the kit's sentences about the first field say its label, whoever sends them; the app's own stay", async () => {
+		const own = 'This email may not sign in here';
+		const show = (props: object) => ({ appName: 'Reports', onSubmit: () => {}, ...props });
+		const screen = await render(LoginScreen, show({ usernameLabel: 'Email' }));
+		for (const [error, said] of [
+			[SENTENCES.wrongCredentials, 'Incorrect email or password'],
+			[own, own]
+		]) {
+			await screen.rerender({ error });
+			await expect.element(screen.getByRole('alert')).toHaveTextContent(said);
+		}
+		// Without JavaScript the server's action refuses the blank field, in the kit's sentence.
+		await screen.rerender({ error: undefined, fieldErrors: { username: 'Enter your username' } });
+		const email = screen.getByLabelText('Email');
+		await expect.element(email).toHaveAccessibleDescription('Enter your email');
+		await screen.rerender({ usernameLabel: 'Employee ID' });
+		await expect
+			.element(screen.getByLabelText('Employee ID'))
+			.toHaveAccessibleDescription('Enter your employee ID');
+		await screen.rerender({ usernameLabel: undefined, error: SENTENCES.wrongCredentials });
+		await expect.element(screen.getByRole('alert')).toHaveTextContent(SENTENCES.wrongCredentials);
 	});
 
 	it('refuses each blank field under itself, not in a bubble of the browser (KIT-48)', async () => {

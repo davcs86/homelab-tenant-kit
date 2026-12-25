@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import type { ChartPane } from '../src/lib/index.js';
+import { clock } from '../src/lib/dates.js';
 import { tokenColour } from '../src/lib/components/chart/colour.js';
 import { expectNoAxeViolations } from './axe.js';
 import ChartHarness from './fixtures/ChartHarness.svelte';
@@ -100,7 +101,7 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(box.height).toBe(380);
 		expect(box.width).toBe(plot().parentElement!.clientWidth);
 		expect(plot().querySelector('.tv-lightweight-charts')).not.toBeNull();
-		expect(ink()).toBeGreaterThan(0);
+		expect(await settledInk()).toBeGreaterThan(0);
 		await expectNoAxeViolations('component');
 	});
 
@@ -126,7 +127,7 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(getComputedStyle(marks[1]).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
 	});
 
-	it('names the charting library in a link of 44 px, outside the image, which holds no link', async () => {
+	it('credits the charting library with its copyright line and a link of 44 px, outside the image, which holds no link', async () => {
 		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain });
 		await ready();
 		const link = screen.getByRole('link', { name: 'TradingView Lightweight Charts™' });
@@ -134,6 +135,17 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(link.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 		expect(plot().contains(link.element())).toBe(false);
 		expect(plot().querySelectorAll('a, button')).toHaveLength(0);
+		const credit = document.querySelector<HTMLElement>('[data-slot="chart-attribution"]')!;
+		expect(credit.contains(link.element())).toBe(true);
+		expect(credit.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'Charts by TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc.'
+		);
+		// It wraps on a small phone at 200 % text.
+		await page.viewport(360, 844);
+		const root = document.documentElement;
+		onTestFinished(() => void root.style.removeProperty('font-size'));
+		root.style.fontSize = '200%';
+		expect(credit.scrollWidth).toBeLessThanOrEqual(credit.clientWidth);
 	});
 
 	it('one series needs no legend', async () => {
@@ -158,8 +170,33 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(closer).not.toBe(all);
 		const back = await inkAfter(() => screen.getByRole('button', { name: 'Show all' }).click());
 		expect(back).toBe(all);
-		const wider = await inkAfter(() => screen.getByRole('button', { name: 'Zoom out' }).click());
-		expect(wider).not.toBe(all);
+		const closest = await inkAfter(async () => {
+			for (let i = 0; i < 3; i++) await screen.getByRole('button', { name: 'Zoom in' }).click();
+		});
+		const out = () => inkAfter(() => screen.getByRole('button', { name: 'Zoom out' }).click());
+		expect([closest, all]).not.toContain(await out());
+		// It ends at the first and the last point.
+		for (let i = 0; i < 6; i++) await screen.getByRole('button', { name: 'Zoom out' }).click();
+		const widest = await out();
+		expect(await out()).toBe(widest);
+	});
+
+	it('every mark of the time axis is whole, the first and the last too', async () => {
+		await page.viewport(390, 844);
+		// A day starts at the first point and at the last, so both have a mark.
+		const from = Date.UTC(2025, 11, 22, 0, 37) / 1000;
+		const data = Array.from({ length: 73 }, (_, i) => ({ time: from + i * 3600, value: i % 7 }));
+		const texts = drawnTexts();
+		const screen = await renderInMain(ChartHarness, {
+			panes: [{ series: [{ type: 'line', name: 'Load', data }] }],
+			zone: 'UTC'
+		});
+		await ready();
+		await inkAfter(() => screen.getByRole('button', { name: 'Zoom in' }).click());
+		texts.length = 0;
+		await inkAfter(() => screen.getByRole('button', { name: 'Show all' }).click());
+		expect(texts.map((t) => t.text)).toEqual(expect.arrayContaining(['22 Dec', '25 Dec']));
+		expect(texts.filter((t) => t.cut)).toEqual([]);
 	});
 
 	it('Chart data holds every value the plot draws: a row per time, candles as four columns, a gap as a dash, a zero as zero', async () => {
@@ -175,12 +212,104 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		const rows = [...region.element().querySelectorAll('tr')];
 		expect(rows.map(cells)).toEqual([
 			['Time', 'Price open', 'Price high', 'Price low', 'Price close', 'Fast', 'Slow'],
-			['2024-10-04', '100.00', '102.00', '99.00', '100.50', '—', '0.00'],
-			['2024-10-05', '101.00', '103.00', '100.00', '101.50', '0.00', '0.50'],
-			['2024-10-06', '102.00', '104.00', '101.00', '102.50', '1.00', '1.00']
+			['4 Oct 2024', '100.00', '102.00', '99.00', '100.50', '—', '0.00'],
+			['5 Oct 2024', '101.00', '103.00', '100.00', '101.50', '0.00', '0.50'],
+			['6 Oct 2024', '102.00', '104.00', '101.00', '102.50', '1.00', '1.00']
 		]);
 		expect(rows[1].querySelector('th')?.getAttribute('scope')).toBe('row');
+		// A day is that day in every zone, so none is named.
+		expect(document.querySelector('[data-slot="chart-zone"]')).toBeNull();
 		await expectNoAxeViolations('component');
+	});
+
+	/** Every text the canvas is given from here on, its size in CSS px, and whether a side of the canvas cuts it. */
+	function drawnTexts(): { text: string; px: number; cut: boolean }[] {
+		const texts: { text: string; px: number; cut: boolean }[] = [];
+		const fill = CanvasRenderingContext2D.prototype.fillText;
+		vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText').mockImplementation(function (
+			this: CanvasRenderingContext2D,
+			...args: Parameters<typeof fill>
+		) {
+			const px = parseFloat(/([\d.]+)px/.exec(this.font)![1]);
+			const { a, d, e } = this.getTransform();
+			const width = this.measureText(args[0]).width;
+			const before = { center: width / 2, right: width, end: width, left: 0, start: 0 }[
+				this.textAlign
+			];
+			const left = (args[1] - before) * a + e;
+			const cut = left < -1 || left + width * a > this.canvas.width + 1;
+			texts.push({ text: args[0], px: (px * d) / devicePixelRatio, cut });
+			fill.apply(this, args);
+		});
+		onTestFinished(() => void vi.restoreAllMocks());
+		return texts;
+	}
+
+	it("times are in the reader's zone or the one it is given, which it names, in one form at the axis, the crosshair and the table", async () => {
+		await page.viewport(980, 900);
+		const from = Date.UTC(2025, 11, 22, 8, 37) / 1000;
+		const panes: ChartPane[] = [
+			{
+				series: [
+					{
+						type: 'line',
+						name: 'Load',
+						data: Array.from({ length: 48 }, (_, i) => ({ time: from + i * 3600, value: i % 7 }))
+					}
+				]
+			}
+		];
+		const texts = drawnTexts();
+		const screen = await renderInMain(ChartHarness, { panes, zone: 'America/Los_Angeles' });
+		await ready();
+		const image = screen.getByRole('img', { name: 'Price of ACME' });
+		await image.hover();
+		await inkAfter(() => {});
+		await screen.getByText('Chart data', { exact: true }).click();
+		const times = () =>
+			[...document.querySelectorAll('tbody th')].map((th) => th.textContent?.trim());
+		expect(times().slice(0, 2)).toEqual(['22 Dec 2025, 00:37', '22 Dec 2025, 01:37']);
+		expect(times()).toHaveLength(48);
+		await expect.element(screen.getByText('Times are in America/Los_Angeles')).toBeVisible();
+		const said = new Set(texts.map((t) => t.text));
+		// The crosshair's label is a row of the table; the axis has room for a clock time or a day alone.
+		expect([...said].filter((t) => times().includes(t))).not.toEqual([]);
+		const marks = [...said].filter((t) => /[A-Z:]/.test(t) && !times().includes(t));
+		expect(marks.length).toBeGreaterThan(2);
+		for (const mark of marks) expect(mark).toMatch(/^(\d\d:37|2[1-3] Dec)$/);
+
+		// Without a zone of its own it is the reader's, which needs no line.
+		await screen.rerender({ zone: undefined });
+		const reader = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		await vi.waitFor(() => expect(times()[0]).toBe(`22 Dec 2025, ${clock(from * 1000, reader)}`));
+		expect(document.querySelector('[data-slot="chart-zone"]')).toBeNull();
+	});
+
+	it('its labels are 11 px on the canvas; they and the plot grow with the size of text while it is open', async () => {
+		await page.viewport(360, 844);
+		const root = document.documentElement;
+		onTestFinished(() => void root.style.removeProperty('font-size'));
+		const texts = drawnTexts();
+		await renderInMain(ChartHarness, { panes: panes(), format: plain });
+		await ready();
+		await inkAfter(() => {});
+		expect(new Set(texts.map((t) => t.px))).toEqual(new Set([11]));
+		const drawn = () => plot().firstElementChild!.getBoundingClientRect().height;
+		expect(drawn()).toBe(380);
+		await inkAfter(() => {
+			root.style.fontSize = '200%';
+		});
+		texts.length = 0;
+		await inkAfter(() => page.getByRole('button', { name: 'Zoom in' }).click());
+		expect(new Set(texts.map((t) => t.px))).toEqual(new Set([22]));
+		expect(drawn()).toBe(760);
+		expect(root.scrollWidth).toBe(360);
+		// The zoom buttons, 96 px each now, stay in the card.
+		const edge = document.querySelector('[data-slot="chart"]')!.getBoundingClientRect().right;
+		for (const name of ['Zoom in', 'Zoom out', 'Show all']) {
+			const button = page.getByRole('button', { name, exact: true }).element();
+			expect(button.getBoundingClientRect().right, name).toBeLessThanOrEqual(edge);
+		}
 	});
 
 	it('reference lines are drawn and listed with the Chart data', async () => {

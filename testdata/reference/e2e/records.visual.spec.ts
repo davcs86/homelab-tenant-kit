@@ -30,7 +30,7 @@ test('records', async ({ page, capture }) => {
 	await records(page, 'fail-next');
 	await edit.getByLabel('Note').fill('Both stores, and the warehouse.');
 	await edit.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(edit.getByText("Couldn't save.")).toBeVisible();
+	await expect(edit.getByText('Couldn’t save.')).toBeVisible();
 	await expect(edit.getByLabel('Note')).toHaveValue('Both stores, and the warehouse.');
 	await capture('05-failed-save');
 });

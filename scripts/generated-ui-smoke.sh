@@ -73,7 +73,7 @@ role_set() {
   case "$MODE" in
     --without-member | --renamed-member)
       grep -q '^  member:' "$roles" || { echo "$MODE: $roles has no member role" >&2; exit 1; }
-      if [ "$MODE" = --without-member ]; then sed -i '/^  member:/d' "$roles"; else sed -i 's/^  member:/  viewer:/' "$roles"; fi
+      if [ "$MODE" = --without-member ]; then sed -i -e '/^  member:/,/^[^ ]\|^  [^ ]/{/^  member:/d;/^   /d}' "$roles"; else sed -i 's/^  member:/  viewer:/' "$roles"; fi
       ;;
     --renamed-admin)
       grep -q '^  admin:' "$roles" || { echo "$MODE: $roles has no admin role" >&2; exit 1; }
@@ -159,7 +159,10 @@ EOF
   # local account can be the member, the admin test's. A tenant's own role without it (one ui.e2e_role names, say)
   # outlives the member's removal, and then nothing skips.
   if [ "$MODE" = --without-member ] &&
-    ! sed -n '/^roles:/,/^[^ ]/p' "$roles" | grep -E '^  [a-z][a-z0-9_.-]*:' | grep -v 'tenantkit_users:manage' >/dev/null; then
+    [ -z "$(sed -n '/^roles:/,/^[^ ]/p' "$roles" | awk '
+      /^  [a-z][a-z0-9_.-]*:/ { if (role != "" && !manages) print role; role = $1; manages = 0 }
+      /tenantkit_users:manage/ { manages = 1 }
+      END { if (role != "" && !manages) print role }')" ]; then
     if grep -Eq '^identity: *\[.*\bsso\b' "$TENANT/tenantkit.yaml"; then
       expected="$(sort <<'EOF'
 sso.spec.ts › the provider signs a person in, with a session token the browser did not hold

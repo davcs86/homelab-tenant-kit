@@ -5,6 +5,7 @@ import BadgeToneHarness from './fixtures/BadgeToneHarness.svelte';
 import LoginOptionsHarness from './fixtures/LoginOptionsHarness.svelte';
 import MenuDrawerHarness from './fixtures/MenuDrawerHarness.svelte';
 import MenuHarness from './fixtures/MenuHarness.svelte';
+import MenuLongHarness from './fixtures/MenuLongHarness.svelte';
 import { render } from 'vitest-browser-svelte';
 import { kit } from './app/kit.svelte.js';
 import { closeAnyDrawer, renderInMain } from './render.js';
@@ -83,6 +84,67 @@ describe('Menu (v1.8, COMPONENTS §20)', () => {
 		await expect.element(choice).toHaveAttribute('aria-checked', 'true');
 		expect(choice.element().querySelector('svg')).not.toBeNull();
 		await expect.element(page.getByRole('menu')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+	});
+});
+
+describe('Menu on a small window and in a page (v1.9)', () => {
+	afterEach(async () => {
+		document.documentElement.style.removeProperty('font-size');
+		await page.viewport(414, 896);
+	});
+
+	it('at 360 px and 200 % text it stays in the window, and long words wrap in rows of 44 px or more', async () => {
+		await page.viewport(360, 780);
+		document.documentElement.style.fontSize = '200%';
+		for (const inSheet of [false, true]) {
+			const screen = await renderInMain(MenuLongHarness, { inSheet });
+			if (inSheet) await screen.getByRole('button', { name: 'Open the sheet' }).click();
+			const trigger = page.getByRole('button', { name: /^Actions for/ });
+			await trigger.click();
+			const menu = page.getByRole('menu', { name: /^Actions for/ });
+			await expect.element(menu).toBeVisible();
+			const rows = [...menu.element().querySelectorAll('[role^=menuitem]')];
+			// The row itself is on top, not cut off by what the menu opened in.
+			const onTop = (row: Element) => {
+				const { left, right, top } = row.getBoundingClientRect();
+				return row.contains(document.elementFromPoint((left + right) / 2, top + 22));
+			};
+			// Within its first frame the menu is off the window, then in its place under the sheet's overlay.
+			await vi.waitFor(() => expect(onTop(rows[0]!)).toBe(true));
+			const box = menu.element().getBoundingClientRect();
+			expect(box.left).toBeGreaterThanOrEqual(0);
+			expect(box.right).toBeLessThanOrEqual(360);
+			expect(box.top).toBeGreaterThanOrEqual(0);
+			expect(box.bottom).toBeLessThanOrEqual(780);
+			expect(menu.element().scrollWidth).toBe(menu.element().clientWidth);
+			for (const row of rows) {
+				expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+				expect(row.scrollWidth, row.textContent!).toBeLessThanOrEqual(row.clientWidth);
+				// The list scrolls to its last rows.
+				row.scrollIntoView({ block: 'nearest' });
+				expect(onTop(row), row.textContent!).toBe(true);
+			}
+			expect(document.documentElement.scrollWidth).toBe(360);
+			await userEvent.keyboard('{Escape}');
+			await expect.element(menu).not.toBeInTheDocument();
+			await screen.unmount();
+		}
+	});
+
+	it('an open menu keeps the name that the app gives it', async () => {
+		const screen = await renderInMain(MenuLongHarness, { name: 'Orders' });
+		await screen.getByRole('button', { name: /^Actions for/ }).click();
+		await expect.element(page.getByRole('menu', { name: 'Orders' })).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+	});
+
+	it('an open menu is in the main landmark of its page', async () => {
+		await page.viewport(1280, 800);
+		const screen = await render(MenuDrawerHarness);
+		await screen.getByRole('button', { name: 'Actions for users' }).click();
+		await expect.element(page.getByRole('menu')).toBeVisible();
+		await expectNoAxeViolations('page');
 		await userEvent.keyboard('{Escape}');
 	});
 });

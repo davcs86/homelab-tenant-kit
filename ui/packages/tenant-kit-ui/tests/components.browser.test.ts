@@ -7,6 +7,7 @@ import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
 import AlertHarness from './fixtures/AlertHarness.svelte';
 import AppShellHarness from './fixtures/AppShellHarness.svelte';
 import BadgesHarness from './fixtures/BadgesHarness.svelte';
+import ButtonLabelHarness from './fixtures/ButtonLabelHarness.svelte';
 import ButtonsHarness from './fixtures/ButtonsHarness.svelte';
 import CardHarness from './fixtures/CardHarness.svelte';
 import CheckboxHarness from './fixtures/CheckboxHarness.svelte';
@@ -87,6 +88,39 @@ afterEach(async () => {
 });
 
 describe('Button', () => {
+	it('a label wider than its place wraps in the button, and one that fits keeps its line', async () => {
+		await renderInMain(ButtonLabelHarness, {});
+		const root = document.documentElement;
+		const at = (id: string) => {
+			const place = page.getByTestId(id).element();
+			const button = place.querySelector<HTMLElement>('[data-slot="button"]')!;
+			const text = document.createRange();
+			text.selectNodeContents(button);
+			const lines = new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size;
+			return { place, button, lines, box: button.getBoundingClientRect() };
+		};
+		try {
+			await page.viewport(360, 800);
+			for (const id of ['column', 'form', 'link', 'row']) {
+				const { lines, box } = at(id);
+				expect(lines, id).toBe(1);
+				expect(box.height, id).toBe(48);
+			}
+			root.style.fontSize = '200%';
+			for (const id of ['column', 'form', 'link']) {
+				const { place, button, lines, box } = at(id);
+				expect(lines, id).toBeGreaterThan(1);
+				expect(box.right, id).toBeLessThanOrEqual(place.getBoundingClientRect().right);
+				expect(button.scrollWidth, id).toBeLessThanOrEqual(button.clientWidth);
+				expect(style(button).textAlign, id).toBe('center');
+			}
+			expect(document.scrollingElement!.scrollWidth).toBe(360);
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('renders each variant from tokens, clicks, and disables', async () => {
 		const onclick = vi.fn();
 		const screen = await renderInMain(ButtonsHarness, { onclick });

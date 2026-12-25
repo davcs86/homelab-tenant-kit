@@ -7,7 +7,7 @@ import { viewport, WIDTHS } from './views';
 // The sample's offline path (spec 2026-12-15 §11): an item added on /items/new is saved on the device, waits, and
 // reaches the server's list exactly once.
 
-const SAVED = "Saved on this phone. It will be sent when you're back online.";
+const SAVED = 'Saved on this phone. It will be sent when you’re back online.';
 
 const newTitle = () => `Item ${randomBytes(4).toString('hex')}`;
 
@@ -557,7 +557,7 @@ for (const [sentence, stop] of Object.entries(stops)) {
 		await page.getByLabel('Title').fill(title);
 		await page.getByRole('button', { name: 'Add item' }).click();
 		await expect(page.getByText(sentence)).toBeVisible();
-		await expect(page.getByRole('alert').filter({ hasText: "Couldn't save." })).toBeVisible();
+		await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t save.' })).toBeVisible();
 		await expect(page.getByLabel('Title')).toHaveValue(title);
 		for (const other of [...Object.keys(stops), 'Someone else is signed in on this device.'])
 			await expect(page.getByText(other)).toHaveCount(other === sentence ? 1 : 0);
@@ -670,13 +670,36 @@ test('the status opens the sync sheet over the page, which keeps its place and w
 test('a change the API refuses is not accepted, and Discard removes it', async ({ page }) => {
 	await addRefused(page);
 	await status(page, '1 not accepted').click();
-	await expect(page.getByText(/^This couldn't be saved to your account: /)).toHaveText(
-		/^This couldn't be saved to your account: .*title.*\. It's kept here until you discard it\.$/,
+	await expect(page.getByText(/^This couldn’t be saved to your account: /)).toHaveText(
+		/^This couldn’t be saved to your account: .*title.*\. It’s kept here until you discard it\.$/,
 		{ useInnerText: true }
 	);
 	await page.getByRole('button', { name: 'Discard' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
 	await expect(page.getByText('Nothing is waiting to be sent.')).toBeVisible();
+});
+
+test('a refusal the app has a sentence for is said in it', async ({ page, context }) => {
+	// The API refuses an id it has, which the page never sends twice: the route's answer stands in for it.
+	await context.route('**/offline/outbox', async (route) => {
+		const { entries } = route.request().postDataJSON() as { entries: { id: string }[] };
+		await route.fulfill({
+			json: {
+				results: entries.map(({ id }) => ({
+					id,
+					result: 'refused',
+					refusal: { name: 'item_exists', field: 'id' }
+				}))
+			}
+		});
+	});
+	await addItem(page, context, newTitle(), false);
+	await status(page, '1 not accepted').click();
+	await expect(
+		page.getByText(
+			'This couldn’t be saved to your account: This item is already in your list. It’s kept here until you discard it.'
+		)
+	).toBeVisible();
 });
 
 test('a change whose upload keeps failing on the server is stuck after five attempts, and Try again sends it', async ({
@@ -705,7 +728,7 @@ test('a change whose upload keeps failing on the server is stuck after five atte
 	await status(page, '1 not accepted').click();
 	await expect(
 		page.getByText(
-			"Something went wrong on our side and this hasn't been sent. Try again, or discard it."
+			'Something went wrong on our side and this hasn’t been sent. Try again, or discard it.'
 		)
 	).toBeVisible();
 	await context.unrouteAll();
@@ -747,5 +770,5 @@ test('signing out with a refused change asks first, and the change is still here
 	await signIn(page, person);
 	await expect(status(page, '1 not accepted')).toBeVisible();
 	await page.goto('/offline/sync');
-	await expect(page.getByText(/^This couldn't be saved to your account: /)).toBeVisible();
+	await expect(page.getByText(/^This couldn’t be saved to your account: /)).toBeVisible();
 });

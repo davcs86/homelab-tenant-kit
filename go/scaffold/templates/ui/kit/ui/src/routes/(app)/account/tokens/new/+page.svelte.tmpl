@@ -25,7 +25,7 @@
 		stillAt,
 		toast
 	} from '@hom3lab/tenant-kit-ui';
-	import { appName } from '../../../../../lib/app.js';
+	import { productName } from '../../../../../lib/app.js';
 
 	// Create token: in a sheet over Access tokens with JavaScript, this page without it. The created token is shown
 	// here once, with a copy action, and held in this component only: never stored.
@@ -103,7 +103,7 @@
 	}
 </script>
 
-<FormFrame documentTitle="Create token · {appName}" {answer}>
+<FormFrame documentTitle="Create token · {productName}" {answer}>
 	{#snippet chrome()}
 		<PageHeader title="Create token" back={{ href: '/account/tokens', label: 'Access tokens' }} />
 	{/snippet}

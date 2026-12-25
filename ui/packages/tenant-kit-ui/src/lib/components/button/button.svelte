@@ -8,7 +8,7 @@
 	// narrower at the same 48 px height. A busy button keeps its label, with `aria-busy` and `disabled`; where a second tap
 	// is guarded (`once`) it is `aria-disabled`, so the focus stays on it.
 	export const buttonVariants = tv({
-		base: "inline-flex shrink-0 items-center justify-center gap-2 rounded-(--radius-control) border border-transparent px-4 py-1.5 text-(length:--font-size-control) font-(--control-weight) whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-busy:aria-disabled:pointer-events-auto [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+		base: "inline-flex max-w-full shrink-0 items-center justify-center gap-2 rounded-(--radius-control) border border-transparent px-4 py-1.5 text-(length:--font-size-control) font-(--control-weight) text-center wrap-break-word select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-busy:aria-disabled:pointer-events-auto [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 		variants: {
 			variant: {
 				default: 'bg-primary text-primary-foreground hover:bg-primary/90',

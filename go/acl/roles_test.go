@@ -3,6 +3,7 @@ package acl_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -31,6 +32,10 @@ func TestLoadRolesRefusesBadFiles(t *testing.T) {
 		"not yaml":           "roles: [\n",
 		"bad retired name":   "roles: {a: [x:read]}\nretired_roles: [\"B C\"]\n",
 		"unknown type key":   "roles: {a: [x:read]}\nresource_types: {kid: {hide: true}}\n",
+		"unknown role key":   "roles: {a: {permissions: [x:read], says: Reads}}\n",
+		"described bad perm": "roles: {a: {description: Reads, permissions: [read]}}\n",
+		"two-line words":     "roles: {a: {description: \"Reads\\nand writes\", permissions: [x:read]}}\n",
+		"words without text": "roles: {a: {description: \" \", permissions: [x:read]}}\n",
 	} {
 		if _, err := load(yaml); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -50,6 +55,34 @@ func TestLoadRolesReadsAllSections(t *testing.T) {
 	for _, want := range []string{"'reader'", "'editor'", "'report:write'"} {
 		if !strings.Contains(m, want) {
 			t.Errorf("migration lacks %s:\n%s", want, m)
+		}
+	}
+}
+
+// A role is its permissions, or a mapping that also says what the role allows; both forms stand in one file, and the
+// words change neither the permissions nor the migration.
+func TestARoleMaySayWhatItAllows(t *testing.T) {
+	plain := kittest.Roles(t, "roles:\n  editor: [report:read, report:write]\n  reader: [report:read]\n")
+	rs := kittest.Roles(t, `roles:
+  editor:
+    description: Reads and writes reports
+    permissions: [report:read, report:write]
+  reader: [report:read]
+`)
+	if got := rs.Description("editor"); got != "Reads and writes reports" {
+		t.Errorf("editor's description %q", got)
+	}
+	for _, name := range []string{"reader", "unknown"} {
+		if got := rs.Description(name); got != "" {
+			t.Errorf("%s's description %q, want none", name, got)
+		}
+	}
+	if got, want := rs.Roles(), plain.Roles(); !maps.EqualFunc(got, want, slices.Equal[[]string]) {
+		t.Errorf("roles %v, want %v", got, want)
+	}
+	for _, driver := range []string{"sqlite", "postgres"} {
+		if rs.Migration(driver) != plain.Migration(driver) {
+			t.Errorf("%s: a description changes the migration", driver)
 		}
 	}
 }

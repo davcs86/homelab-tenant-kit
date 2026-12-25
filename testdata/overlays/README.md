@@ -27,10 +27,15 @@ exercise what the kit lets a tenant replace, which the kit's own defaults cannot
   test makes its first person with `admin`, the first role listed.
 - `api-ui-local-offline/`: `NavEntry`'s `permission` (UX audit, KIT-25). Its `ui/src/lib/nav.ts` adds two entries to
   the offline sample's, whose Home has an icon of the kit's (KIT-05): `Stock`, for a person who holds `item:read`, and `Vault`, whose permission no role has.
+  `Items` and `Add item` stand in a group and `Vault` in one of its own (kit v1.8.0), so the kit's `shell.spec.ts` reads a
+  navigation with groups, and the name of a group nobody has an entry of is not drawn.
   `ui/e2e/nav-permission.spec.ts` checks which of them a person with a role and one without see, in the layout of
   `(app)` and in that of `(offline)`, and that the entries of `nav.ts` stand before the kit's. It also checks the two error pages a new tenant gets (KIT-03), which are the
   tenant's own, so the kit's specs do not read them: `ui/e2e/error-page.spec.ts` for `+error.svelte`, and
-  `ui/e2e/errors/api-down.spec.ts` for `error.html`, in the project that runs with the API stopped.
+  `ui/e2e/errors/api-down.spec.ts` for `error.html`, in the project that runs with the API stopped. Their titles, and the
+  first link of the navigation, read the configuration's `ui.product_name` (kit v1.9.0). Its `collections.ts` exports
+  `unsent` (kit v1.9.0), which the generated sample has no use for: `/drafts` writes a row that no outbox entry stands
+  for, and `ui/e2e/unsent.spec.ts` reads the status, the sync sheet and the question before signing out.
 - `api-ui-local-sso-v13/`: kit v1.4.2's account-section API (owner decision 2026-12-16). Its `ui/src/lib/slots/account.ts`
   takes `AccountSection` from the kit's `lib/account-sections.ts`: `nickname` has an action of its own, with a refusal,
   and `with-role` is shown only to a person holding a role, in the left column (`column: 'main'`, UX audit KIT-06).

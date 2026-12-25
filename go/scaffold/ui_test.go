@@ -563,6 +563,15 @@ func TestUITsconfigLeavesTheServiceWorkerOut(t *testing.T) {
 	}
 }
 
+// SvelteKit keeps the data of a link that was only touched or hovered with no time limit, so a page opened hours later
+// would show it: only a link's code is fetched early. "off" is no value of SvelteKit 3's.
+func TestUILinksNeverFetchDataEarly(t *testing.T) {
+	const want = `<body data-sveltekit-preload-code="hover" data-sveltekit-preload-data="false">`
+	if html := string(rendered(t, uiConfig)["ui/src/app.html"]); !strings.Contains(html, want) {
+		t.Errorf("ui/src/app.html lacks %s:\n%s", want, html)
+	}
+}
+
 // TestSignInReturnsToTheAskedPage (kit v1.4.2, Phase 6 Task B9): an anonymous GET of a page that needs a session
 // goes to /login with the page as next, and each way of signing in returns there only through the server's
 // safeReturnTo (a path of this app outside /auth/, else /): the password action, the page's own post with JavaScript,

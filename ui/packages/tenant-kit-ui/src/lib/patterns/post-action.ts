@@ -17,6 +17,15 @@ export function withPerson(address: string): string {
 	return parts.length > 0 ? `${path}?${parts.join('&')}` : path;
 }
 
+/** What a page's own code or an Undo posts, by field name; a list is sent as a value for each of its entries. */
+export type PostData = Record<string, string | string[]>;
+
+/** `data` as a form sends it: a name and a value for each entry. */
+export const fieldsOf = (data: PostData): [name: string, value: string][] =>
+	Object.entries(data).flatMap(([name, value]) =>
+		[value].flat().map((v): [string, string] => [name, v])
+	);
+
 /**
  * Posts `data` to a form action from a page's own code, and returns its result as `use:enhance` would, for
  * `saveFailure`. As with `once`, nothing is done when somebody else has signed in since the page was rendered.
@@ -24,9 +33,9 @@ export function withPerson(address: string): string {
 export async function postAction<
 	Success extends Record<string, unknown> | undefined = Record<string, unknown>,
 	Failure extends Record<string, unknown> | undefined = Record<string, unknown>
->(action: string, data: Record<string, string> = {}): Promise<ActionResult<Success, Failure>> {
+>(action: string, data: PostData = {}): Promise<ActionResult<Success, Failure>> {
 	const body = new FormData();
-	for (const [name, value] of Object.entries(data)) body.set(name, value);
+	for (const [name, value] of fieldsOf(data)) body.append(name, value);
 	let status = 500;
 	try {
 		const res = await fetch(withPerson(action), {

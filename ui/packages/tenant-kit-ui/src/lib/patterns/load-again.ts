@@ -9,6 +9,8 @@ const ASK_AGAIN_MS = 5000;
 const ASK_AGAIN_MAX_MS = 300_000;
 /** How long until a page that has just loaded loads once more: twice as long each time too, as its own code may ask. */
 const NEXT_ROUND_MS = 500;
+/** How long a caller waits for its load at most: a list that hangs gives the button back all the same. */
+const SHOWN_WITHIN_MS = 5000;
 
 /** Whether a load may start: `never` once nobody is signed in. */
 type Answer = 'now' | 'later' | 'never';
@@ -21,19 +23,28 @@ let waiting: Rounds | undefined;
 
 /**
  * Loads the page's data again after a change, so the list shows what is stored: also after a save without an answer.
- * It is not awaited. It asks for the data first and starts once they come, because a load that fails would put an error
- * page in the page's place; until then it asks again, ever more seldom and only while the page is seen, and an ended
- * session ends it. It waits for an open FormSheet, does nothing on a page in FormFrame, whose typed values it would
- * replace, and is dropped when the person goes to another page.
+ * It asks for the data first and starts once they come, because a load that fails would put an error page in the
+ * page's place; until then it asks again, ever more seldom and only while the page is seen, and an ended session ends
+ * it. It waits for an open FormSheet, does nothing on a page in FormFrame, whose typed values it would replace, and is
+ * dropped when the person goes to another page.
+ *
+ * A button whose second tap would store another entry awaits it in its submit function, inside `once`, and is busy
+ * until then: the promise resolves once the page shows the data, or after 5 s, while the load goes on. It resolves at
+ * once where nothing loads that the button could wait for, as under an open FormSheet.
  *
  * `load` is for a sheet or a form page with a list of its own, in place of the page's data: it starts once
  * GET /api/session answers, does not wait for the sheet, keeps what is typed itself, and is dropped when that sheet
  * closes; the page under it loads then.
  */
-export function loadAgain(load?: () => unknown): void {
-	if (load) void loadOwn(load);
-	else if (!pageIsForm()) void loadPage();
+export async function loadAgain(load?: () => unknown): Promise<void> {
+	if (load) return soon(loadOwn(load));
+	if (pageIsForm()) return;
+	const shown = loadPage();
+	if (!sheetOpen()) await soon(shown);
 }
+
+const soon = (shown: Promise<void>) =>
+	Promise.race([shown, new Promise<void>((resolve) => setTimeout(resolve, SHOWN_WITHIN_MS))]);
 
 function focusTitle(): void {
 	const title = document.querySelector('h1');

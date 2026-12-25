@@ -201,13 +201,7 @@
 					asking = true;
 				}}
 			>
-				<Button
-					type="submit"
-					variant="outline"
-					class="max-w-full text-center whitespace-normal"
-					aria-disabled={busy}
-					aria-haspopup="dialog"
-				>
+				<Button type="submit" variant="outline" aria-disabled={busy} aria-haspopup="dialog">
 					Sign out all other devices
 				</Button>
 			</form>
