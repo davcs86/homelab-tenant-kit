@@ -60,6 +60,7 @@
 	const model = $derived(navModel(entries ?? [], page.url.pathname));
 	const inMore = $derived(model.more.some((item) => item.current));
 	const grouped = $derived(hasNavGroups(model.side));
+	const sideRuns = $derived(navGroups(model.side));
 	const uid = $props.id();
 	let moreOpen = $state(false);
 	let themeOpen = $state(false);
@@ -115,7 +116,7 @@
 	Skip to content
 </a>
 {#if entries}
-	{#snippet sideEntry(item: NavItem)}
+	{#snippet sideEntry(item: NavItem, apart = false)}
 		{#snippet content()}
 			<NavMark
 				icon={item.kind === 'link' ? item.icon : ACTION_ICON[item.kind]}
@@ -127,7 +128,7 @@
 				data-entry
 				href={item.href}
 				aria-current={item.current ? 'page' : undefined}
-				class={SIDE_ENTRY}
+				class={cn(SIDE_ENTRY, apart && 'mt-2.5')}
 			>
 				{@render content()}
 			</a>
@@ -172,7 +173,7 @@
 					{appName}
 				</a>
 				{#if grouped}
-					{#each navGroups(model.side) as run, i (i)}
+					{#each sideRuns as run, i (i)}
 						{#if run.actions}<hr class="my-1.5 border-border" />{/if}
 						{#if run.label}
 							<div
@@ -186,8 +187,9 @@
 								{/each}
 							</div>
 						{:else}
-							{#each run.items as item (navKey(item))}
-								{@render sideEntry(item)}
+							{#each run.items as item, j (navKey(item))}
+								<!-- As far from the group before it as a group's name is. -->
+								{@render sideEntry(item, j === 0 && !!sideRuns[i - 1]?.label)}
 							{/each}
 						{/if}
 					{/each}

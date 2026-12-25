@@ -335,6 +335,66 @@ describe('navigation groups (v1.8)', () => {
 		expect(nav.element().querySelectorAll('hr')).toHaveLength(1);
 	});
 
+	/** The space over each name of a group and each row, by its text; the first has none. */
+	function spaces(box: Element): Record<string, number> {
+		const parts = [...box.querySelectorAll('[data-nav-group], [data-entry], li :is(a, button)')];
+		return Object.fromEntries(
+			parts.slice(1).map((el, i) => {
+				const top = el.getBoundingClientRect().top;
+				const pad = el.matches('[data-nav-group]') ? parseFloat(style(el).paddingTop) : 0;
+				const label = (el.querySelector('[data-label]') ?? el).textContent!.trim();
+				return [label, Math.round(top + pad - parts[i].getBoundingClientRect().bottom)];
+			})
+		);
+	}
+
+	it("an entry with no group stands as far from the group before it as a group's name; without a group nothing moves", async () => {
+		const HOME: NavEntry = { href: '/', label: 'Home', primary: true };
+		const [items, orders, ledger] = ['Items', 'Orders', 'Ledger'].map((label, i) => ({
+			href: `/${label.toLowerCase()}`,
+			label,
+			group: i < 2 ? 'Stores' : 'Book'
+		}));
+		const side = async (entries: NavEntry[]) => {
+			await page.viewport(1280, 800);
+			const screen = await render(ShellGroupsHarness, { entries });
+			const nav = screen.getByRole('navigation', { name: 'Primary' });
+			await expect.element(nav).toBeVisible();
+			const found = spaces(nav.element());
+			await screen.unmount();
+			return found;
+		};
+		const more = async (entries: NavEntry[]) => {
+			await page.viewport(390, 844);
+			const screen = await render(ShellGroupsHarness, { entries });
+			await screen.getByRole('button', { name: 'More' }).click();
+			const sheet = page.getByRole('dialog', { name: 'More' });
+			await expect.element(sheet).toBeVisible();
+			const found = spaces(sheet.element().querySelector('div:has(> ul)')!);
+			await userEvent.keyboard('{Escape}');
+			await expect.element(sheet).not.toBeInTheDocument();
+			await screen.unmount();
+			return found;
+		};
+		const grouped = [HOME, items, orders, ledger, ...KIT];
+		const rows = { Orders: 4, Book: 14, Account: 14, 'Access tokens': 4, Users: 4, Roles: 4 };
+		expect(await side(grouped)).toMatchObject({ Stores: 14, ...rows, 'Change theme': 21 });
+		expect(await more(grouped)).toMatchObject({ ...rows, 'Change theme': 4, 'Sign out': 4 });
+		// The shell's own two may be what follows the group.
+		expect(await more([HOME, ledger])).toMatchObject({ 'Change theme': 14, 'Sign out': 4 });
+
+		const plain = [HOME, ...KIT];
+		expect(await side(plain)).toEqual({
+			Account: 21,
+			'Access tokens': 4,
+			Users: 4,
+			Roles: 4,
+			'Change theme': 4,
+			'Sign out': 4
+		});
+		expect(new Set(Object.values(await more(plain)))).toEqual(new Set([4]));
+	});
+
 	for (const [width, height] of [
 		[980, 780],
 		[1280, 800]

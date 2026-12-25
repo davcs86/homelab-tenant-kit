@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { dropSecondTap } from '../alert-dialog/double-tap.js';
 	import * as Sheet from '../sheet/index.js';
+	import { cn } from '../../utils.js';
 	import { hasNavGroups, navGroups, navKey, type NavGroup, type NavItem } from './nav.js';
 	import { ACTION_ICON } from './icons.js';
 	import NavMark from './NavMark.svelte';
@@ -61,7 +62,10 @@
 				{/if}
 				<ul
 					aria-labelledby={run.label ? `${uid}-group-${i}` : undefined}
-					class="grid grid-cols-[minmax(0,1fr)] gap-1"
+					class={cn(
+						'grid grid-cols-[minmax(0,1fr)] gap-1',
+						!run.label && runs[i - 1]?.label && 'pt-2.5'
+					)}
 				>
 					{#each run.items as item (navKey(item))}
 						<li>

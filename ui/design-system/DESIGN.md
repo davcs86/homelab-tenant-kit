@@ -191,14 +191,15 @@ _(owner decision, 2026-12-24: "Take fluid design to kit as well", with cards use
   who may read users), then Change theme, then **Sign out** (last): what is used daily stands first _(UX audit, 2026-12-23)_.
   Every entry has an icon, or a dot in its place, so the column has no hole _(UX audit, 2026-12-23)_. An entry only some roles may use is left out for
   the others.
-- **Groups.** _(owner decision, 2026-12-24: "Add groups to the kit shell".)_ An app with more entries than a side
-  nav reads at a glance names groups (`NavEntry`'s `group`). Entries that follow one another with the same group
-  stand under its name, a 12.5/600 `--muted-foreground` line, named once; an entry with no group stands alone, without
-  one. With a group on any entry the side nav keeps the entries' own order: the primary entries are not lifted above
-  the hairline, which then stands only over Change theme and Sign out. The phone is unchanged but for the names: its
-  tabs are still the first three `primary` entries, and More lists the rest under the names of their groups. A group
-  is a name over entries, never a control: it does not fold, and it is not a link. `navGroups` gives the runs both
-  views draw, so they cannot drift. An app with no group is drawn as before.
+- **Groups.** _(owner decision, 2026-12-24: "Add groups to the kit shell".)_ An app with more entries than a side nav
+  reads at a glance names groups (`NavEntry`'s `group`). Entries that follow one another with the same group stand under
+  its name, a 12.5/600 `--muted-foreground` line, named once; an entry with no group stands alone, without one, and
+  after a group as far from it as a name would, 14 px, in the side nav and in More _(kit 1.9.0)_. With a group on any
+  entry the side nav keeps the entries' own order: the primary entries are not lifted above the hairline, which then
+  stands only over Change theme and Sign out. The phone is unchanged but for the names: its tabs are still the first
+  three `primary` entries, and More lists the rest under the names of their groups. A group is a name over entries,
+  never a control: it does not fold, and it is not a link. `navGroups` gives the runs both views draw, so they cannot
+  drift. An app with no group is drawn as before.
 - **Module on/off.** An entry for a module that is switched off for the subject is hidden only where the owner decided
   so. A page reached directly for a switched-off module MUST show its off state (section 8.5), never an empty list.
 - **Current page.** In the side nav and in More the current entry has the look of a chosen row: `--accent` fill and
