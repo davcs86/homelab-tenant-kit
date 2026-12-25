@@ -36,7 +36,7 @@
 	data-slot="fieldset"
 	aria-describedby={[describedby, hint && hintId, error && errorId].filter(Boolean).join(' ') ||
 		undefined}
-	class={cn('grid w-full min-w-0', className)}
+	class={cn('grid w-full min-w-0 grid-cols-1', className)}
 	{...restProps}
 >
 	<legend

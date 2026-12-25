@@ -78,7 +78,8 @@ content snippet the `FieldControl` attributes (`id`, `aria-describedby`, `aria-i
 
 `Fieldset` _(UX audit, 2026-12-23)_ is `Field` for a group of controls: a `legend` in the look of a `Label`, the controls as its content,
 then `hint` and `error`, tied to the group with `aria-describedby`. A fieldset takes no focus, so a form's summary
-links the first control of a refused group.
+links the first control of a refused group. Its one column is as wide as its place, not as its content: at 200 % text a
+date field stays in its card _(kit 1.10.0)_.
 
 `FormErrorSummary` stands above the fields of a refused form and takes `errors` (`FormError[]`: `field`, the id of the
 control, and `message`): an alert in the look of an error (§8), "Check the fields with a message.", each error a link

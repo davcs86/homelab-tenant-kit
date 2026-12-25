@@ -19,6 +19,7 @@ import DisabledHarness from './fixtures/DisabledHarness.svelte';
 import EmptyStateHarness from './fixtures/EmptyStateHarness.svelte';
 import FieldHarness from './fixtures/FieldHarness.svelte';
 import LabelHarness from './fixtures/LabelHarness.svelte';
+import FieldsetWidthHarness from './fixtures/FieldsetWidthHarness.svelte';
 import PageHeaderHarness from './fixtures/PageHeaderHarness.svelte';
 import ProgressHarness from './fixtures/ProgressHarness.svelte';
 import RadioGroupHarness from './fixtures/RadioGroupHarness.svelte';
@@ -719,6 +720,35 @@ describe('Checkbox', () => {
 		await screen.getByText('Email me').click();
 		const form = screen.getByRole('form', { name: 'Notify' }).element() as HTMLFormElement;
 		expect(new FormData(form).getAll('notify')).toEqual(['email']);
+	});
+});
+
+describe('Fieldset', () => {
+	it('keeps its controls and its legend inside the card, at 200 % text too', async () => {
+		await renderInMain(FieldsetWidthHarness, {});
+		const root = document.documentElement;
+		const card = document.querySelector('[data-slot="card-content"]')!;
+		const padding = () => parseFloat(style(card).paddingRight);
+		try {
+			for (const [width, text] of [
+				[320, ''],
+				[360, '200%'],
+				[320, '200%']
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				const edge = card.getBoundingClientRect().right - padding();
+				for (const el of card.querySelectorAll('fieldset, legend, input[type="date"], label'))
+					expect(
+						el.getBoundingClientRect().right,
+						`${el.tagName} ${el.textContent!.trim()} at ${width} px ${text}`
+					).toBeLessThanOrEqual(edge + 0.5);
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
 	});
 });
 
