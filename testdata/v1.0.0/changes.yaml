@@ -343,3 +343,9 @@
 - path: ui/src/app.html
   change: modified
   reason: "Kit v1.9.0: a new app fetches only the code of a link early, not its data, which SvelteKit keeps with no time limit (tenant-owned, so upgrade leaves a tenant's file alone; TestUILinksNeverFetchDataEarly)"
+- path: ui/src/routes/favicon.ico/+server.ts
+  change: added
+  reason: "Kit v1.11.0: /favicon.ico has an answer for anybody, the app's own icon or 204, where it was a 404 or the sign-in page (health.spec.ts)"
+- path: ui/e2e/health.spec.ts
+  change: modified
+  reason: "Kit v1.11.0: /favicon.ico is no error and no page (the spec itself)"

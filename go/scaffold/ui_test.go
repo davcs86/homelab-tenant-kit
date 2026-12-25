@@ -24,7 +24,7 @@ var uiPaths = []string{
 	"ui/Dockerfile", "ui/vite.config.ts", "ui/tsconfig.json", "ui/src/hooks.server.ts", "ui/src/env.ts",
 	"ui/src/lib/server/api.ts", "ui/src/routes/login/+page.svelte", "ui/src/routes/logout/+server.ts",
 	"ui/src/routes/(app)/account/+page.svelte", "ui/src/routes/healthz/+server.ts",
-	"ui/src/routes/healthz/api/+server.ts", "ui/src/routes/api/session/+server.ts", "ui/playwright.config.ts", "ui/playwright.visual.config.ts",
+	"ui/src/routes/healthz/api/+server.ts", "ui/src/routes/favicon.ico/+server.ts", "ui/src/routes/api/session/+server.ts", "ui/playwright.config.ts", "ui/playwright.visual.config.ts",
 	"ui/e2e/auth.spec.ts", "ui/e2e/theme.spec.ts", "ui/e2e/nojs.spec.ts", "ui/e2e/report-skips.ts",
 	"ui/e2e/a11y.spec.ts", "ui/e2e/views.ts", "ui/e2e/palette.spec.ts", "ui/e2e/targets.spec.ts", "ui/e2e/shell.spec.ts",
 	"ui/e2e/visual/pages.visual.spec.ts", "ui/package.json", "ui/src/app.html", "ui/src/routes/(app)/+page.svelte",
