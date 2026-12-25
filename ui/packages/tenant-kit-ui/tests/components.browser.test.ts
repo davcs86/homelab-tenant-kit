@@ -665,8 +665,10 @@ describe('Checkbox', () => {
 				root.style.fontSize = text;
 				for (const id of ['label', 'description'])
 					expect(at(id), `${id} at ${width} px ${text}`).toMatchObject({ beside, lines: 1 });
-				// Only a word wider than the whole row breaks.
-				expect(at('too long').lines > 1).toBe(text !== '');
+				// Only a word wider than the whole row breaks, and the row keeps the width of its place.
+				const { row, lines } = at('too long');
+				expect(lines > 1).toBe(text !== '');
+				expect(row.clientWidth).toBe(at('label').row.clientWidth);
 				expect(document.scrollingElement!.scrollWidth).toBe(width);
 				// A box under the words of the row before it stays apart from them.
 				const next = at('description').row.firstElementChild!.getBoundingClientRect().top;

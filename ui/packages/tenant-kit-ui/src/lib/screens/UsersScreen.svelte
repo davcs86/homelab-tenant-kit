@@ -608,7 +608,7 @@
 				<Sheet.Description>Each change is saved when you make it.</Sheet.Description>
 			</Sheet.Header>
 			{@render errorAlert([assignError, revokeError, lockedOut ? LOCKED_OUT : undefined])}
-			<fieldset class="flex flex-col">
+			<fieldset class="flex min-w-0 flex-col">
 				<legend class="sr-only">Roles</legend>
 				{#each choices as { name: role, description } (role)}
 					<Checkbox

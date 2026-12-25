@@ -516,6 +516,31 @@ describe('UsersScreen', () => {
 			.toHaveAccessibleDescription('Manages people');
 	});
 
+	it('a long role stays in its sheet at 200 % text on a phone', async () => {
+		const long = [{ name: 'notification_administrator' }];
+		await page.viewport(360, 800);
+		document.documentElement.style.fontSize = '200%';
+		try {
+			const screen = await renderOpen({ users, roles: long, ...callbacks() });
+			for (const [opens, name] of [
+				['Edit roles for test-viewer', 'Roles for test-viewer'],
+				['Add user', 'Add user']
+			]) {
+				await screen.getByRole('button', { name: opens }).click();
+				const sheet = screen.getByRole('dialog', { name });
+				const role = sheet.getByRole('checkbox', { name: 'notification_administrator' });
+				const row = role.element().closest('label')!.getBoundingClientRect();
+				expect(row.width).toBeLessThan(sheet.element().getBoundingClientRect().width);
+				expect(sheet.element().scrollWidth).toBe(sheet.element().clientWidth);
+				await userEvent.keyboard('{Escape}');
+				await expect.element(sheet).not.toBeInTheDocument();
+			}
+		} finally {
+			document.documentElement.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('with no users, an empty state holds the one Add user (KIT-18)', async () => {
 		const screen = await renderOpen({ users: [], roles, ...callbacks() });
 		await expect.element(screen.getByText('No users yet')).toBeVisible();

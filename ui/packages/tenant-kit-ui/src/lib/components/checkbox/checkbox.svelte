@@ -59,7 +59,7 @@
 	<!-- The words take the rest of the row, and go under the box where their longest word does not fit beside it. -->
 	<label
 		data-slot="checkbox-row"
-		class="flex min-h-(--target-min) flex-wrap items-center gap-x-3 py-2 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:opacity-50"
+		class="flex min-h-(--target-min) min-w-0 flex-wrap items-center gap-x-3 py-2 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:opacity-50"
 	>
 		{@render box()}
 		{#if description}
