@@ -7,6 +7,7 @@
 	import { buttonVariants } from '../button/index.js';
 	import { PAGE_BLOCK } from '../page/block.js';
 	import { Toaster } from '../toaster/index.js';
+	import { toastOffset } from '../toaster/toast.js';
 	import DrawerHost from '../../patterns/DrawerHost.svelte';
 	import ThemeSheet from '../../patterns/ThemeSheet.svelte';
 	import type { DrawerRoutes } from '../../patterns/drawer.js';
@@ -64,6 +65,9 @@
 	const uid = $props.id();
 	let moreOpen = $state(false);
 	let themeOpen = $state(false);
+	let tabBar = $state(0);
+	// 0 from 768 px, where the bar is hidden.
+	const offset = $derived(toastOffset(bare ? 0 : tabBar));
 	let chosen = $state<Theme | null>(null);
 	// Light, Dark or Auto.
 	const themeNote = $derived.by(() => {
@@ -260,6 +264,7 @@
 
 		{#if !bare}
 			<nav
+				bind:offsetHeight={tabBar}
 				aria-label="Primary"
 				class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-[minmax(min-content,1fr)] grid-flow-col border-t bg-card px-1.5 pt-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden"
 			>
@@ -295,7 +300,7 @@
 	/>
 	<ThemeSheet bind:open={themeOpen} />
 	{#if drawer}<DrawerHost routes={drawer} />{/if}
-	<Toaster class={cn('toaster group', !bare && TOAST_COLUMN)} />
+	<Toaster {offset} mobileOffset={offset} class={cn('toaster group', !bare && TOAST_COLUMN)} />
 {:else}
 	<div data-slot="app-shell" class="flex min-h-screen flex-col bg-background text-foreground">
 		<header class="flex flex-wrap items-center gap-2 border-b px-4 py-2">

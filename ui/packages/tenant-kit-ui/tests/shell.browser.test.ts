@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { SvelteURL } from 'svelte/reactivity';
+import { toast as sonner } from 'svelte-sonner';
 import { navGroups, navIcons, navModel, toast, type NavEntry } from '../src/lib/index.js';
 import type { OutboxStatus } from '../src/lib/offline/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
@@ -1062,6 +1063,91 @@ describe('Toaster', () => {
 		toast.failure('It did not work.');
 		const failed = page.getByRole('listitem').filter({ hasText: 'It did not work.' });
 		await vi.waitFor(() => expect(failed.element().getBoundingClientRect().height).toBe(48));
+	});
+
+	describe('at 200 % text on a phone', () => {
+		const LONG = 'The configuration of the second device was restored to what it was yesterday';
+		const undo = { action: { label: 'Undo', onClick: () => {} } };
+		const close = { cancel: { label: 'Close', onClick: () => {} } };
+		const box = (el: Element) => el.getBoundingClientRect();
+		/** The words that do not stand on one line. */
+		function brokenWords(el: Element): string[] {
+			const broken: string[] = [];
+			const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+			while (texts.nextNode()) {
+				const text = texts.currentNode as Text;
+				for (const { 0: word, index } of text.data.matchAll(/\S+/g)) {
+					const range = document.createRange();
+					range.setStart(text, index);
+					range.setEnd(text, index + word.length);
+					if (range.getClientRects().length > 1) broken.push(word);
+				}
+			}
+			return broken;
+		}
+		beforeEach(() => {
+			const root = document.documentElement;
+			root.style.fontSize = '200%';
+			onTestFinished(() => void root.style.removeProperty('font-size'));
+		});
+
+		it.each([320, 360, 390])(
+			'%i px: no word breaks, the buttons stay whole inside the toast, and the tab bar is free',
+			async (width) => {
+				await page.viewport(width, 844);
+				// A name of two words makes the bar higher still.
+				const entries = ENTRIES.with(1, { href: '/trips', label: 'Side trips', primary: true });
+				await render(ShellHarness, { entries });
+				const bar = page.getByRole('navigation', { name: 'Primary' }).element();
+				for (const show of [
+					() => toast('Configuration restored', undo),
+					() => toast(LONG, undo),
+					() => toast('Saved', { ...undo, description: LONG }),
+					() => toast.success('Configuration restored', undo),
+					() => toast('Configuration restored', { ...close, ...undo }),
+					() => toast.failure('Couldn’t save the configuration.', { retry: () => {} })
+				]) {
+					show();
+					const shown = () =>
+						document.querySelector<HTMLElement>('[data-sonner-toast][data-removed="false"]')!;
+					await vi.waitFor(() => expect(box(shown()).bottom).toBeLessThan(box(bar).top - 14));
+					expect(brokenWords(shown())).toEqual([]);
+					for (const button of shown().querySelectorAll('button')) {
+						expect(box(button).height).toBeGreaterThanOrEqual(44);
+						expect(box(button).left).toBeGreaterThan(box(shown()).left);
+						expect(box(button).right).toBeLessThan(box(shown()).right);
+						expect(box(button).bottom).toBeLessThan(box(shown()).bottom);
+					}
+				}
+			}
+		);
+
+		it('a word longer than the line breaks inside the toast', async () => {
+			await page.viewport(320, 844);
+			await render(ToasterHarness);
+			toast('Donaudampfschifffahrtsgesellschaftskapitän', undo);
+			const item = page.getByRole('listitem').filter({ hasText: 'Donau' });
+			await expect.element(item).toBeVisible();
+			expect(item.element().scrollWidth).toBe(item.element().clientWidth);
+		});
+
+		it('toasts on a stack keep their heights and stand clear of each other', async () => {
+			await page.viewport(360, 844);
+			await render(ToasterHarness);
+			// svelte-sonner's own, as the kit's shows one at a time.
+			sonner('Configuration restored', undo);
+			sonner('Couldn’t save the configuration', undo);
+			const behind = page.getByRole('listitem').filter({ hasText: 'restored' });
+			const front = page.getByRole('listitem').filter({ hasText: 'save' });
+			await expect.element(front).toBeVisible();
+			await userEvent.hover(front);
+			await vi.waitFor(() => {
+				expect(box(front.element()).top - box(behind.element()).bottom).toBeCloseTo(14, 0);
+				for (const item of [behind.element(), front.element()])
+					expect(item.scrollHeight).toBe(item.clientHeight);
+			});
+			await userEvent.unhover(front);
+		});
 	});
 
 	it('a new toast clears the one before, whichever way it is made (KIT-40)', async () => {

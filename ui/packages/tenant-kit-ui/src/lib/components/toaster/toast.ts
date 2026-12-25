@@ -23,6 +23,11 @@ function failure(message: string | Told, { retry }: { retry?: () => void } = {})
 	});
 }
 
+/** Where a toast stands: 84 px up, or 15 px over a phone's tab bar that is higher than 69 px (larger text). */
+export function toastOffset(tabBar = 0) {
+	return { bottom: Math.max(84, tabBar + 15), left: 12, right: 12 };
+}
+
 type Id = string | number | undefined;
 
 /** One toast at a time (PATTERNS P3): the new one clears the others. */

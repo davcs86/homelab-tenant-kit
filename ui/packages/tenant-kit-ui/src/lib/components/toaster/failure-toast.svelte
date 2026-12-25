@@ -28,8 +28,8 @@
 	}
 </script>
 
-<div role="alert" {@attach alone} class="flex w-full items-center gap-3">
-	<span class="flex-1">{message}</span>
+<div role="alert" {@attach alone} class="flex w-full flex-wrap items-center justify-end gap-x-3">
+	<span class="min-w-0 grow basis-[min-content] wrap-break-word">{message}</span>
 	{#if offer === 'sign-in'}
 		<Button variant="toast" href="/login" target="_blank">Sign in</Button>
 	{:else if offer === 'reload'}
