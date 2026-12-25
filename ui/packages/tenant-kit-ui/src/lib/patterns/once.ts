@@ -113,7 +113,7 @@ export function once(submit: SubmitFunction): SubmitFunction {
 					const navigate = page.url.search === search && how?.navigate !== false;
 					const apply = () =>
 						keepTyped(() => opts.update({ ...how, navigate }), formElement, since);
-					// A stored change loads the page. What a sheet stopped is made up for once it closes.
+					// A stored change loads the page. What a sheet stopped is made up for once it closes, and what failed too.
 					if (opts.result.type !== 'success') await apply();
 					else if (!(await landed(apply))) void loadPage();
 					return;

@@ -13,7 +13,7 @@ export const page = $state<{
 	state: PageState;
 	form: unknown;
 	status: number;
-	error: { message: string } | null;
+	error: { status: number; message: string } | null;
 	data: PageState;
 }>({
 	url: new SvelteURL(globalThis.location?.href ?? 'http://localhost/'),
@@ -208,7 +208,7 @@ async function load(): Promise<boolean> {
 	owed = false;
 	if (kit.failing || page.error) {
 		page.status = kit.failing ?? 200;
-		page.error = kit.failing ? { message: 'x' } : null;
+		page.error = kit.failing ? { status: kit.failing, message: 'x' } : null;
 	}
 	kit.loaded();
 	return true;
@@ -280,6 +280,8 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 				// The load takes a while, so a bound field has the reset's value first.
 				await tick();
 				await refreshAll();
+				// SvelteKit applies the result last, also over an error page, which keeps its error.
+				page.status = result.status;
 			}
 			if (result.type === 'redirect') kit.gotos.push(result.location);
 			if (result.type === 'error') kit.errors.push(result.status ?? 0);

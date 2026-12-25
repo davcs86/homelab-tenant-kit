@@ -5,6 +5,7 @@ import { loadAgain, toast } from '../src/lib/index.js';
 import { kit, page as appPage } from './app/kit.svelte.js';
 import AddDoseHarness from './fixtures/AddDoseHarness.svelte';
 import FormPageHarness from './fixtures/FormPageHarness.svelte';
+import InPlaceForm from './fixtures/InPlaceForm.svelte';
 import SavedAsHarness from './fixtures/SavedAsHarness.svelte';
 import { saved } from './fixtures/saved-options.js';
 import { closeAnyDrawer, renderInMain } from './render.js';
@@ -173,6 +174,26 @@ describe('loadAgain (KIT-67)', () => {
 			appPage.url.pathname = path;
 			await vi.advanceTimersByTimeAsync(3_600_000);
 			expect(kit.refreshes, String(failing)).toBe(before + 1);
+		}
+	});
+
+	it('nor does the error page stay that the load after a save of the page itself ends in, but a 404 does', async () => {
+		kit.result = { type: 'success', status: 200, location: '' };
+		await renderInMain(InPlaceForm, {});
+		for (const [failing, loads] of [
+			[404, 1],
+			[503, 2]
+		] as const) {
+			kit.failing = failing;
+			kit.loaded = () => (kit.failing = undefined);
+			const before = kit.refreshes;
+			await page.getByRole('button', { name: 'Save' }).click();
+			await vi.waitUntil(() => kit.refreshes > before);
+			await soon();
+			expect([kit.refreshes - before, appPage.error?.status]).toEqual([
+				loads,
+				loads === 1 ? 404 : undefined
+			]);
 		}
 	});
 

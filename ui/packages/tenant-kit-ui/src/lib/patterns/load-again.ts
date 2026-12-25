@@ -58,7 +58,13 @@ function focusTitle(): void {
 	title.focus({ preventScroll: true });
 }
 
-/** Awaits a load of the page's data by SvelteKit: false when a sheet that opened or closed stopped it. */
+/** Whether the page has given way to an error page that passes; its error keeps the status, `page.status` may not. */
+const failed = () => page.error !== null && passes(page.error.status);
+
+/**
+ * Awaits a load of the page's data by SvelteKit: false when a sheet that opened or closed stopped it, or it ended in
+ * an error page that passes.
+ */
 export async function landed(load: () => Promise<void>): Promise<boolean> {
 	// Only the sheet's part: a page may keep something of its own there as its data change.
 	const drawer = () => (page.state as { drawer?: unknown }).drawer;
@@ -72,7 +78,8 @@ export async function landed(load: () => Promise<void>): Promise<boolean> {
 	} finally {
 		landing--;
 	}
-	return page.url.pathname !== path || (drawer() === under && opened === sheetsOpened());
+	if (page.url.pathname !== path) return true;
+	return !failed() && drawer() === under && opened === sheetsOpened();
 }
 
 /**
@@ -115,10 +122,7 @@ async function rounds(mine: Rounds): Promise<void> {
 		if (sheetOpen()) continue;
 		mine.again = false;
 		if (!(await landed(refresh))) mine.again = true;
-		if (page.error && passes(page.status)) {
-			mine.again = true;
-			wait = Math.max(wait, ASK_AGAIN_MS);
-		}
+		if (failed()) wait = Math.max(wait, ASK_AGAIN_MS);
 		if (mine.again) await pause(wait, mine);
 		wait = Math.min(wait * 2, ASK_AGAIN_MAX_MS);
 	}
