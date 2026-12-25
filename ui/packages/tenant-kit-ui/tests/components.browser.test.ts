@@ -21,6 +21,7 @@ import LabelHarness from './fixtures/LabelHarness.svelte';
 import PageHeaderHarness from './fixtures/PageHeaderHarness.svelte';
 import ProgressHarness from './fixtures/ProgressHarness.svelte';
 import RadioGroupHarness from './fixtures/RadioGroupHarness.svelte';
+import RadioLabelHarness from './fixtures/RadioLabelHarness.svelte';
 import SeparatorHarness from './fixtures/SeparatorHarness.svelte';
 import SheetHarness from './fixtures/SheetHarness.svelte';
 import SizesHarness from './fixtures/SizesHarness.svelte';
@@ -82,6 +83,19 @@ function declaredBorderWidths(el: Element): string[] {
 		.filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
 		.filter((rule) => rule.style.borderWidth && el.matches(rule.selectorText))
 		.map((rule) => rule.style.borderWidth);
+}
+
+/** A checkbox's or a radio's row: whether its words stand beside the box, and how many lines the last one takes. */
+function wordsOf(row: HTMLElement) {
+	const words = row.lastElementChild!;
+	const name = row.querySelector('[id$="-label"]') ?? words;
+	const word = document.createRange();
+	const text = [...name.childNodes].find((n) => n instanceof Text && n.data.trim()) as Text;
+	word.setStart(text, text.data.trimEnd().lastIndexOf(' ') + 1);
+	word.setEnd(text, text.length);
+	const beside =
+		words.getBoundingClientRect().left >= row.firstElementChild!.getBoundingClientRect().right;
+	return { row, beside, lines: new Set([...word.getClientRects()].map((r) => r.top)).size };
 }
 
 afterEach(async () => {
@@ -643,18 +657,7 @@ describe('Checkbox', () => {
 	it('puts its words under the box where a word does not fit beside it, rather than break the word', async () => {
 		await renderInMain(CheckboxLabelHarness, {});
 		const root = document.documentElement;
-		const at = (id: string) => {
-			const row = page.getByTestId(id).element().querySelector('label')!;
-			const words = row.lastElementChild!;
-			const name = row.querySelector('[id$="-label"]') ?? words;
-			const word = document.createRange();
-			const text = [...name.childNodes].find((n) => n instanceof Text && n.data.trim()) as Text;
-			word.setStart(text, text.data.lastIndexOf(' ') + 1);
-			word.setEnd(text, text.length);
-			const beside =
-				words.getBoundingClientRect().left >= row.firstElementChild!.getBoundingClientRect().right;
-			return { row, beside, lines: new Set([...word.getClientRects()].map((r) => r.top)).size };
-		};
+		const at = (id: string) => wordsOf(page.getByTestId(id).element().querySelector('label')!);
 		try {
 			for (const [width, text, beside] of [
 				[320, '', true],
@@ -718,6 +721,36 @@ describe('Checkbox', () => {
 });
 
 describe('RadioGroup', () => {
+	it('puts its words under the radio where a word does not fit beside it, inside its row', async () => {
+		const screen = await renderInMain(RadioLabelHarness, {});
+		const root = document.documentElement;
+		const group = screen.getByRole('group', { name: 'Summary' }).element();
+		try {
+			for (const [width, text] of [
+				[320, ''],
+				[390, '200%'],
+				[360, '200%'],
+				[320, '200%']
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				const [label, described, short] = [...group.querySelectorAll('label')].map(wordsOf);
+				for (const { row, beside, lines } of [label, described]) {
+					expect(beside, `${width} px ${text}`).toBe(text === '');
+					// At 320 px the word is wider than the whole row, and only then it breaks.
+					expect(lines, `${width} px ${text}`).toBe(width === 320 && text ? 2 : 1);
+					expect(row.offsetWidth).toBe((group as HTMLElement).offsetWidth);
+					expect(row.scrollWidth).toBe(row.clientWidth);
+				}
+				expect(short.beside).toBe(true);
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('is a fieldset of native radios in 60 px rows; arrows move the choice', async () => {
 		const onValueChange = vi.fn();
 		const screen = await renderInMain(RadioGroupHarness, { onValueChange });

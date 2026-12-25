@@ -106,8 +106,10 @@ page.
 - **`RadioGroup`** (single choice in a sheet: theme, role, source): `RadioGroup.Root` is a `fieldset` with a
   `legend` (13.5/600, the look of a `Label`: it is a `Fieldset`, with its `hint` and `error`; _(UX audit, 2026-12-23)_) and the radios' `name`; each `RadioGroup.Item` is a `label` row, min-height 60, radius 12,
   padding `8 12`, gap 12, 1 px `--border` on `--card`; radio 20 px (border as the checkbox, checked = `--primary`
-  border and a 10 px `--primary` dot); text 15/600 + an optional one-line `description` 13.5 / 1.4 muted. Selected row =
-  `--accent` fill + `--primary` border. The whole row is the target; the arrow keys move the choice; the form posts
+  border and a 10 px `--primary` dot); text 15/600 + an optional one-line `description` 13.5 / 1.4 muted, both under
+  the radio where a checkbox's words would stand under its box; the 12 at the sides do not grow with the text
+  _(kit 1.10.0)_. Selected row = `--accent` fill +
+  `--primary` border. The whole row is the target; the arrow keys move the choice; the form posts
   `name=value` without JS.
 - **`Switch`**: used for one thing (a module on/off). A 44 × 44 target around a 24 px track, with visible state words
   ("On"/"Off") next to it; never the only signal. Without JS it is a checkbox in a form.
