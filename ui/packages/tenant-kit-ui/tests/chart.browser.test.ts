@@ -172,8 +172,9 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 
 	it('every mark of the time axis is whole, the first and the last too', async () => {
 		await page.viewport(390, 844);
-		const from = Date.UTC(2025, 11, 22, 8, 37) / 1000;
-		const data = Array.from({ length: 72 }, (_, i) => ({ time: from + i * 3600, value: i % 7 }));
+		// A day starts at the first point and at the last, so both have a mark.
+		const from = Date.UTC(2025, 11, 22, 0, 37) / 1000;
+		const data = Array.from({ length: 73 }, (_, i) => ({ time: from + i * 3600, value: i % 7 }));
 		const texts = drawnTexts();
 		const screen = await renderInMain(ChartHarness, {
 			panes: [{ series: [{ type: 'line', name: 'Load', data }] }],
@@ -183,7 +184,7 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		await inkAfter(() => screen.getByRole('button', { name: 'Zoom in' }).click());
 		texts.length = 0;
 		await inkAfter(() => screen.getByRole('button', { name: 'Show all' }).click());
-		expect(texts.length).toBeGreaterThan(3);
+		expect(texts.map((t) => t.text)).toEqual(expect.arrayContaining(['22 Dec', '25 Dec']));
 		expect(texts.filter((t) => t.cut)).toEqual([]);
 	});
 
