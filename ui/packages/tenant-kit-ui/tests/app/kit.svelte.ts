@@ -58,6 +58,7 @@ export const kit = {
 			await load;
 			if (moves !== since) return;
 		}
+		arrived();
 		const depth = ((history.state as Record<string, number> | null)?.[DEPTH] ?? 0) + 1;
 		page.state = states[depth] = {};
 		address = addresses[depth] = undefined;
@@ -81,6 +82,7 @@ export const kit = {
 		this.updated = false;
 		this.loading = undefined;
 		this.loaded = () => {};
+		arrived();
 		underWay = null;
 		page.form = null;
 	}
@@ -103,9 +105,33 @@ globalThis.window?.addEventListener('popstate', (event) => {
 	address = addresses[depth];
 });
 
+/** The last answer of preloadData, which SvelteKit gives again for the same address, however old it is. */
+let last: { key: string; answer: Promise<unknown> } | undefined;
+/** The page's data are to load: also once a sheet has stopped their load, and the next invalidation then makes it. */
+let owed = false;
+/** Each load of the page's data takes the place of the one before it. */
+let turn = {};
+
+/** What a navigation leaves behind. */
+function arrived(): void {
+	last = undefined;
+	owed = false;
+}
+
 export async function preloadData(href: string) {
-	kit.preloads.push(href);
-	return kit.preload(href);
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- the asked address, not page state
+	const { pathname, search } = new URL(href, location.href);
+	const key = pathname + search;
+	if (last?.key !== key) {
+		kit.preloads.push(href);
+		const mine = { key, answer: (async () => kit.preload(href))() };
+		last = mine;
+		// SvelteKit does not keep an answer that failed.
+		void mine.answer.then((answer) => {
+			if (last === mine && (answer as { type: string }).type === 'error') last = undefined;
+		});
+	}
+	return last.answer;
 }
 
 type GotoOptions = { state?: PageState; shallow?: boolean; replace?: boolean };
@@ -114,6 +140,7 @@ type GotoOptions = { state?: PageState; shallow?: boolean; replace?: boolean };
 export async function goto(url: string | URL, opts: GotoOptions = {}): Promise<void> {
 	if (!opts.shallow) {
 		kit.gotos.push(String(url));
+		arrived();
 		return;
 	}
 	moves++;
@@ -126,12 +153,31 @@ export async function goto(url: string | URL, opts: GotoOptions = {}): Promise<v
 	page.state = states[depth];
 }
 
-/** SvelteKit drops a load when the person goes anywhere while it runs, also into a sheet. */
-export async function refreshAll(): Promise<void> {
+/** SvelteKit drops a load when the person goes anywhere while it runs, also into a sheet. False: nothing was loaded. */
+async function load(): Promise<boolean> {
+	last = undefined;
+	const mine = (turn = {});
+	if (!owed) return false;
 	kit.refreshes++;
 	const since = moves;
 	if (kit.loading) await kit.loading;
-	if (moves === since) kit.loaded();
+	if (moves !== since || turn !== mine) return false;
+	owed = false;
+	kit.loaded();
+	return true;
+}
+
+export async function refreshAll(): Promise<void> {
+	owed = true;
+	await load();
+}
+
+/** No page of the tests depends on a resource, so it loads only what refreshAll still has open. */
+export async function invalidate(
+	_resource: string | URL | ((url: URL) => boolean),
+	keepState = false
+): Promise<void> {
+	if ((await load()) && !keepState) page.state = {};
 }
 
 export const deserialize = (text: string): ActionResult => JSON.parse(text) as ActionResult;

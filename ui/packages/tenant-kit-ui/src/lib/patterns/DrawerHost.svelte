@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto, preloadData } from '$app/navigation';
+	import { goto, invalidate, preloadData } from '$app/navigation';
 	import { page, updated } from '$app/state';
 	import { toast } from '../components/toaster/toast.js';
 	import { SENTENCES } from '../sentences.js';
@@ -12,6 +12,7 @@
 		type DrawerState
 	} from './drawer.js';
 	import FormSheet from './FormSheet.svelte';
+	import { loadOwed } from './load-again.js';
 
 	// With JavaScript, a plain click on a link marked data-drawer="Title" opens its page in a FormSheet over this
 	// one, on the field data-drawer-focus names, if any; Back or Close returns. Any other click, and every link without JavaScript, navigates to the page.
@@ -40,6 +41,9 @@
 	const show = (link: HTMLElement | null, href: string, title: string, focus: string | undefined) =>
 		openOnce(href, async (latest) => {
 			const online = navigator.onLine;
+			// Drops the answer that SvelteKit keeps from the last time, however old. Not while a load of the page is open:
+			// that would run with it, the sheet would wait for it, and what is typed on the page would go.
+			if (!loadOwed()) await invalidate(() => false, true);
 			const result = await preloadData(href);
 			// No answer, or none from a working server: the page stays. After a deploy its files are gone, so it is visited.
 			const failed = result.type === 'error' && result.status >= 500 && !(await updated.check());

@@ -3,7 +3,7 @@ import { page } from '$app/state';
 import { toast } from '../components/toaster/toast.js';
 import { SENTENCES } from '../sentences.js';
 import { giveKey, keySpent } from './idempotency-key.js';
-import { loadAgain } from './load-again.js';
+import { landed, loadAgain, loadPage } from './load-again.js';
 import { frontForm, sheetsClosed } from './places.js';
 import { withPerson } from './post-action.js';
 import { type SentRequest, watchRequest } from './request-end.js';
@@ -111,7 +111,11 @@ export function once(submit: SubmitFunction): SubmitFunction {
 				if (!place?.sheet) await sheetsClosed();
 				if (await here()) {
 					const navigate = page.url.search === search && how?.navigate !== false;
-					await keepTyped(() => opts.update({ ...how, navigate }), formElement, since);
+					const apply = () =>
+						keepTyped(() => opts.update({ ...how, navigate }), formElement, since);
+					// A stored change loads the page. What a sheet stopped is made up for once it closes.
+					if (opts.result.type !== 'success') await apply();
+					else if (!(await landed(apply))) void loadPage();
 					return;
 				}
 				// A 404 is the record gone (deleted elsewhere): the list they may be on now shows it no more.
