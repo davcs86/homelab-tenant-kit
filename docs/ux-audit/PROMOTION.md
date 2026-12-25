@@ -482,7 +482,7 @@ Findings: [KIT-32](README.md#kit-32)
 
 **Decided by the owner on 2026-12-24: yes, one format, built in the kit.** Built for v1.9.0 as rule 9 of DESIGN 9.
 
-"09:37" today, "Yesterday 09:37", "22 Dec, 09:37" this year, "22 Dec 2026" before that. "Today" and "Yesterday" as headings. One line names the time zone where it is not the reader's: "Times are in America/Los_Angeles".
+"09:37" today, "Yesterday 09:37", "22 Dec, 09:37" this year, "22 Dec 2026" before that. A time of an earlier year keeps its clock while its day is at most 30 days back, "31 Dec 2026, 09:37" (owner, 2026-12-25). "Today" and "Yesterday" as headings. One line names the time zone where it is not the reader's: "Times are in America/Los_Angeles".
 
 The functions are `when`, `dayHeading`, `dayLabel`, `clock`, `zoneLine` and `readerZone` of the UI package, and the kit's own screens use them. The dates of a tenant's own screens (CG-02, CG-17, GB-21, HB-20, TS-18) change when the tenant takes the functions.
 

@@ -7,6 +7,8 @@ const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // Our own names, so that a server and a browser with other language data write the same.
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const DAY = 24 * 60 * 60 * 1000;
+/** How many days back a time of an earlier year still has its clock. */
+const CLOCK_DAYS = 30;
 
 // Slow to make, and a list asks for many times of one zone.
 const formats = new Map<string, Intl.DateTimeFormat>();
@@ -67,15 +69,18 @@ export function dayHeading(at: DateLike, now: Date | number, zone: string): stri
 }
 
 /**
- * An instant as every screen writes it (DESIGN 9): "09:37" today, "Yesterday 09:37", "22 Dec, 09:37" this year and
- * "22 Dec 2025" before that. One of a later year is still to come, and keeps its time.
+ * An instant as every screen writes it (DESIGN 9): "09:37" today, "Yesterday 09:37", "22 Dec, 09:37" this year. One of
+ * an earlier year is "31 Dec 2026, 09:37" up to 30 days back and "22 Nov 2026" before that; one of a later year is still
+ * to come, and keeps its time.
  */
 export function when(instant: DateLike, now: Date | number, zone: string): string {
 	const [at, today] = [wall(instant, zone), wall(now, zone)];
 	const days = daysFrom(at, today);
 	if (days === 0) return at.time;
 	if (days === -1) return `Yesterday ${at.time}`;
-	return at.year < today.year ? label(at, today) : `${label(at, today)}, ${at.time}`;
+	return at.year < today.year && days < -CLOCK_DAYS
+		? label(at, today)
+		: `${label(at, today)}, ${at.time}`;
 }
 
 /** The one line of a page whose times are not in the zone of its reader; '' where they are. */

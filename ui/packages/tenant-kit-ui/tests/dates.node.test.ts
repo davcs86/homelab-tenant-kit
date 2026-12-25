@@ -2,11 +2,14 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { clock, dayHeading, dayLabel, when, zoneLine } from '../src/lib/dates.js';
 import AccessTokensScreen from '../src/lib/screens/AccessTokensScreen.svelte';
-import { HEADINGS, MADRID, NOW, WHEN } from './fixtures/date-cases.js';
+import { HEADINGS, LAST_YEAR, MADRID, NOW, WHEN } from './fixtures/date-cases.js';
 
 describe('dates, on the server', () => {
 	it.each(WHEN)('%s in %s is "%s"', (instant, zone, text) =>
 		expect(when(instant, NOW, zone)).toBe(text)
+	);
+	it.each(LAST_YEAR)('%s, seen at %s in %s, is "%s"', (instant, now, zone, text) =>
+		expect(when(instant, new Date(now), zone)).toBe(text)
 	);
 	it.each(HEADINGS)('the heading of %s in %s is "%s"', (at, zone, text) =>
 		expect(dayHeading(at, NOW, zone)).toBe(text)
@@ -21,6 +24,10 @@ describe('dates, on the server', () => {
 	it('name a day without a word where the date itself is meant', () => {
 		expect(dayLabel(NOW, NOW, MADRID)).toBe('22 Dec');
 		expect(dayLabel('2025-12-22', NOW, MADRID)).toBe('22 Dec 2025');
+		// Neither a label nor a heading has a clock, however near the day is.
+		const newYear = new Date('2027-01-02T08:50:00Z');
+		expect(dayLabel('2026-12-31T08:37:00Z', newYear, MADRID)).toBe('31 Dec 2026');
+		expect(dayHeading('2026-12-31T08:37:00Z', newYear, MADRID)).toBe('31 Dec 2026');
 	});
 
 	it('have the clock time alone, with seconds only where asked', () => {

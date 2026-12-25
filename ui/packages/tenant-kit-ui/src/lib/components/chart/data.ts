@@ -98,7 +98,7 @@ const calendarDate = (time: number) => new Date(time * 1000).toISOString().slice
 
 /**
  * How a time reads in the table and at the crosshair (DESIGN 9): a day as `dayLabel`, a time as `when`, which here keeps
- * the clock in an earlier year too, or all points of a day would read the same.
+ * the clock however long ago it was, or all points of a day would read the same.
  */
 export function timeText(days: boolean, now: number, zone: string): (time: number) => string {
 	if (days) return (time) => dayLabel(calendarDate(time), now, zone);
