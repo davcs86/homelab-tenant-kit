@@ -306,13 +306,20 @@ export async function signOutUnread(): Promise<void> {
 
 /**
  * Sign-out (spec 2026-12-15 §3): signs out unless changes are left, or may be in a store that cannot be read; it then
- * resolves their count, or 'unread', for the person to choose.
+ * resolves their count, or 'unread', for the person to choose. It tells `counted` what the app's own of them is.
  */
-export async function signOutOffline(o: Offline): Promise<number | 'unread'> {
+export async function signOutOffline(
+	o: Offline,
+	counted?: (kept: Unsent | undefined) => void
+): Promise<number | 'unread'> {
 	const plan = await planSignOut({
 		outbox: o.outbox,
 		store: o.store,
-		unsent: async () => (await unsent?.(o.store))?.count ?? 0,
+		unsent: async () => {
+			const kept = await unsent?.(o.store);
+			counted?.(kept);
+			return kept?.count ?? 0;
+		},
 		clearIdentity
 	});
 	if (plan.kind === 'keep') return plan.count;

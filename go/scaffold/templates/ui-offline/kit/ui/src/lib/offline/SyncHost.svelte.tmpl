@@ -53,6 +53,8 @@
 	/** The app's own that is on this device alone; undefined until it was asked. */
 	let own = $state.raw<{ unsent?: Unsent } | undefined>(unsent ? undefined : {});
 	let asks = 0;
+	const answered = (next: Unsent | undefined) =>
+		(own = { unsent: next?.count ? next : undefined });
 	let note = $state<string>();
 	// The open sheet is a history entry of the page's address, as a form sheet is: Back closes it, and so does a new page.
 	const showing = $derived('sync' in page.state);
@@ -61,7 +63,7 @@
 	async function signOut() {
 		const o = opened ?? (await within(STORE_TIMEOUT_MS, coming).catch(() => 'unread' as const));
 		if (!o) return postSignOut();
-		const left = o === 'unread' ? o : await signOutOffline(o);
+		const left = o === 'unread' ? o : await signOutOffline(o, answered);
 		if (left !== 0) {
 			keep = left;
 			asking = true;
@@ -125,7 +127,7 @@
 		const mine = ++asks;
 		unsent(opened.store).then(
 			(next) => {
-				if (mine === asks) own = { unsent: next?.count ? next : undefined };
+				if (mine === asks) answered(next);
 			},
 			() => {
 				if (mine === asks) own ??= {};
@@ -185,6 +187,7 @@
 				<AlertDialog.Title>Sign out with unsent changes?</AlertDialog.Title>
 				<AlertDialog.Description>
 					{keep === 1 ? '1 change has' : `${keep} changes have`} not been sent to your account yet.
+					{own?.unsent?.sentence}
 				</AlertDialog.Description>
 			{/if}
 		</AlertDialog.Header>

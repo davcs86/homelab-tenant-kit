@@ -25,6 +25,10 @@ test('what only the app holds is not "Synced": the status counts it, the sheet l
 	await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' }).click();
 	const ask = page.getByRole('alertdialog', { name: 'Sign out with unsent changes?' });
 	await expect(ask.getByRole('button', { name: 'Sign out and keep 1 change on this device' })).toBeVisible();
+	// And what it is, in the app's words.
+	await expect(ask).toHaveAccessibleDescription(
+		'1 change has not been sent to your account yet. 1 draft is on this device only.'
+	);
 	await ask.getByRole('button', { name: 'Stay' }).click();
 
 	await status('1 not sent').click();
