@@ -1,7 +1,7 @@
 <script lang="ts">
 	[[if .HasLocal]]import { onDestroy } from 'svelte';
 	import { applyAction } from '$app/forms';
-	[[end]]import { AccountScreen, Card[[if .HasLocal]], SENTENCES, postAction, saveFailure, stillAt, toast, type SaveFailure[[end]] } from '@hom3lab/tenant-kit-ui';
+	[[end]]import { AccountScreen, Card[[if .HasLocal]], SENTENCES, loadAgain, postAction, saveFailure, stillAt, toast, type SaveFailure[[end]] } from '@hom3lab/tenant-kit-ui';
 	import {
 		[[if .HasLocal]]namedActions,
 		passwordForm,
@@ -62,7 +62,10 @@
 			else if (failure) error = failure.offer ? failure : failure.sentence;
 			else if (result.type === 'failure' && !refused) error = result.data?.message ?? 'The change failed';
 			// Somebody who has left stays where they are, and a toast says what became of it.
-			if (!(await here()) || left) {
+			const away = !(await here()) || left;
+			// The change signed the other devices out; without an answer the list shows what is stored.
+			if (result.type === 'success' || failure?.outcome === 'no-answer') loadAgain();
+			if (away) {
 				if (refused) toast.failure({ title: 'Couldn’t save.', sentence: SENTENCES.notAccepted });
 				else if (error) toast.failure(error);
 				else toast('Password changed');
