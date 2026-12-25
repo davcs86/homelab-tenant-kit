@@ -8,6 +8,7 @@ import AlertHarness from './fixtures/AlertHarness.svelte';
 import AppShellHarness from './fixtures/AppShellHarness.svelte';
 import BadgesHarness from './fixtures/BadgesHarness.svelte';
 import ButtonLabelHarness from './fixtures/ButtonLabelHarness.svelte';
+import CheckboxLabelHarness from './fixtures/CheckboxLabelHarness.svelte';
 import ButtonsHarness from './fixtures/ButtonsHarness.svelte';
 import CardHarness from './fixtures/CardHarness.svelte';
 import CheckboxHarness from './fixtures/CheckboxHarness.svelte';
@@ -639,6 +640,45 @@ describe('Sheet', () => {
 });
 
 describe('Checkbox', () => {
+	it('puts its words under the box where a word does not fit beside it, rather than break the word', async () => {
+		await renderInMain(CheckboxLabelHarness, {});
+		const root = document.documentElement;
+		const at = (id: string) => {
+			const row = page.getByTestId(id).element().querySelector('label')!;
+			const words = row.lastElementChild!;
+			const name = row.querySelector('[id$="-label"]') ?? words;
+			const word = document.createRange();
+			const text = [...name.childNodes].find((n) => n instanceof Text && n.data.trim()) as Text;
+			word.setStart(text, text.data.lastIndexOf(' ') + 1);
+			word.setEnd(text, text.length);
+			const beside =
+				words.getBoundingClientRect().left >= row.firstElementChild!.getBoundingClientRect().right;
+			return { row, beside, lines: new Set([...word.getClientRects()].map((r) => r.top)).size };
+		};
+		try {
+			for (const [width, text, beside] of [
+				[320, '', true],
+				[360, '200%', false],
+				[320, '200%', false]
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				for (const id of ['label', 'description'])
+					expect(at(id), `${id} at ${width} px ${text}`).toMatchObject({ beside, lines: 1 });
+				// Only a word wider than the whole row breaks.
+				expect(at('too long').lines > 1).toBe(text !== '');
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+				// A box under the words of the row before it stays apart from them.
+				const next = at('description').row.firstElementChild!.getBoundingClientRect().top;
+				const last = at('label').row.lastElementChild!.getBoundingClientRect().bottom;
+				expect(next - last).toBeGreaterThanOrEqual(16);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('is a native checkbox in a 44 px row whose label is the target; Space toggles it', async () => {
 		const screen = await renderInMain(CheckboxHarness, {});
 		const email = screen.getByRole('checkbox', { name: 'Email me' });

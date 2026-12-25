@@ -100,7 +100,8 @@ page.
   checked = `--primary` fill and border with a 14 px check. Given content, it renders the whole ≥ 44 px row as its
   label, the label being part of the hit area; without, the bare box for a row the caller draws. An optional one-line
   `description` stands under the label, 13.5 / 1.4 muted as in a radio row, and describes the box without being part of
-  its name _(owner decision, 2026-12-24)_. `indeterminate` binds. Disabled, the row dims whole, box and label, as a
+  its name _(owner decision, 2026-12-24)_. Where the longest word does not fit beside the box (200 % text on a phone),
+  the words stand under it, whole _(kit 1.10.0)_. `indeterminate` binds. Disabled, the row dims whole, box and label, as a
   radio row does; so does a `Label` right after a bare box or a `Switch` _(UX audit, 2026-12-23)_.
 - **`RadioGroup`** (single choice in a sheet: theme, role, source): `RadioGroup.Root` is a `fieldset` with a
   `legend` (13.5/600, the look of a `Label`: it is a `Fieldset`, with its `hint` and `error`; _(UX audit, 2026-12-23)_) and the radios' `name`; each `RadioGroup.Item` is a `label` row, min-height 60, radius 12,
