@@ -327,6 +327,76 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(list.element().textContent?.replace(/\s+/g, ' ').trim()).toBe('Entry: 120.00');
 	});
 
+	it('markers are numbered vertical lines, listed with the Chart data and named at the crosshair (v1.10)', async () => {
+		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain });
+		await ready();
+		const bare = await inkAfter(() => {});
+		const texts = drawnTexts();
+		const markers = [
+			{ time: START + 30 * DAY, label: 'Sold 10 at 130.50', color: '--destructive' },
+			{ time: START + 10 * DAY, label: 'Bought 10 at 110.50' },
+			{ time: START - DAY, label: 'Before the first bar' }
+		];
+		await screen.rerender({ panes: panes(), format: plain, markers });
+		expect(await inkAfter(() => {})).not.toBe(bare);
+		// The number tells two markers apart, not their colour; the one before the first bar has no place.
+		const numbers = texts.filter((t) => /^[123]$/.test(t.text));
+		expect(new Set(numbers.map((t) => t.text))).toEqual(new Set(['2', '3']));
+		for (const t of numbers) expect(t.px, t.text).toBeCloseTo(11, 0);
+
+		await screen.getByText('Chart data', { exact: true }).click();
+		const list = screen.getByRole('list', { name: 'Markers' });
+		const items = [...list.element().querySelectorAll('li')].map((li) =>
+			li.textContent?.replace(/\s+/g, ' ').trim()
+		);
+		expect(list.element().tagName).toBe('OL');
+		expect(items).toHaveLength(3);
+		expect(items[0]).toMatch(/: Before the first bar$/);
+		expect(items[1]).toMatch(/: Bought 10 at 110\.50$/);
+		expect(items[2]).toMatch(/: Sold 10 at 130\.50$/);
+		await expectNoAxeViolations('component');
+	});
+
+	it('the readout names the marker at the crosshair, after the values (v1.10)', async () => {
+		// A marker at every bar, so wherever the pointer stands there is one.
+		const markers = candles(40).map((c, i) => ({ time: c.time, label: `Trade ${i + 1}` }));
+		const screen = await renderInMain(ChartHarness, { panes: panes(), format: plain, markers });
+		await ready();
+		await screen.getByRole('img', { name: 'Price of ACME' }).hover();
+		const readout = document.querySelector('[data-slot="chart-readout"]')!;
+		await vi.waitFor(() => expect(readout.textContent).toMatch(/Marker (\d+) Trade \1\s*$/));
+		expect(readout.textContent).toMatch(/^\s*Price /);
+	});
+
+	it('a marker is drawn again in the new colours when the theme changes (v1.10)', async () => {
+		await renderInMain(ChartHarness, {
+			panes: panes(),
+			format: plain,
+			markers: [{ time: START + 10 * DAY, label: 'Bought' }]
+		});
+		await ready();
+		const fills: string[] = [];
+		const rect = CanvasRenderingContext2D.prototype.fillRect;
+		vi.spyOn(CanvasRenderingContext2D.prototype, 'fillRect').mockImplementation(function (
+			this: CanvasRenderingContext2D,
+			...args: Parameters<typeof rect>
+		) {
+			// A marker's line is the only rectangle one device pixel wide and as high as its canvas; the canvas of one
+			// pixel is tokenColour's own.
+			const whole = this.canvas.height > 1 && args[3] === this.canvas.height;
+			if (whole && args[2] <= Math.ceil(devicePixelRatio)) {
+				fills.push(String(this.fillStyle));
+			}
+			rect.apply(this, args);
+		});
+		onTestFinished(() => void vi.restoreAllMocks());
+		await inkAfter(() => {
+			document.documentElement.dataset.theme = 'dark';
+		});
+		const dark = tokenColour(plot(), '--muted-foreground');
+		await vi.waitFor(() => expect(fills.at(-1)).toBe(dark));
+	});
+
 	it('the source stands under the summary', async () => {
 		const screen = await renderInMain(ChartHarness, {
 			panes: panes(),

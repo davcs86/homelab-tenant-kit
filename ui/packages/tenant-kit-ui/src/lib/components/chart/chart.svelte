@@ -4,6 +4,7 @@
 	import ZoomOutIcon from '@lucide/svelte/icons/zoom-out';
 	import type {
 		IChartApi,
+		IPaneApi,
 		IPriceLine,
 		ISeriesApi,
 		MouseEventParams,
@@ -22,6 +23,7 @@
 	import {
 		ascending,
 		CHART_GAP,
+		chartMarkers,
 		chartRows,
 		CREDIT,
 		defaultFormat,
@@ -31,9 +33,11 @@
 		tickText,
 		timeText,
 		type ChartLine,
+		type ChartMarker,
 		type ChartPane,
 		type ChartSeries
 	} from './data.js';
+	import { markerLines } from './markers.js';
 
 	// A chart of values over time, on a canvas (COMPONENTS §12): candles, lines, areas and bars in panes that share
 	// one time scale and one crosshair. Its name and summary describe it; the Chart data table holds every value it
@@ -44,6 +48,7 @@
 		summary,
 		panes,
 		lines = [],
+		markers = [],
 		source,
 		empty = 'There is not enough data to draw a chart yet.',
 		format = defaultFormat,
@@ -59,6 +64,8 @@
 		panes: ChartPane[];
 		/** Reference lines, each also listed with the Chart data. */
 		lines?: ChartLine[];
+		/** Markers at a time, such as trades, each also listed with the Chart data and named at the crosshair. */
+		markers?: ChartMarker[];
 		/** Where the data comes from and when it was read (PATTERNS P11). */
 		source?: string;
 		/** The sentence in place of a plot with fewer than two points. */
@@ -86,6 +93,12 @@
 
 	const table = $derived(chartRows(panes, format));
 	const days = $derived(inDays(table.rows.map((r) => r.time)));
+	const marks = $derived(
+		chartMarkers(
+			markers,
+			table.rows.map((r) => r.time)
+		)
+	);
 	const reader = readerZone();
 	const zone = $derived(ownZone ?? reader.current ?? 'UTC');
 	const readTime = $derived(timeFormat ?? timeText(days, Date.now(), zone));
@@ -104,6 +117,10 @@
 	let drawn: Drawn[] = [];
 	let drawnKey = '';
 	let priceLines: { series: ISeriesApi<SeriesType>; line: IPriceLine }[] = [];
+	let markerPanes: {
+		pane: IPaneApi<Time>;
+		primitive: ReturnType<typeof markerLines>['primitive'];
+	}[] = [];
 
 	const time = (t: number) => t as UTCTimestamp;
 
@@ -161,6 +178,9 @@
 	function draw(c: IChartApi, at: HTMLDivElement) {
 		const key = structureKey(panes);
 		const rebuilt = key !== drawnKey;
+		// Before a rebuild takes the panes away with their series.
+		for (const { pane, primitive } of markerPanes) pane.detachPrimitive(primitive);
+		markerPanes = [];
 		if (rebuilt) {
 			for (const { series } of drawn) c.removeSeries(series);
 			drawn = panes.flatMap((pane, p) =>
@@ -220,6 +240,22 @@
 			];
 		});
 
+		const placed = marks.flatMap((m) =>
+			m.at === null
+				? []
+				: [{ at: m.at, n: m.n, colour: tokenColour(at, m.color ?? '--muted-foreground') }]
+		);
+		if (placed.length > 0) {
+			const font = { px: TICK_SIZE * drawnScale, family: getComputedStyle(at).fontFamily };
+			// A line through every pane; its number once, at its head.
+			markerPanes = c.panes().map((pane, i) => {
+				const lines = markerLines(c, i === 0);
+				pane.attachPrimitive(lines.primitive);
+				lines.set(placed, font);
+				return { pane, primitive: lines.primitive };
+			});
+		}
+
 		c.resize(at.clientWidth, height());
 		c.panes().forEach((pane, i) => pane.setStretchFactor(i === 0 ? MAIN_PANE : PANE));
 		if (rebuilt) c.timeScale().fitContent();
@@ -262,6 +298,7 @@
 			made?.remove();
 			drawn = [];
 			priceLines = [];
+			markerPanes = [];
 			drawnKey = '';
 			chart = null;
 			readout = null;
@@ -295,7 +332,7 @@
 			readout = null;
 			return;
 		}
-		readout = drawn.map(({ series, spec }) => {
+		const values = drawn.map(({ series, spec }) => {
 			const data = param.seriesData.get(series) as { close?: number; value?: number } | undefined;
 			const value = data?.close ?? data?.value;
 			return {
@@ -303,6 +340,8 @@
 				value: value === undefined ? CHART_GAP : (spec.format ?? format)(value)
 			};
 		});
+		const here = marks.filter((m) => m.at === param.time);
+		readout = [...values, ...here.map((m) => ({ name: `Marker ${m.n}`, value: m.label }))];
 	}
 
 	function zoom(direction: 1 | -1) {
@@ -448,6 +487,17 @@
 							<li>{line.label}: <span class="tabular-nums">{format(line.value)}</span></li>
 						{/each}
 					</ul>
+				{/if}
+				{#if marks.length > 0}
+					<ol
+						data-slot="chart-markers"
+						aria-label="Markers"
+						class="flex list-decimal flex-col gap-1 pl-6"
+					>
+						{#each marks as mark (mark.n)}
+							<li><span class="tabular-nums">{readTime(mark.time)}</span>: {mark.label}</li>
+						{/each}
+					</ol>
 				{/if}
 				<Table.Root label="Chart data: {label}">
 					<Table.Header>
