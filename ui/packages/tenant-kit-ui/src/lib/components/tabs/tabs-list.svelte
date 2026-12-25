@@ -9,7 +9,7 @@
 	bind:ref
 	data-slot="tabs-list"
 	class={cn(
-		'flex w-full items-center gap-1 rounded-(--radius-control) bg-muted p-1 text-muted-foreground',
+		'flex w-full flex-wrap items-center gap-1 rounded-(--radius-control) bg-muted p-1 text-muted-foreground',
 		className
 	)}
 	{...restProps}

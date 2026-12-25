@@ -128,6 +128,30 @@ func TestInvalidArgumentsAreTheValidatorsAnswer(t *testing.T) {
 	}
 }
 
+// TestAModelReadsTheValidatorsText: the chain names its refusal of an invalid request for apps, with the validator's
+// text in the details; a model reads that text, where the input schema let the arguments through.
+func TestAModelReadsTheValidatorsText(t *testing.T) {
+	e := newEnv(t, envOptions{replayTool: true})
+	token, _ := e.pat(t, e.localUser(t, "editor-one", "editor"), "reports.write")
+	h := http.Header{"Authorization": {"Bearer " + token}}
+	for args, want := range map[string]string{
+		`{"title":"x"}`: "invalid_argument: validation error: report_id: value is required",
+		`{}`:            "invalid_argument: validation errors:\n - report_id: value is required\n - title: must be at least 1 characters",
+	} {
+		_, err := ConnectDispatcher(e.connect).Dispatch(context.Background(), updateReportTool.Method, h, json.RawMessage(args))
+		if err == nil || toolError(err) != want {
+			t.Errorf("%s: %v, want %q", args, err, want)
+		}
+	}
+
+	c := newEnv(t, envOptions{compat: true})
+	token, _ = c.pat(t, c.localUser(t, "reader-five", "reader"), "reports.read")
+	r := c.rpc(t, token, "tools/call", map[string]any{"name": "list_sample_events", "arguments": map[string]any{"id": ""}})
+	if want := "Error executing tool list_sample_events: INVALID_ARGUMENT: validation error: id: value is required"; !r.isError || r.text != want {
+		t.Errorf("compat: %q, want %q", r.text, want)
+	}
+}
+
 // TestToolErrorsLeakNoInternals: a panic in the method is "internal error", as the chain answers Connect.
 func TestToolErrorsLeakNoInternals(t *testing.T) {
 	e := newEnv(t, envOptions{})

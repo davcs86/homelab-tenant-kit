@@ -173,7 +173,7 @@ func (c *chain) admit(ctx context.Context, req connect.AnyRequest, who *principa
 		return ctx, connect.NewError(connect.CodeInternal, errors.New("request is not a protobuf message"))
 	}
 	if err := protovalidate.Validate(msg); err != nil {
-		return ctx, connect.NewError(connect.CodeInvalidArgument, err)
+		return ctx, invalid(err)
 	}
 
 	switch {

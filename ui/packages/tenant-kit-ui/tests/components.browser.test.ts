@@ -8,24 +8,29 @@ import AlertHarness from './fixtures/AlertHarness.svelte';
 import AppShellHarness from './fixtures/AppShellHarness.svelte';
 import BadgesHarness from './fixtures/BadgesHarness.svelte';
 import ButtonLabelHarness from './fixtures/ButtonLabelHarness.svelte';
+import CheckboxLabelHarness from './fixtures/CheckboxLabelHarness.svelte';
 import ButtonsHarness from './fixtures/ButtonsHarness.svelte';
 import CardHarness from './fixtures/CardHarness.svelte';
 import CheckboxHarness from './fixtures/CheckboxHarness.svelte';
 import CollapsibleHarness from './fixtures/CollapsibleHarness.svelte';
+import CollapsibleLabelHarness from './fixtures/CollapsibleLabelHarness.svelte';
 import DialogHarness from './fixtures/DialogHarness.svelte';
 import DisabledHarness from './fixtures/DisabledHarness.svelte';
 import EmptyStateHarness from './fixtures/EmptyStateHarness.svelte';
 import FieldHarness from './fixtures/FieldHarness.svelte';
 import LabelHarness from './fixtures/LabelHarness.svelte';
+import FieldsetWidthHarness from './fixtures/FieldsetWidthHarness.svelte';
 import PageHeaderHarness from './fixtures/PageHeaderHarness.svelte';
 import ProgressHarness from './fixtures/ProgressHarness.svelte';
 import RadioGroupHarness from './fixtures/RadioGroupHarness.svelte';
+import RadioLabelHarness from './fixtures/RadioLabelHarness.svelte';
 import SeparatorHarness from './fixtures/SeparatorHarness.svelte';
 import SheetHarness from './fixtures/SheetHarness.svelte';
 import SizesHarness from './fixtures/SizesHarness.svelte';
 import SwitchHarness from './fixtures/SwitchHarness.svelte';
 import TableHarness from './fixtures/TableHarness.svelte';
 import TabsHarness from './fixtures/TabsHarness.svelte';
+import TabsLabelHarness from './fixtures/TabsLabelHarness.svelte';
 import TextareaHarness from './fixtures/TextareaHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
 import ToggleGroupHarness from './fixtures/ToggleGroupHarness.svelte';
@@ -83,6 +88,19 @@ function declaredBorderWidths(el: Element): string[] {
 		.map((rule) => rule.style.borderWidth);
 }
 
+/** A checkbox's or a radio's row: whether its words stand beside the box, and how many lines the last one takes. */
+function wordsOf(row: HTMLElement) {
+	const words = row.lastElementChild!;
+	const name = row.querySelector('[id$="-label"]') ?? words;
+	const word = document.createRange();
+	const text = [...name.childNodes].find((n) => n instanceof Text && n.data.trim()) as Text;
+	word.setStart(text, text.data.trimEnd().lastIndexOf(' ') + 1);
+	word.setEnd(text, text.length);
+	const beside =
+		words.getBoundingClientRect().left >= row.firstElementChild!.getBoundingClientRect().right;
+	return { row, beside, lines: new Set([...word.getClientRects()].map((r) => r.top)).size };
+}
+
 afterEach(async () => {
 	await motion('');
 });
@@ -93,9 +111,10 @@ describe('Button', () => {
 		const root = document.documentElement;
 		const at = (id: string) => {
 			const place = page.getByTestId(id).element();
-			const button = place.querySelector<HTMLElement>('[data-slot="button"]')!;
+			const button = place.querySelector<HTMLElement>('button, a')!;
 			const text = document.createRange();
-			text.selectNodeContents(button);
+			// The words alone: a chip that is on has its check before them.
+			text.selectNode([...button.childNodes].find((n) => n.textContent!.trim())!);
 			const lines = new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size;
 			return { place, button, lines, box: button.getBoundingClientRect() };
 		};
@@ -106,8 +125,13 @@ describe('Button', () => {
 				expect(lines, id).toBe(1);
 				expect(box.height, id).toBe(48);
 			}
+			for (const id of ['toggle', 'chip', 'chip link']) {
+				const { lines, box } = at(id);
+				expect(lines, id).toBe(1);
+				expect(box.height, id).toBe(44);
+			}
 			root.style.fontSize = '200%';
-			for (const id of ['column', 'form', 'link']) {
+			for (const id of ['column', 'form', 'link', 'toggle', 'chip', 'chip link']) {
 				const { place, button, lines, box } = at(id);
 				expect(lines, id).toBeGreaterThan(1);
 				expect(box.right, id).toBeLessThanOrEqual(place.getBoundingClientRect().right);
@@ -633,6 +657,36 @@ describe('Sheet', () => {
 });
 
 describe('Checkbox', () => {
+	it('puts its words under the box where a word does not fit beside it, rather than break the word', async () => {
+		await renderInMain(CheckboxLabelHarness, {});
+		const root = document.documentElement;
+		const at = (id: string) => wordsOf(page.getByTestId(id).element().querySelector('label')!);
+		try {
+			for (const [width, text, beside] of [
+				[320, '', true],
+				[360, '200%', false],
+				[320, '200%', false]
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				for (const id of ['label', 'description'])
+					expect(at(id), `${id} at ${width} px ${text}`).toMatchObject({ beside, lines: 1 });
+				// Only a word wider than the whole row breaks, and the row keeps the width of its place.
+				const { row, lines } = at('too long');
+				expect(lines > 1).toBe(text !== '');
+				expect(row.clientWidth).toBe(at('label').row.clientWidth);
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+				// A box under the words of the row before it stays apart from them.
+				const next = at('description').row.firstElementChild!.getBoundingClientRect().top;
+				const last = at('label').row.lastElementChild!.getBoundingClientRect().bottom;
+				expect(next - last).toBeGreaterThanOrEqual(16);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('is a native checkbox in a 44 px row whose label is the target; Space toggles it', async () => {
 		const screen = await renderInMain(CheckboxHarness, {});
 		const email = screen.getByRole('checkbox', { name: 'Email me' });
@@ -669,7 +723,66 @@ describe('Checkbox', () => {
 	});
 });
 
+describe('Fieldset', () => {
+	it('keeps its controls and its legend inside the card, at 200 % text too', async () => {
+		await renderInMain(FieldsetWidthHarness, {});
+		const root = document.documentElement;
+		const card = document.querySelector('[data-slot="card-content"]')!;
+		const padding = () => parseFloat(style(card).paddingRight);
+		try {
+			for (const [width, text] of [
+				[320, ''],
+				[360, '200%'],
+				[320, '200%']
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				const edge = card.getBoundingClientRect().right - padding();
+				for (const el of card.querySelectorAll('fieldset, legend, input[type="date"], label'))
+					expect(
+						el.getBoundingClientRect().right,
+						`${el.tagName} ${el.textContent!.trim()} at ${width} px ${text}`
+					).toBeLessThanOrEqual(edge + 0.5);
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+});
+
 describe('RadioGroup', () => {
+	it('puts its words under the radio where a word does not fit beside it, inside its row', async () => {
+		const screen = await renderInMain(RadioLabelHarness, {});
+		const root = document.documentElement;
+		const group = screen.getByRole('group', { name: 'Summary' }).element();
+		try {
+			for (const [width, text] of [
+				[320, ''],
+				[390, '200%'],
+				[360, '200%'],
+				[320, '200%']
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				const [label, described, short] = [...group.querySelectorAll('label')].map(wordsOf);
+				for (const { row, beside, lines } of [label, described]) {
+					expect(beside, `${width} px ${text}`).toBe(text === '');
+					// At 320 px the word is wider than the whole row, and only then it breaks.
+					expect(lines, `${width} px ${text}`).toBe(width === 320 && text ? 2 : 1);
+					expect(row.offsetWidth).toBe((group as HTMLElement).offsetWidth);
+					expect(row.scrollWidth).toBe(row.clientWidth);
+				}
+				expect(short.beside).toBe(true);
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('is a fieldset of native radios in 60 px rows; arrows move the choice', async () => {
 		const onValueChange = vi.fn();
 		const screen = await renderInMain(RadioGroupHarness, { onValueChange });
@@ -777,6 +890,60 @@ describe('EmptyState (KIT-18)', () => {
 });
 
 describe('Tabs', () => {
+	it('go on to the next row where they do not fit side by side, whole and in reading order', async () => {
+		const screen = await renderInMain(TabsLabelHarness, {});
+		const root = document.documentElement;
+		const lists = screen.getByRole('tablist').elements();
+		const box = (el: Element) => el.getBoundingClientRect();
+		try {
+			for (const [width, text] of [
+				[360, ''],
+				[390, '200%'],
+				[360, '200%'],
+				[320, '200%']
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				for (const list of lists) {
+					const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
+					const place = `${list.getAttribute('aria-label')} at ${width} px ${text}`;
+					for (const tab of tabs) {
+						const name = `${tab.textContent} of ${place}`;
+						expectTarget(tab, name);
+						expect(tab.scrollWidth, name).toBeLessThanOrEqual(tab.clientWidth);
+						expect(box(tab).right, name).toBeLessThanOrEqual(box(list).right);
+						const words = document.createRange();
+						words.selectNodeContents(tab);
+						const lines = [...words.getClientRects()].length;
+						expect(lines, name).toBeLessThanOrEqual(tab.textContent!.split(' ').length);
+					}
+					if (!text) {
+						expect(box(list).height, place).toBe(52);
+						expect(new Set(tabs.map((tab) => box(tab).top)).size, place).toBe(1);
+						for (const tab of tabs) expect(box(tab).width).toBeCloseTo(box(tabs[0]).width, 1);
+					}
+					tabs[0].focus();
+					for (const [i, tab] of tabs.entries()) {
+						await expect.element(page.elementLocator(tab)).toHaveFocus();
+						await expect.element(page.elementLocator(tab)).toHaveAttribute('aria-selected', 'true');
+						expect(style(tab).backgroundColor, place).toBe(token('--card'));
+						const next = tabs[i + 1];
+						if (next) {
+							const { top, right } = box(tab);
+							expect(box(next).top > top || box(next).left >= right, place).toBe(true);
+						}
+						await userEvent.keyboard('{ArrowRight}');
+					}
+					await expect.element(page.elementLocator(tabs[0])).toHaveFocus();
+				}
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('a segmented track of 44 px tabs; arrows select, the selected tab is the card', async () => {
 		const screen = await renderInMain(TabsHarness, {});
 		const list = screen.getByRole('tablist', { name: 'Measures' });
@@ -875,6 +1042,48 @@ describe('Toggle and ToggleGroup', () => {
 });
 
 describe('Collapsible', () => {
+	it('its words wrap inside it, and its mark stays beside the first line', async () => {
+		await renderInMain(CollapsibleLabelHarness, {});
+		const root = document.documentElement;
+		const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+		const at = (id: string) => {
+			const summary = page.getByTestId(id).element().querySelector('summary')!;
+			const words = document.createRange();
+			words.selectNodeContents(summary.querySelector('span')!);
+			const lines = [...words.getClientRects()];
+			const mark = summary.querySelector('svg')!.getBoundingClientRect();
+			return { summary: summary.getBoundingClientRect(), lines, mark };
+		};
+		try {
+			for (const [width, text] of [
+				[360, ''],
+				[390, '200%'],
+				[360, '200%'],
+				[320, '200%']
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				for (const id of ['short', 'sentence', 'too long']) {
+					const { summary, lines, mark } = at(id);
+					const name = `${id} at ${width} px ${text}`;
+					expect(Math.max(...lines.map((r) => r.right)), name).toBeLessThanOrEqual(mark.left);
+					expect(Math.abs(middle(mark) - middle(lines[0])), name).toBeLessThanOrEqual(1);
+					expect(lines[0].top - summary.top, name).toBeGreaterThanOrEqual(8);
+					if (!text) expect(summary.height, name).toBe(52);
+					// "Send the", "summary" and "automatically", whole from 360 px.
+					if (id === 'sentence' && text && width >= 360) expect(lines, name).toHaveLength(3);
+				}
+				// A row of a list holds a name and its details: the mark is in the middle of both.
+				const { summary, mark } = at('row');
+				expect(Math.abs(middle(mark) - middle(summary))).toBeLessThanOrEqual(1);
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('is a native disclosure: a summary of at least 44 px that Enter and Space open and close', async () => {
 		const screen = await renderInMain(CollapsibleHarness, {});
 		const summary = screen.getByText('Details').element().closest('summary')!;

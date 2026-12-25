@@ -113,6 +113,87 @@ describe('the next sheet, opened while the last one closes', () => {
 	});
 });
 
+describe('a sheet tapped while the page loads again: it opens at once, and what was typed stays', () => {
+	let arrive!: () => void;
+	beforeEach(() => {
+		late.at = 'own';
+		late.stored = { name: 'Sam', kind: 'a', daily: false };
+		kit.loading = new Promise((resolve) => (arrive = resolve));
+		kit.loaded = () => (late.stored = { name: 'SAM', kind: 'b', daily: false });
+	});
+	/** Types into the page while its load runs, taps, closes the sheet, and lets the load come. */
+	async function meet(tapped: string) {
+		await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+		// The form in the sheet has a Name too.
+		const name = document.querySelector<HTMLInputElement>('main [name="name"]')!;
+		await userEvent.fill(name, 'Samantha');
+		await page.getByRole('link', { name: tapped }).click();
+		await expect.element(sheet(tapped), { timeout: 1000 }).toBeVisible();
+		expect(kit.refreshes).toBe(1);
+		arrive();
+		await soon();
+		expect(name.value).toBe('Samantha');
+		await userEvent.keyboard('{Escape}');
+		// The load that the sheet stopped is made up for.
+		await expect.element(page.getByLabelText('Kind')).toHaveValue('b');
+		expect([name.value, kit.refreshes]).toEqual(['Samantha', 2]);
+	}
+
+	it('after a save in a sheet', async () => {
+		await openIn(LateAnswerHarness);
+		await sheet('Add item').getByRole('button', { name: 'Add item' }).click();
+		await meet('Add item');
+		expect(kit.preloads).toEqual(['/items/new', '/items/new']);
+	});
+
+	it('after a save in place', async () => {
+		kit.result = { type: 'success', status: 200, location: '' };
+		await renderInMain(LateAnswerHarness, {});
+		await page.getByRole('button', { name: 'Save' }).click();
+		await meet('Add user');
+	});
+});
+
+describe('Back and Forward between two sheets', () => {
+	it('keep the refusal of the page under them, and what was typed after it', async () => {
+		late.at = 'own';
+		late.stored = { name: 'Sam', kind: 'a', daily: false };
+		const data = { name: 'Sam!' };
+		kit.result = { type: 'failure', status: 400, data, location: '' };
+		await renderInMain(LateAnswerHarness, {});
+		const [name, kind] = ['name', 'kind'].map((field) =>
+			document.querySelector<HTMLInputElement>(`main [name="${field}"]`)!
+		);
+		await userEvent.fill(name, 'Sam!');
+		await page.getByRole('button', { name: 'Save' }).click();
+		await vi.waitFor(() => expect(appPage.form).toEqual(data));
+		appPage.status = 400;
+		await userEvent.fill(name, 'Sammy');
+		await userEvent.selectOptions(kind, 'b');
+		const stays = async () => {
+			await soon();
+			expect([appPage.form, appPage.status]).toEqual([data, 400]);
+			expect([name.value, kind.value]).toEqual(['Sammy', 'b']);
+		};
+		for (const next of ['Add item', 'Add user']) {
+			tap(next);
+			await expect.element(sheet(next)).toBeVisible();
+		}
+		await stays();
+		history.back();
+		await expect.element(sheet('Add item')).toBeVisible();
+		await stays();
+		history.forward();
+		await expect.element(sheet('Add user')).toBeVisible();
+		await stays();
+		history.back();
+		await expect.element(sheet('Add item')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet('Add item')).not.toBeInTheDocument();
+		await stays();
+	});
+});
+
 describe('a tap while a sheet still loads', () => {
 	for (const [whose, list, next] of LISTS) {
 		it(`${whose} opens again without the last refusal`, async () => {
@@ -132,18 +213,38 @@ describe('a tap while a sheet still loads', () => {
 			await expect.element(page.getByText('Answer: Enter a name')).not.toBeInTheDocument();
 		});
 
-		/** Holds back every load, until those of a link's page are let go. */
-		async function holdLoads(): Promise<(name: string) => void> {
-			const held: { href: string; go: () => void }[] = [];
+		it(`${whose}, closed without a save, opens again with the data of now`, async () => {
+			let now = 0;
+			kit.preload = () => ({ type: 'loaded', status: 200, data: { now: ++now } });
+			await openIn(list as Component);
+			for (const again of [2, 3]) {
+				await userEvent.keyboard('{Escape}');
+				await expect.element(sheet('Add item')).not.toBeInTheDocument();
+				tap('Add item');
+				await expect.element(sheet('Add item')).toBeVisible();
+				expect(appPage.state.drawer).toMatchObject({ data: { now: again } });
+			}
+			expect([kit.preloads.length, kit.refreshes]).toEqual([3, 0]);
+		});
+
+		/** Holds back every load, until those of a link's page are let go, once one is asked for. */
+		async function holdLoads(): Promise<(name: string) => Promise<void>> {
+			let held: { href: string; go: () => void }[] = [];
 			kit.preload = (href) =>
 				new Promise((resolve) => {
 					const go = () => resolve({ type: 'loaded', status: 200, data: { href } });
 					held.push({ href, go });
 				});
 			await renderInMain(list as Component, {});
-			return (name) => {
-				const link = page.getByRole('link', { name }).element() as HTMLAnchorElement;
-				for (const { href, go } of held) if (href === link.pathname) go();
+			return async (name) => {
+				const link = page
+					.getByRole('link', { name, includeHidden: true })
+					.element() as HTMLAnchorElement;
+				const isIts = ({ href }: { href: string }) => href === link.pathname;
+				await vi.waitFor(() => expect(held.some(isIts)).toBe(true));
+				const its = held.filter(isIts);
+				held = held.filter((load) => !isIts(load));
+				for (const { go } of its) go();
 			};
 		}
 
@@ -155,7 +256,7 @@ describe('a tap while a sheet still loads', () => {
 			tap('Add item');
 			expect(kit.preloads).toHaveLength(1);
 			const pushed = vi.spyOn(history, 'pushState');
-			letGo('Add item');
+			await letGo('Add item');
 			await expect.element(sheet('Add item')).toBeVisible();
 			await soon();
 			expect(pushed).toHaveBeenCalledOnce();
@@ -165,7 +266,7 @@ describe('a tap while a sheet still loads', () => {
 			// The next tap is a new one.
 			tap('Add item');
 			await vi.waitFor(() => expect(kit.preloads).toHaveLength(2));
-			letGo('Add item');
+			await letGo('Add item');
 			await expect.element(sheet('Add item')).toBeVisible();
 		});
 
@@ -189,7 +290,7 @@ describe('a tap while a sheet still loads', () => {
 			const letGo = await holdLoads();
 			tap('Add item');
 			tap('Add item');
-			letGo('Add item');
+			await letGo('Add item');
 			await sheet('Add item').getByRole('button', { name: 'Add item' }).click();
 			await expect.element(page.getByText('Item added')).toBeVisible();
 			await soon();
@@ -205,9 +306,9 @@ describe('a tap while a sheet still loads', () => {
 				tap('Add item');
 				tap(next);
 				await vi.waitFor(() => expect(kit.preloads).toHaveLength(2));
-				letGo(first);
+				await letGo(first);
 				await soon();
-				letGo(second);
+				await letGo(second);
 				await expect.element(sheet(next)).toBeVisible();
 				await soon();
 				await expect.element(sheet(next)).toBeVisible();
@@ -221,7 +322,7 @@ describe('a tap while a sheet still loads', () => {
 			const letGo = await holdLoads();
 			for (const name of ['Add item', next, 'Add item']) tap(name);
 			await vi.waitFor(() => expect(kit.preloads).toHaveLength(3));
-			for (const name of ['Add item', next]) letGo(name);
+			for (const name of ['Add item', next]) await letGo(name);
 			await expect.element(sheet('Add item')).toBeVisible();
 			await soon();
 			await userEvent.keyboard('{Escape}');
@@ -237,21 +338,22 @@ describe('a tap while a sheet still loads', () => {
 				const letGo = await holdLoads();
 				tap('Add item');
 				await go();
-				letGo('Add item');
+				await letGo('Add item');
 				await soon();
 				expect(page.getByRole('dialog').elements()).toEqual([]);
 				tap('Add item');
-				letGo('Add item');
+				await letGo('Add item');
 				await expect.element(sheet('Add item')).toBeVisible();
 			});
 
 			it(`${whose}: tapped again on ${where} while it still loads, it opens once`, async () => {
 				const letGo = await holdLoads();
 				tap('Add item');
+				await vi.waitFor(() => expect(kit.preloads).toHaveLength(1));
 				await go();
 				tap('Add item');
-				expect(kit.preloads).toHaveLength(2);
-				letGo('Add item');
+				await vi.waitFor(() => expect(kit.preloads).toHaveLength(2));
+				await letGo('Add item');
 				await expect.element(sheet('Add item')).toBeVisible();
 				await userEvent.keyboard('{Escape}');
 				await soon();
@@ -274,7 +376,7 @@ describe('a tap while a sheet still loads', () => {
 			const letGo = await holdLoads();
 			tap('Add item');
 			const arrive = follow('/elsewhere');
-			letGo('Add item');
+			await letGo('Add item');
 			await soon();
 			expect(page.getByRole('dialog').elements()).toEqual([]);
 			await arrive();
@@ -286,7 +388,7 @@ describe('a tap while a sheet still loads', () => {
 			const letGo = await holdLoads();
 			tap('Add item');
 			const arrive = follow(appPage.url.pathname);
-			letGo('Add item');
+			await letGo('Add item');
 			await soon();
 			expect(page.getByRole('dialog').elements()).toEqual([]);
 			await arrive();
@@ -297,7 +399,7 @@ describe('a tap while a sheet still loads', () => {
 			const letGo = await holdLoads();
 			const arrive = follow('/elsewhere');
 			tap('Add item');
-			letGo('Add item');
+			await letGo('Add item');
 			await expect.element(sheet('Add item')).toBeVisible();
 			await arrive();
 			await expect.element(sheet('Add item')).toBeVisible();
@@ -308,7 +410,7 @@ describe('a tap while a sheet still loads', () => {
 			const letGo = await holdLoads();
 			tap('Add item');
 			appPage.url.hash = '#more';
-			letGo('Add item');
+			await letGo('Add item');
 			await expect.element(sheet('Add item')).toBeVisible();
 		});
 	}

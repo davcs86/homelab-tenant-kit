@@ -27,6 +27,10 @@
 			"types": "./dist/theme.d.ts",
 			"default": "./dist/theme.js"
 		},
+		"./dates": {
+			"types": "./dist/dates.d.ts",
+			"default": "./dist/dates.js"
+		},
 		"./offline": {
 			"types": "./dist/offline/index.d.ts",
 			"default": "./dist/offline/index.js"

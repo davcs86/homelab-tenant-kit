@@ -624,6 +624,49 @@ describe('AppShell with entries', () => {
 		await expectNoAxeViolations();
 	});
 
+	it('no word of a More row breaks at 200 % text; its note goes under the label where it does not fit beside it', async () => {
+		await page.viewport(360, 800);
+		const entries: NavEntry[] = [...ENTRIES, { href: '/notices', label: 'Notifications' }];
+		const screen = await render(ShellHarness, { entries });
+		await screen.getByRole('button', { name: 'More' }).click();
+		const more = page.getByRole('dialog', { name: 'More' }).element() as HTMLElement;
+		await settled(more);
+		const labels = () => [...more.querySelectorAll<HTMLElement>('li [data-label]')];
+		const broken = () =>
+			labels().flatMap((label) => {
+				const text = label.firstChild as Text;
+				return [...text.data.matchAll(/\S+/g)].flatMap(({ 0: word, index }) => {
+					const range = document.createRange();
+					range.setStart(text, index);
+					range.setEnd(text, index + word.length);
+					return new Set([...range.getClientRects()].map((r) => r.top)).size > 1 ? [word] : [];
+				});
+			});
+		const under = (name: string) => {
+			const label = labels().find((l) => l.textContent === name)!;
+			const note = label.nextElementSibling!.getBoundingClientRect();
+			return note.top >= label.getBoundingClientRect().bottom;
+		};
+		const root = document.documentElement;
+		try {
+			// At 360 px "Auto" fits beside the longest word of "Change theme"; at 320 px it does not.
+			for (const [width, text, below] of [
+				[320, '', false],
+				[360, '200%', false],
+				[320, '200%', true]
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				const at = `${width} px, text ${text || '100%'}`;
+				expect(broken(), at).toEqual([]);
+				expect(under('Change theme'), at).toBe(below);
+				expect(more.scrollWidth, at).toBe(more.clientWidth);
+			}
+		} finally {
+			root.style.fontSize = '';
+		}
+	});
+
 	it('a double tap on More does not tap the row that comes up under it', async () => {
 		await page.viewport(390, 844);
 		const phone = await render(ShellHarness, { entries: ENTRIES });

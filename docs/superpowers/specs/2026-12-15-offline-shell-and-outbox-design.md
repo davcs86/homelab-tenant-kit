@@ -156,6 +156,10 @@ routes read that record.
   After "Sign out and keep" that user's database and identity record stay on the device. With a network every page
   redirects to `/login`; with none, the `(offline)` pages still open on that record, so whoever holds the device can
   read and add to that user's local data until they sign in again and the outbox is emptied (§ 8).
+  Each answer of the device's storage is waited for 3 s at most, so a sign-out always ends (kit 1.10.0): a read that
+  comes later counts as one that failed, and the person is asked; a delete that comes later counts as one that failed,
+  and the person is signed out. The layout hands the sign-out out as soon as the page runs, before the store is open or
+  counted (kit 1.10.0): one pressed that early waits for the store, 3 s at most, and then asks as above.
 - **Session ended while offline or mid-drain** (the route answers 401): the outbox pauses in state `sign_in`, the
   sync status says so, and it resumes after a sign-in as the same `userId`. Entries of another user are never sent:
   each entry carries its `userId`, and the route refuses a batch whose entries do not match the session's user.

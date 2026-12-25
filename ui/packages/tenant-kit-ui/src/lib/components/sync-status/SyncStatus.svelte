@@ -64,35 +64,38 @@
 	}
 </script>
 
-<span data-slot="sync-status" role="status" class="inline-flex min-w-0">
-	{#if signIn && deferSignIn && onopen}
-		<Button
-			variant="outline"
-			class="min-w-0 shrink wrap-anywhere whitespace-normal"
-			onclick={() => onopen(deferSignIn)}
-		>
-			<Icon aria-hidden="true" />{word}
-		</Button>
-	{:else if signIn && deferSignIn}
-		<span
-			class="inline-flex flex-col gap-0.5 text-(length:--font-size-secondary-sm) text-foreground"
-		>
-			<span class="inline-flex items-center gap-2 font-(--control-weight)">
-				<Icon class="size-4 shrink-0" aria-hidden="true" />{word}
+<!-- What is not counted yet is not "Synced". -->
+{#if !status.counting || word !== 'Synced'}
+	<span data-slot="sync-status" role="status" class="inline-flex min-w-0">
+		{#if signIn && deferSignIn && onopen}
+			<Button
+				variant="outline"
+				class="min-w-0 shrink wrap-anywhere whitespace-normal"
+				onclick={() => onopen(deferSignIn)}
+			>
+				<Icon aria-hidden="true" />{word}
+			</Button>
+		{:else if signIn && deferSignIn}
+			<span
+				class="inline-flex flex-col gap-0.5 text-(length:--font-size-secondary-sm) text-foreground"
+			>
+				<span class="inline-flex items-center gap-2 font-(--control-weight)">
+					<Icon class="size-4 shrink-0" aria-hidden="true" />{word}
+				</span>
+				<span class="text-muted-foreground">{deferSignIn}</span>
 			</span>
-			<span class="text-muted-foreground">{deferSignIn}</span>
-		</span>
-	{:else}
-		<!-- At 200 % text on a phone the word wraps rather than scroll the page sideways (DESIGN §2). -->
-		<a
-			href={signIn ? '/login' : href}
-			onclick={open}
-			class={buttonVariants({
-				variant: word === 'Synced' ? 'ghost' : 'outline',
-				class: 'min-w-0 shrink wrap-anywhere whitespace-normal'
-			})}
-		>
-			<Icon aria-hidden="true" />{word}
-		</a>
-	{/if}
-</span>
+		{:else}
+			<!-- At 200 % text on a phone the word wraps rather than scroll the page sideways (DESIGN §2). -->
+			<a
+				href={signIn ? '/login' : href}
+				onclick={open}
+				class={buttonVariants({
+					variant: word === 'Synced' ? 'ghost' : 'outline',
+					class: 'min-w-0 shrink wrap-anywhere whitespace-normal'
+				})}
+			>
+				<Icon aria-hidden="true" />{word}
+			</a>
+		{/if}
+	</span>
+{/if}

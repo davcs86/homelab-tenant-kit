@@ -71,6 +71,18 @@ describe('SyncStatus', () => {
 		});
 	}
 
+	it('shows nothing in place of "Synced" while the layout still counts, and what is known at once', async () => {
+		const screen = await renderInMain(SyncStatus, {
+			status: status({ counting: true }),
+			href: '/offline/sync'
+		});
+		await expect.element(screen.getByRole('status')).not.toBeInTheDocument();
+		await screen.rerender({ status: status({ counting: true, waiting: 3 }) });
+		await expect.element(screen.getByRole('link', { name: '3 waiting' })).toBeVisible();
+		await screen.rerender({ status: status({ counting: false }) });
+		await expect.element(screen.getByRole('link', { name: 'Synced' })).toBeVisible();
+	});
+
 	it('replaces the sign-in link with the tenant sentence when sign-in is deferred', async () => {
 		const sentence = 'Sign in when you finish this ride.';
 		const screen = await renderInMain(SyncStatus, {

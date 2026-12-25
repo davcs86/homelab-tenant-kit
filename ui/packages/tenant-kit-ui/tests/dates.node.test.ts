@@ -42,6 +42,21 @@ describe('dates, on the server', () => {
 		expect(zoneLine('UTC', undefined)).toBe('Times are in UTC');
 	});
 
+	it('two names whose clocks agree are one zone; clocks a season, an hour or a whole day apart are not', () => {
+		for (const [zone, reader] of [
+			['Asia/Calcutta', 'Asia/Kolkata'],
+			['Europe/Kyiv', 'Europe/Kiev'],
+			['UTC', 'Etc/UTC']
+		] as const) {
+			expect(zoneLine(zone, reader)).toBe('');
+			expect(zoneLine(reader, zone)).toBe('');
+		}
+		for (const reader of ['UTC', 'Europe/Lisbon', 'Africa/Lagos', 'Not/AZone'])
+			expect(zoneLine(MADRID, reader), reader).toBe('Times are in Europe/Madrid');
+		// The same time of day, a day apart.
+		expect(zoneLine('Pacific/Pago_Pago', 'Pacific/Tongatapu')).not.toBe('');
+	});
+
 	it('are in UTC on the kit’s own page, which says so to a person without JavaScript', () => {
 		const year = new Date().getUTCFullYear();
 		const { body } = render(AccessTokensScreen, {

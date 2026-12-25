@@ -56,13 +56,14 @@
 {/snippet}
 
 {#if children}
+	<!-- The words take the rest of the row, and go under the box where their longest word does not fit beside it. -->
 	<label
 		data-slot="checkbox-row"
-		class="flex min-h-(--target-min) items-center gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:opacity-50"
+		class="flex min-h-(--target-min) min-w-0 flex-wrap items-center gap-x-3 py-2 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-disabled:opacity-50"
 	>
 		{@render box()}
 		{#if description}
-			<span class="min-w-0 py-2 wrap-anywhere">
+			<span class="min-w-0 grow basis-[min-content] wrap-break-word">
 				<span id={labelId} class="block">{@render children()}</span>
 				<span
 					id={descriptionId}
@@ -72,7 +73,7 @@
 				</span>
 			</span>
 		{:else}
-			<span class="min-w-0 wrap-anywhere">{@render children()}</span>
+			<span class="min-w-0 grow basis-[min-content] wrap-break-word">{@render children()}</span>
 		{/if}
 	</label>
 {:else}

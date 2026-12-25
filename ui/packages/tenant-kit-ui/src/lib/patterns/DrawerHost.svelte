@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { goto, preloadData } from '$app/navigation';
+	import { applyAction } from '$app/forms';
+	import { goto, invalidate, onNavigate, preloadData } from '$app/navigation';
 	import { page, updated } from '$app/state';
 	import { toast } from '../components/toaster/toast.js';
 	import { SENTENCES } from '../sentences.js';
@@ -12,6 +13,8 @@
 		type DrawerState
 	} from './drawer.js';
 	import FormSheet from './FormSheet.svelte';
+	import { loadOwed } from './load-again.js';
+	import { keepTyped } from './typed.js';
 
 	// With JavaScript, a plain click on a link marked data-drawer="Title" opens its page in a FormSheet over this
 	// one, on the field data-drawer-focus names, if any; Back or Close returns. Any other click, and every link without JavaScript, navigates to the page.
@@ -40,6 +43,9 @@
 	const show = (link: HTMLElement | null, href: string, title: string, focus: string | undefined) =>
 		openOnce(href, async (latest) => {
 			const online = navigator.onLine;
+			// Drops the answer that SvelteKit keeps from the last time, however old. Not while a load of the page is open:
+			// that would run with it, the sheet would wait for it, and what is typed on the page would go.
+			if (!loadOwed()) await invalidate(() => false, true);
 			const result = await preloadData(href);
 			// No answer, or none from a working server: the page stays. After a deploy its files are gone, so it is visited.
 			const failed = result.type === 'error' && result.status >= 500 && !(await updated.check());
@@ -61,6 +67,23 @@
 			earlier = page.form;
 			await goto(href, { state: { drawer: state }, shallow: true });
 		});
+
+	// SvelteKit takes Back and Forward to a sheet's entry for a navigation and empties page.form, though the page under
+	// the sheet stays: its refusal, and what is typed there, are put back.
+	onNavigate((nav) => {
+		const { form, status, url } = page;
+		if (nav.type !== 'popstate' || !nav.shallow || !form) return;
+		let done = () => {};
+		void keepTyped(() => new Promise<void>((resolve) => (done = resolve)));
+		return async () => {
+			// As a failure, whatever it was: a success would move the focus out of the sheet.
+			if (page.url.href === url.href && !page.form) {
+				const location = url.pathname + url.search;
+				await applyAction({ type: 'failure', status, data: form, location });
+			}
+			done();
+		};
+	});
 
 	// What openDrawer asks: this host opens the pages of its routes, and only those.
 	$effect(() =>

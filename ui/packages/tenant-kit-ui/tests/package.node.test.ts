@@ -143,6 +143,8 @@ describe('package', () => {
 				pkg.exports['./palette'].default,
 				pkg.exports['./theme'].types,
 				pkg.exports['./theme'].default,
+				pkg.exports['./dates'].types,
+				pkg.exports['./dates'].default,
 				pkg.exports['./offline'].types,
 				pkg.exports['./offline'].default,
 				pkg.exports['./tokens.css'],
@@ -211,6 +213,15 @@ describe('package', () => {
 				read: 'light',
 				fallback: 'auto'
 			});
+			// The forms of dates too, for a tenant's own modules and tests that run without Svelte.
+			const dates = await import(join(pkgDir, pkg.exports['./dates'].default));
+			expect(Object.keys(dates).sort()).toEqual([
+				'clock',
+				'dayHeading',
+				'dayLabel',
+				'when',
+				'zoneLine'
+			]);
 			// The offline library has no components and no $app imports: it loads in plain Node (its browser APIs are
 			// touched only when called), and it is no part of the root export.
 			expect(Object.keys(pkg.exports['./offline']).sort()).toEqual(['default', 'types']);

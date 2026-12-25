@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	"github.com/davcs86/homelab-tenant-kit/go/internal/refsvc"
 	refv1 "github.com/davcs86/homelab-tenant-kit/go/internal/refsvc/gen/ref/v1"
@@ -223,6 +224,36 @@ func TestInvalidRequestIsRejectedBeforeAuthorize(t *testing.T) {
 
 	if n := e.authz.consulted(); n != 0 {
 		t.Fatalf("authorizer consulted %d times for invalid requests", n)
+	}
+}
+
+// TestAnInvalidRequestIsNamed: the message is a name that an app can word; the validator's text is in the details.
+func TestAnInvalidRequestIsNamed(t *testing.T) {
+	e := newEnv(t, refv1.Methods)
+	_, err := e.client.ListReports(context.Background(), withHeaders(&refv1.ListReportsRequest{Limit: 0}, "x-test-user", "u1", "x-test-roles", "reader"))
+	wantInvalid(t, err, [2]string{"limit", "must be greater than or equal to 1 and less than or equal to 100"})
+	_, err = e.client.UpdateReport(context.Background(), withHeaders(&refv1.UpdateReportRequest{}, "x-test-user", "u1", "x-test-roles", "editor"))
+	wantInvalid(t, err, [2]string{"report_id", "value is required"}, [2]string{"title", "must be at least 1 characters"})
+}
+
+// wantInvalid checks the refusal of a request that breaks rules, each a field and the validator's text.
+func wantInvalid(t *testing.T, err error, broken ...[2]string) {
+	t.Helper()
+	wantCode(t, err, connect.CodeInvalidArgument)
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Message() != "invalid_argument" {
+		t.Errorf("the message is %q, want exactly invalid_argument", ce.Message())
+	}
+	var got [][2]string
+	for _, d := range detailsOf(t, ce) {
+		if br, ok := d.(*errdetails.BadRequest); ok {
+			for _, v := range br.GetFieldViolations() {
+				got = append(got, [2]string{v.GetField(), v.GetDescription()})
+			}
+		}
+	}
+	if !slices.Equal(got, broken) {
+		t.Errorf("violations %q, want %q", got, broken)
 	}
 }
 

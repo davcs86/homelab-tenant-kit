@@ -5,13 +5,17 @@ package mcp
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/davcs86/homelab-tenant-kit/go/rpc"
 )
@@ -117,12 +121,39 @@ func (d connectDispatcher) Dispatch(ctx context.Context, procedure string, h htt
 	var wire struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
+		Details []struct {
+			Type  string `json:"type"`
+			Value string `json:"value"`
+		} `json:"details"`
 	}
 	var code connect.Code
 	if json.Unmarshal(rec.body.Bytes(), &wire) != nil || code.UnmarshalText([]byte(wire.Code)) != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("internal error"))
 	}
+	if code == connect.CodeInvalidArgument && wire.Message == code.String() {
+		for _, d := range wire.Details {
+			br := &errdetails.BadRequest{}
+			if raw, err := base64.RawStdEncoding.DecodeString(d.Value); err == nil && d.Type == string(br.ProtoReflect().Descriptor().FullName()) && proto.Unmarshal(raw, br) == nil {
+				wire.Message = validatorText(br.GetFieldViolations())
+			}
+		}
+	}
 	return nil, connect.NewError(code, errors.New(wire.Message))
+}
+
+// validatorText is the validator's own message of the chain's refusal of an invalid request, for the model to read.
+func validatorText(broken []*errdetails.BadRequest_FieldViolation) string {
+	lines := make([]string, len(broken))
+	for i, v := range broken {
+		lines[i] = v.GetDescription()
+		if v.GetField() != "" {
+			lines[i] = v.GetField() + ": " + lines[i]
+		}
+	}
+	if len(lines) == 1 {
+		return "validation error: " + lines[0]
+	}
+	return "validation errors:\n - " + strings.Join(lines, "\n - ")
 }
 
 // recorder is the in-process response of a dispatched call.

@@ -20,6 +20,11 @@ type Waiting = { now?: () => void };
 type Rounds = Waiting & { path: string; again: boolean; done: Promise<void> };
 /** The one waiting load of the page. */
 let waiting: Rounds | undefined;
+/** The load that SvelteKit still has open: it runs, or a sheet stopped it. */
+let pending: { path: string } | undefined;
+
+/** Whether SvelteKit's next invalidation, whatever it is for, would load the page's data. */
+export const loadOwed = () => pending?.path === page.url.pathname;
 
 /**
  * Loads the page's data again after a change, so the list shows what is stored: also after a save without an answer.
@@ -53,18 +58,28 @@ function focusTitle(): void {
 	title.focus({ preventScroll: true });
 }
 
-/** Loads the page's data and keeps what is typed: false when SvelteKit dropped the load, as a sheet opened over it. */
-async function refreshed(): Promise<boolean> {
+/** Awaits a load of the page's data by SvelteKit: false when a sheet that opened or closed stopped it. */
+export async function landed(load: () => Promise<void>): Promise<boolean> {
 	// Only the sheet's part: a page may keep something of its own there as its data change.
 	const drawer = () => (page.state as { drawer?: unknown }).drawer;
 	const under = drawer();
 	const opened = sheetsOpened();
+	const mine = (pending = { path: page.url.pathname });
+	await load();
+	await tick();
+	const here = page.url.pathname === mine.path;
+	if (here && (drawer() !== under || opened !== sheetsOpened())) return false;
+	if (pending === mine) pending = undefined;
+	return true;
+}
+
+/** Loads the page's data and keeps what is typed. */
+async function refresh(): Promise<void> {
 	const focused = document.activeElement;
 	await keepTyped(refreshAll);
 	await tick();
 	// It went with the old list, such as the row of a revoked token.
 	if (focused !== document.body && document.activeElement === document.body) focusTitle();
-	return drawer() === under && opened === sheetsOpened();
 }
 
 /** `loadAgain()`, also on a page in FormFrame. Resolves once the data are there, or no longer wanted. */
@@ -89,11 +104,14 @@ async function rounds(mine: Rounds): Promise<void> {
 		if (!(await granted(dataCome, wanted, mine))) break;
 		if (sheetOpen()) continue;
 		mine.again = false;
-		if (!(await refreshed())) mine.again = true;
+		if (!(await landed(refresh))) mine.again = true;
 		if (mine.again) await pause(wait, mine);
 		wait = Math.min(wait * 2, ASK_AGAIN_MAX_MS);
 	}
-	if (waiting === mine) waiting = undefined;
+	if (waiting !== mine) return;
+	waiting = undefined;
+	// The page was left, which ends what SvelteKit had open.
+	if (pending?.path === path) pending = undefined;
 }
 
 async function loadOwn(load: () => unknown): Promise<void> {

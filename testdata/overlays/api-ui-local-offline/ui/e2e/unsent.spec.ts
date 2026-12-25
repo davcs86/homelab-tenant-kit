@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { person, signIn } from './env';
 
 // collections.ts's unsent (kit v1.9.0): what the app keeps on this device alone is no "Synced", and not lost with a
@@ -69,4 +69,72 @@ test('signing out asks when what is saved on the device cannot be read', async (
 	await signOut.click();
 	await dialog.getByRole('button', { name: 'Sign out', exact: true }).click();
 	await expect(page).toHaveURL('/login');
+});
+
+/** Holds one transaction over the whole store open, from another tab: no other tab's read or write is answered. */
+const silence = (page: Page) =>
+	page.evaluate(async () => {
+		const { name } = (await indexedDB.databases()).find((d) => d.name?.includes(':u:'))!;
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open(name!);
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const names = [...db.objectStoreNames];
+		const store = db.transaction(names, 'readwrite').objectStore(names[0]!);
+		await new Promise<void>((resolve) => {
+			const again = () => {
+				store.count().onsuccess = () => {
+					resolve();
+					again();
+				};
+			};
+			again();
+		});
+	});
+
+test('a sign-out asks from the first moment, also in a store that is silent since the page was loaded', async ({
+	page,
+	context
+}) => {
+	test.setTimeout(60_000);
+	await signIn(page, person);
+	await page.goto('/drafts');
+	const synced = (on: Page) => on.getByRole('link', { name: 'Synced' });
+	await expect(synced(page)).toBeVisible();
+	await silence(page);
+	const other = await context.newPage();
+	await other.goto('/account', { waitUntil: 'networkidle' });
+	await other
+		.getByRole('navigation', { name: 'Primary' })
+		.getByRole('button', { name: 'Sign out' })
+		.click();
+	await expect(other.getByRole('alertdialog', { name: 'Sign out?' })).toBeVisible({ timeout: 20_000 });
+	await expect(other).toHaveURL('/account');
+	// Nobody has said yet that all is sent.
+	await expect(synced(other)).toHaveCount(0);
+});
+
+test('a sign-out before the store is open waits for it, and asks', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/drafts');
+	await page.getByRole('button', { name: 'Keep a draft' }).click();
+	await expect(page.getByRole('status').getByRole('link', { name: '1 not sent' })).toBeVisible();
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route('**/offline/identity', async (route) => {
+		await held;
+		await route.continue();
+	});
+	const asked = page.waitForRequest('**/offline/identity');
+	await page.goto('/account');
+	await asked;
+	await page
+		.getByRole('navigation', { name: 'Primary' })
+		.getByRole('button', { name: 'Sign out' })
+		.click();
+	answer();
+	const ask = page.getByRole('alertdialog', { name: 'Sign out with unsent changes?' });
+	await expect(ask).toBeVisible();
+	await expect(page).toHaveURL('/account');
 });

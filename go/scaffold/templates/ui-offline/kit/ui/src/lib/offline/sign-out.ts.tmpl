@@ -2,6 +2,8 @@ import { syncRows, type Entry } from '@hom3lab/tenant-kit-ui/offline';
 
 /** How long a sign-out waits for the outbox's last attempt before counting what is left. */
 export const KICK_TIMEOUT_MS = 10_000;
+/** How long a sign-out waits for each answer of the device's storage, which can stop answering. */
+export const STORE_TIMEOUT_MS = 3_000;
 
 /**
  * What a sign-out leaves on the device: nothing; a known number of changes (the sync sheet's rows and the app's own);
@@ -10,9 +12,18 @@ export const KICK_TIMEOUT_MS = 10_000;
 export type SignOutPlan =
 	{ kind: 'cleared' } | { kind: 'keep'; count: number } | { kind: 'unread' } | { kind: 'undeleted' };
 
+/** What answer gives, or a rejection once ms have passed. */
+export function within<T>(ms: number, answer: Promise<T>): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(new Error('timeout')), ms);
+	});
+	return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Sign-out's local half (spec 2026-12-15 §3): one last attempt to send, then the person's data is deleted only when
- * the store reads back empty; a read or delete that fails keeps everything on the device.
+ * the store reads back empty. A read or delete that fails keeps everything on the device; a late one counts as failed.
  */
 export async function planSignOut(o: {
 	outbox: { kick(): Promise<void>; stop(): void };
@@ -21,29 +32,25 @@ export async function planSignOut(o: {
 	unsent?: () => Promise<number>;
 	clearIdentity: () => Promise<void>;
 	timeoutMs?: number;
+	storeTimeoutMs?: number;
 }): Promise<SignOutPlan> {
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	await Promise.race([
-		o.outbox.kick().catch(() => undefined),
-		new Promise<void>((resolve) => {
-			timer = setTimeout(resolve, o.timeoutMs ?? KICK_TIMEOUT_MS);
-		})
-	]);
-	clearTimeout(timer);
+	const limit = o.storeTimeoutMs ?? STORE_TIMEOUT_MS;
+	await within(o.timeoutMs ?? KICK_TIMEOUT_MS, o.outbox.kick()).catch(() => undefined);
 	let count: number;
 	try {
-		count = syncRows(await o.store.entries()).length + ((await o.unsent?.()) ?? 0);
+		count = syncRows(await within(limit, o.store.entries())).length;
+		if (o.unsent) count += await within(limit, o.unsent());
 	} catch {
 		return { kind: 'unread' };
 	}
 	if (count > 0) return { kind: 'keep', count };
 	o.outbox.stop();
 	try {
-		await o.store.destroy();
+		await within(limit, o.store.destroy());
 	} catch {
 		return { kind: 'undeleted' };
 	}
-	await o.clearIdentity().catch(() => undefined);
+	await within(limit, o.clearIdentity()).catch(() => undefined);
 	return { kind: 'cleared' };
 }
 
