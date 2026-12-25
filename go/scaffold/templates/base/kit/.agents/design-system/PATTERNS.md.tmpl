@@ -58,7 +58,8 @@ The kit's parts:
 - **One tap, one sheet:** a second tap on a link whose sheet still opens does nothing, a tap on another link takes its
   place, and a sheet whose page was left while it loaded does not open. A sheet that still closes is waited for, and so
   is a page tapped after the sheet and still on its way, which the sheet would stop _(UX audit, 2026-12-23)_. No sheet
-  waits for a load of the page under it, which goes on there and keeps what is typed _(kit 1.11.0)_.
+  waits for a load of the page under it: one that the sheet stops is made once the sheet closes, because a load that
+  fails would take the sheet away, and it keeps what is typed on the page _(kit 1.11.0)_.
 - **A tenant's own list** opens its own form pages in a `DrawerHost` of its own, beside the shell's: `routes` are its
   pages (`drawerRoutes`), its links carry `data-drawer`, its forms `savedAs`, and it does all that the shell's sheet
   does. Each host opens only its own pages. Without JS the links go to the pages. The `add-screen` skill shows it

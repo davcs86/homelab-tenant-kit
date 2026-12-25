@@ -156,6 +156,35 @@ describe('a sheet tapped while the page loads again: it opens at once, and what 
 	});
 });
 
+describe("a load of the app's own that a sheet stopped", () => {
+	for (const [what, close] of [
+		[
+			'a save in the sheet',
+			() => sheet('Add item').getByRole('button', { name: 'Add item' }).click()
+		],
+		['Close', () => sheet('Add item').getByRole('button', { name: 'Close' }).click()],
+		['Back', () => history.back()]
+	] as const) {
+		it(`does not run under the sheet, where it could fail, and comes after ${what}`, async () => {
+			let arrive!: () => void;
+			kit.loading = new Promise((resolve) => (arrive = resolve));
+			kit.loaded = vi.fn();
+			await renderInMain(LateAnswerHarness, {});
+			const own = refreshAll();
+			await page.getByRole('link', { name: 'Add item' }).click();
+			await expect.element(sheet('Add item')).toBeVisible();
+			arrive();
+			await own;
+			await soon();
+			expect(kit.refreshes).toBe(1);
+			await close();
+			await expect.element(sheet('Add item')).not.toBeInTheDocument();
+			await vi.waitFor(() => expect(kit.loaded).toHaveBeenCalled());
+			await soon();
+		});
+	}
+});
+
 describe('Back and Forward between two sheets', () => {
 	it('keep the refusal of the page under them, and what was typed after it', async () => {
 		late.at = 'own';
@@ -232,7 +261,7 @@ describe('a tap while a sheet still loads', () => {
 		describe(`${whose}, while a load of the page is held`, () => {
 			let arrive!: () => void;
 			let answer!: () => void;
-			// The effect makes the held load once for each sheet, under it.
+			// The effect of kit 1.9.0 still makes the held load once for each sheet, under it.
 			const byEffect = list === OldEffectHarness ? 1 : 0;
 			const hold = () => (kit.loading = new Promise((resolve) => (arrive = resolve)));
 			// Ends both, so that no load is left for the next test.
@@ -243,7 +272,7 @@ describe('a tap while a sheet still loads', () => {
 			};
 			beforeEach(() => (answer = () => {}));
 
-			it("opens at once, though the load is the app's own, which ends under it", async () => {
+			it("opens at once, though the load is the app's own, which comes once it closes", async () => {
 				await renderInMain(list as Component, {});
 				hold();
 				kit.loaded = vi.fn();
@@ -252,8 +281,10 @@ describe('a tap while a sheet still loads', () => {
 				await soon();
 				const open = sheet('Add item').elements().length;
 				await end();
-				expect([open, vi.mocked(kit.loaded).mock.calls.length]).toEqual([1, 1]);
+				expect([open, vi.mocked(kit.loaded).mock.calls.length]).toEqual([1, byEffect]);
 				await expect.element(sheet('Add item')).toBeVisible();
+				await userEvent.keyboard('{Escape}');
+				await vi.waitFor(() => expect(kit.loaded).toHaveBeenCalledTimes(1));
 			});
 
 			it("leaves the app's own load to end also after a sheet that is closed meanwhile", async () => {

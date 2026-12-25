@@ -224,7 +224,7 @@ describe('what is typed while a save runs', () => {
 		await expect.element(page.getByLabelText('Daily')).toBeChecked();
 	});
 
-	it("stays under a sheet when a load of the app's own, which the sheet stopped, comes after all", async () => {
+	it("stays when a load of the app's own, which a sheet stopped, comes once the sheet has closed", async () => {
 		late.at = 'own';
 		kit.loaded = () => (late.stored = { name: 'Samuel', kind: 'c', daily: true });
 		let arrive!: () => void;
@@ -236,8 +236,11 @@ describe('what is typed while a save runs', () => {
 		await page.getByRole('link', { name: 'Add item' }).click();
 		await expect.element(page.getByRole('dialog', { name: 'Add item' })).toBeVisible();
 		arrive();
-		// Nobody had touched it: the load has come.
+		await soon();
 		const daily = page.getByLabelText('Daily', { exact: true });
+		await expect.element(daily).not.toBeChecked();
+		await userEvent.keyboard('{Escape}');
+		// Nobody had touched it: the load has come.
 		await expect.element(daily).toBeChecked();
 		const named = document.querySelector<HTMLInputElement>('input[name="name"]')!;
 		expect(named.value).toBe('sam the second');

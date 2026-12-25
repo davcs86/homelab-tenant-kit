@@ -83,8 +83,9 @@ export async function landed(load: () => Promise<void>): Promise<boolean> {
 }
 
 /**
- * Makes a load of the app's own that a sheet stopped as it opened or closed: SvelteKit keeps it for the next
- * invalidation, whatever that is for. One of the kit's comes again without it, once no sheet is open.
+ * Makes a load of the app's own that a sheet stopped as it opened, once that sheet has closed: under it a load that
+ * fails would take the sheet away. SvelteKit keeps the load for the next invalidation, whatever that is for. One of the
+ * kit's comes again without it.
  */
 export function resume(): void {
 	if (landing === 0 && !waiting) void keepTyped(() => invalidate(() => false, true));

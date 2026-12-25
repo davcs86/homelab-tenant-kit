@@ -101,7 +101,7 @@
 	$effect(() => {
 		if (open === (drawer !== undefined)) return;
 		open = !open;
-		resume();
+		if (!open) resume();
 	});
 
 	// What openDrawer asks: this host opens the pages of its routes, and only those.
