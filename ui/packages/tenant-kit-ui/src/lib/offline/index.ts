@@ -1,6 +1,12 @@
 export { OfflineError, type OfflineErrorCode, type OfflineErrorReason } from './errors.js';
 export type { Entry, EntryState } from './entries.js';
-export { readIdentity, removeIdentity, writeIdentity, type Identity } from './identity.js';
+export {
+	readIdentity,
+	removeIdentity,
+	signOutMark,
+	writeIdentity,
+	type Identity
+} from './identity.js';
 export { announceIdentity } from './lock.js';
 export {
 	createOutbox,

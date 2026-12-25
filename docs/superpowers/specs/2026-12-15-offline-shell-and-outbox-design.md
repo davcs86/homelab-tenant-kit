@@ -160,6 +160,16 @@ routes read that record.
   comes later counts as one that failed, and the person is asked; a delete that comes later counts as one that failed,
   and the person is signed out. The layout hands the sign-out out as soon as the page runs, before the store is open or
   counted (kit 1.10.0): one pressed that early waits for the store, 3 s at most, and then asks as above.
+  A store that does not open is asked about like one that cannot be read (kit 1.11.0).
+- **Nobody stays signed in on the device after a sign-out, whatever its storage does** (call, 2026-12-25, kit 1.11.0),
+  but for "Sign out and keep" above: neither when the person signed out though the store could not be read or did not
+  open, nor when everything was sent and the store could not be deleted. Their database stays, and the `(offline)`
+  pages show "Sign in needs a connection". The identity record is itself in IndexedDB, which can refuse too, so a
+  sign-out first sets a mark in `localStorage`, `tk:<app>:signed-out`: a random value that names no person. While it is
+  there the record counts as nobody's. It goes when the server has named who is signed in and that record is stored,
+  not when the sign-in page opens. An identity asked for before the mark was set is not stored, and the mark is set
+  anew as the page is left, when the session has ended: a second tab that asks in between brings nobody back. Where
+  `localStorage` is refused the sign-out goes on, and the delete of the record is all there is.
 - **Session ended while offline or mid-drain** (the route answers 401): the outbox pauses in state `sign_in`, the
   sync status says so, and it resumes after a sign-in as the same `userId`. Entries of another user are never sent:
   each entry carries its `userId`, and the route refuses a batch whose entries do not match the session's user.
@@ -309,6 +319,8 @@ No new image, service, secret, volume or platform change; `platform-drift` is un
 - The service worker caches only public build files and the shell; § 2's never-cached list is a test, not a comment.
 - The local store is plaintext in the browser profile. Anyone with the unlocked device and its browser can read it,
   as they could the signed-in app. Sign-out removes it (§ 3). Stated in the tenant's generated `ui/README.md`.
+- What a sign-out could not remove stays readable in that way, but no page of the app opens it: the sign-out's mark
+  (§ 3) stands against the identity record, and it holds no user id and no name (call, 2026-12-25, kit 1.11.0).
 - The identity record is not trusted by any server code.
 - An outbox body is attacker-controlled input like any form: the API validates it (protovalidate) and authorizes it;
   the route adds no privilege.
@@ -393,3 +405,5 @@ only beside the internal token), so throttling such pages is the manifest's `rat
 - The offline key is covered by two covering-set configurations, not by the cross product (§ 11).
 - `api.anonymous()` ships in this release and document although it does not depend on the key (§ 9).
 - With the key the kit owns the service worker and gives the tenant a `worker.ts` slot (§ 2).
+- A sign-out leaves a mark in `localStorage`, so that nobody stays signed in on a device whose IndexedDB refuses to
+  delete the identity record; "Sign out and keep" sets none (§ 3, 2026-12-25).

@@ -14,6 +14,7 @@ import {
 	openStore,
 	readIdentity,
 	removeIdentity,
+	signOutMark,
 	writeIdentity,
 	type Identity,
 	type Store
@@ -301,6 +302,61 @@ describe('identity and persistence', () => {
 		expect((await readIdentity(app))?.username).toBe('bo');
 		await writeIdentity(app, null);
 		expect(await readIdentity(app)).toBeUndefined();
+	});
+
+	const marks = (app: string) => Object.entries(localStorage).filter(([key]) => key.includes(app));
+
+	it('a sign-out leaves nobody, though the database refuses, until the server names somebody', async () => {
+		const app = freshApp();
+		await writeIdentity(app, identity);
+		const refuses = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+			throw new DOMException('refused', 'UnknownError');
+		});
+		await expect(writeIdentity(app, null)).rejects.toMatchObject({ name: 'OfflineError' });
+		refuses.mockRestore();
+		expect(await readIdentity(app)).toBeUndefined();
+		// Its mark names no person.
+		expect(marks(app)).toHaveLength(1);
+		expect(JSON.stringify(marks(app))).not.toMatch(/u1|ana/);
+
+		await writeIdentity(app, { ...identity, username: 'bo' });
+		expect((await readIdentity(app))?.username).toBe('bo');
+		expect(marks(app)).toEqual([]);
+	});
+
+	it('a sign-out that waits for a silent database has left nobody already', async () => {
+		const app = freshApp();
+		await writeIdentity(app, identity);
+		const silent = vi
+			.spyOn(indexedDB, 'open')
+			.mockReturnValue(document.createElement('i') as unknown as IDBOpenDBRequest);
+		void writeIdentity(app, null);
+		silent.mockRestore();
+		expect(await readIdentity(app)).toBeUndefined();
+	});
+
+	it('an identity the server named before a sign-out is not written after it', async () => {
+		const app = freshApp();
+		const asked = signOutMark(app);
+		await writeIdentity(app, null);
+		await writeIdentity(app, identity, asked);
+		expect(await readIdentity(app)).toBeUndefined();
+		// Asked after it, it is.
+		await writeIdentity(app, identity, signOutMark(app));
+		expect(await readIdentity(app)).toEqual(identity);
+	});
+
+	it('without localStorage a sign-out still deletes the record, and the next sign-in stores one', async () => {
+		vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+			throw new DOMException('denied', 'SecurityError');
+		});
+		const app = freshApp();
+		await writeIdentity(app, identity);
+		expect(await readIdentity(app)).toEqual(identity);
+		await writeIdentity(app, null);
+		expect(await readIdentity(app)).toBeUndefined();
+		await writeIdentity(app, identity);
+		expect(await readIdentity(app)).toEqual(identity);
 	});
 
 	it('removeIdentity removes only the record of the user it names', async () => {

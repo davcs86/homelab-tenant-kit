@@ -46,6 +46,34 @@ test('the page of the sheet says it too', async ({ page }) => {
 	await expect(page.getByRole('dialog', { name: 'Sync' }).getByText('1 draft is on this device only.')).toBeVisible();
 });
 
+const signOutButton = (page: Page) =>
+	page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' });
+
+/** How many people the device's record names. */
+const recorded = (page: Page) =>
+	page.evaluate(async () => {
+		const { name } = (await indexedDB.databases()).find((d) => d.name?.endsWith(':kit'))!;
+		return new Promise<number>((resolve, reject) => {
+			const open = indexedDB.open(name!);
+			open.onerror = () => reject(open.error);
+			open.onsuccess = () => {
+				const count = open.result.transaction('identity').objectStore('identity').count();
+				count.onsuccess = () => {
+					open.result.close();
+					resolve(count.result);
+				};
+			};
+		});
+	});
+
+/** Without a connection no screen of the person who signed out opens. */
+async function opensForNobody(page: Page) {
+	await page.context().setOffline(true);
+	await page.goto('/drafts');
+	await expect(page.getByRole('heading', { level: 1, name: 'Sign in needs a connection' })).toBeVisible();
+	await page.context().setOffline(false);
+}
+
 test('signing out asks when what is saved on the device cannot be read', async ({ page }) => {
 	await signIn(page, person);
 	await page.goto('/account');
@@ -55,9 +83,7 @@ test('signing out asks when what is saved on the device cannot be read', async (
 			throw new DOMException('gone', 'InvalidStateError');
 		};
 	});
-	const signOut = page
-		.getByRole('navigation', { name: 'Primary' })
-		.getByRole('button', { name: 'Sign out' });
+	const signOut = signOutButton(page);
 	const dialog = page.getByRole('alertdialog', { name: 'Sign out?' });
 	await signOut.click();
 	await expect(dialog).toHaveAccessibleDescription(
@@ -69,6 +95,86 @@ test('signing out asks when what is saved on the device cannot be read', async (
 	await signOut.click();
 	await dialog.getByRole('button', { name: 'Sign out', exact: true }).click();
 	await expect(page).toHaveURL('/login');
+	await opensForNobody(page);
+	// What stayed opens again for the person once the server has named them.
+	await signIn(page, person);
+	await page.goto('/drafts');
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	await page.context().setOffline(true);
+	await page.goto('/drafts');
+	await expect(page.getByRole('button', { name: 'Keep a draft' })).toBeVisible();
+	await page.context().setOffline(false);
+});
+
+test('signing out asks when the storage does not open, and leaves nobody signed in', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/drafts');
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	await page.addInitScript(() => {
+		if (location.pathname !== '/account') return;
+		indexedDB.open = () => {
+			throw new DOMException('blocked', 'SecurityError');
+		};
+	});
+	await page.goto('/account');
+	await expect(page.getByText('This device’s storage is not available to this app.')).toBeVisible();
+	const dialog = page.getByRole('alertdialog', { name: 'Sign out?' });
+	await signOutButton(page).click();
+	await expect(dialog).toBeVisible();
+	await expect(page).toHaveURL('/account');
+	await dialog.getByRole('button', { name: 'Sign out', exact: true }).click();
+	await expect(page).toHaveURL('/login');
+	await opensForNobody(page);
+});
+
+test('signing out leaves nobody signed in when all is sent but the storage refuses to delete it', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/drafts');
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	await page.evaluate(() => {
+		indexedDB.deleteDatabase = () => {
+			throw new DOMException('refused', 'UnknownError');
+		};
+	});
+	await signOutButton(page).click();
+	await expect(page).toHaveURL('/login');
+	await opensForNobody(page);
+});
+
+test('a tab opened while the sign-out is under way brings nobody back', async ({ page, context }) => {
+	await signIn(page, person);
+	await page.goto('/account');
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route('**/logout', async (route) => {
+		await held;
+		await route.continue();
+	});
+	const asked = page.waitForRequest('**/logout');
+	await signOutButton(page).click();
+	await asked;
+	// The session is still there, so the server names the person to this tab.
+	const other = await context.newPage();
+	await other.goto('/drafts');
+	await expect.poll(() => recorded(other)).toBe(1);
+	answer();
+	await expect(page).toHaveURL('/login');
+	await opensForNobody(page);
+});
+
+test('"Sign out and keep" keeps the screens of the person open without a connection', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/drafts');
+	await page.getByRole('button', { name: 'Keep a draft' }).click();
+	await expect(page.getByRole('status').getByRole('link', { name: '1 not sent' })).toBeVisible();
+	await signOutButton(page).click();
+	await page.getByRole('button', { name: 'Sign out and keep 1 change on this device' }).click();
+	await expect(page).toHaveURL('/login');
+	await page.context().setOffline(true);
+	await page.goto('/drafts');
+	await expect(page.getByRole('button', { name: 'Delete the draft' })).toBeVisible();
+	await page.context().setOffline(false);
 });
 
 /** Holds one transaction over the whole store open, from another tab: no other tab's read or write is answered. */

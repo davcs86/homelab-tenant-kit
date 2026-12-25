@@ -1,6 +1,12 @@
 import type { JsonValue } from '@bufbuild/protobuf';
 import { acknowledge, updateEntry, uploadSize, type Entry } from './entries.js';
-import { readIdentity, readPersistAnswer, writeIdentity, type Identity } from './identity.js';
+import {
+	readIdentity,
+	readPersistAnswer,
+	signOutMark,
+	writeIdentity,
+	type Identity
+} from './identity.js';
 import {
 	channelName,
 	createLease,
@@ -676,6 +682,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 
 		async refreshIdentity() {
 			const asked = signIns;
+			const mark = signOutMark(app);
 			let res: Response;
 			let data: unknown;
 			try {
@@ -701,10 +708,12 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 				fetchedAt: new Date(now()).toISOString()
 			};
 			try {
-				await writeIdentity(app, identity);
+				await writeIdentity(app, identity, mark);
 			} catch {
 				return undefined;
 			}
+			// Signed out since: the answer is from before it.
+			if (signOutMark(app) !== null) return undefined;
 			// Another person's session: this store's entries wait for their own user, in their own database.
 			if (identity.userId !== own.userId) end(identity.userId);
 			else if (asked === signIns) {

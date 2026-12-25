@@ -1,3 +1,4 @@
+import { newEntryId } from './entries.js';
 import { assertApp, classify, done, OfflineError, request } from './errors.js';
 
 export type Identity = {
@@ -67,16 +68,54 @@ export async function withKit<T>(
 	}
 }
 
-export function readIdentity(app: string): Promise<Identity | undefined> {
+const markKey = (app: string) => `tk:${app}:signed-out`;
+
+/**
+ * The mark of the last sign-out on this device, null once somebody has signed in since. It names nobody; while it is
+ * there `readIdentity` answers nobody, whatever the database still holds.
+ */
+export function signOutMark(app: string): string | null {
+	try {
+		return localStorage.getItem(markKey(app));
+	} catch {
+		// Without localStorage the record alone says who is signed in.
+		return null;
+	}
+}
+
+function setMark(app: string, mark: string | null): void {
+	try {
+		if (mark === null) localStorage.removeItem(markKey(app));
+		else localStorage.setItem(markKey(app), mark);
+	} catch {
+		// As above.
+	}
+}
+
+export async function readIdentity(app: string): Promise<Identity | undefined> {
+	assertApp(app);
+	if (signOutMark(app) !== null) return undefined;
 	return withKit(app, 'readonly', (s) => request<Identity | undefined>(s.get(CURRENT)));
 }
 
-/** Stores the identity of the person signed in, or clears it with `null`. */
-export async function writeIdentity(app: string, identity: Identity | null): Promise<void> {
+/**
+ * Stores the identity the server named, or clears it with `null`, which leaves nobody signed in at once and also when
+ * the database refuses. `asked` is `signOutMark` from before the server was asked: after a later sign-out nothing is
+ * written.
+ */
+export async function writeIdentity(
+	app: string,
+	identity: Identity | null,
+	asked = signOutMark(app)
+): Promise<void> {
+	assertApp(app);
+	if (identity === null) setMark(app, newEntryId());
+	else if (signOutMark(app) !== asked) return;
 	await withKit(app, 'readwrite', (s) => {
 		if (identity === null) s.delete(CURRENT);
 		else s.put(identity, CURRENT);
 	});
+	if (identity !== null && signOutMark(app) === asked) setMark(app, null);
 }
 
 /** Removes the stored identity only if it is userId's: the comparison and the delete are one transaction. */

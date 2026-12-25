@@ -225,7 +225,9 @@ another page closes it too _(UX audit, 2026-12-23)_.
 - **Signing out** with something unsent asks first: "Sign out with unsent changes?", "N changes have not been sent to
   your account yet.", then "Sign out and keep N changes on this device" and "Stay". Where what is saved cannot be read,
   nobody can count it: "Sign out?", "What is saved on this device can’t be read, so there may be changes that have not
-  been sent to your account yet. They stay on this device.", then "Sign out" and "Stay" _(kit 1.9.0)_.
+  been sent to your account yet. They stay on this device.", then "Sign out" and "Stay" _(kit 1.9.0)_; so too where the
+  device's storage does not open _(kit 1.11.0)_. After this one nobody is signed in on the device, also without a
+  connection: what stayed opens again once they sign in _(kit 1.11.0)_.
 - **Without JavaScript** an `(offline)` screen shows "This screen needs JavaScript" in the same centred card
   _(UX audit, 2026-12-23)_, and under it links to the app's screens outside the group that the person may open, and to
   Account _(kit 1.9.0)_. The sync page is one of the group.

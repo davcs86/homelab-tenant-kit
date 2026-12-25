@@ -597,6 +597,22 @@ describe('sign-in', () => {
 		expect(fresh).toEqual({ ...IDENTITY, fetchedAt: new Date(1_800_000_000_000).toISOString() });
 		expect(await readIdentity(app)).toEqual(fresh);
 	});
+
+	it('refreshIdentity: an answer from before a sign-out in another tab writes nobody back', async () => {
+		const { app, srv, outbox } = await setup();
+		await writeIdentity(app, { ...IDENTITY, fetchedAt: '2026-12-01T00:00:00.000Z' });
+		let answer!: (r: Response) => void;
+		srv.identity.push(new Promise<Response>((r) => (answer = r)));
+		const pending = outbox.refreshIdentity();
+		await vi.waitFor(() => expect(srv.fetch).toHaveBeenCalled());
+		await writeIdentity(app, null);
+		answer(json(200, IDENTITY));
+		expect(await pending).toBeUndefined();
+		expect(await readIdentity(app)).toBeUndefined();
+		// The next answer is one from after it.
+		expect(await outbox.refreshIdentity()).toMatchObject({ userId: 'u1' });
+		expect(await readIdentity(app)).toMatchObject({ userId: 'u1' });
+	});
 });
 
 describe('triggers and tabs', () => {

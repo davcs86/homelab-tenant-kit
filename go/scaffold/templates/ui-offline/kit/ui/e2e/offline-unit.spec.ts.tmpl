@@ -110,7 +110,8 @@ test('a store that never answers ends a sign-out all the same: unread before the
 	const deleting = stub({});
 	const store = { ...deleting.deps.store, destroy: () => never<void>() };
 	expect(await planSignOut({ ...deleting.deps, store, storeTimeoutMs: 50 })).toEqual({ kind: 'undeleted' });
-	expect(deleting.calls).toEqual({ destroyed: 0, stopped: 1, cleared: 0 });
+	// The data stay, and nobody is signed in to open them.
+	expect(deleting.calls).toEqual({ destroyed: 0, stopped: 1, cleared: 1 });
 
 	const cleared = stub({});
 	expect(await planSignOut({ ...cleared.deps, clearIdentity: () => never<void>(), storeTimeoutMs: 50 })).toEqual({
