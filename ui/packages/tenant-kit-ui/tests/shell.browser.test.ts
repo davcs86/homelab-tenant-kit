@@ -810,6 +810,38 @@ describe('AppShell with entries', () => {
 		expect(onSignOut).toHaveBeenCalledOnce();
 	});
 
+	it('Sign out is busy until what onSignOut returned has settled, and one tap is enough', async () => {
+		let settle!: () => void;
+		const onSignOut = vi.fn(() => new Promise<void>((resolve) => (settle = resolve)));
+		await page.viewport(1280, 800);
+		const screen = await render(ShellHarness, { entries: ENTRIES, onSignOut });
+		// More's has its note in the name.
+		const button = screen.getByRole('button', { name: /^Sign out/ });
+		const press = () => (button.element() as HTMLElement).click();
+		const isBusy = async () => {
+			await expect.element(button).toHaveAttribute('aria-busy', 'true');
+			await expect.element(button).toHaveAttribute('aria-disabled', 'true');
+			expect(getComputedStyle(button.element()).opacity).toBe('0.5');
+		};
+		await button.click();
+		await isBusy();
+		await expect.element(button).toHaveFocus();
+		press();
+		expect(onSignOut).toHaveBeenCalledOnce();
+
+		// The phone's More has the same one.
+		await page.viewport(390, 844);
+		await screen.getByRole('button', { name: 'More' }).click();
+		await isBusy();
+		press();
+		expect(onSignOut).toHaveBeenCalledOnce();
+		settle();
+		await expect.element(button).not.toHaveAttribute('aria-busy', 'true');
+		await expect.element(button).not.toHaveAttribute('aria-disabled', 'true');
+		press();
+		expect(onSignOut).toHaveBeenCalledTimes(2);
+	});
+
 	it('Change theme opens the theme sheet', async () => {
 		await page.viewport(1280, 800);
 		const screen = await render(ShellHarness, { entries: ENTRIES });

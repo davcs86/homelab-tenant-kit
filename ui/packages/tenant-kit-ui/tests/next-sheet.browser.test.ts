@@ -2,9 +2,10 @@ import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import type { ActionResult } from '$app/forms';
-import { SENTENCES, toast } from '../src/lib/index.js';
-import { kit, page as appPage } from './app/kit.svelte.js';
+import { loadAgain, SENTENCES, toast } from '../src/lib/index.js';
+import { kit, page as appPage, refreshAll } from './app/kit.svelte.js';
 import LateAnswerHarness from './fixtures/LateAnswerHarness.svelte';
+import OldEffectHarness from './fixtures/OldEffectHarness.svelte';
 import OwnListHarness from './fixtures/OwnListHarness.svelte';
 import { late } from './fixtures/late.svelte.js';
 import { closeAnyDrawer, renderInMain } from './render.js';
@@ -52,7 +53,8 @@ afterEach(async () => {
 /** Who opens the sheet, and the name of its second link. */
 const LISTS = [
 	["the shell's sheet", LateAnswerHarness, 'Add user'],
-	["a list's own sheet", OwnListHarness, 'Edit item']
+	["a list's own sheet", OwnListHarness, 'Edit item'],
+	["the shell's sheet, with the effect of kit 1.9.0", OldEffectHarness, 'Add user']
 ] as const;
 
 describe('the next sheet, opened while the last one closes', () => {
@@ -154,6 +156,73 @@ describe('a sheet tapped while the page loads again: it opens at once, and what 
 	});
 });
 
+describe("a load of the app's own that a sheet stopped", () => {
+	for (const [what, close] of [
+		[
+			'a save in the sheet',
+			() => sheet('Add item').getByRole('button', { name: 'Add item' }).click()
+		],
+		['Close', () => sheet('Add item').getByRole('button', { name: 'Close' }).click()],
+		['Back', () => history.back()]
+	] as const) {
+		it(`does not run under the sheet, where it could fail, and comes after ${what}`, async () => {
+			let arrive!: () => void;
+			kit.loading = new Promise((resolve) => (arrive = resolve));
+			kit.loaded = vi.fn();
+			await renderInMain(LateAnswerHarness, {});
+			const own = refreshAll();
+			await page.getByRole('link', { name: 'Add item' }).click();
+			await expect.element(sheet('Add item')).toBeVisible();
+			arrive();
+			await own;
+			await soon();
+			expect(kit.refreshes).toBe(1);
+			await close();
+			await expect.element(sheet('Add item')).not.toBeInTheDocument();
+			await vi.waitFor(() => expect(kit.loaded).toHaveBeenCalled());
+			await soon();
+		});
+	}
+
+	for (const [what, before] of [
+		[
+			'waits for its data',
+			async () => {
+				vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
+				loadAgain();
+			}
+		],
+		['hangs after a save', () => page.getByRole('button', { name: 'Save' }).click()]
+	] as const) {
+		it(`comes also where the load of the page before ${what}`, async () => {
+			let end!: () => void;
+			let arrive!: () => void;
+			late.at = 'own';
+			kit.result = { type: 'success', status: 200, location: '' };
+			kit.loading = new Promise((resolve) => (end = resolve));
+			await renderInMain(LateAnswerHarness, {});
+			await before();
+			await soon();
+			await kit.leave('/elsewhere');
+			kit.loading = new Promise((resolve) => (arrive = resolve));
+			kit.loaded = vi.fn();
+			const own = refreshAll();
+			await page.getByRole('link', { name: 'Add item' }).click();
+			await expect.element(sheet('Add item')).toBeVisible();
+			arrive();
+			await own;
+			await soon();
+			expect(kit.loaded).not.toHaveBeenCalled();
+			await userEvent.keyboard('{Escape}');
+			await vi.waitFor(() => expect(kit.loaded).toHaveBeenCalledOnce());
+			// Ends what the page before still asks.
+			end();
+			dispatchEvent(new Event('online'));
+			await soon();
+		});
+	}
+});
+
 describe('Back and Forward between two sheets', () => {
 	it('keep the refusal of the page under them, and what was typed after it', async () => {
 		late.at = 'own';
@@ -225,6 +294,75 @@ describe('a tap while a sheet still loads', () => {
 				expect(appPage.state.drawer).toMatchObject({ data: { now: again } });
 			}
 			expect([kit.preloads.length, kit.refreshes]).toEqual([3, 0]);
+		});
+
+		describe(`${whose}, while a load of the page is held`, () => {
+			let arrive!: () => void;
+			let answer!: () => void;
+			// The effect of kit 1.9.0 still makes the held load once for each sheet, under it.
+			const byEffect = list === OldEffectHarness ? 1 : 0;
+			const hold = () => (kit.loading = new Promise((resolve) => (arrive = resolve)));
+			// Ends both, so that no load is left for the next test.
+			const end = async () => {
+				arrive();
+				answer();
+				await soon();
+			};
+			beforeEach(() => (answer = () => {}));
+
+			it("opens at once, though the load is the app's own, which comes once it closes", async () => {
+				await renderInMain(list as Component, {});
+				hold();
+				kit.loaded = vi.fn();
+				void refreshAll();
+				tap('Add item');
+				await soon();
+				const open = sheet('Add item').elements().length;
+				await end();
+				expect([open, vi.mocked(kit.loaded).mock.calls.length]).toEqual([1, byEffect]);
+				await expect.element(sheet('Add item')).toBeVisible();
+				await userEvent.keyboard('{Escape}');
+				await vi.waitFor(() => expect(kit.loaded).toHaveBeenCalledTimes(1));
+			});
+
+			it("leaves the app's own load to end also after a sheet that is closed meanwhile", async () => {
+				await renderInMain(list as Component, {});
+				hold();
+				kit.loaded = vi.fn();
+				void refreshAll();
+				tap('Add item');
+				await expect.element(sheet('Add item'), { timeout: 1000 }).toBeVisible();
+				await userEvent.keyboard('{Escape}');
+				await expect.element(sheet('Add item')).not.toBeInTheDocument();
+				await end();
+				expect(kit.loaded).toHaveBeenCalledTimes(1);
+			});
+
+			it('opens again with the data of now each time, after a save', async () => {
+				let now = 0;
+				kit.preload = () => ({ type: 'loaded', status: 200, data: { now: ++now } });
+				await openIn(list as Component);
+				hold();
+				await sheet('Add item').getByRole('button', { name: 'Add item' }).click();
+				await vi.waitFor(() => expect(kit.refreshes).toBe(1));
+				const asked = new Promise<void>((resolve) => (answer = resolve));
+				vi.stubGlobal('fetch', async () => {
+					await asked;
+					return new Response('{"username":"sam"}', { status: 200 });
+				});
+				const seen: unknown[] = [];
+				for (let again = 0; again < 3; again++) {
+					tap('Add item');
+					await expect.element(sheet('Add item'), { timeout: 1000 }).toBeVisible();
+					seen.push((appPage.state.drawer as { data: { now: number } }).data.now);
+					await userEvent.keyboard('{Escape}');
+					await expect.element(sheet('Add item')).not.toBeInTheDocument();
+				}
+				// No sheet has made that load.
+				const loads = kit.refreshes;
+				await end();
+				expect([seen, loads]).toEqual([[2, 3, 4], 1 + 3 * byEffect]);
+			});
 		});
 
 		/** Holds back every load, until those of a link's page are let go, once one is asked for. */

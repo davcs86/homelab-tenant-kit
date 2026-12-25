@@ -12,6 +12,7 @@
 		items,
 		themeNote,
 		signOutAction,
+		signingOut,
 		ontheme,
 		onsignout
 	}: {
@@ -19,6 +20,7 @@
 		items: NavItem[];
 		themeNote: string;
 		signOutAction: string;
+		signingOut: boolean;
 		ontheme: () => void;
 		onsignout: (e: MouseEvent) => void;
 	} = $props();
@@ -84,7 +86,13 @@
 								</button>
 							{:else}
 								<form method="POST" action={signOutAction}>
-									<button type="submit" class={ROW} onclick={onsignout}>
+									<button
+										type="submit"
+										class={cn(ROW, 'aria-disabled:opacity-50')}
+										aria-busy={signingOut}
+										aria-disabled={signingOut}
+										onclick={onsignout}
+									>
 										{@render row(item, item.note)}
 									</button>
 								</form>

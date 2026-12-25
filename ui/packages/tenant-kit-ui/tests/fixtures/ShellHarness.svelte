@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { AppShell, drawerRoutes, type NavEntry } from '../../src/lib/index.js';
 
-	let { entries, onSignOut }: { entries: NavEntry[]; onSignOut?: () => void } = $props();
+	let { entries, onSignOut }: { entries: NavEntry[]; onSignOut?: () => void | Promise<void> } =
+		$props();
 
 	const drawer = drawerRoutes(import.meta.glob('./routes/**/+page.svelte'), './routes');
 </script>

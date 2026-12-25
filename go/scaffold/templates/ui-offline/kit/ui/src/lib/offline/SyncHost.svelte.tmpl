@@ -16,7 +16,7 @@
 		holdOutbox,
 		left,
 		offline,
-		postSignOut,
+		signOutKeeping,
 		signOutOffline,
 		storageLost,
 		unsent,
@@ -45,22 +45,30 @@
 	let keep = $state<number | 'unread'>(0);
 	let asking = $state(false);
 	let opened = $state.raw<Offline>();
-	/** The store that is being opened: undefined when there is none for this person. */
+	/** The store that is being opened: undefined when there is none for this person, rejected when it does not open. */
 	let coming: Promise<Offline | undefined> = Promise.resolve(undefined);
-	let none = $state(false);
 	let status = $state.raw<OutboxStatus>();
 	/** The app's own that is on this device alone; undefined until it was asked. */
 	let own = $state.raw<{ unsent?: Unsent } | undefined>(unsent ? undefined : {});
 	let asks = 0;
+	const answered = (next: Unsent | undefined) =>
+		(own = { unsent: next?.count ? next : undefined });
 	let note = $state<string>();
 	// The open sheet is a history entry of the page's address, as a form sheet is: Back closes it, and so does a new page.
 	const showing = $derived('sync' in page.state);
 	let opening = false;
 
+	/** The sign-out that was posted, until its answer: a second tap waits for that one. */
+	let leaving: Promise<void> | undefined;
+	const leave = (post: () => Promise<void>) =>
+		(leaving ??= post().finally(() => (leaving = undefined)));
+
 	async function signOut() {
-		const o = opened ?? (await within(STORE_TIMEOUT_MS, coming).catch(() => 'late' as const));
-		if (!o) return postSignOut();
-		const left = o === 'late' ? 'unread' : await signOutOffline(o);
+		if (leaving) return leaving;
+		const o = opened ?? (await within(STORE_TIMEOUT_MS, coming).catch(() => 'unread' as const));
+		// No store for this person: the record on the device can still name whoever was here before.
+		if (!o) return leave(signOutKeeping);
+		const left = o === 'unread' ? o : await signOutOffline(o, answered);
 		if (left !== 0) {
 			keep = left;
 			asking = true;
@@ -91,23 +99,22 @@
 		let gone = false;
 		let release: (() => void) | undefined;
 		let unsubscribe: (() => void) | undefined;
-		coming = offline(userId).then(
-			(o) => ('reason' in o ? undefined : o),
+		coming = offline(userId).then((o) => ('reason' in o ? undefined : o));
+		coming.then(
+			(o) => {
+				if (gone || !o) return;
+				opened = o;
+				release = holdOutbox(o.outbox);
+				unsubscribe = o.outbox.status.subscribe((s) => (status = s));
+			},
+			// The sign-out asks; storageLost has said why.
 			() => undefined
 		);
-		void coming.then((o) => {
-			if (gone) return;
-			if (!o) return void (none = true);
-			opened = o;
-			release = holdOutbox(o.outbox);
-			unsubscribe = o.outbox.status.subscribe((s) => (status = s));
-		});
 		return () => {
 			gone = true;
 			unsubscribe?.();
 			release?.();
 			opened = undefined;
-			none = false;
 			status = undefined;
 			own = unsent ? undefined : {};
 			asks++;
@@ -123,7 +130,7 @@
 		const mine = ++asks;
 		unsent(opened.store).then(
 			(next) => {
-				if (mine === asks) own = { unsent: next?.count ? next : undefined };
+				if (mine === asks) answered(next);
 			},
 			() => {
 				if (mine === asks) own ??= {};
@@ -141,8 +148,8 @@
 		reloadNeeded: false
 	};
 	$effect(() => {
-		const counted = { ...(status ?? NOTHING), ...own, counting: !status || !own };
-		sync = none ? undefined : { status: counted, href: '/offline/sync', signOut, open };
+		const counted = { ...(status ?? NOTHING), ...own, counting: !status || status.counting || !own };
+		sync = { status: counted, href: '/offline/sync', signOut, open };
 	});
 </script>
 
@@ -183,11 +190,12 @@
 				<AlertDialog.Title>Sign out with unsent changes?</AlertDialog.Title>
 				<AlertDialog.Description>
 					{keep === 1 ? '1 change has' : `${keep} changes have`} not been sent to your account yet.
+					{own?.unsent?.sentence}
 				</AlertDialog.Description>
 			{/if}
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Action onclick={postSignOut}>
+			<AlertDialog.Action onclick={() => void leave(signOutKeeping)}>
 				{keep === 'unread' ? 'Sign out' : keepLabel(keep)}
 			</AlertDialog.Action>
 			<AlertDialog.Cancel>Stay</AlertDialog.Cancel>

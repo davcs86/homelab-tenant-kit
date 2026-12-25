@@ -1,6 +1,12 @@
 import type { JsonValue } from '@bufbuild/protobuf';
 import { acknowledge, updateEntry, uploadSize, type Entry } from './entries.js';
-import { readIdentity, readPersistAnswer, writeIdentity, type Identity } from './identity.js';
+import {
+	readIdentity,
+	readPersistAnswer,
+	signOutMark,
+	writeIdentity,
+	type Identity
+} from './identity.js';
 import {
 	channelName,
 	createLease,
@@ -36,7 +42,10 @@ export type OutboxStatus = {
 	reloadNeeded: boolean;
 	/** The app's own; the kit's layout adds it, the outbox does not know of it. */
 	unsent?: Unsent;
-	/** The layout's too: not everything on this device is counted yet, so nothing says "Synced". */
+	/**
+	 * Not everything on this device is counted yet, so nothing says "Synced": the store has not said what waits, or the
+	 * app, which the layout asks, what is its own.
+	 */
 	counting?: boolean;
 };
 
@@ -205,6 +214,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	let signIns = 0;
 	let reloadNeeded = false;
 	let counts = countOf([]);
+	let counted = false;
 	let persisted: boolean | null = null;
 	let failures = 0;
 	// No server answer has named this store's user yet: start, online and visible ask.
@@ -236,8 +246,16 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		return drainState;
 	};
 
+	const statusNow = (): OutboxStatus => ({
+		state: effective(),
+		...counts,
+		persisted,
+		reloadNeeded,
+		counting: counted ? undefined : true
+	});
+
 	const publish = () => {
-		const next: OutboxStatus = { state: effective(), ...counts, persisted, reloadNeeded };
+		const next = statusNow();
 		if (last && (Object.keys(next) as (keyof OutboxStatus)[]).every((k) => next[k] === last![k]))
 			return;
 		const stateChanged = last?.state !== next.state || last?.reloadNeeded !== next.reloadNeeded;
@@ -257,6 +275,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 	async function refreshCounts(): Promise<void> {
 		try {
 			counts = countOf((await store.entries()).filter((e) => e.userId === own.userId));
+			counted = true;
 			if (persisted === null) persisted = (await readPersistAnswer(app))?.granted ?? null;
 		} catch {
 			// A store that cannot be read keeps its last counts.
@@ -621,7 +640,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 		status: {
 			subscribe(run) {
 				subscribers.add(run);
-				run(last ?? { state: effective(), ...counts, persisted, reloadNeeded });
+				run(last ?? statusNow());
 				return () => void subscribers.delete(run);
 			}
 		},
@@ -676,6 +695,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 
 		async refreshIdentity() {
 			const asked = signIns;
+			const mark = signOutMark(app);
 			let res: Response;
 			let data: unknown;
 			try {
@@ -701,7 +721,8 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 				fetchedAt: new Date(now()).toISOString()
 			};
 			try {
-				await writeIdentity(app, identity);
+				// Signed out since: the answer is from before it.
+				if (!(await writeIdentity(app, identity, mark))) return undefined;
 			} catch {
 				return undefined;
 			}

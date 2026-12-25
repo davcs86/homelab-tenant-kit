@@ -15,6 +15,14 @@ describe('the answer of preloadData', () => {
 		expect(await preloadData('/items/new?day=1')).toMatchObject({ data: { time: 3 } });
 	});
 
+	it('is asked anew for another spelling of the address, which the server does not get', async () => {
+		for (const search of ['', '?&', '?&&', '?&', '?day=1', '?day=1&']) {
+			await preloadData(`/items/new${search}`);
+		}
+		const [plain, withDay] = ['/items/new', '/items/new?day=1'];
+		expect(kit.preloads).toEqual([plain, plain, plain, plain, withDay, withDay]);
+	});
+
 	it('stays when a sheet opens, and goes with a navigation, invalidate and refreshAll', async () => {
 		await preloadData('/items/new');
 		await goto('/items/new', { state: { drawer: {} }, shallow: true });

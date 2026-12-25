@@ -597,6 +597,36 @@ describe('sign-in', () => {
 		expect(fresh).toEqual({ ...IDENTITY, fetchedAt: new Date(1_800_000_000_000).toISOString() });
 		expect(await readIdentity(app)).toEqual(fresh);
 	});
+
+	it('refreshIdentity: an answer from before a sign-out in another tab writes nobody back', async () => {
+		const { app, srv, outbox } = await setup();
+		await writeIdentity(app, { ...IDENTITY, fetchedAt: '2026-12-01T00:00:00.000Z' });
+		let answer!: (r: Response) => void;
+		srv.identity.push(new Promise<Response>((r) => (answer = r)));
+		const pending = outbox.refreshIdentity();
+		await vi.waitFor(() => expect(srv.fetch).toHaveBeenCalled());
+		await writeIdentity(app, null);
+		answer(json(200, IDENTITY));
+		expect(await pending).toBeUndefined();
+		expect(await readIdentity(app)).toBeUndefined();
+		// The next answer is one from after it.
+		expect(await outbox.refreshIdentity()).toMatchObject({ userId: 'u1' });
+		expect(await readIdentity(app)).toMatchObject({ userId: 'u1' });
+	});
+
+	it('refreshIdentity: nor in the place of somebody who has signed in since', async () => {
+		const { app, srv, outbox } = await setup();
+		let answer!: (r: Response) => void;
+		srv.identity.push(new Promise<Response>((r) => (answer = r)));
+		const pending = outbox.refreshIdentity();
+		await vi.waitFor(() => expect(srv.fetch).toHaveBeenCalled());
+		await writeIdentity(app, null);
+		const next = { ...IDENTITY, userId: 'u2', fetchedAt: '2026-12-01T00:00:00.000Z' };
+		await writeIdentity(app, next);
+		answer(json(200, IDENTITY));
+		expect(await pending).toBeUndefined();
+		expect(await readIdentity(app)).toEqual(next);
+	});
 });
 
 describe('triggers and tabs', () => {
@@ -606,6 +636,22 @@ describe('triggers and tabs', () => {
 		await add(store, 'a');
 		await vi.waitFor(() => expect(srv.posts).toHaveLength(1));
 		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'idle', waiting: 0 }));
+	});
+
+	it('is counting until the store has said what waits', async () => {
+		const { app, store } = await setup();
+		await add(store, 'a');
+		const silent = await reopened(app);
+		let say!: (entries: Entry[]) => void;
+		const entries = vi
+			.spyOn(silent, 'entries')
+			.mockReturnValue(new Promise<Entry[]>((resolve) => (say = resolve)));
+		const { current } = await setup({ app, store: silent, start: true });
+		await vi.waitFor(() => expect(entries).toHaveBeenCalled());
+		expect(current()).toMatchObject({ waiting: 0, counting: true });
+		entries.mockRestore();
+		say(await silent.entries());
+		await vi.waitFor(() => expect(current().counting).toBeFalsy());
 	});
 
 	it('polls the store every 2 s without BroadcastChannel', async () => {

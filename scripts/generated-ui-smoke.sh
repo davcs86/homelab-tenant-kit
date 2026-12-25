@@ -127,6 +127,8 @@ EOF
 admin.spec.ts › an administrator creates, promotes, disables and enables a user
 admin.spec.ts › an answer that comes late moves nobody, and what was typed meanwhile stays
 admin.spec.ts › a stored save whose list cannot be loaded keeps the list and its toast
+admin.spec.ts › a sheet asks the server each time it opens, also while the list still loads after a save
+admin.spec.ts › a list whose load fails right after its data came is back by itself
 admin.spec.ts › a refusal about no field is the one alert, in view on a phone on its side, and drawn without JavaScript
 admin.spec.ts › a page about another user is saved for the administrator who opened it, and for nobody else
 EOF

@@ -8,6 +8,11 @@
 		HTMLInputElement
 	>;
 
+	// The parts of the browser's own date go on to the next line where they do not fit, as at 200 % text on a phone.
+	const PARTED =
+		'h-(--control-height) min-h-fit py-1.5 [&::-webkit-datetime-edit-fields-wrapper]:flex [&::-webkit-datetime-edit-fields-wrapper]:flex-wrap [&::-webkit-datetime-edit-fields-wrapper]:items-baseline';
+	const PARTED_TYPES = ['date', 'time', 'datetime-local', 'month', 'week'];
+
 	let {
 		ref = $bindable(null),
 		value = $bindable(),
@@ -20,7 +25,12 @@
 <input
 	bind:this={ref}
 	data-slot="input"
-	class={cn(fieldClass, 'h-(--control-height) px-3', className)}
+	class={cn(
+		fieldClass,
+		'px-3',
+		PARTED_TYPES.includes(type ?? '') ? PARTED : 'h-(--control-height)',
+		className
+	)}
 	{type}
 	bind:value
 	{...restProps}

@@ -1,6 +1,19 @@
+<script module lang="ts">
+	let odd = false;
+
+	/** The same address, spelled as it was not for the last sheet: with one or two empty parameters at its end. */
+	function respelled(href: string): string {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- the asked address, not page state
+		const url = new URL(href, location.href);
+		odd = !odd;
+		url.search += odd ? '&' : '&&';
+		return url.href;
+	}
+</script>
+
 <script lang="ts">
 	import { applyAction } from '$app/forms';
-	import { goto, invalidate, onNavigate, preloadData } from '$app/navigation';
+	import { goto, onNavigate, preloadData } from '$app/navigation';
 	import { page, updated } from '$app/state';
 	import { toast } from '../components/toaster/toast.js';
 	import { SENTENCES } from '../sentences.js';
@@ -13,7 +26,7 @@
 		type DrawerState
 	} from './drawer.js';
 	import FormSheet from './FormSheet.svelte';
-	import { loadOwed } from './load-again.js';
+	import { resume } from './load-again.js';
 	import { keepTyped } from './typed.js';
 
 	// With JavaScript, a plain click on a link marked data-drawer="Title" opens its page in a FormSheet over this
@@ -43,10 +56,9 @@
 	const show = (link: HTMLElement | null, href: string, title: string, focus: string | undefined) =>
 		openOnce(href, async (latest) => {
 			const online = navigator.onLine;
-			// Drops the answer that SvelteKit keeps from the last time, however old. Not while a load of the page is open:
-			// that would run with it, the sheet would wait for it, and what is typed on the page would go.
-			if (!loadOwed()) await invalidate(() => false, true);
-			const result = await preloadData(href);
+			// SvelteKit gives its last answer again, however old, for an address spelled the same. An invalidation drops
+			// it, but also runs a load that the page still has open. The server does not get the empty parameters.
+			const result = await preloadData(respelled(href));
 			// No answer, or none from a working server: the page stays. After a deploy its files are gone, so it is visited.
 			const failed = result.type === 'error' && result.status >= 500 && !(await updated.check());
 			if (!(await latest())) return;
@@ -83,6 +95,13 @@
 			}
 			done();
 		};
+	});
+
+	let open = false;
+	$effect(() => {
+		if (open === (drawer !== undefined)) return;
+		open = !open;
+		if (!open) resume();
 	});
 
 	// What openDrawer asks: this host opens the pages of its routes, and only those.

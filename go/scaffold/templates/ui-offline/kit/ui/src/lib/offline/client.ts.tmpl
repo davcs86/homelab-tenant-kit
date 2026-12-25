@@ -6,6 +6,7 @@ import {
 	openStore,
 	readIdentity,
 	removeIdentity,
+	signOutMark,
 	writeIdentity,
 	type Collections,
 	type Identity,
@@ -16,7 +17,7 @@ import {
 } from '@hom3lab/tenant-kit-ui/offline';
 import { appName } from '../app.js';
 import * as own from './collections.js';
-import { planSignOut } from './sign-out.js';
+import { planSignOut, STORE_TIMEOUT_MS, within } from './sign-out.js';
 import { afterReopen, lostBy, type StorageLost } from './storage-lost.js';
 
 const { applied, collections, migrate, version } = own;
@@ -31,7 +32,10 @@ export const unsent = optional.unsent;
 
 export type Offline = { store: Store; outbox: Outbox; identity: Identity };
 
-/** No one has signed in on this device; signedOut when the server answered that this browser has no session. */
+/**
+ * No one has signed in on this device; signedOut when the server answered that this browser has no session, or it was
+ * signed out while the server was asked.
+ */
 export type NoIdentity = { reason: 'no_identity'; signedOut: boolean };
 
 /**
@@ -42,12 +46,14 @@ export type NoIdentity = { reason: 'no_identity'; signedOut: boolean };
 export type Sync = {
 	status: OutboxStatus;
 	href: string;
-	signOut: () => void;
+	signOut: () => void | Promise<void>;
 	open: (note?: string) => void;
 };
 
 const OPEN_TIMEOUT_MS = 3_000;
 const TAKE_OVER_TIMEOUT_MS = 3_000;
+/** How long a posted sign-out counts as under way: nothing says that one was stopped. */
+const POSTED_TIMEOUT_MS = 10_000;
 
 /** Set, with its cause, when a store this document holds stopped answering: only a reload helps that page. */
 export const storageLost = writable<StorageLost>(false);
@@ -141,6 +147,7 @@ function reload(): Promise<never> {
 }
 
 async function open(): Promise<Offline | NoIdentity> {
+	const mark = signOutMark(appName);
 	const fetched = navigator.onLine === false ? undefined : await fetchIdentity();
 	const answered = fetched !== undefined && fetched !== 'unauthenticated';
 	let identity: Identity | undefined;
@@ -149,7 +156,8 @@ async function open(): Promise<Offline | NoIdentity> {
 		if (known !== undefined && fetched.userId !== known) return reload();
 		known = fetched.userId;
 		refused.delete(fetched.userId);
-		await writeIdentity(appName, fetched);
+		// Nobody's store is made again for an answer from before a sign-out.
+		if (!(await writeIdentity(appName, fetched, mark))) return { reason: 'no_identity', signedOut: true };
 		announceIdentity(appName, fetched.userId);
 		identity = fetched;
 	} else {
@@ -277,28 +285,63 @@ export async function applyUpdate(signal?: AbortSignal): Promise<void> {
 	if (reloading) await limit;
 }
 
-/** Posts the sign-out form, as the shell's control does without JavaScript. */
-export function postSignOut(): void {
+const clear = () => writeIdentity(appName, null);
+// As the page goes the session has ended; until then another tab may have asked who it is.
+const clearAgain = () => void clear().catch(() => undefined);
+
+/**
+ * Posts the sign-out form, as the shell's control does without JavaScript. It resolves only when this page is still
+ * there after 10 s, or is shown again.
+ */
+export async function postSignOut(): Promise<void> {
 	const form = document.createElement('form');
 	form.method = 'POST';
 	form.action = '/logout';
 	document.body.append(form);
 	form.submit();
+	await new Promise<void>((resolve) => {
+		// The first one of a page that still loads is no return.
+		window.addEventListener('pageshow', (e) => e.persisted && resolve());
+		setTimeout(resolve, POSTED_TIMEOUT_MS);
+	});
+	window.removeEventListener('pagehide', clearAgain);
+}
+
+/** Leaves nobody signed in on this device. */
+function clearIdentity(): Promise<void> {
+	window.addEventListener('pagehide', clearAgain, { once: true });
+	return clear();
+}
+
+/** Signs out without a question. What is saved on this device stays, and nobody is signed in to open it. */
+export async function signOutKeeping(): Promise<void> {
+	const before = signOutMark(appName);
+	const cleared = within(STORE_TIMEOUT_MS, clearIdentity()).catch(() => undefined);
+	// Where localStorage refused the mark, the delete is all there is.
+	if (signOutMark(appName) === before) await cleared;
+	await postSignOut();
 }
 
 /**
  * Sign-out (spec 2026-12-15 §3): signs out unless changes are left, or may be in a store that cannot be read; it then
- * resolves their count, or 'unread', for the person to choose.
+ * resolves their count, or 'unread', for the person to choose. It tells `counted` what the app's own of them is.
  */
-export async function signOutOffline(o: Offline): Promise<number | 'unread'> {
+export async function signOutOffline(
+	o: Offline,
+	counted?: (kept: Unsent | undefined) => void
+): Promise<number | 'unread'> {
 	const plan = await planSignOut({
 		outbox: o.outbox,
 		store: o.store,
-		unsent: async () => (await unsent?.(o.store))?.count ?? 0,
-		clearIdentity: () => writeIdentity(appName, null)
+		unsent: async () => {
+			const kept = await unsent?.(o.store);
+			counted?.(kept);
+			return kept?.count ?? 0;
+		},
+		clearIdentity
 	});
 	if (plan.kind === 'keep') return plan.count;
 	if (plan.kind === 'unread') return 'unread';
-	postSignOut();
+	await postSignOut();
 	return 0;
 }

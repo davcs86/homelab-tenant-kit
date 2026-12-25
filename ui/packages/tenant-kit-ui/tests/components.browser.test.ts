@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { EmptyState, FormErrorSummary, Spinner, toast } from '../src/lib/index.js';
+import { EmptyState, FormErrorSummary, Input, Spinner, toast } from '../src/lib/index.js';
 import { expectNoAxeViolations } from './axe.js';
 import AlertDialogHarness from './fixtures/AlertDialogHarness.svelte';
 import AlertHarness from './fixtures/AlertHarness.svelte';
@@ -748,6 +748,58 @@ describe('Fieldset', () => {
 		} finally {
 			root.style.fontSize = '';
 			await page.viewport(414, 896);
+		}
+	});
+});
+
+describe('Input', () => {
+	it('shows its whole date on lines of its own where it does not fit, inside its place', async () => {
+		await renderInMain(FieldsetWidthHarness, {});
+		const root = document.documentElement;
+		const field = document.querySelector<HTMLInputElement>('input[type="date"]')!;
+		try {
+			for (const type of ['date', 'time', 'datetime-local', 'month', 'week']) {
+				field.type = type;
+				for (const [width, text, lines] of [
+					[360, '', 1],
+					[320, '200%', type === 'time' ? 1 : 2]
+				] as const) {
+					await page.viewport(width, 800);
+					root.style.fontSize = text;
+					const { paddingTop, lineHeight, borderTopWidth } = getComputedStyle(field);
+					const [padding, line, border] = [paddingTop, lineHeight, borderTopWidth].map(parseFloat);
+					const what = `${type} at ${width} px ${text}`;
+					// The rest of a line that is cut off would leave the field at the height of one line.
+					if (lines === 1) expect(field.offsetHeight, what).toBe(text ? 96 : 48);
+					else expect(field.offsetHeight, what).toBeGreaterThan(2 * (line + border + padding) - 1);
+					expect(padding, what).toBeGreaterThanOrEqual(6);
+					expect(document.scrollingElement!.scrollWidth, what).toBe(width);
+				}
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
+	it('has the 44 px that a class gives it for a narrow field, for a date too, which still grows', async () => {
+		const root = document.documentElement;
+		try {
+			for (const type of ['text', 'date'] as const) {
+				const screen = await renderInMain(Input, {
+					type,
+					class: 'h-11',
+					style: 'width: 176px',
+					'aria-label': type
+				});
+				const field = screen.getByLabelText(type).element() as HTMLInputElement;
+				expect(field.offsetHeight, type).toBe(44);
+				root.style.fontSize = '200%';
+				if (type === 'date') expect(field.offsetHeight).toBeGreaterThan(100);
+				root.style.fontSize = '';
+			}
+		} finally {
+			root.style.fontSize = '';
 		}
 	});
 });

@@ -268,12 +268,13 @@ for n in "${!labels[@]}"; do
   start="$SECONDS"
   echo "::group::$label: $choices"
   code=0
+  # The limit is for a tenant that hangs: the longest, offline under every role set, needs 26 minutes, on a slow machine over 30.
   # A failed end-to-end run copies its whole logs and Playwright's test-results next to this log (scripts/ui-e2e.sh).
-  E2E_ARTIFACTS="${log%.log}-e2e" timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-30m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" "${role_sets[$n]}" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
+  E2E_ARTIFACTS="${log%.log}-e2e" timeout --kill-after=30s "${GENERATED_TENANT_TIMEOUT:-45m}" "$BASH" "$SELF" --one "$STATE" "$label" "$config" "$WORK/tenant" "${role_sets[$n]}" 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
   result=failed
   if [ "$code" -eq 0 ] && [ -f "$STATE/result" ]; then result="$(cat "$STATE/result")"; fi
   # shellcheck disable=SC2015 # the last command runs when a test before it is false, as meant
-  [ "$code" -ne 124 ] && [ "$code" -ne 137 ] || echo "--- timed out after ${GENERATED_TENANT_TIMEOUT:-30m}" | tee -a "$log"
+  [ "$code" -ne 124 ] && [ "$code" -ne 137 ] || echo "--- timed out after ${GENERATED_TENANT_TIMEOUT:-45m}" | tee -a "$log"
   # A container this configuration left running fails it, and does not reach the next one.
   left="$(comm -13 <(echo "$before") <(containers))"
   if [ -n "$left" ]; then

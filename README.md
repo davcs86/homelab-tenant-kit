@@ -265,7 +265,7 @@ discards it; one that fails on the server five times in a row is stuck and block
 count. `SyncStatus` in the shell header and the sync sheet (`/offline/sync`) show where changes are. The UI's route
 needs `body_limit: 64KB` or more in `platform-tenant.yml`. Tenant-owned and written once:
 `ui/src/lib/offline/collections.ts` (collections, schema version, the sheet's names, the applied handlers),
-`ui/src/lib/offline/app.ts`, the worker slot, the icons under `ui/static/icons/`, and the sample's items pages and
+`ui/src/lib/offline/app.ts`, the worker slot, the icons under `ui/static/icons/` (the smallest is `/favicon.ico` too), and the sample's items pages and
 `ui/e2e/offline-items.spec.ts`. Known limits, stated in the generated `ui/README.md` too: what the device keeps is plaintext in the browser profile; the browser may evict unsent changes;
 a browser without service workers (some iOS web views, Bluefy for one) gets no offline shell, so pages need the
 network to load, though the outbox works once a page is open; Chrome on Android runs no timers while the app is

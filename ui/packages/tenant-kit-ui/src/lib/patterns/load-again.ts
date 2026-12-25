@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { refreshAll } from '$app/navigation';
+import { invalidate, refreshAll } from '$app/navigation';
 import { page } from '$app/state';
 import { keepTyped } from './typed.js';
 import { frontForm, isOpen, pageIsForm, sheetOpen, sheetsClosed, sheetsOpened } from './places.js';
@@ -20,17 +20,17 @@ type Waiting = { now?: () => void };
 type Rounds = Waiting & { path: string; again: boolean; done: Promise<void> };
 /** The one waiting load of the page. */
 let waiting: Rounds | undefined;
-/** The load that SvelteKit still has open: it runs, or a sheet stopped it. */
-let pending: { path: string } | undefined;
-
-/** Whether SvelteKit's next invalidation, whatever it is for, would load the page's data. */
-export const loadOwed = () => pending?.path === page.url.pathname;
+/** The page of each load that `landed` awaits. */
+const landing: string[] = [];
 
 /**
  * Loads the page's data again after a change, so the list shows what is stored: also after a save without an answer.
- * It asks for the data first and starts once they come, because a load that fails would put an error page in the
- * page's place; until then it asks again, ever more seldom and only while the page is seen, and an ended session ends
- * it. It waits for an open FormSheet, does nothing on a page in FormFrame, whose typed values it would replace, and is
+ * It asks for the data first and starts once they come, because a load that fails puts an error page in the page's
+ * place; until then it asks again, ever more seldom and only while the page is seen, and an ended session ends it.
+ * Where the load fails all the same, right after those data, it is asked for again likewise: until it lands the page
+ * has given way to the error page of a server error, and what was typed there is gone.
+ *
+ * It waits for an open FormSheet, does nothing on a page in FormFrame, whose typed values it would replace, and is
  * dropped when the person goes to another page.
  *
  * A button whose second tap would store another entry awaits it in its submit function, inside `once`, and is busy
@@ -58,19 +58,39 @@ function focusTitle(): void {
 	title.focus({ preventScroll: true });
 }
 
-/** Awaits a load of the page's data by SvelteKit: false when a sheet that opened or closed stopped it. */
+/** Whether the page has given way to an error page that passes; its error keeps the status, `page.status` may not. */
+const failed = () => page.error !== null && passes(page.error.status);
+
+/**
+ * Awaits a load of the page's data by SvelteKit: false when a sheet that opened or closed stopped it, or it ended in
+ * an error page that passes.
+ */
 export async function landed(load: () => Promise<void>): Promise<boolean> {
 	// Only the sheet's part: a page may keep something of its own there as its data change.
 	const drawer = () => (page.state as { drawer?: unknown }).drawer;
 	const under = drawer();
 	const opened = sheetsOpened();
-	const mine = (pending = { path: page.url.pathname });
-	await load();
-	await tick();
-	const here = page.url.pathname === mine.path;
-	if (here && (drawer() !== under || opened !== sheetsOpened())) return false;
-	if (pending === mine) pending = undefined;
-	return true;
+	const path = page.url.pathname;
+	landing.push(path);
+	try {
+		await load();
+		await tick();
+	} finally {
+		landing.splice(landing.indexOf(path), 1);
+	}
+	if (page.url.pathname !== path) return true;
+	return !failed() && drawer() === under && opened === sheetsOpened();
+}
+
+/**
+ * Makes a load of the app's own that a sheet stopped as it opened, once that sheet has closed: under it a load that
+ * fails would take the sheet away. SvelteKit keeps the load for the next invalidation, whatever that is for. One of the
+ * kit's comes again without it; one for a page that the person has left does not count.
+ */
+export function resume(): void {
+	const { pathname } = page.url;
+	if (landing.includes(pathname) || waiting?.path === pathname) return;
+	void keepTyped(() => invalidate(() => false, true));
 }
 
 /** Loads the page's data and keeps what is typed. */
@@ -105,13 +125,11 @@ async function rounds(mine: Rounds): Promise<void> {
 		if (sheetOpen()) continue;
 		mine.again = false;
 		if (!(await landed(refresh))) mine.again = true;
+		if (failed()) wait = Math.max(wait, ASK_AGAIN_MS);
 		if (mine.again) await pause(wait, mine);
 		wait = Math.min(wait * 2, ASK_AGAIN_MAX_MS);
 	}
-	if (waiting !== mine) return;
-	waiting = undefined;
-	// The page was left, which ends what SvelteKit had open.
-	if (pending?.path === path) pending = undefined;
+	if (waiting === mine) waiting = undefined;
 }
 
 async function loadOwn(load: () => unknown): Promise<void> {

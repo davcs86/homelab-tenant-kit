@@ -23,7 +23,8 @@ export function within<T>(ms: number, answer: Promise<T>): Promise<T> {
 
 /**
  * Sign-out's local half (spec 2026-12-15 §3): one last attempt to send, then the person's data is deleted only when
- * the store reads back empty. A read or delete that fails keeps everything on the device; a late one counts as failed.
+ * the store reads back empty. A read or delete that fails keeps the data on the device; a late one counts as failed.
+ * After a delete, failed or not, nobody is signed in on the device.
  */
 export async function planSignOut(o: {
 	outbox: { kick(): Promise<void>; stop(): void };
@@ -45,13 +46,12 @@ export async function planSignOut(o: {
 	}
 	if (count > 0) return { kind: 'keep', count };
 	o.outbox.stop();
-	try {
-		await within(limit, o.store.destroy());
-	} catch {
-		return { kind: 'undeleted' };
-	}
+	const deleted = await within(limit, o.store.destroy()).then(
+		() => true,
+		() => false
+	);
 	await within(limit, o.clearIdentity()).catch(() => undefined);
-	return { kind: 'cleared' };
+	return { kind: deleted ? 'cleared' : 'undeleted' };
 }
 
 /** The sign-out dialog's action for count changes left on the device. */
