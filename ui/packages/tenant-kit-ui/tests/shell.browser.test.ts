@@ -649,16 +649,17 @@ describe('AppShell with entries', () => {
 		};
 		const root = document.documentElement;
 		try {
-			for (const [width, text] of [
-				[320, ''],
-				[360, '200%'],
-				[320, '200%']
+			// At 360 px "Auto" fits beside the longest word of "Change theme"; at 320 px it does not.
+			for (const [width, text, below] of [
+				[320, '', false],
+				[360, '200%', false],
+				[320, '200%', true]
 			] as const) {
 				await page.viewport(width, 800);
 				root.style.fontSize = text;
 				const at = `${width} px, text ${text || '100%'}`;
 				expect(broken(), at).toEqual([]);
-				expect(under('Change theme'), at).toBe(text !== '');
+				expect(under('Change theme'), at).toBe(below);
 				expect(more.scrollWidth, at).toBe(more.clientWidth);
 			}
 		} finally {
