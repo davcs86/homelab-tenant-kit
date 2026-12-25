@@ -145,7 +145,7 @@
 		reloadNeeded: false
 	};
 	$effect(() => {
-		const counted = { ...(status ?? NOTHING), ...own, counting: !status || !own };
+		const counted = { ...(status ?? NOTHING), ...own, counting: !status || status.counting || !own };
 		sync = none ? undefined : { status: counted, href: '/offline/sync', signOut, open };
 	});
 </script>

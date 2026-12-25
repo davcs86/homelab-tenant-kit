@@ -624,6 +624,22 @@ describe('triggers and tabs', () => {
 		await vi.waitFor(() => expect(current()).toMatchObject({ state: 'idle', waiting: 0 }));
 	});
 
+	it('is counting until the store has said what waits', async () => {
+		const { app, store } = await setup();
+		await add(store, 'a');
+		const silent = await reopened(app);
+		let say!: (entries: Entry[]) => void;
+		const entries = vi
+			.spyOn(silent, 'entries')
+			.mockReturnValue(new Promise<Entry[]>((resolve) => (say = resolve)));
+		const { current } = await setup({ app, store: silent, start: true });
+		await vi.waitFor(() => expect(entries).toHaveBeenCalled());
+		expect(current()).toMatchObject({ waiting: 0, counting: true });
+		entries.mockRestore();
+		say(await silent.entries());
+		await vi.waitFor(() => expect(current().counting).toBeFalsy());
+	});
+
 	it('polls the store every 2 s without BroadcastChannel', async () => {
 		vi.stubGlobal('BroadcastChannel', undefined);
 		const { store, srv, time, current } = await setup({ start: true });
