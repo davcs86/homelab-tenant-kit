@@ -29,6 +29,7 @@ import SizesHarness from './fixtures/SizesHarness.svelte';
 import SwitchHarness from './fixtures/SwitchHarness.svelte';
 import TableHarness from './fixtures/TableHarness.svelte';
 import TabsHarness from './fixtures/TabsHarness.svelte';
+import TabsLabelHarness from './fixtures/TabsLabelHarness.svelte';
 import TextareaHarness from './fixtures/TextareaHarness.svelte';
 import ToasterHarness from './fixtures/ToasterHarness.svelte';
 import ToggleGroupHarness from './fixtures/ToggleGroupHarness.svelte';
@@ -859,6 +860,60 @@ describe('EmptyState (KIT-18)', () => {
 });
 
 describe('Tabs', () => {
+	it('go on to the next row where they do not fit side by side, whole and in reading order', async () => {
+		const screen = await renderInMain(TabsLabelHarness, {});
+		const root = document.documentElement;
+		const lists = screen.getByRole('tablist').elements();
+		const box = (el: Element) => el.getBoundingClientRect();
+		try {
+			for (const [width, text] of [
+				[360, ''],
+				[390, '200%'],
+				[360, '200%'],
+				[320, '200%']
+			] as const) {
+				await page.viewport(width, 800);
+				root.style.fontSize = text;
+				for (const list of lists) {
+					const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
+					const place = `${list.getAttribute('aria-label')} at ${width} px ${text}`;
+					for (const tab of tabs) {
+						const name = `${tab.textContent} of ${place}`;
+						expectTarget(tab, name);
+						expect(tab.scrollWidth, name).toBeLessThanOrEqual(tab.clientWidth);
+						expect(box(tab).right, name).toBeLessThanOrEqual(box(list).right);
+						const words = document.createRange();
+						words.selectNodeContents(tab);
+						const lines = [...words.getClientRects()].length;
+						expect(lines, name).toBeLessThanOrEqual(tab.textContent!.split(' ').length);
+					}
+					if (!text) {
+						expect(box(list).height, place).toBe(52);
+						expect(new Set(tabs.map((tab) => box(tab).top)).size, place).toBe(1);
+						for (const tab of tabs) expect(box(tab).width).toBeCloseTo(box(tabs[0]).width, 1);
+					}
+					tabs[0].focus();
+					for (const [i, tab] of tabs.entries()) {
+						await expect.element(page.elementLocator(tab)).toHaveFocus();
+						await expect.element(page.elementLocator(tab)).toHaveAttribute('aria-selected', 'true');
+						expect(style(tab).backgroundColor, place).toBe(token('--card'));
+						const next = tabs[i + 1];
+						if (next) {
+							const { top, right } = box(tab);
+							expect(box(next).top > top || box(next).left >= right, place).toBe(true);
+						}
+						await userEvent.keyboard('{ArrowRight}');
+					}
+					await expect.element(page.elementLocator(tabs[0])).toHaveFocus();
+				}
+				expect(document.scrollingElement!.scrollWidth).toBe(width);
+			}
+		} finally {
+			root.style.fontSize = '';
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('a segmented track of 44 px tabs; arrows select, the selected tab is the card', async () => {
 		const screen = await renderInMain(TabsHarness, {});
 		const list = screen.getByRole('tablist', { name: 'Measures' });

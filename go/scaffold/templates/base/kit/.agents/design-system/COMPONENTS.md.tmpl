@@ -156,7 +156,9 @@ uses the category chip (section 11), not the badge.
 
 Segmented control: `Tabs.List` is a track of `--muted`, padding 4, gap 4, radius 12 (52 px high overall). Each
 `Tabs.Trigger`: `flex: 1`, min-height 44, radius 10, 14/600, no border. Selected: `--card` fill, `--foreground` text,
-a small shadow. Unselected: transparent fill, `--muted-foreground`. `Tabs.Root` holds the value and `Tabs.Content` each
+a small shadow. Unselected: transparent fill, `--muted-foreground`. Tabs that do not fit side by side, each with its
+longest word and 4 px on both sides, go on to the next row of the track, and each row fills it; the arrow keys follow the
+reading order _(kit 1.10.0)_. `Tabs.Root` holds the value and `Tabs.Content` each
 panel. The kit's Tabs switch panels with JavaScript; a choice that must work without it is a set of links
 (`?measure=weight`) drawn the same way, with `aria-current="page"` on the selected one, and Tabs only enhance it. A unit
 selector is a different control: two or three 44 px segments, radius 10, 1 px `--border`, selected = `--accent` +
