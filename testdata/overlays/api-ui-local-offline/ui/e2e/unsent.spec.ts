@@ -242,6 +242,63 @@ test('a tab that asked before the sign-out does not take the place of who signed
 	expect(await named()).toEqual([member.username]);
 });
 
+test('Sign out stays busy until its answer comes: a second tap asks nothing', async ({ page }) => {
+	await signIn(page, person);
+	await page.goto('/account');
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route('**/logout', async (route) => {
+		await held;
+		await route.continue();
+	});
+	// Playwright's own calls wait for the page to have gone, so the page taps and tells by itself.
+	const seen: string[] = [];
+	page.on('console', (m) => m.text().startsWith('busy') && seen.push(m.text()));
+	await page.evaluate(() => {
+		const entry = document.querySelector<HTMLElement>('nav [action="/logout"] button')!;
+		const look = () => {
+			const asks = [...document.querySelectorAll('[role="alertdialog"], [role="alert"]')];
+			console.log(['busy', entry.ariaBusy, ...asks.map((el) => el.textContent?.trim())].join(' '));
+		};
+		const { submit } = HTMLFormElement.prototype;
+		HTMLFormElement.prototype.submit = function () {
+			submit.call(this);
+			setTimeout(() => entry.click(), 200);
+			// The second is longer than the question takes.
+			for (const ms of [300, 4_000, 4_300]) setTimeout(look, ms);
+			// Before the third the page is shown again, as Back does.
+			setTimeout(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })), 4_100);
+		};
+	});
+	await signOutButton(page).click();
+	await expect.poll(() => seen, { timeout: 10_000 }).toHaveLength(3);
+	expect(seen).toEqual(['busy true', 'busy true', 'busy false']);
+	answer();
+	await expect(page).toHaveURL('/login');
+});
+
+test('a sign-out that comes to nothing signs nobody out later, when its tab closes', async ({ page, context }) => {
+	test.setTimeout(60_000);
+	await signIn(page, person);
+	await page.goto('/account');
+	await expect(page.getByRole('link', { name: 'Synced' })).toBeVisible();
+	await page.route('**/logout', (route) => route.abort('aborted'));
+	const failed = page.waitForEvent('requestfailed');
+	await signOutButton(page).click();
+	await failed;
+	await expect(signOutButton(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 15_000 });
+	await expect(page).toHaveURL('/account');
+	const other = await context.newPage();
+	await other.goto('/drafts');
+	await expect(other.getByRole('link', { name: 'Synced' })).toBeVisible();
+	await page.goto('about:blank');
+	await context.setOffline(true);
+	await other.goto('/drafts');
+	await expect(other.getByRole('button', { name: 'Keep a draft' })).toBeVisible();
+	await context.setOffline(false);
+});
+
 test('"Sign out and keep" keeps the screens of the person open without a connection', async ({ page }) => {
 	await signIn(page, person);
 	await page.goto('/drafts');

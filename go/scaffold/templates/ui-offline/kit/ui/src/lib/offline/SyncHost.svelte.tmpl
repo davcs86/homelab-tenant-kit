@@ -59,7 +59,13 @@
 	// The open sheet is a history entry of the page's address, as a form sheet is: Back closes it, and so does a new page.
 	const showing = $derived('sync' in page.state);
 	let opening = false;
+	/** The sign-out that was posted, until its answer: a second tap waits for that one. */
+	let leaving: Promise<void> | undefined;
+	const leave = (post: () => Promise<void>) =>
+		(leaving ??= post().finally(() => (leaving = undefined)));
 
+
+		if (leaving) return leaving;
 	async function signOut() {
 		const o = opened ?? (await within(STORE_TIMEOUT_MS, coming).catch(() => 'unread' as const));
 		if (!o) return postSignOut();
@@ -192,7 +198,7 @@
 			{/if}
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Action onclick={keep === 'unread' ? signOutUnread : postSignOut}>
+			<AlertDialog.Action onclick={() => void leave(keep === 'unread' ? signOutUnread : postSignOut)}>
 				{keep === 'unread' ? 'Sign out' : keepLabel(keep)}
 			</AlertDialog.Action>
 			<AlertDialog.Cancel>Stay</AlertDialog.Cancel>

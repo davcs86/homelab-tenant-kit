@@ -160,7 +160,8 @@ routes read that record.
   comes later counts as one that failed, and the person is asked; a delete that comes later counts as one that failed,
   and the person is signed out. The layout hands the sign-out out as soon as the page runs, before the store is open or
   counted (kit 1.10.0): one pressed that early waits for the store, 3 s at most, and then asks as above.
-  A store that does not open is asked about like one that cannot be read (kit 1.11.0).
+  A store that does not open is asked about like one that cannot be read (kit 1.11.0). Once the form is posted a second
+  press does nothing until the answer comes, 10 s at most (kit 1.11.0).
 - **Nobody stays signed in on the device after a sign-out, whatever its storage does** (call, 2026-12-25, kit 1.11.0),
   but for "Sign out and keep" above: neither when the person signed out though the store could not be read or did not
   open, nor when everything was sent and the store could not be deleted. Their database stays, and the `(offline)`
@@ -170,8 +171,9 @@ routes read that record.
   signed in and that record is stored, not when the sign-in page opens. The id tells an identity that was asked for
   before a sign-out from one asked for after it, also once somebody else has signed in: the first is not stored, and
   the tab that asked opens no store. The mark is set anew as the page is left, when the session has ended: a second tab
-  that asks in between brings nobody back. Where `localStorage` is refused the sign-out goes on, and the delete of
-  the record is all there is.
+  that asks in between brings nobody back. A sign-out whose page is still there after 10 s came to nothing, and leaving
+  that page later sets no mark. Where `localStorage` is refused the sign-out goes on, and the delete of the record is
+  all there is.
 - **Session ended while offline or mid-drain** (the route answers 401): the outbox pauses in state `sign_in`, the
   sync status says so, and it resumes after a sign-in as the same `userId`. Entries of another user are never sent:
   each entry carries its `userId`, and the route refuses a batch whose entries do not match the session's user.

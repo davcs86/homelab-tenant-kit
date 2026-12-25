@@ -208,7 +208,8 @@ _(owner decision, 2026-12-24: "Take fluid design to kit as well", with cards use
   sections nest, the closest one is current).
 - **Sign out.** Last entry in More and in the side nav, note "This device". A form POST to the sign-out route that
   clears the local session even if the API cannot be reached. Where the app has something to finish first, as the last
-  changes to send, the entry is busy until then, as a button is (COMPONENTS §1) _(kit 1.11.0)_.
+  changes to send, the entry is busy until then and while the post waits for its answer, 10 s at most, as a button is
+  (COMPONENTS §1) _(kit 1.11.0)_.
 
 ### 3.2 Header row
 

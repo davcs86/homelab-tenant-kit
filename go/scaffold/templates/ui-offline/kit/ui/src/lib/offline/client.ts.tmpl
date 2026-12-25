@@ -52,6 +52,8 @@ export type Sync = {
 
 const OPEN_TIMEOUT_MS = 3_000;
 const TAKE_OVER_TIMEOUT_MS = 3_000;
+/** How long a posted sign-out counts as under way: nothing says that one was stopped. */
+const POSTED_TIMEOUT_MS = 10_000;
 
 /** Set, with its cause, when a store this document holds stopped answering: only a reload helps that page. */
 export const storageLost = writable<StorageLost>(false);
@@ -283,25 +285,37 @@ export async function applyUpdate(signal?: AbortSignal): Promise<void> {
 	if (reloading) await limit;
 }
 
-/** Posts the sign-out form, as the shell's control does without JavaScript. */
-export function postSignOut(): void {
+const clear = () => writeIdentity(appName, null);
+// As the page goes the session has ended; until then another tab may have asked who it is.
+const clearAgain = () => void clear().catch(() => undefined);
+
+/**
+ * Posts the sign-out form, as the shell's control does without JavaScript. It resolves only when this page is still
+ * there after 10 s, or is shown again.
+ */
+export async function postSignOut(): Promise<void> {
 	const form = document.createElement('form');
 	form.method = 'POST';
 	form.action = '/logout';
 	document.body.append(form);
 	form.submit();
+	await new Promise<void>((resolve) => {
+		// The first one of a page that still loads is no return.
+		window.addEventListener('pageshow', (e) => e.persisted && resolve());
+		setTimeout(resolve, POSTED_TIMEOUT_MS);
+	});
+	window.removeEventListener('pagehide', clearAgain);
 }
 
 /** Leaves nobody signed in on this device. */
 function clearIdentity(): Promise<void> {
-	const clear = () => writeIdentity(appName, null);
-	// Again as the page goes: the session has ended by then, and another tab may have asked who it is until then.
-	window.addEventListener('pagehide', () => void clear().catch(() => undefined), { once: true });
+	window.addEventListener('pagehide', clearAgain, { once: true });
 	return clear();
 }
 
 /** Signs out though what is saved on this device could not be read: it stays, and nobody is signed in to open it. */
 export async function signOutUnread(): Promise<void> {
+	const before = signOutMark(appName);
 	const cleared = within(STORE_TIMEOUT_MS, clearIdentity()).catch(() => undefined);
 	// Where localStorage refused the mark, the delete is all there is.
 	if (signOutMark(appName) === before) await cleared;
@@ -315,7 +329,6 @@ export async function signOutUnread(): Promise<void> {
 export async function signOutOffline(
 	o: Offline,
 	counted?: (kept: Unsent | undefined) => void
-	const before = signOutMark(appName);
 ): Promise<number | 'unread'> {
 	const plan = await planSignOut({
 		outbox: o.outbox,
@@ -329,6 +342,6 @@ export async function signOutOffline(
 	});
 	if (plan.kind === 'keep') return plan.count;
 	if (plan.kind === 'unread') return 'unread';
-	postSignOut();
+	await postSignOut();
 	return 0;
 }
