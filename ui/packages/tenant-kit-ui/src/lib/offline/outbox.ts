@@ -36,6 +36,8 @@ export type OutboxStatus = {
 	reloadNeeded: boolean;
 	/** The app's own; the kit's layout adds it, the outbox does not know of it. */
 	unsent?: Unsent;
+	/** The layout's too: not everything on this device is counted yet, so nothing says "Synced". */
+	counting?: boolean;
 };
 
 export type OutboxOptions = {

@@ -13,7 +13,7 @@ export type SignOutPlan =
 	{ kind: 'cleared' } | { kind: 'keep'; count: number } | { kind: 'unread' } | { kind: 'undeleted' };
 
 /** What answer gives, or a rejection once ms have passed. */
-function within<T>(ms: number, answer: Promise<T>): Promise<T> {
+export function within<T>(ms: number, answer: Promise<T>): Promise<T> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const late = new Promise<never>((_, reject) => {
 		timer = setTimeout(() => reject(new Error('timeout')), ms);

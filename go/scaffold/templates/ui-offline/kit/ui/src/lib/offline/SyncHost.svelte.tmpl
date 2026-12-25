@@ -28,7 +28,7 @@
 		type Sync
 	} from './client.js';
 	import * as collections from './collections.js';
-	import { keepLabel } from './sign-out.js';
+	import { keepLabel, STORE_TIMEOUT_MS, within } from './sign-out.js';
 	import { lostSentence } from './storage-lost.js';
 	import type { OutboxStatus, Unsent } from '@hom3lab/tenant-kit-ui/offline';
 
@@ -45,6 +45,9 @@
 	let keep = $state<number | 'unread'>(0);
 	let asking = $state(false);
 	let opened = $state.raw<Offline>();
+	/** The store that is being opened: undefined when there is none for this person. */
+	let coming: Promise<Offline | undefined> = Promise.resolve(undefined);
+	let none = $state(false);
 	let status = $state.raw<OutboxStatus>();
 	/** The app's own that is on this device alone; undefined until it was asked. */
 	let own = $state.raw<{ unsent?: Unsent } | undefined>(unsent ? undefined : {});
@@ -55,8 +58,9 @@
 	let opening = false;
 
 	async function signOut() {
-		if (!opened) return postSignOut();
-		const left = await signOutOffline(opened);
+		const o = opened ?? (await within(STORE_TIMEOUT_MS, coming).catch(() => 'late' as const));
+		if (!o) return postSignOut();
+		const left = o === 'late' ? 'unread' : await signOutOffline(o);
 		if (left !== 0) {
 			keep = left;
 			asking = true;
@@ -87,20 +91,23 @@
 		let gone = false;
 		let release: (() => void) | undefined;
 		let unsubscribe: (() => void) | undefined;
-		offline(userId).then(
-			(o) => {
-				if (gone || 'reason' in o) return;
-				opened = o;
-				release = holdOutbox(o.outbox);
-				unsubscribe = o.outbox.status.subscribe((s) => (status = s));
-			},
+		coming = offline(userId).then(
+			(o) => ('reason' in o ? undefined : o),
 			() => undefined
 		);
+		void coming.then((o) => {
+			if (gone) return;
+			if (!o) return void (none = true);
+			opened = o;
+			release = holdOutbox(o.outbox);
+			unsubscribe = o.outbox.status.subscribe((s) => (status = s));
+		});
 		return () => {
 			gone = true;
 			unsubscribe?.();
 			release?.();
 			opened = undefined;
+			none = false;
 			status = undefined;
 			own = unsent ? undefined : {};
 			asks++;
@@ -124,12 +131,18 @@
 		);
 	});
 
-	// No "Synced" before the app was asked.
+	// The sign-out from the start; no "Synced" before everything is counted.
+	const NOTHING: OutboxStatus = {
+		state: 'idle',
+		waiting: 0,
+		refused: 0,
+		stuck: 0,
+		persisted: null,
+		reloadNeeded: false
+	};
 	$effect(() => {
-		sync =
-			status && own
-				? { status: { ...status, ...own }, href: '/offline/sync', signOut, open }
-				: undefined;
+		const counted = { ...(status ?? NOTHING), ...own, counting: !status || !own };
+		sync = none ? undefined : { status: counted, href: '/offline/sync', signOut, open };
 	});
 </script>
 

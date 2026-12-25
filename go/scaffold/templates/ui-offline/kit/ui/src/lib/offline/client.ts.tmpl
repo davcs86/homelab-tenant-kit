@@ -36,7 +36,8 @@ export type NoIdentity = { reason: 'no_identity'; signedOut: boolean };
 
 /**
  * What the kit's layouts hand the Layout slot once the page runs: the outbox's status, its page, the sign-out to use,
- * and open, which shows the sync sheet over the page with a sentence to say first (SyncStatus's onopen).
+ * and open, which shows the sync sheet over the page with a sentence to say first (SyncStatus's onopen). It comes
+ * before the store is open; status.counting says so.
  */
 export type Sync = {
 	status: OutboxStatus;

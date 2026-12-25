@@ -417,8 +417,9 @@ the page, which keeps its place; the link stays for a new tab _(UX audit, 2026-1
 | "N not sent"          | the app keeps N things on this device alone (`status.unsent`) _(kit 1.9.0)_ | alert     |
 | "Synced"              | none of the above (offline with nothing waiting is Synced)                  | check     |
 
-The rows are tried in this order. N is a number of rows of the sync sheet, so a thing sent in several parts is one
-_(UX audit, 2026-12-23)_. `deferSignIn` is a sentence: where a sign-in would navigate away from a screen in the
+The rows are tried in this order. While the layout still counts what is on this device (`status.counting`), nothing
+stands in place of "Synced" _(kit 1.10.0)_. N is a number of rows of the sync sheet, so a thing sent in several parts
+is one _(UX audit, 2026-12-23)_. `deferSignIn` is a sentence: where a sign-in would navigate away from a screen in the
 middle of something, the tenant passes it. With `onopen` the status is then a button "Sign in to sync" of the same size, which
 opens the sheet with that sentence as its first line; no link leads to a sign-in until the tenant passes it no more
 _(UX audit, 2026-12-23)_. Without `onopen` the status shows "Sign in to sync" with that sentence under it and no link.
