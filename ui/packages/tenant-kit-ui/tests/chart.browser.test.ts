@@ -101,7 +101,7 @@ describe('Chart (v1.8, COMPONENTS §12)', () => {
 		expect(box.height).toBe(380);
 		expect(box.width).toBe(plot().parentElement!.clientWidth);
 		expect(plot().querySelector('.tv-lightweight-charts')).not.toBeNull();
-		expect(ink()).toBeGreaterThan(0);
+		expect(await settledInk()).toBeGreaterThan(0);
 		await expectNoAxeViolations('component');
 	});
 
