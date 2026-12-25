@@ -83,6 +83,29 @@ export function when(instant: DateLike, now: Date | number, zone: string): strin
 		: `${label(at, today)}, ${at.time}`;
 }
 
+// Two clocks that agree are read on some 700 days, and a chart asks each time it is drawn.
+const agreed = new Map<string, boolean>();
+
+/** Whether two clocks agree on every day from a year back to a year ahead. Engines give one zone different names. */
+function agree(zone: string, other: string): boolean {
+	const pair = `${zone} ${other}`;
+	let same = agreed.get(pair);
+	if (same === undefined) {
+		const now = Date.now();
+		same = true;
+		try {
+			for (let at = now - 366 * DAY; same && at <= now + 366 * DAY; at += DAY) {
+				const [a, b] = [wall(at, zone), wall(at, other)];
+				same = a.time === b.time && a.day === b.day;
+			}
+		} catch {
+			same = false; // A name this engine does not know.
+		}
+		agreed.set(pair, same);
+	}
+	return same;
+}
+
 /** The one line of a page whose times are not in the zone of its reader; '' where they are. */
 export const zoneLine = (zone: string, reader: string | undefined): string =>
-	zone === reader ? '' : `Times are in ${zone}`;
+	zone === reader || (reader && agree(zone, reader)) ? '' : `Times are in ${zone}`;
