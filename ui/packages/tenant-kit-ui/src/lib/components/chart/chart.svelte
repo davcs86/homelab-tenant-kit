@@ -25,6 +25,7 @@
 		CHART_GAP,
 		chartMarkers,
 		chartRows,
+		CREDIT,
 		defaultFormat,
 		drawable,
 		inDays,
@@ -471,8 +472,9 @@
 				rel="external noopener"
 				class="inline-flex min-h-11 items-center text-primary-ink underline underline-offset-4"
 			>
-				TradingView Lightweight Charts™
+				{CREDIT.name}
 			</a>
+			{CREDIT.copyright}
 		</p>
 	{/if}
 	{#if table.rows.length > 0}
