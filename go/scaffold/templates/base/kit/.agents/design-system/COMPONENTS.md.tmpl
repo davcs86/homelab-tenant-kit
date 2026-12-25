@@ -240,7 +240,8 @@ An entry without an `icon` shows a dot of 6 px in the icon's box; `navIcons` hol
 and of Home (`home`, `account`, `tokens`, `users`, `roles`), and a tenant's own come from `@lucide/svelte`. The shell
 does not read `permission`: the generated layouts leave out an entry whose permission the person does not hold before
 they hand the list on _(UX audit, 2026-12-23)_. Its other props: `appName`, `homeHref`, `header` (the header row's left), `actions` (its right),
-`drawer` (a `DrawerRoutes` for its `DrawerHost`), `theme`, `signOutAction` (where Sign out posts), `onSignOut` and
+`drawer` (a `DrawerRoutes` for its `DrawerHost`), `theme`, `signOutAction` (where Sign out posts), `onSignOut`
+(called in place of the post; Sign out is busy until what it returns has settled _(kit 1.11.0)_) and
 `bare` (DESIGN §2: the side nav, the tab bar and the header row are not drawn, `main` keeps no room for a tab bar, and
 the skip link, the toaster and the sheets stay; the page is not mounted again when it changes) _(UX audit, 2026-12-23)_. v1.1's
 `user` and `nav` (a header with an account menu) still work without `entries`. It mounts `Toaster` and `ThemeSheet`.

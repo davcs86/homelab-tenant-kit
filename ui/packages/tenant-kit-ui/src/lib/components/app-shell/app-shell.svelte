@@ -41,8 +41,8 @@
 		nav?: Snippet;
 		/** Controls at the right of the header row. */
 		actions?: Snippet;
-		/** Called on Sign out instead of posting the sign-out form. */
-		onSignOut?: () => void;
+		/** Called on Sign out instead of posting the sign-out form; Sign out is busy until what it returns has settled. */
+		onSignOut?: () => void | Promise<void>;
 		/** The design system's shell: tabs and a More sheet below 768 px, a side nav from 768 px. */
 		entries?: NavEntry[];
 		/** The left of the header row, for the app's own control; the app name by default. */
@@ -90,10 +90,17 @@
 		themeOpen = true;
 	}
 
-	function signOut(e: MouseEvent) {
+	let signingOut = $state(false);
+	async function signOut(e: MouseEvent) {
 		if (!onSignOut) return;
 		e.preventDefault();
-		onSignOut();
+		if (signingOut) return;
+		signingOut = true;
+		try {
+			await onSignOut();
+		} finally {
+			signingOut = false;
+		}
 	}
 
 	// The current entry's border takes its pixel from the padding, so nothing in the row moves.
@@ -142,7 +149,14 @@
 			</button>
 		{:else}
 			<form method="POST" action={signOutAction} class="contents">
-				<button data-entry type="submit" class={SIDE_ENTRY} onclick={signOut}>
+				<button
+					data-entry
+					type="submit"
+					class={cn(SIDE_ENTRY, 'aria-disabled:opacity-50')}
+					aria-busy={signingOut}
+					aria-disabled={signingOut}
+					onclick={signOut}
+				>
 					{@render content()}
 				</button>
 			</form>
@@ -295,6 +309,7 @@
 		items={model.more}
 		{themeNote}
 		{signOutAction}
+		{signingOut}
 		ontheme={openTheme}
 		onsignout={signOut}
 	/>

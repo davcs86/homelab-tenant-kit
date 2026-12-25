@@ -215,14 +215,15 @@ test('a sign-out asks from the first moment, also in a store that is silent sinc
 	await silence(page);
 	const other = await context.newPage();
 	await other.goto('/account', { waitUntil: 'networkidle' });
-	await other
-		.getByRole('navigation', { name: 'Primary' })
-		.getByRole('button', { name: 'Sign out' })
-		.click();
-	await expect(other.getByRole('alertdialog', { name: 'Sign out?' })).toBeVisible({ timeout: 20_000 });
+	await signOutButton(other).click();
+	await expect(signOutButton(other)).toHaveAttribute('aria-busy', 'true');
+	const ask = other.getByRole('alertdialog', { name: 'Sign out?' });
+	await expect(ask).toBeVisible({ timeout: 20_000 });
 	await expect(other).toHaveURL('/account');
 	// Nobody has said yet that all is sent.
 	await expect(synced(other)).toHaveCount(0);
+	await ask.getByRole('button', { name: 'Stay' }).click();
+	await expect(signOutButton(other)).not.toHaveAttribute('aria-busy', 'true');
 });
 
 test('a sign-out before the store is open waits for it, and asks', async ({ page }) => {
