@@ -670,6 +670,17 @@ func vendored(skill string) string {
 	return strings.Replace(skill, "---\n", "---\n# "+Header+"\n", 1)
 }
 
+// The scaffold's skill templates are the ones go generate writes from skills/: a stale, hand-edited or left-over
+// template fails here.
+func TestSkillTemplatesAreGenerated(t *testing.T) {
+	const committed = "templates/base/kit/.agents/skills"
+	fresh := filepath.Join(t.TempDir(), "skills")
+	run(t, ".", "go", "run", "../internal/skilltemplates", fresh)
+	for _, d := range diffTrees(snapshot(t, fresh), snapshot(t, committed)) {
+		t.Errorf("%s is not what go generate ./scaffold writes from skills/, the first tree (%s)", committed, d)
+	}
+}
+
 // tenantkit new vendors every kit skill into .agents/skills/ as a kit-owned file, links .claude/skills to it, and
 // check treats a vendored skill like any other kit-owned file.
 func TestNewVendorsTheKitSkills(t *testing.T) {
