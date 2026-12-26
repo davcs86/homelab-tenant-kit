@@ -108,6 +108,9 @@ func RegisterPart(name string, p Part) {
 	parts[name] = p
 }
 
+// templates/base/kit/.agents/skills is written from skills/, never by hand.
+//go:generate go run ../internal/skilltemplates
+
 //go:embed all:templates
 var templates embed.FS
 
