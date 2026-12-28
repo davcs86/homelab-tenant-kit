@@ -1,6 +1,25 @@
 # homelab-tenant-kit
 
-Shared libraries and tooling for the small Go services that run on the homelab edge.
+The harness most of the homelab's apps are built with. It gives each app's repository the same guides for the AI agents that
+work in it, the same checks on what they produce, and the shared code underneath: a Go module, two npm packages and a generator.
+The apps are small Go services, with a SvelteKit UI where they need one.
+
+The kit is the repeatable rules; [homelab-platform](https://github.com/davcs86/homelab-platform) is the standard environment
+those rules assume. [How this is built](https://github.com/davcs86/homelab-platform/blob/main/docs/how-this-is-built.md) tells
+why the two are divided this way, what that cost, and which apps run on it.
+
+| | Guide, before the change | Check, after it |
+|---|---|---|
+| Permissions | [`add-rpc`](skills/add-rpc/SKILL.md) and [`add-role-or-permission`](skills/add-role-or-permission/SKILL.md) | A method without an `access` option fails code generation |
+| Screens | [`add-screen`](skills/add-screen/SKILL.md) and the [design system](ui/design-system/README.md) | End-to-end tests check accessibility in light and dark, at 390, 980 and 1280 px |
+| Kit-owned files | A header in each names the kit as its owner | `tenantkit check` fails the app's CI when one was edited, and `upgrade` refuses to run |
+| Fit with the platform | [`platform-manifest`](skills/platform-manifest/SKILL.md) | The app's CI tests its manifest against the platform's schema |
+
+Every guide is copied into the app at the kit's version (`.agents/`), so `tenantkit upgrade` moves the guides, the checks and
+the code together. When a problem in one app has its cause here, it is fixed here:
+[what moved into the kit](docs/ux-audit/PROMOTION.md) after the December audit is an example.
+
+## What is in this repository
 
 | Path | What it is |
 |---|---|
