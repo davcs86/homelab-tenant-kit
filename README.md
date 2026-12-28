@@ -19,6 +19,8 @@ Every guide is copied into the app at the kit's version (`.agents/`), so `tenant
 the code together. When a problem in one app has its cause here, it is fixed here:
 [what moved into the kit](docs/ux-audit/PROMOTION.md) after the December audit is an example.
 
+The rules for changing the kit itself are in [`AGENTS.md`](AGENTS.md).
+
 ## What is in this repository
 
 | Path | What it is |
