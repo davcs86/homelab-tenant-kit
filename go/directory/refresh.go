@@ -152,7 +152,7 @@ func (r *Refresher) Run(ctx context.Context, interval time.Duration) error {
 		case <-t.C:
 		}
 		if err := r.Pass(ctx); err != nil && ctx.Err() == nil {
-			r.Log.ErrorContext(ctx, "directory: the pass failed", slog.String("error", err.Error()))
+			r.Log.ErrorContext(ctx, "directory: the pass failed", slog.String("error", store.ErrorClass(err)))
 		}
 	}
 }

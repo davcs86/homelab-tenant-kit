@@ -20,8 +20,8 @@ const RolesFile = "api/acl/roles.yaml"
 
 // Notices returns advice that never fails check or upgrade: that RolesFile grants neither user-administration
 // permission to any role, that a tenant with a directory source (sso, ldap) lacks keys of platform-tenant.yml the
-// platform schema supports, and that files of the tenant open sheets with code of their own or call savedAs inside a
-// submit function of their own. An unreadable file is check's concern, not a notice.
+// platform schema supports, and that files of the tenant open sheets with code of their own, call savedAs inside a
+// submit function of their own or log an error's own text. An unreadable file is check's concern, not a notice.
 func Notices(dir string) []string {
 	roles, err := readRoles(dir)
 	if err != nil {
@@ -45,7 +45,26 @@ func Notices(dir string) []string {
 	if n := savedAsInsideNotice(dir); n != "" {
 		out = append(out, n)
 	}
+	if n := errorTextNotice(dir); n != "" {
+		out = append(out, n)
+	}
 	return out
+}
+
+// logsErrorText matches a log attribute that holds an error's own text, as the kit's service template wrote one.
+var logsErrorText = regexp.MustCompile(`slog\.String\("\w+", [\w.]+\.Error\(\)\)`)
+
+// errorTextNotice names the tenant's Go files that log an error's own text, which can quote a stored value.
+func errorTextNotice(dir string) string {
+	files := sources(dir, "api", func(name string) bool {
+		return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
+	}, logsErrorText.MatchString)
+	if len(files) == 0 {
+		return ""
+	}
+	return "these files log an error's own text, which can quote a person's name or another stored value. Log " +
+		"kitstore.ErrorClass(err) in its place; .agents/tenantkit.md says why (\"No error's own text in a log\"):\n    " +
+		strings.Join(files, "\n    ")
 }
 
 // copiedSheetNotice names the tenant's files that call preloadData, as the code did that the add-screen skill had a
@@ -100,9 +119,17 @@ func callsSavedAs(src string) bool {
 
 // uiSources are the .ts and .svelte files under ui/src whose content has what is asked, relative to dir.
 func uiSources(dir string, has func(src string) bool) []string {
+	return sources(dir, "ui/src", func(name string) bool {
+		return slices.Contains([]string{".ts", ".svelte"}, filepath.Ext(name))
+	}, has)
+}
+
+// sources are the files under root, a path in dir, whose name is wanted and whose content has what is asked, relative
+// to dir.
+func sources(dir, root string, wanted func(name string) bool, has func(src string) bool) []string {
 	var files []string
-	_ = filepath.WalkDir(filepath.Join(dir, "ui", "src"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !slices.Contains([]string{".ts", ".svelte"}, filepath.Ext(path)) {
+	_ = filepath.WalkDir(filepath.Join(dir, filepath.FromSlash(root)), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !wanted(d.Name()) {
 			return nil
 		}
 		if b, err := os.ReadFile(path); err == nil && has(string(b)) {

@@ -319,7 +319,7 @@ func (m *Manager) Resolve(ctx context.Context, token string) (principal.Principa
 		moved := now + int64(policy.TTL/time.Second)
 		if err := m.touch(ctx, hash, now, moved); err != nil {
 			// The session stays valid on its old expiry.
-			m.log.WarnContext(ctx, "session: touch failed", slog.String("error", err.Error()))
+			m.log.WarnContext(ctx, "session: touch failed", slog.String("error", store.ErrorClass(err)))
 		} else {
 			expires = moved
 		}

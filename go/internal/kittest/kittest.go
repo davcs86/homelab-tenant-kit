@@ -136,3 +136,8 @@ func ApplyRoles(ctx context.Context, db *store.DB, rs acl.RoleSet) (err error) {
 	}
 	return tx.Commit()
 }
+
+// NoTableClass is the class store.ErrorClass gives a statement on a table that does not exist, on db's driver.
+func NoTableClass(db *store.DB) string {
+	return map[string]string{"sqlite": "sqlite_1", "postgres": "sqlstate_42P01"}[db.Dialect()]
+}

@@ -264,8 +264,8 @@ func (g Guard) check(next http.Handler) http.Handler {
 		if g.Log != nil {
 			attrs := []any{slog.String("reason", reason)}
 			if reason == "unavailable" {
-				// The cause is a store error; it never holds the token.
-				attrs = append(attrs, slog.String("error", err.Error()))
+				// The class alone: the cause can be the tenant's user-created hook, which knows the person's name.
+				attrs = append(attrs, slog.String("error", store.ErrorClass(err)))
 			}
 			g.Log.InfoContext(r.Context(), "mcp: request refused", attrs...)
 		}

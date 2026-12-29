@@ -167,7 +167,7 @@ func ReplayTx[T proto.Message](ctx context.Context, fn func(tx *sql.Tx) (T, erro
 	}
 	// Housekeeping, after the commit and outside the transaction: its failure must never fail the write.
 	if err := st.prune(ctx, st.db, cutoff); err != nil {
-		st.log.WarnContext(ctx, "replay prune failed", slog.String("procedure", st.procedure), slog.String("cause_error", err.Error()))
+		st.log.WarnContext(ctx, "replay prune failed", slog.String("procedure", st.procedure), slog.String("cause_error", store.ErrorClass(err)))
 	}
 	return res, nil
 }
@@ -187,8 +187,8 @@ const (
 	causeUsedTwice = "replay_tx_used_twice"
 )
 
-// fail answers a context that ended with its own code; otherwise it records cause, and err's text, for the call's log
-// line and answers internal. err must never hold a header value, key or body.
+// fail answers a context that ended with its own code; otherwise it records cause, and err, whose class the call's log
+// line names, and answers internal.
 func (st *replayState) fail(ctx context.Context, cause string, err error) error {
 	switch ctxErr := ctx.Err(); {
 	case errors.Is(ctxErr, context.DeadlineExceeded):

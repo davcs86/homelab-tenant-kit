@@ -3,7 +3,9 @@ package sessionsvc
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -667,5 +669,45 @@ func TestLDAPWithdrawalCanceledLogsNoError(t *testing.T) {
 	wantCode(t, err, connect.CodeUnavailable)
 	if strings.Contains(e.logs.String(), `"level":"ERROR"`) {
 		t.Fatalf("a canceled withdrawal logged an error: %s", e.logs.String())
+	}
+}
+
+// TestLDAPFailedAdmissionLogsNoName: a first sign-in runs the tenant's user-created hook, whose error can quote the
+// person's name. The log names the kind of failure alone.
+func TestLDAPFailedAdmissionLogsNoName(t *testing.T) {
+	e := newLDAPEnv(t, AuthModeLocal, "", false)
+	pw := e.person("newcomer", "ref", "ref-editor")
+	identity.SetUserCreatedHook(func(ctx context.Context, tx *sql.Tx, u identity.CreatedUser) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO no_such_table (name) VALUES ($1)`, u.Username)
+		return fmt.Errorf("welcome %s: %w", u.Username, err)
+	})
+	t.Cleanup(func() { identity.SetUserCreatedHook(nil) })
+	_, err := e.signIn("newcomer", pw, "192.0.2.1")
+	wantCode(t, err, connect.CodeInternal)
+	wantClassAlone(t, e.logs.String(), "sessionsvc: admit failed", kittest.NoTableClass(e.db), "newcomer")
+}
+
+// TestLDAPFailedWithdrawalLogsNoName: the same for the roles of a person outside the tenant.
+func TestLDAPFailedWithdrawalLogsNoName(t *testing.T) {
+	e := newLDAPEnv(t, AuthModeLocal, "", false)
+	pw := e.person("outsider", "ref-editor")
+	e.svc.withdraw = func(ctx context.Context, res identity.Result) error {
+		_, err := e.db.Writer().ExecContext(ctx, `DELETE FROM no_such_table`)
+		return fmt.Errorf("clear the roles of %s: %w", res.Username, err)
+	}
+	_, err := e.signIn("outsider", pw, "192.0.2.1")
+	wantCode(t, err, connect.CodeUnauthenticated)
+	wantClassAlone(t, e.logs.String(), "sessionsvc: clear the roles of a person outside the tenant failed", kittest.NoTableClass(e.db),
+		"clear the roles of outsider")
+}
+
+// wantClassAlone fails t unless logs has the line msg with class as its error, and holds text nowhere.
+func wantClassAlone(t *testing.T, logs, msg, class, text string) {
+	t.Helper()
+	if strings.Contains(logs, text) {
+		t.Fatalf("the log holds %q:\n%s", text, logs)
+	}
+	if want := `"msg":"` + msg + `","error":"` + class + `"`; !strings.Contains(logs, want) {
+		t.Fatalf("the log lacks %s:\n%s", want, logs)
 	}
 }

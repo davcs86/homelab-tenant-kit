@@ -160,10 +160,18 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 	case ctx.Err() != nil:
 		return nil, fmt.Errorf("postgres: connect: %w", ctx.Err())
 	case acquire.Err() != nil:
-		return nil, fmt.Errorf("postgres: all %d connections stayed busy, or none opened, for %v", c.maxConns, acquireTimeout)
+		return nil, connectError(fmt.Sprintf("postgres: all %d connections stayed busy, or none opened, for %v", c.maxConns, acquireTimeout))
 	}
-	return nil, fmt.Errorf("postgres: connect: %s", class(err))
+	return nil, connectError("postgres: connect: " + class(err))
 }
+
+// connectError is a failure to connect, in fixed words that name no server, role or database: safe to log whole.
+type connectError string
+
+func (e connectError) Error() string { return string(e) }
+
+// Class is the error's name in a log (store.ErrorClass).
+func (e connectError) Class() string { return string(e) }
 
 // Close does not wait for connections still in use: pgxpool's Close would, and a leaked one would hang shutdown.
 func (c connector) Close() error {

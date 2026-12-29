@@ -2,8 +2,10 @@ package mcp
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -1022,5 +1024,31 @@ func TestCancelledFetchIsNotAFailedFetch(t *testing.T) {
 	wantFetches(t, e, 1, 1)
 	if l := logs.String(); l != "" {
 		t.Fatalf("logged %q", l)
+	}
+}
+
+// TestFailedAdmissionLogsNoName: a token can create its person's account, which runs the tenant's user-created hook,
+// whose error can quote their name. The refusal's line names the kind of failure alone.
+func TestFailedAdmissionLogsNoName(t *testing.T) {
+	e := newEnv(t, envOptions{oauth: true})
+	identity.SetUserCreatedHook(func(ctx context.Context, tx *sql.Tx, u identity.CreatedUser) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO no_such_table (name) VALUES ($1)`, u.Username)
+		return fmt.Errorf("welcome %s: %w", u.Username, err)
+	})
+	t.Cleanup(func() { identity.SetUserCreatedHook(nil) })
+	var logs syncBuffer
+	g := Guard{Authenticators: []rpc.Authenticator{e.oauth}, Log: slog.New(slog.NewJSONHandler(&logs, nil))}
+	req := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+	req.Header.Set("Authorization", "Bearer "+e.issuer.token("sub-newcomer", named("newcomer")))
+	rec := httptest.NewRecorder()
+	g.Handler(http.NotFoundHandler()).ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status %d, want 503", rec.Code)
+	}
+	if strings.Contains(logs.String(), "newcomer") {
+		t.Fatalf("the log holds the person's name: %s", logs.String())
+	}
+	if want := `"reason":"unavailable","error":"` + kittest.NoTableClass(e.db) + `"`; !strings.Contains(logs.String(), want) {
+		t.Fatalf("log %q lacks %s", logs.String(), want)
 	}
 }

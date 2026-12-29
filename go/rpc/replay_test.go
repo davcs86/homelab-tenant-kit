@@ -810,7 +810,7 @@ func TestReplayPanicInCallbackRollsBack(t *testing.T) {
 // call's answer.
 func TestReplayPruneFailureDoesNotFailTheCall(t *testing.T) {
 	eachDriver(t, func(t *testing.T, driver string) {
-		failing := func(context.Context, *store.DB, int64) error { return errors.New("simulated deadlock") }
+		failing := func(context.Context, *store.DB, int64) error { return errors.New("simulated deadlock on kept") }
 		e := newReplayEnv(t, driver, replayConfig{prune: failing})
 		res, err := e.update(t, keyed("u1", replayKey, "r1", "kept"))
 		if err != nil {
@@ -828,8 +828,8 @@ func TestReplayPruneFailureDoesNotFailTheCall(t *testing.T) {
 				t.Fatalf("an ERROR line: %v", l)
 			}
 		}
-		if len(warns) != 1 || warns[0]["procedure"] != updateProc || warns[0]["cause_error"] != "simulated deadlock" {
-			t.Fatalf("WARN lines %v, want one naming the procedure and the cause", warns)
+		if len(warns) != 1 || warns[0]["procedure"] != updateProc || warns[0]["cause_error"] != "*errors.errorString" {
+			t.Fatalf("WARN lines %v, want one naming the procedure and the kind of failure", warns)
 		}
 		if line := e.lastLine(t, "rpc"); line["code"] != "ok" || line["cause"] != nil {
 			t.Fatalf("the call's line %v", line)
@@ -837,6 +837,23 @@ func TestReplayPruneFailureDoesNotFailTheCall(t *testing.T) {
 		// The stored answer replays.
 		if again, err := e.update(t, keyed("u1", replayKey, "r1", "kept")); err != nil || again.Header().Get(replayedHdr) != "true" {
 			t.Fatalf("replay after a failed prune: %v", err)
+		}
+	})
+}
+
+// TestReplayStoreFailureIsLoggedByItsClass: the call's line names the kind of failure, never the error's text.
+func TestReplayStoreFailureIsLoggedByItsClass(t *testing.T) {
+	eachDriver(t, func(t *testing.T, driver string) {
+		e := newReplayEnv(t, driver, replayConfig{})
+		if _, err := e.db.Writer().ExecContext(context.Background(), `DROP TABLE idempotency_keys`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.update(t, keyed("u1", replayKey, "r1", "lost")); connect.CodeOf(err) != connect.CodeInternal {
+			t.Fatalf("err %v, want internal", err)
+		}
+		e.onlyErrorLine(t, "replay_store_failed")
+		if got, want := e.lastLine(t, "rpc")["cause_error"], kittest.NoTableClass(e.db); got != want {
+			t.Fatalf("cause_error %v, want %s", got, want)
 		}
 	})
 }

@@ -200,8 +200,8 @@ func TestStoreFailureIsLoggedNotLeaked(t *testing.T) {
 		t.Fatalf("the client sees the store error: %v", err)
 	}
 	logged := e.log.String()
-	if !strings.Contains(logged, [[if .Postgres]]`relation \"items\" does not exist`[[else]]"no such table"[[end]]) {
-		t.Fatalf("the store error is not logged; log:\n%s", logged)
+	if !strings.Contains(logged, `"error":"[[if .Postgres]]sqlstate_42P01[[else]]sqlite_1[[end]]"`) {
+		t.Fatalf("the store error's class is not logged; log:\n%s", logged)
 	}
 	if strings.Contains(logged, "a private title") {
 		t.Fatalf("the log carries request content:\n%s", logged)

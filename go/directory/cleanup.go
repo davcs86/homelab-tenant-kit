@@ -110,7 +110,7 @@ func (r *Runner) Run(ctx context.Context, interval time.Duration) error {
 		case <-t.C:
 		}
 		if err := r.Pass(ctx); err != nil && ctx.Err() == nil {
-			r.Log.ErrorContext(ctx, "role cleanup: the pass failed", slog.String("error", err.Error()))
+			r.Log.ErrorContext(ctx, "role cleanup: the pass failed", slog.String("error", store.ErrorClass(err)))
 		}
 	}
 }
@@ -156,7 +156,7 @@ func (r *Runner) Pass(ctx context.Context) error {
 		case errors.As(err, &hookErr):
 			failed++
 			r.Log.WarnContext(ctx, "role cleanup: the role-loss hook failed; the record stays pending",
-				slog.String("error", hookErr.err.Error()))
+				slog.String("error", store.ErrorClass(hookErr.err)))
 			h, ferr := r.fail(ctx, id)
 			if ferr != nil {
 				return ferr

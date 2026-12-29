@@ -115,7 +115,7 @@ func (c *chain) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 			if replay != nil && replay.cause != "" {
 				extra = append(extra, slog.String("cause", replay.cause))
 				if replay.causeErr != nil {
-					extra = append(extra, slog.String("cause_error", replay.causeErr.Error()))
+					extra = append(extra, slog.String("cause_error", store.ErrorClass(replay.causeErr)))
 				}
 			}
 			c.logCall(ctx, start, trace, req.Spec().Procedure, p, err, extra...)

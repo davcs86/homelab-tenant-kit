@@ -426,14 +426,15 @@ func TestRunnerHoldsAboveTheCap(t *testing.T) {
 }
 
 // TestRunnerHoldsAfterThreeFailures: a hook that fails keeps the record pending, counts the failure and rolls back its
-// own writes; the third failure holds the record, and a held record is never run again.
+// own writes; the third failure holds the record, and a held record is never run again. The log names the kind of
+// failure without the hook's text, which can quote a person's name.
 func TestRunnerHoldsAfterThreeFailures(t *testing.T) {
 	db, _ := kittest.Open(t)
 	ids := people(t, db, "p", 30)
 	ana := ids[0]
 	record(t, db, ana, []string{"editor"}, []string{"editor"}, t0)
 	f := &fresh{}
-	h := &hooks{fail: map[string]error{ana: errors.New("the tenant's cleanup failed")}}
+	h := &hooks{fail: map[string]error{ana: fmt.Errorf("clean up after p-0: %w", noTable(t, db))}}
 	now := t0.Add(24 * time.Hour)
 	r, log := runner(db, &now, f, h)
 	for i := 1; i <= 3; i++ {
@@ -447,8 +448,8 @@ func TestRunnerHoldsAfterThreeFailures(t *testing.T) {
 		}
 		now = now.Add(time.Minute)
 	}
-	if !strings.Contains(log.String(), "the tenant's cleanup failed") {
-		t.Fatalf("the hook's error is not logged: %s", log.String())
+	if out := log.String(); !strings.Contains(out, `"error":"`+kittest.NoTableClass(db)+`"`) || strings.Contains(out, "p-0") {
+		t.Fatalf("log %s: want the kind of failure, and nothing the hook's error quotes", out)
 	}
 	pass(t, r)
 	if len(h.calls) != 3 {
@@ -531,5 +532,51 @@ func TestSuspensionSurvivesRestart(t *testing.T) {
 	pass(t, restarted)
 	if len(h.calls) != 1 {
 		t.Fatalf("a resumed runner ran %d records, want 1", len(h.calls))
+	}
+}
+
+// noTable is the error of a statement on a table that does not exist.
+func noTable(t *testing.T, db *store.DB) error {
+	t.Helper()
+	_, err := db.Writer().ExecContext(context.Background(), `DELETE FROM no_such_table`)
+	if err == nil {
+		t.Fatal("no_such_table exists")
+	}
+	return err
+}
+
+// firstLine is a log that ends the task writing to it at its first line.
+type firstLine struct {
+	bytes.Buffer
+	stop context.CancelFunc
+}
+
+func (l *firstLine) Write(p []byte) (int, error) {
+	defer l.stop()
+	return l.Buffer.Write(p)
+}
+
+// TestAFailedPassLogsItsClass: each of serve's two tasks logs a pass that failed by the kind of failure.
+func TestAFailedPassLogsItsClass(t *testing.T) {
+	db, _ := kittest.Open(t)
+	exec(t, db, `DROP TABLE tenantkit_cleanup_runner`)
+	exec(t, db, `ALTER TABLE identities RENAME TO identities_gone`)
+	now := func() time.Time { return t0 }
+	for msg, run := range map[string]func(context.Context, *slog.Logger) error{
+		"role cleanup: the pass failed": func(ctx context.Context, log *slog.Logger) error {
+			return (&directory.Runner{DB: db, Resolve: (&fresh{}).resolve, Hook: (&hooks{}).hook, Now: now, Log: log}).Run(ctx, time.Millisecond)
+		},
+		"directory: the pass failed": func(ctx context.Context, log *slog.Logger) error {
+			return (&directory.Refresher{DB: db, Directory: &fakeLDAP{}, Now: now, Log: log, Bound: time.Hour}).Run(ctx, time.Millisecond)
+		},
+	} {
+		ctx, stop := context.WithTimeout(context.Background(), 30*time.Second)
+		log := &firstLine{stop: stop}
+		if err := run(ctx, slog.New(slog.NewJSONHandler(log, nil))); err != nil {
+			t.Fatal(err)
+		}
+		if want := `"msg":"` + msg + `","error":"` + kittest.NoTableClass(db) + `"`; !strings.Contains(log.String(), want) {
+			t.Errorf("log %q lacks %s", log.String(), want)
+		}
 	}
 }

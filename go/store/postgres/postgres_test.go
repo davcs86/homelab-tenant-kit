@@ -309,6 +309,9 @@ func TestAWaitForABusyPoolEnds(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "busy") || time.Since(start) > 3*time.Second {
 		t.Fatalf("a third transaction: %v after %v, want a busy-pool error within the bound", err, time.Since(start))
 	}
+	if got := store.ErrorClass(err); got != err.Error() {
+		t.Fatalf("its class is %q, want the whole of %q", got, err)
+	}
 	if n := db.Writer().Stats().OpenConnections; n > 2 {
 		t.Fatalf("%d connections open, the maximum is 2", n)
 	}

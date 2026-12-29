@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -790,5 +791,25 @@ func TestDisableRunsTheRoleLossHook(t *testing.T) {
 	}
 	if !e.disabled(t, e.ben) || len(calls) != 2 || !slices.Equal(calls[1], []string{"reader"}) {
 		t.Fatalf("disabled %v, hook calls %v; want two with old [reader]", e.disabled(t, e.ben), calls)
+	}
+}
+
+// TestAFailedHookLogsNoName: the tenant's user-created hook is given the new person's name, and what it returns can
+// quote it. The log names the kind of failure alone.
+func TestAFailedHookLogsNoName(t *testing.T) {
+	e := newEnv(t, sessionsvc.AuthModeLocal)
+	identity.SetUserCreatedHook(func(ctx context.Context, tx *sql.Tx, u identity.CreatedUser) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO no_such_table (name) VALUES ($1)`, u.Username)
+		return fmt.Errorf("welcome %s: %w", u.Username, err)
+	})
+	t.Cleanup(func() { identity.SetUserCreatedHook(nil) })
+	_, err := e.admin.CreateUser(context.Background(), req(sessionOf(e.anaTok), &identityv1.CreateUserRequest{Username: "newcomer", Password: newPassword}))
+	wantCode(t, err, connect.CodeInternal)
+	logs := e.logs.String()
+	if strings.Contains(logs, "newcomer") {
+		t.Fatalf("the log holds the person's name:\n%s", logs)
+	}
+	if want := `"msg":"adminsvc: create user failed","error":"` + kittest.NoTableClass(e.db) + `"`; !strings.Contains(logs, want) {
+		t.Fatalf("the log lacks %s:\n%s", want, logs)
 	}
 }

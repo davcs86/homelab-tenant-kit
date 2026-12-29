@@ -285,7 +285,7 @@ func (s *Service) signInDirectory(ctx context.Context, m *identityv1.SignInReque
 	case errors.As(err, &outside):
 		// The directory says the person is not in the tenant: an account linked to them loses its roles.
 		if werr := s.withdraw(ctx, outside.Result); werr != nil && ctx.Err() == nil {
-			s.log.ErrorContext(ctx, "sessionsvc: clear the roles of a person outside the tenant failed", slog.String("error", werr.Error()))
+			s.log.ErrorContext(ctx, "sessionsvc: clear the roles of a person outside the tenant failed", slog.String("error", store.ErrorClass(werr)))
 		}
 		return nil, s.refuse(ctx, began, m.GetUsername(), "not_in_tenant")
 	case errors.Is(err, identity.ErrInvalidCredentials):
@@ -583,8 +583,8 @@ func (s *Service) ChangePassword(ctx context.Context, req *connect.Request[ident
 	return connect.NewResponse(&identityv1.ChangePasswordResponse{}), nil
 }
 
-// internal logs the cause and returns an opaque error. Never log request content here.
+// internal logs the cause's class and returns an opaque error. Never log request content or the cause's text here.
 func (s *Service) internal(ctx context.Context, op string, cause error) error {
-	s.log.ErrorContext(ctx, "sessionsvc: "+op+" failed", slog.String("error", cause.Error()))
+	s.log.ErrorContext(ctx, "sessionsvc: "+op+" failed", slog.String("error", store.ErrorClass(cause)))
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 }
