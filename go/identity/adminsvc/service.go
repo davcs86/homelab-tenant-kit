@@ -327,7 +327,7 @@ func (s *Service) grantable(p principal.Principal, perms []string) bool {
 	return true
 }
 
-// fail maps an operation's error to the caller's answer; anything unexpected is logged and made opaque.
+// fail maps an operation's error to the caller's answer; anything unexpected is logged by its class and made opaque.
 func (s *Service) fail(ctx context.Context, op string, err error) error {
 	var notLocal *useradmin.NotLocalError
 	var undeclared *useradmin.UndeclaredScopeError
@@ -373,7 +373,7 @@ func (s *Service) fail(ctx context.Context, op string, err error) error {
 	case errors.Is(err, local.ErrPasswordLength), errors.Is(err, local.ErrUsernameFormat):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	s.log.ErrorContext(ctx, "adminsvc: "+op+" failed", slog.String("error", err.Error()))
+	s.log.ErrorContext(ctx, "adminsvc: "+op+" failed", slog.String("error", store.ErrorClass(err)))
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 }
 

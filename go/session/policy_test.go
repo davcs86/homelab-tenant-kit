@@ -167,7 +167,7 @@ func TestFixedSessionNeverMoves(t *testing.T) {
 }
 
 // TestFailedTouchKeepsTheOldExpiryAndIsLogged: a touch that fails leaves the session valid on its old expiry, and the
-// cause is logged without the token.
+// kind of failure is logged, without the error's text or the token.
 func TestFailedTouchKeepsTheOldExpiryAndIsLogged(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
@@ -177,7 +177,7 @@ func TestFailedTouchKeepsTheOldExpiryAndIsLogged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.m.touch = func(context.Context, string, int64, int64) error { return errors.New("database is locked") }
+	f.m.touch = func(context.Context, string, int64, int64) error { return errors.New("database is locked by ana") }
 	f.now = f.now.Add(2 * time.Hour)
 	p, err := f.m.Resolve(ctx, tok)
 	if err != nil {
@@ -187,8 +187,9 @@ func TestFailedTouchKeepsTheOldExpiryAndIsLogged(t *testing.T) {
 		t.Fatalf("expires %d, principal %v; want the old %v", e, p.SessionExpires, expires)
 	}
 	out := logs.String()
-	if !strings.Contains(out, "session: touch failed") || !strings.Contains(out, "database is locked") || strings.Contains(out, tok) || strings.Contains(out, hashOf(tok)) {
-		t.Fatalf("log %q: want the cause, no token or hash", out)
+	if !strings.Contains(out, "session: touch failed") || !strings.Contains(out, `"error":"*errors.errorString"`) || strings.Contains(out, "ana") ||
+		strings.Contains(out, tok) || strings.Contains(out, hashOf(tok)) {
+		t.Fatalf("log %q: want the kind of failure, no text, token or hash", out)
 	}
 }
 

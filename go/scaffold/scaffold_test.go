@@ -1001,6 +1001,38 @@ func TestNoticeOfSavedAsInside(t *testing.T) {
 	}
 }
 
+// TestNoticeOfALoggedErrorText: a file of the tenant that logs an error's own text, as the kit's service template did,
+// is named once; a new app, a test and a line that logs the class are not.
+func TestNoticeOfALoggedErrorText(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-ui-local-sso.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := newRepo(t, string(b))
+	write := func(name, line string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "api", "internal", "service", name), []byte("package service\n\n// "+line+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("class.go", `log.Error("failed", slog.String("error", kitstore.ErrorClass(err)))`)
+	write("text_test.go", `log.Error("failed", slog.String("error", err.Error()))`)
+	if n := Notices(dir); len(n) != 0 {
+		t.Fatalf("notices %v, want none", n)
+	}
+	write("reminders.go", `log.Error("failed", slog.String("error", err.Error()))`)
+	write("worker.go", `log.Error("failed", slog.String("cause", res.err.Error()), slog.Int("n", n))`)
+	n := Notices(dir)
+	if len(n) != 1 {
+		t.Fatalf("notices %v, want one", n)
+	}
+	for _, want := range []string{"api/internal/service/reminders.go\n", "api/internal/service/worker.go", "kitstore.ErrorClass(", ".agents/tenantkit.md"} {
+		if !strings.Contains(n[0], want) {
+			t.Errorf("the notice names no %q: %s", want, n[0])
+		}
+	}
+}
+
 // image.repositories replaces <registry>/<name>-<key> in every place the repository is written (spec 2026-12-09 G7).
 func TestRepositoryOverrideReachesManifestAndCI(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(kitPath, "..", "testdata", "configs", "api-ui-local-repos.yaml"))
