@@ -30,6 +30,12 @@ var toolPins = []toolPin{
 	{"buf", regexp.MustCompile(`bufbuild/buf/cmd/buf@v` + versionNumber), []*regexp.Regexp{
 		regexp.MustCompile(`bufbuild/buf/cmd/buf@v?([^'"\s]+)`),
 	}},
+	{"protoc-gen-go", regexp.MustCompile(`protobuf/cmd/protoc-gen-go@v` + versionNumber), []*regexp.Regexp{
+		regexp.MustCompile(`protobuf/cmd/protoc-gen-go@v?([^'"\s]+)`),
+	}},
+	{"protoc-gen-connect-go", regexp.MustCompile(`connect/cmd/protoc-gen-connect-go@v` + versionNumber), []*regexp.Regexp{
+		regexp.MustCompile(`connect/cmd/protoc-gen-connect-go@v?([^'"\s]+)`),
+	}},
 }
 
 var (
@@ -38,7 +44,7 @@ var (
 	goDirective   = regexp.MustCompile(`(?m)^go (\S+)$`)
 )
 
-// The codegen image is where the kit pins Go, Node and buf: every workflow, template, Dockerfile and constant that
+// The codegen image is where the kit pins Go, Node, buf and the two Go protoc plugins: every workflow, template, Dockerfile and constant that
 // names a version of one names the image's, and a workflow sets up Go from go.mod and Node by that version.
 func TestToolVersionsFollowTheCodegenImage(t *testing.T) {
 	repo := filepath.Join(kitPath, "..")
