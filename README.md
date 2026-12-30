@@ -91,6 +91,9 @@ pnpm check && pnpm lint && pnpm test && pnpm build
 
 ## Generating a tenant
 
+To start an app, use [`homelab-tenant-template`](https://github.com/davcs86/homelab-tenant-template), which holds the newest kit's
+skills. To generate one from this checkout:
+
 ```sh
 go -C go run ./cmd/tenantkit new --config ../testdata/configs/api-local.yaml --kit-path "$PWD/go" /tmp/reports
 ```
@@ -98,7 +101,8 @@ go -C go run ./cmd/tenantkit new --config ../testdata/configs/api-local.yaml --k
 `tenantkit.yaml` names the tenant's `repository` (for example `github.com/<owner>/<name>`, also its Go module path
 unless `module` is given) and `image.registry` (for example `ghcr.io/<owner>`; the API image is
 `<registry>/<name>-api`, the UI image `<registry>/<name>-ui`, unless `image.repositories` names an image's
-repository, as in `{api: ghcr.io/<owner>/<repo>}`, with no tag or digest). `--kit-path` points the tenant's `go.mod` at this checkout until the kit is released. `tenantkit new` ends by running
+repository, as in `{api: ghcr.io/<owner>/<repo>}`, with no tag or digest). `--kit-path` points the tenant's `go.mod` at this checkout, to try a kit change before its release; a tenant to keep is
+generated without it. `tenantkit new` ends by running
 `tenantkit gen`, which uses the codegen image `ghcr.io/davcs86/homelab-tenant-kit/codegen:<kit>`. Without `--kit-path`,
 `new` reads that image's digest from the registry and writes it to `tenantkit.yaml` as `codegen_digest`, and `upgrade`
 does the same when it moves to another version or finds none (it removes the key while `go.mod` replaces the kit module); `tenantkit gen`
